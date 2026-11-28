@@ -822,7 +822,7 @@ wheels = [
 
 [[package]]
 name = "pylizlib"
-version = "1.0.9"
+version = "1.0.10"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "psutil" },
@@ -834,8 +834,9 @@ dependencies = [
     { name = "rich" },
     { name = "typer" },
 ]
+sdist = { url = "https://files.pythonhosted.org/packages/ac/a5/808e8a53284be121064943f0fdae9405b985303be413987e906c21eabf81/pylizlib-1.0.10.tar.gz", hash = "sha256:4087a77ff47bae7012f2b3788bb63342429925d0a8214edfd7497537b853d432", size = 280622, upload-time = "2026-11-28T19:59:00.503Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/42/1a/f424a4be0c324b60355d61dc1108252dcff27df854b73aac187810c3ce54/pylizlib-1.0.9-py3-none-any.whl", hash = "sha256:fc70209044519f1c19f5d1876fbd047cd037d83161ba93ab3558bd0ca4d08adf", size = 365225, upload-time = "2026-11-28T19:54:06.35Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/c3/705a4980deb5f8868218f18a96e40a85b982f2f37d452d872ae14df707d6/pylizlib-1.0.10-py3-none-any.whl", hash = "sha256:0e27558307654bb156e13cebb18ab74947e6a4fe1b70a76ea1599d4d45953f4a", size = 365455, upload-time = "2026-11-28T19:58:59.258Z" },
 ]
 
 [package.optional-dependencies]
@@ -4194,8 +4195,8 @@ dev = [
 requires-dist = [
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "loguru-logging-intercept", specifier = ">=0.1.5" },
-    { name = "pylizlib", specifier = ">=1.0.9" },
-    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.9" },
+    { name = "pylizlib", specifier = ">=1.0.10" },
+    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.10" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
 ]
