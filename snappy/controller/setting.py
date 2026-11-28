@@ -12,6 +12,7 @@ from snappy.application.app import app, RESOURCE_ID_LOGO
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
 from snappy.model.setting import SettingModel
+from snappy.view.catalogue import AssociatedFoldersDialog
 from snappy.view.setting import WidgetSettings
 
 
@@ -176,30 +177,36 @@ class SettingController:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def __clear_backup_directory(self):
-        """
-        Prompts the user for confirmation and then commands the model to delete 
-        all application-managed backups.
-        """
-        w = MessageBox(
-            tr("Backup folder cleanup"),
-            tr(
-                "Are you sure you want to delete all backups created by the application? "
-                "Other files in the folder will be preserved."
-            ),
-            parent=self.view,
-        )
-        if not w.exec_():
-            return
+        """Read a fixed list of backups in a worker before asking for confirmation."""
+        title = tr("Backup folder cleanup")
+        error_message = tr("An error occurred while cleaning the backup folder: {error}")
+
+        def confirm(plan):
+            if not plan.paths:
+                MessageBox(title, tr("There are no managed backups to delete."), parent=self.view).exec_()
+                return
+            dialog = AssociatedFoldersDialog(
+                plan.paths, title, tr("Only the backup archives listed below will be deleted."), tr("Delete"), parent=self.view,
+            )
+            if not dialog.exec():
+                return
+
+            self.dash_model.run_heavy_operation(
+                tr("Clean backups"),
+                tr("Cleaning backup folder"),
+                lambda: self.model.clear_backup_directory(plan),
+                success_msg_title=tr("Backups cleaned"),
+                success_msg=tr("The confirmed backups were deleted successfully."),
+                error_msg_template=error_message,
+            )
 
         self.dash_model.run_heavy_operation(
-            tr("Clean backups"),
-            tr("Cleaning backup folder"),
-            self.model.clear_backup_directory,
-            success_msg_title=tr("Backups cleaned"),
-            success_msg=tr("All application-managed backups were deleted successfully."),
-            error_msg_title=tr("Error"),
-            error_msg_template=tr("An error occurred while cleaning the backup folder: {error}"),
-            update_dashboard=True,
+            title,
+            tr("Reading backups..."),
+            self.dash_model.snap_catalogue.get_backup_cleanup_plan,
+            on_result=confirm,
+            error_msg_template=error_message,
+            update_dashboard=False,
         )
 
     def __open_info_dialog(self):

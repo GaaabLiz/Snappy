@@ -8,6 +8,10 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Reading backups...": {"it": "Lettura dei backup…"},
+    "There are no managed backups to delete.": {"it": "Non ci sono backup gestiti da eliminare."},
+    "Only the backup archives listed below will be deleted.": {"it": "Verranno eliminati esclusivamente gli archivi elencati qui sotto."},
+    "The confirmed backups were deleted successfully.": {"it": "I backup confermati sono stati eliminati."},
     "Waiting for the catalogue...": {"it": "In attesa di accedere al catalogo…"},
     "Catalogue unavailable": {"it": "Catalogo non disponibile"},
     "Preparing...": {"it": "Preparazione…"},

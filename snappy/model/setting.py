@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Signal
 from loguru import logger
@@ -7,6 +10,9 @@ from snappy.application.app import app_settings, AppSettings, snap_settings
 from snappy.application.i18n import tr
 from snappy.model.history import log_action, ActionCategory, ActionType
 
+
+if TYPE_CHECKING:
+    from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan
 
 class SettingModel(QObject):
     """
@@ -103,11 +109,11 @@ class SettingModel(QObject):
         self.backup_path_updated.emit(directory)
         self.dash_model.update()
 
-    def clear_backup_directory(self) -> int:
+    def clear_backup_directory(self, plan: SnapshotBackupCleanupPlan) -> int:
         """Remove managed backups through the catalogue operation."""
         catalogue = self.dash_model.snap_catalogue
-        backup_path = catalogue.settings.backup_path
-        deleted_count = catalogue.clear_managed_backups()
+        backup_path = plan.directory
+        deleted_count = catalogue.clear_managed_backups(expected_plan=plan)
         logger.info("Backup directory cleanup completed: {} file(s) deleted from {}", deleted_count, backup_path)
         log_action(ActionCategory.SETTINGS, ActionType.SETTINGS_BACKUP_CLEANED, f"path={backup_path}; deleted={deleted_count}")
         return deleted_count

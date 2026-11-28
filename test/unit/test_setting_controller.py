@@ -175,13 +175,15 @@ def test_setting_controller(monkeypatch, tmp_path):
 
         def set_catalogue_path(self, p): pass
 
-        def clear_managed_backups(self):
+        def get_backup_cleanup_plan(self):
             path = self.settings.backup_path
-            if not path.exists():
-                return 0
-            self.list_backups(path)
-            self.delete_backup(managed_backup)
-            return 1
+            paths = (managed_backup,) if path.exists() and self.list_backups(path) else ()
+            return types.SimpleNamespace(directory=path, paths=paths)
+
+        def clear_managed_backups(self, *, expected_plan):
+            for path in expected_plan.paths:
+                self.delete_backup(path)
+            return len(expected_plan.paths)
 
         def list_backups(self, path):
             self.list_calls.append(path)
@@ -213,11 +215,14 @@ def test_setting_controller(monkeypatch, tmp_path):
         def run_next_operation(self):
             action, options = self.pending.pop(0)
             try:
-                action()
+                result = action()
             except Exception as error:
                 msgs.append(options["error_msg_template"].format(error=str(error)))
+                return
             finally:
                 self.operation_active = False
+            if on_result := options.get('on_result'):
+                on_result(result)
 
         def update(self): pass
     dash_mod.DashboardModel = FakeDash
@@ -228,6 +233,16 @@ def test_setting_controller(monkeypatch, tmp_path):
     import snappy.model.history as hist_mod
     monkeypatch.setattr(hist_mod, "log_action", fake_log)
     from snappy.controller.setting import SettingController
+    confirmations = []
+
+    class FakeCleanupDialog:
+        def __init__(self, paths, *_args, **_kwargs):
+            confirmations.append(tuple(paths))
+
+        def exec(self):
+            return FakeMessageBox.res
+
+    monkeypatch.setattr(sys.modules["snappy.controller.setting"], "AssociatedFoldersDialog", FakeCleanupDialog)
     dash = FakeDash()
     ctrl = SettingController(dash)
     
@@ -291,7 +306,11 @@ def test_setting_controller(monkeypatch, tmp_path):
     ctrl.view.signal_clear_backups_request.emit()
     assert dash.snap_catalogue.list_calls == []
     assert dash.snap_catalogue.deleted_paths == []
-    assert dash.pending[0][1]["update_dashboard"] is True
+    assert dash.pending[0][1]["update_dashboard"] is False
+    dash.run_next_operation()
+    assert confirmations[-1] == (managed_backup,)
+    assert managed_backup.exists()
+    assert dash.pending[0][1].get("update_dashboard", True)
     dash.run_next_operation()
     assert actions[-1][1] == ActionType.SETTINGS_BACKUP_CLEANED
     assert actions[-1][2] == f"path={backup_dir}; deleted=1"
@@ -322,7 +341,9 @@ def test_setting_controller(monkeypatch, tmp_path):
     ctrl.view.signal_ask_catalogue_path.emit()
     ctrl.view.signal_ask_backup_path.emit()
     ctrl.view.signal_clear_backups_request.emit()
-    assert len(dash.snap_catalogue.list_calls) == list_calls_before_cancel
+    dash.run_next_operation()
+    assert len(dash.snap_catalogue.list_calls) == list_calls_before_cancel + 1
+    assert dash.pending == []
     
     # info dialog fail
     FakeAbout.exec_ = lambda self: False
@@ -345,4 +366,4 @@ def test_setting_controller(monkeypatch, tmp_path):
     ctrl.view.signal_clear_backups_request.emit()
     dash.run_next_operation()
     assert len(dash.snap_catalogue.list_calls) == list_calls_before_missing
-    assert actions[-1][2] == f"path={missing_dir}; deleted=0"
+    assert dash.pending == []
