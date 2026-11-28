@@ -822,7 +822,7 @@ wheels = [
 
 [[package]]
 name = "pylizlib"
-version = "1.0.6"
+version = "1.0.7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "psutil" },
@@ -834,9 +834,9 @@ dependencies = [
     { name = "rich" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a9/6b/6439c43ac6cb96a2d5ac62adfb6ea3d0406822fa652c6a8bb699dd6c0331/pylizlib-1.0.6.tar.gz", hash = "sha256:d003bb574c76e5a7615c11ec458ac9320cea64e38cc9b47b7cc547384d389ece", size = 269484, upload-time = "2026-11-28T15:33:07.34Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/85/db/f3cfcbd1692a97176895be7a28171fd2efae2735a73c59e0f13263f75e7a/pylizlib-1.0.7.tar.gz", hash = "sha256:c4f8388e6a13d6e37df976156e54a82f6d9f27d1a6e5176dfd50ddc37a7fcdab", size = 279229, upload-time = "2026-11-28T18:20:48.501Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8e/59/c712518225f06cfdd3db021c72e4d2e183aca103a888847df3e8912831e0/pylizlib-1.0.6-py3-none-any.whl", hash = "sha256:8d4b97c25083cf4ae2605b3ce9078b4d8c456e3b005f0f659a5ab3c2d29f222b", size = 353306, upload-time = "2026-11-28T15:33:05.687Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/b1/4dec4891bec49e69b3259c64710ad6c9cb901e7ad7b60c9d4e12e0d15eb9/pylizlib-1.0.7-py3-none-any.whl", hash = "sha256:56752fc59116660ecf673eb012888a1ac197548d87efe3561e083ba8adcfb3c5", size = 364137, upload-time = "2026-11-28T18:20:47.163Z" },
 ]
 
 [package.optional-dependencies]
@@ -4195,8 +4195,8 @@ dev = [
 requires-dist = [
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "loguru-logging-intercept", specifier = ">=0.1.5" },
-    { name = "pylizlib", specifier = ">=1.0.6" },
-    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.6" },
+    { name = "pylizlib", specifier = ">=1.0.7" },
+    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.7" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
 ]
