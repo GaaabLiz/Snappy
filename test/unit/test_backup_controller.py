@@ -65,13 +65,6 @@ def test_backup_controller(monkeypatch):
             self.delete_calls.append(p)
             if "error" in str(p): raise Exception("fail delete")
 
-    class FakeTask:
-        def update_task_message(self, message):
-            pass
-
-        def update_task_progress(self, progress):
-            pass
-
     class FakeDash:
         def __init__(self, catalogue):
             self.snap_catalogue = catalogue
@@ -91,7 +84,7 @@ def test_backup_controller(monkeypatch):
         def finish_next(self):
             name, description, action, options = self.pending.pop(0)
             try:
-                action(FakeTask())
+                action()
             except Exception as error:
                 msgs.append(options["error_msg_template"].format(error=str(error)))
             else:

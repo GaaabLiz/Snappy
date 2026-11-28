@@ -1,4 +1,3 @@
-import inspect
 import sys
 import types
 from pathlib import Path
@@ -192,10 +191,6 @@ def test_setting_controller(monkeypatch, tmp_path):
         def delete_backup(self, path):
             self.deleted_paths.append(path)
             path.unlink()
-    class FakeTask:
-        def update_task_message(self, message): pass
-        def update_task_progress(self, progress): pass
-
     class FakeDash:
         def __init__(self):
             self.snap_catalogue = FakeCat()
@@ -218,7 +213,7 @@ def test_setting_controller(monkeypatch, tmp_path):
         def run_next_operation(self):
             action, options = self.pending.pop(0)
             try:
-                action(FakeTask()) if inspect.signature(action).parameters else action()
+                action()
             except Exception as error:
                 msgs.append(options["error_msg_template"].format(error=str(error)))
             finally:

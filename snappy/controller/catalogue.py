@@ -92,7 +92,7 @@ class CatalogueController:
                 f"snapshot={snap.name}; before={operation}; archive={backup_path.name}",
             )
 
-    def __save_snapshot_changes(self, original: Snapshot, form: dict, message_callback) -> SnapshotUpdateResult:
+    def __save_snapshot_changes(self, original: Snapshot, form: dict) -> SnapshotUpdateResult:
         """Apply the edited fields after checking them against the form's original values."""
         catalogue = self.dash_model.snap_catalogue
         fields = {key: form[key] for key in ("name", "desc") if form[key] != getattr(original, key)}
@@ -104,7 +104,7 @@ class CatalogueController:
         directories = form["directories"] if form["directories_changed"] else None
         return catalogue.update_snapshot_with_result(
             original.id, **fields, tags=tags, directory_paths=directories,
-            data_updates=custom or None, message_callback=message_callback, expected_snapshot=original,
+            data_updates=custom or None, expected_snapshot=original,
         )
 
     def __open_config_dialog(self, edit_mode: bool, snap: Snapshot | None = None):
@@ -131,8 +131,8 @@ class CatalogueController:
                     op_name = tr("Modify configuration")
                     op_desc = tr("Modifying configuration")
                     
-                    def action(task):
-                        result = self.__save_snapshot_changes(snap, raw_data, task.update_task_message)
+                    def action():
+                        result = self.__save_snapshot_changes(snap, raw_data)
                         self.__log_automatic_backup(snap, result.backup_path, "edit")
                         log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_UPDATED, result.snapshot.name)
                         
@@ -142,7 +142,7 @@ class CatalogueController:
                     op_name = tr("Create configuration")
                     op_desc = tr("Creating configuration")
                     
-                    def action(task):
+                    def action():
                         new = self.dash_model.snap_catalogue.create_snapshot(
                             snap_id=raw_data["id"],
                             name=raw_data["name"],
@@ -151,8 +151,6 @@ class CatalogueController:
                             tags=raw_data["tags"],
                             directory_paths=raw_data["directories"],
                             data=raw_data["custom_data"],
-                            progress_callback=task.update_task_progress,
-                            message_callback=task.update_task_message,
                         )
                         log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_CREATED, new.name)
                         
@@ -183,8 +181,7 @@ class CatalogueController:
         archive = Path(filename)
         catalogue = self.dash_model.snap_catalogue
 
-        def action(task):
-            task.update_task_message(archive.name)
+        def action():
             title = tr("Import complete")
             message = tr("Imported snapshots are available in the catalogue.")
             if kind == single:
@@ -289,8 +286,8 @@ class CatalogueController:
         try:
             w = MessageBox(tr("Delete configuration"), tr("Are you sure you want to delete the selected configuration? This operation cannot be undone."), parent=self.view)
             if w.exec_():
-                def action(task):
-                    result = self.dash_model.snap_catalogue.delete_with_result(snap, message_callback=task.update_task_message)
+                def action():
+                    result = self.dash_model.snap_catalogue.delete_with_result(snap)
                     logger.info(f"Configuration deletion {snap.name} completed.")
                     self.__log_automatic_backup(snap, result.backup_path, "delete")
                     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DELETED, snap.name)
@@ -333,8 +330,8 @@ class CatalogueController:
         """
         logger.debug(f"Duplication requested for {snap.name}")
         try:
-            def action(task):
-                self.dash_model.snap_catalogue.duplicate_by_id(snap.id, message_callback=task.update_task_message)
+            def action():
+                self.dash_model.snap_catalogue.duplicate_by_id(snap.id)
                 logger.info(f"Configuration duplication {snap.name} completed.")
                 log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DUPLICATED, snap.name)
             
@@ -367,8 +364,8 @@ class CatalogueController:
                 app.path.__str__()
             )
             if directory:
-                def action(task):
-                    export_method(snap.id, Path(directory), message_callback=task.update_task_message)
+                def action():
+                    export_method(snap.id, Path(directory))
                     logger.info(f"{log_prefix} of {snap.name} to {directory} completed.")
                     log_action(ActionCategory.CATALOGUE, action_type, f"{snap.name} -> {directory}")
 

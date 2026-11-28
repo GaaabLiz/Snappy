@@ -149,14 +149,17 @@ def test_task_get_snapshots_execute_delegates_to_catalogue(monkeypatch):
     task = module.TaskGetSnapshots(catalogue)
 
     assert task.name == "TR:Retrieving saved snapshots"
-    assert task.execute() == ["s1", "s2"]
+    overview = task.execute()
     catalogue.get_overview.assert_called_once_with()
-    assert task.home_statistics is statistics
-    assert task.backup_count == 0
-    assert task.backups is backups
+    assert overview is catalogue.get_overview.return_value
+    assert overview.snapshots == ["s1", "s2"]
+    assert overview.statistics is statistics
+    assert overview.backup_count == 0
+    assert overview.backups is backups
 
     catalogue.get_overview.return_value = SnapshotCatalogueView(["s1"], None, None)
-    assert task.execute() == ["s1"]
-    assert task.home_statistics is None
-    assert task.backup_count is None
-    assert task.backups is None
+    overview = task.execute()
+    assert overview.snapshots == ["s1"]
+    assert overview.statistics is None
+    assert overview.backup_count is None
+    assert overview.backups is None

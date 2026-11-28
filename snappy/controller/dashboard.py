@@ -50,7 +50,7 @@ class DashboardController:
         self.settings = SettingController(self.model)
         self._operation_views = (
             self.home.view, self.catalogue.view, self.searcher.view,
-            self.history.view, self.backup.view, self.help.view,
+            self.history.view, self.backup.view, self.help.view, self.settings.view,
         )
 
         self.view.addSubInterface(self.home.view, FluentIcon.HOME, self.home.view.window_name, NavigationItemPosition.TOP)
@@ -101,12 +101,9 @@ class DashboardController:
         self.searcher.update_snapshots([], reset_scope=True)
         self.backup.update_data([])
 
-    def __handle_update_started(self):
-        """
-        Handles the event when a global data refresh starts.
-
-        Sets all child views to an 'UPDATING' state to display progress indicators.
-        """
+    def __handle_update_started(self, description: str):
+        """Show the new operation on every dashboard page."""
+        self.__show_operation_feedback(description)
         for view in self._operation_views:
             view.set_state(UiWidgetMode.UPDATING)
 
@@ -158,9 +155,6 @@ class DashboardController:
         self.model.signal_on_updated_data_available.connect(self.__handle_data_updated)
         self.model.signal_on_catalogue_invalidated.connect(self.__handle_catalogue_invalidated)
         self.settings.model.backup_path_updated.connect(lambda _: self.backup.update_data([]))
-        self.model.signal_on_update_progress.connect(self.__handle_update_progress)
-        self.model.signal_on_update_text.connect(self.__handle_update_text)
-        self.model.signal_on_update_detail_text.connect(self.__handle_update_detail_text)
         self.model.signal_on_operation_update.connect(self.__handle_operation_update)
         for view in self._operation_views:
             view.update_cancel_requested.connect(self.model.cancel_catalogue_wait)
@@ -168,42 +162,20 @@ class DashboardController:
         self.model.signal_on_heavy_operation_error.connect(UiUtils.show_message)
         
     def __handle_operation_update(self, update: SnapshotOperationUpdate):
-        """Display the current operation phase and let the user cancel a pending request."""
-        self.__handle_update_text(operation_status(update))
-        self.__handle_update_detail_text(update.detail)
-        self.__handle_update_progress(update.progress)
-        for view in self._operation_views:
-            view.set_wait_cancel_enabled(update.phase == SnapshotOperationPhase.WAITING_FOR_CATALOGUE)
+        """Display the phase received from the catalogue worker."""
+        self.__show_operation_feedback(
+            operation_status(update), update.detail, update.progress,
+            can_cancel=update.phase == SnapshotOperationPhase.WAITING_FOR_CATALOGUE,
+        )
 
-    def __handle_update_progress(self, progress: int | None):
-        """
-        Propagates the progress value of an ongoing heavy operation to all child views.
-
-        Args:
-            progress (int | None): Percentage within the current phase when known.
-        """
-        for view in self._operation_views:
-            view.set_updating_progress(progress)
-
-    def __handle_update_text(self, text: str):
-        """
-        Propagates the main status text of an ongoing heavy operation to all child views.
-
-        Args:
-            text (str): The primary status message.
-        """
+    def __show_operation_feedback(
+        self, text: str, detail: str = "", progress: int | None = None, *, can_cancel: bool = False,
+    ):
         for view in self._operation_views:
             view.set_updating_text(text)
-        
-    def __handle_update_detail_text(self, text: str):
-        """
-        Propagates the detailed status text of an ongoing heavy operation to all child views.
-
-        Args:
-            text (str): The secondary, detailed status message.
-        """
-        for view in self._operation_views:
-            view.set_updating_detail_text(text)
+            view.set_updating_detail_text(detail)
+            view.set_updating_progress(progress)
+            view.set_wait_cancel_enabled(can_cancel)
 
     def start(self):
         """

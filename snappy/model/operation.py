@@ -9,7 +9,7 @@ from pylizlib.core.os.snap import (
     SnapshotOperationUpdate,
     run_snapshot_operation,
 )
-from pylizlib.qt.handler.operation_core import GenericTask
+from pylizlib.qt.handler.operation_core import Task
 
 from snappy.application.i18n import tr
 
@@ -41,16 +41,17 @@ def operation_status(update: SnapshotOperationUpdate) -> str:
     return tr(_PHASE_TEXT[update.phase])
 
 
-class CatalogueTask(GenericTask):
+class CatalogueTask(Task):
     """Run a catalogue action with feedback and a cancellable wait."""
 
     def __init__(
         self,
         name: str,
-        action: Callable,
+        action: Callable[[], object],
         on_update: Callable[[SnapshotOperationUpdate], None] | None = None,
     ):
-        super().__init__(name, action)
+        super().__init__(name)
+        self.action = action
         self.on_update = on_update
         self._cancel_requested = Event()
 
@@ -66,7 +67,7 @@ class CatalogueTask(GenericTask):
     def execute(self):
         try:
             return run_snapshot_operation(
-                super().execute,
+                self.action,
                 on_update=self.on_update,
                 is_cancelled=self._cancel_requested.is_set,
             )

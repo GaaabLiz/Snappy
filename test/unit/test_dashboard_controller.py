@@ -129,9 +129,6 @@ def _import_dashboard_module(monkeypatch):
             self.signal_on_update_complete = FakeSignal()
             self.signal_on_updated_data_available = FakeSignal()
             self.signal_on_catalogue_invalidated = FakeSignal()
-            self.signal_on_update_progress = FakeSignal()
-            self.signal_on_update_text = FakeSignal()
-            self.signal_on_update_detail_text = FakeSignal()
             self.signal_on_operation_update = FakeSignal()
             self.cancel_count = 0
             self.signal_on_heavy_operation_success = FakeSignal()
@@ -312,13 +309,14 @@ def test_update_started_and_complete_toggle_all_states(monkeypatch):
     if hasattr(controller, "view") and "qtbot" in locals() and hasattr(qtbot, "addWidget"):
         qtbot.addWidget(controller.view)
 
-    controller._DashboardController__handle_update_started()
+    controller._DashboardController__handle_update_started("Reading")
     assert controller.home.view.states[-1] == "UPDATING"
     assert controller.catalogue.view.states[-1] == "UPDATING"
     assert controller.searcher.view.states[-1] == "UPDATING"
     assert controller.history.view.states[-1] == "UPDATING"
     assert controller.backup.view.states[-1] == "UPDATING"
     assert controller.help.view.states[-1] == "UPDATING"
+    assert controller.settings.view.states[-1] == "UPDATING"
     assert not any(action[1] == "dashboard.refresh.started" for action in actions)
 
     controller._DashboardController__handle_update_complete()
@@ -328,16 +326,35 @@ def test_update_started_and_complete_toggle_all_states(monkeypatch):
     assert controller.history.view.states[-1] == "DISPLAYING"
     assert controller.backup.view.states[-1] == "DISPLAYING"
     assert controller.help.view.states[-1] == "DISPLAYING"
+    assert controller.settings.view.states[-1] == "DISPLAYING"
     assert not any(action[1] == "dashboard.refresh.completed" for action in actions)
     
-    # test progress and text
-    controller._DashboardController__handle_update_progress(50)
-    assert controller.home.view.progress[-1] == 50
-    assert controller.catalogue.view.progress[-1] == 50
-    
-    controller._DashboardController__handle_update_text("loading...")
-    assert controller.home.view.text[-1] == "loading..."
-    assert controller.catalogue.view.text[-1] == "loading..."
+
+
+
+def test_settings_view_shows_and_cancels_a_waiting_operation(monkeypatch):
+    dashboard_module, _ = _import_dashboard_module(monkeypatch)
+    controller = dashboard_module.DashboardController()
+    controller.start()
+    settings = controller.settings.view
+
+    controller.model.signal_on_update_started.emit("Cleaning backup folder")
+    assert settings.states[-1] == "UPDATING"
+    assert settings.text[-1] == "Cleaning backup folder"
+
+    controller.model.signal_on_operation_update.emit(
+        dashboard_module.SnapshotOperationUpdate(dashboard_module.SnapshotOperationPhase.WAITING_FOR_CATALOGUE)
+    )
+    assert settings.wait_enabled
+    settings.update_cancel_requested.emit()
+    assert controller.model.cancel_count == 1
+
+    controller.model.signal_on_operation_update.emit(
+        dashboard_module.SnapshotOperationUpdate(dashboard_module.SnapshotOperationPhase.PUBLISHING, 50, "archive")
+    )
+    assert not settings.wait_enabled
+    assert settings.progress[-1] == 50
+    assert settings.detail == "archive"
 
 
 def test_handle_data_updated_distributes_worker_data(monkeypatch):

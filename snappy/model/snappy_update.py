@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogue, SnapshotCatalogueStatistics
+from pylizlib.core.os.snap import SnapshotCatalogue
 from pylizlib.core.os.commands import is_software_installed
 from pylizlib.core.os.windows.processes import WindowsOsUtils
 from pylizlib.qt.handler.operation_core import Task
@@ -59,27 +59,7 @@ class TaskGetMonitoredSoftware(Task):
 
 
 class TaskGetSnapshots(CatalogueTask):
-    """
-    Task to retrieve all saved snapshots from the catalogue.
-    """
+    """Read one catalogue view for all dashboard pages."""
 
     def __init__(self, catalogue: SnapshotCatalogue):
-        """
-        Initializes the TaskGetSnapshots task.
-
-        Args:
-            catalogue (SnapshotCatalogue): The snapshot catalogue instance to query.
-        """
-        super().__init__(tr("Retrieving saved snapshots"), self._load_overview)
-        self.catalogue = catalogue
-        self.home_statistics: SnapshotCatalogueStatistics | None = None
-        self.backup_count: int | None = None
-        self.backups: list[SnapshotBackupInfo] | None = None
-
-    def _load_overview(self) -> list[Snapshot]:
-        """Read one coherent catalogue view for all dashboard pages."""
-        view = self.catalogue.get_overview()
-        self.home_statistics = view.statistics
-        self.backups = view.backups
-        self.backup_count = view.backup_count
-        return view.snapshots
+        super().__init__(tr("Retrieving saved snapshots"), catalogue.get_overview)

@@ -104,9 +104,6 @@ def _import_dashboard_model_module(monkeypatch):
         def __init__(self, catalogue):
             super().__init__("snapshots", None, None)
             self.catalogue = catalogue
-            self.backups = []
-            self.home_statistics = None
-            self.backup_count = None
 
     class FakeSnappyData:
         def __init__(self, snapshots=None, monitored_software=None, home_statistics=None, backup_count=None, backups=None):
@@ -114,6 +111,7 @@ def _import_dashboard_model_module(monkeypatch):
             self.monitored_software = monitored_software
             self.home_statistics = home_statistics
             self.backup_count = backup_count
+            self.backups = backups
 
     fake_qtcore = types.ModuleType("PySide6.QtCore")
     fake_qtcore.QObject = FakeQObject
@@ -226,21 +224,20 @@ def test_on_runner_started_emits_signal(monkeypatch):
     model = dashboard_model_module.DashboardModel()
 
     calls = []
-    model.signal_on_update_started.connect(lambda: calls.append("started"))
+    model.signal_on_update_started.connect(calls.append)
 
     model.on_runner_started()
-    assert calls == ["started"]
+    assert calls == ["Updating dashboard data..."]
 
 
 def test_on_runner_finished_success_emits_data_and_caches(monkeypatch):
     dashboard_model_module, _logs = _import_dashboard_model_module(monkeypatch)
     model = dashboard_model_module.DashboardModel()
 
+    overview = types.SimpleNamespace(snapshots=["s1"], statistics=object(), backup_count=2, backups=["archive"])
     fake_operation = types.SimpleNamespace(
-        get_task_result_by_id={model.task_snap.id: ["s1"]}.__getitem__
+        get_task_result_by_id={model.task_snap.id: overview}.__getitem__,
     )
-    model.task_snap.home_statistics = object()
-    model.task_snap.backup_count = 2
     stats = dashboard_model_module.RunnerStatistics(operations=[fake_operation], failed=False)
 
     received = []
@@ -256,7 +253,8 @@ def test_on_runner_finished_success_emits_data_and_caches(monkeypatch):
     assert len(received) == 1
     assert received[0].snapshots == ["s1"]
     assert received[0].monitored_software == []
-    assert received[0].home_statistics is model.task_snap.home_statistics
+    assert received[0].home_statistics is overview.statistics
+    assert received[0].backups is overview.backups
     assert received[0].backup_count == 2
     assert model.get_cached_data() is received[0]
 
@@ -325,7 +323,8 @@ def test_failed_reload_after_catalogue_change_blocks_operations_until_retry(monk
     assert model.get_cached_data() is None
     assert not model.run_heavy_operation("Delete", "Deleting", lambda: None)
 
-    operation = types.SimpleNamespace(get_task_result_by_id=lambda _task_id: ["new"])
+    overview = types.SimpleNamespace(snapshots=["new"], statistics=None, backup_count=0, backups=[])
+    operation = types.SimpleNamespace(get_task_result_by_id=lambda _task_id: overview)
     assert model.update()
     model.on_runner_finished(dashboard_model_module.RunnerStatistics(operations=[operation]))
     assert model.get_cached_data().snapshots == ["new"]
@@ -484,7 +483,7 @@ def test_heavy_operation_blocks_refresh_and_recovers_from_launch_error(monkeypat
     assert model.operation_active
     assert model.runner.start_count == 1
     refresh = model.runner.added_ops[0]
-    refresh._results[model.task_snap.id] = []
+    refresh._results[model.task_snap.id] = types.SimpleNamespace(snapshots=[], statistics=None, backup_count=0, backups=[])
     model.runner.runner_finish.emit(module.RunnerStatistics(operations=[refresh]))
     assert not model.operation_active
 

@@ -81,9 +81,8 @@ class BackupController(QObject):
             logger.debug("Backup restore cancelled by user.")
             return
 
-        def action(task):
+        def action():
             self._require_current_backup(backup)
-            task.update_task_message(backup.file_name)
             logger.info(f"Restoring backup {backup.file_name}...")
             self.snap_catalogue.restore_backup(backup.path)
             log_action(ActionCategory.BACKUPS, ActionType.BACKUP_RESTORED, backup.file_name)
@@ -116,9 +115,8 @@ class BackupController(QObject):
             logger.debug("Backup deletion cancelled by user.")
             return
 
-        def action(task):
+        def action():
             self._require_current_backup(backup)
-            task.update_task_message(backup.file_name)
             logger.info(f"Deleting backup {backup.file_name}...")
             self.snap_catalogue.delete_backup(backup.path)
             log_action(ActionCategory.BACKUPS, ActionType.BACKUP_DELETED, backup.file_name)

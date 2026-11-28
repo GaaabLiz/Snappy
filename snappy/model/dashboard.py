@@ -24,12 +24,9 @@ class DashboardModel(QObject):
     and emits signals to update the UI when data changes or operations complete.
     """
 
-    signal_on_update_started = Signal()
+    signal_on_update_started = Signal(str)
     signal_on_update_complete = Signal()
     signal_on_update_already_running = Signal()
-    signal_on_update_progress = Signal(int)
-    signal_on_update_text = Signal(str)
-    signal_on_update_detail_text = Signal(str)
     signal_on_operation_update = Signal(object)
     _worker_operation_update = Signal(object)
     signal_on_updated_data_available = Signal(SnappyData)
@@ -73,7 +70,7 @@ class DashboardModel(QObject):
         self,
         op_name: str,
         op_desc: str,
-        func: Callable,
+        func: Callable[[], object],
         success_msg_title: str = "",
         success_msg: str = "",
         update_dashboard: bool = True,
@@ -89,7 +86,7 @@ class DashboardModel(QObject):
         Args:
             op_name (str): The name of the operation.
             op_desc (str): A description of what the operation does.
-            func (callable): The function to execute.
+            func (Callable[[], object]): The worker action.
             success_msg_title (str, optional): The title of the success message to show when finished. Defaults to "".
             success_msg (str, optional): The detailed success message to show when finished. Defaults to "".
             update_dashboard (bool, optional): Whether to refresh the dashboard after the operation. Defaults to True.
@@ -149,10 +146,7 @@ class DashboardModel(QObject):
         runner.runner_finish.connect(on_finish)
         self._active_task = task
         self.operation_active = True
-        self.signal_on_update_started.emit()
-        self.signal_on_update_text.emit(op_desc)
-        self.signal_on_update_detail_text.emit("")
-        self.signal_on_update_progress.emit(0)
+        self.signal_on_update_started.emit(op_desc)
 
         try:
             runner.add(op)
@@ -246,10 +240,7 @@ class DashboardModel(QObject):
         Slot called when the main update runner starts execution. Emits relevant signals to UI.
         """
         logger.info("Dashboard update started.")
-        self.signal_on_update_started.emit()
-        self.signal_on_update_text.emit(tr("Updating dashboard data..."))
-        self.signal_on_update_detail_text.emit("")
-        self.signal_on_update_progress.emit(0)
+        self.signal_on_update_started.emit(tr("Updating dashboard data..."))
 
     def on_runner_stopped(self):
         """
@@ -278,13 +269,13 @@ class DashboardModel(QObject):
 
             logger.debug("Dashboard update successfully completed, fetching data...")
             op = stats.operations[0]
-            snapshots = op.get_task_result_by_id(self.task_snap.id)
+            overview = op.get_task_result_by_id(self.task_snap.id)
             data = SnappyData(
-                snapshots=snapshots,
+                snapshots=overview.snapshots,
                 monitored_software=[],
-                home_statistics=self.task_snap.home_statistics,
-                backup_count=self.task_snap.backup_count,
-                backups=self.task_snap.backups,
+                home_statistics=overview.statistics,
+                backup_count=overview.backup_count,
+                backups=overview.backups,
             )
             self.cached_data = data
             self._catalogue_reload_pending = False

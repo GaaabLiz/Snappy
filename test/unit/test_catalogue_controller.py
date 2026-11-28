@@ -1,4 +1,3 @@
-import inspect
 import sys
 import types
 from pathlib import Path
@@ -159,11 +158,6 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     
     # Mock DashboardModel
     dash_mod = types.ModuleType("snappy.model.dashboard")
-    class FakeTask:
-        def update_task_progress(self, p): pass
-        def update_task_message(self, m): pass
-    task = FakeTask()
-
     class FakeCat:
         def __init__(self):
             self.path_catalogue = tmp_path / "catalogue"
@@ -195,7 +189,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             show_result_message=False, on_result=None, error_msg_title="",
         ):
             try:
-                result = func(task) if inspect.signature(func).parameters else func()
+                result = func()
             except Exception as error:
                 if not error_msg_title:
                     raise
@@ -234,7 +228,6 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue.create_snapshot.assert_called_once_with(
         snap_id="d1", name="D1", desc="Description", author="Author", tags=["test"],
         directory_paths=["/source/one"], data={"visible": "value"},
-        progress_callback=task.update_task_progress, message_callback=task.update_task_message,
     )
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_CREATED
 
@@ -269,7 +262,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_edit_requested.emit(snap)
     catalogue.update_snapshot_with_result.assert_called_once_with(
         "s1", name="D1", desc="Description", tags=None, directory_paths=None,
-        data_updates={"visible": "value"}, message_callback=task.update_task_message, expected_snapshot=snap,
+        data_updates={"visible": "value"}, expected_snapshot=snap,
     )
     assert actions[-1][1:] == (ActionType.CATALOGUE_SNAPSHOT_UPDATED, "Edited")
 
@@ -304,7 +297,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     
     # __delete_snapshot
     ctrl.view.signal_delete_requested.emit(snap)
-    catalogue.delete_with_result.assert_called_once_with(snap, message_callback=task.update_task_message)
+    catalogue.delete_with_result.assert_called_once_with(snap)
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DELETED
     
     # __open_snap_directory (exists mock)
@@ -353,13 +346,13 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
     assert actions[-1][1] == ActionType.CATALOGUE_ASSOCIATED_FOLDERS_EXPORTED
     catalogue.export_captured_assoc_dirs.assert_called_once_with(
-        "s1", Path("/some/dir"), message_callback=task.update_task_message,
+        "s1", Path("/some/dir"),
     )
     catalogue.export_assoc_dirs.assert_not_called()
     FakeQInputDialog.source_index = 1
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
     catalogue.export_assoc_dirs.assert_called_once_with(
-        "s1", Path("/some/dir"), message_callback=task.update_task_message,
+        "s1", Path("/some/dir"),
     )
     FakeQInputDialog.accepted = False
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
