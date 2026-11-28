@@ -822,7 +822,7 @@ wheels = [
 
 [[package]]
 name = "pylizlib"
-version = "1.0.8"
+version = "1.0.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "psutil" },
@@ -835,7 +835,7 @@ dependencies = [
     { name = "typer" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/87/c8/251d164f4bc5a7abd7043c5b3f142defa0ed5feafee30bcb5328094ee05a/pylizlib-1.0.8-py3-none-any.whl", hash = "sha256:965e3fc989562f97d2d8cdee47244898a7308276dc1e911c8fa8a3cf17df1cbb", size = 365030, upload-time = "2026-11-28T19:48:53.222Z" },
+    { url = "https://files.pythonhosted.org/packages/42/1a/f424a4be0c324b60355d61dc1108252dcff27df854b73aac187810c3ce54/pylizlib-1.0.9-py3-none-any.whl", hash = "sha256:fc70209044519f1c19f5d1876fbd047cd037d83161ba93ab3558bd0ca4d08adf", size = 365225, upload-time = "2026-11-28T19:54:06.35Z" },
 ]
 
 [package.optional-dependencies]
@@ -4194,8 +4194,8 @@ dev = [
 requires-dist = [
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "loguru-logging-intercept", specifier = ">=0.1.5" },
-    { name = "pylizlib", specifier = ">=1.0.8" },
-    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.8" },
+    { name = "pylizlib", specifier = ">=1.0.9" },
+    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.9" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
 ]
