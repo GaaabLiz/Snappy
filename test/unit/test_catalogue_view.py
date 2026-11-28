@@ -70,6 +70,6 @@ def test_update_confirmation_marks_folders_that_will_be_emptied(qtbot, tmp_path)
         str(populated),
         f"{empty} (will empty the stored copy)",
     ]
-    assert "erase the contents" in dialog.viewLayout.itemAt(1).widget().text()
+    assert "remove all files" in dialog.viewLayout.itemAt(1).widget().text()
     assert dialog.yesButton.text() == "Update anyway"
     assert dialog.cancelButton.isDefault()

@@ -251,8 +251,8 @@ _translations: dict[str, dict[str, str]] = {
     'The snapshot will be updated with the current contents of these local folders.': {
         'it': 'Lo snapshot verrà aggiornato con il contenuto corrente di queste cartelle locali.'
     },
-    'The marked local folders are empty. Continuing will erase the contents of their stored copies. Check that their volumes are connected.': {
-        'it': 'Le cartelle locali contrassegnate sono vuote. Continuando cancellerai il contenuto delle relative copie archiviate. Verifica che i volumi siano collegati.'
+    'Updating the marked folders will remove all files or clear the stored copies. Check that their volumes are connected.': {
+        'it': 'Aggiornare le cartelle indicate eliminerà tutti i file o svuoterà le copie archiviate. Verifica che i volumi siano collegati.'
     },
     '{path} (will empty the stored copy)': {'it': '{path} (svuoterà la copia archiviata)'},
     'Update': {'it': 'Aggiorna'},

@@ -67,7 +67,7 @@ class UpdateSnapshotDialog(AssociatedFoldersDialog):
         description = tr("The snapshot will be updated with the current contents of these local folders.")
         action = tr("Update")
         if emptying_paths:
-            description = tr("The marked local folders are empty. Continuing will erase the contents of their stored copies. Check that their volumes are connected.")
+            description = tr("Updating the marked folders will remove all files or clear the stored copies. Check that their volumes are connected.")
             action = tr("Update anyway")
 
         affected = set(emptying_paths)
