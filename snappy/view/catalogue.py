@@ -344,8 +344,14 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         ]
         duplicate_labels = {label for label in labels if labels.count(label) > 1}
         hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
+        base_columns = [
+            (index, key) for index, key in enumerate(column_keys) if not key.startswith("custom:")
+        ]
+        custom_columns = [
+            (index, key) for index, key in enumerate(column_keys) if key.startswith("custom:")
+        ]
 
-        for index, column_key in enumerate(column_keys):
+        def add_column_action(index: int, column_key: str):
             label = labels[index]
             if column_key.startswith("custom:") and label in duplicate_labels:
                 label = tr("Custom data: {name}", name=label)
@@ -361,6 +367,14 @@ class SnapshotCatalogueWidget(SnappyQFrame):
                 )
             )
             menu.addAction(action)
+
+        for index, column_key in base_columns:
+            add_column_action(index, column_key)
+
+        if custom_columns:
+            menu.addSeparator()
+            for index, column_key in custom_columns:
+                add_column_action(index, column_key)
 
     def _refresh_column_menu(self):
         update_headers = getattr(self.model.table_model, "update_headers", None)
