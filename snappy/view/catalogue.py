@@ -166,6 +166,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         self.model = model
         self._current_sort_key = SnapshotSortKey.NAME
         self._current_sort_reverse = False
+        self._applying_column_order = False
 
         # Add UI widgets
         self.__setup_label()
@@ -365,6 +366,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         update_headers = getattr(self.model.table_model, "update_headers", None)
         if update_headers is not None:
             update_headers()
+        self._apply_column_order()
         self.__populate_column_menu(self.column_menu)
         self._apply_column_visibility()
         self._distribuisci_colonne_perc()
@@ -379,6 +381,48 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             self.table.setColumnHidden(
                 index, column_key != "name" and column_key in hidden_columns
             )
+
+    def _apply_column_order(self):
+        get_column_keys = getattr(self.model.table_model, "column_keys", None)
+        if get_column_keys is None:
+            return
+
+        column_keys = list(get_column_keys())
+        saved_order = app_settings.get(AppSettings.catalogue_column_order) or []
+        desired_order = []
+        for column_key in saved_order:
+            if column_key in column_keys and column_key not in desired_order:
+                desired_order.append(column_key)
+        desired_order.extend(key for key in column_keys if key not in desired_order)
+
+        header = self.table.horizontalHeader()
+        self._applying_column_order = True
+        try:
+            for target_visual_index, column_key in enumerate(desired_order):
+                logical_index = column_keys.index(column_key)
+                current_visual_index = header.visualIndex(logical_index)
+                if current_visual_index != target_visual_index:
+                    header.moveSection(current_visual_index, target_visual_index)
+        finally:
+            self._applying_column_order = False
+
+    def _on_column_sections_moved(
+        self, _logical_index: int, _old_visual_index: int, _new_visual_index: int
+    ):
+        if self._applying_column_order:
+            return
+
+        get_column_keys = getattr(self.model.table_model, "column_keys", None)
+        if get_column_keys is None:
+            return
+        column_keys = get_column_keys()
+        header = self.table.horizontalHeader()
+        visual_order = [
+            column_keys[header.logicalIndex(visual_index)]
+            for visual_index in range(header.count())
+            if 0 <= header.logicalIndex(visual_index) < len(column_keys)
+        ]
+        app_settings.set(AppSettings.catalogue_column_order, visual_order)
 
     def _on_column_visibility_changed(self, column_key: str, section: int, visible: bool):
         if column_key == "name":
@@ -432,7 +476,12 @@ class SnapshotCatalogueWidget(SnappyQFrame):
 
         self.table.setWordWrap(False)
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        header.setSectionsMovable(True)
+        header.setFirstSectionMovable(True)
+        self._apply_column_order()
+        header.sectionMoved.connect(self._on_column_sections_moved)
         self.table.setSelectionBehavior(TableView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(TableView.SelectionMode.SingleSelection)
 

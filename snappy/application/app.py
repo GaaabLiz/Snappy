@@ -217,6 +217,9 @@ class AppSettings(QConfig):
         DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS,
         TextListValidator(),
     )
+    catalogue_column_order = QtFwQConfigItem(
+        True, SETTING_GROUP_APP, "Catalogue column order", [], TextListValidator()
+    )
     catalogue_date_columns_initialized = QtFwQConfigItem(
         True, SETTING_GROUP_APP, "Catalogue date columns initialized", False, BoolValidator()
     )
