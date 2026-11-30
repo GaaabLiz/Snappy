@@ -8,21 +8,17 @@ from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
 from PySide6.QtCore import QObject, Signal, Slot
 
-from snappy.application.app import app_settings, AppSettings, snap_settings
+from snappy.application.app import AppSettings, app_settings, snap_settings
+from snappy.application.i18n import tr
 from snappy.domain.data import SnappyData
+from snappy.model.catalogue_operations import CatalogueOperationCoordinator
 from snappy.model.operation import CatalogueTask
 from snappy.model.snappy_update import TaskGetMonitoredSoftware, TaskGetSnapshots
-from snappy.application.i18n import tr
 
 
 # noinspection PyMethodMayBeStatic
 class DashboardModel(QObject):
-    """
-    Model responsible for handling data and logic for the application's dashboard.
-
-    This class manages asynchronous operations, tracks dashboard statistics,
-    and emits signals to update the UI when data changes or operations complete.
-    """
+    """Cache catalogue data and expose operation feedback to dashboard views."""
 
     signal_on_update_started = Signal(str)
     signal_on_update_complete = Signal()
@@ -35,36 +31,43 @@ class DashboardModel(QObject):
     signal_on_heavy_operation_error = Signal(str, str)
 
     def __init__(self):
-        """
-        Initializes the DashboardModel, setting up internal tasks, signals, and catalogue handlers.
-        """
+        """Set up catalogue access, workers and the dashboard's Qt signals."""
         super().__init__()
         self.cached_data: SnappyData | None = None
         self._catalogue_reload_pending = False
         catalogue_path = Path(app_settings.get(AppSettings.catalogue_path))
         if not catalogue_path.is_absolute():
-            raise ValueError("An absolute catalogue path must be configured before opening the dashboard.")
+            raise ValueError(
+                "An absolute catalogue path must be configured before opening the dashboard."
+            )
 
         self.snap_catalogue = SnapshotCatalogue(
-            path_catalogue=catalogue_path,
-            settings=snap_settings
+            path_catalogue=catalogue_path, settings=snap_settings
         )
         self.task_monitored_soft = TaskGetMonitoredSoftware()
         self.task_snap = TaskGetSnapshots(self.snap_catalogue)
         self._worker_operation_update.connect(self._forward_operation_update)
         self.task_snap.on_update = self._worker_operation_update.emit
-        self._active_task: CatalogueTask | None = None
+        self._operations = CatalogueOperationCoordinator()
         self.operation_info = OperationInfo(
             name=tr("Dashboard Update"),
             description=tr("Dashboard data update"),
-            delay_each_task=0.1
+            delay_each_task=0.1,
         )
         self.runner = OperationRunner(abort_all_on_error=True)
-        self.operation_active = False
         self.runner.runner_start.connect(self.on_runner_started)
         self.runner.runner_stop.connect(self.on_runner_stopped)
         self.runner.runner_finish.connect(self.on_runner_finished)
         self._heavy_runners = []
+
+    @property
+    def operation_active(self) -> bool:
+        """Expose the busy flag shared by the refresh, actions, search and settings."""
+        return self._operations.active
+
+    @operation_active.setter
+    def operation_active(self, active: bool) -> None:
+        self._operations.active = active
 
     def run_heavy_operation(
         self,
@@ -119,7 +122,7 @@ class DashboardModel(QObject):
             if runner in self._heavy_runners:
                 self._heavy_runners.remove(runner)
 
-            self._active_task = None
+            self._operations.set_task(None)
             cancelled = getattr(stats, "cancelled_operations", 0)
             failed = stats.has_ops_failed()
             if failed:
@@ -141,7 +144,7 @@ class DashboardModel(QObject):
                 on_result(task.result)
 
         runner.runner_finish.connect(on_finish)
-        self._active_task = task
+        self._operations.set_task(task)
         self.operation_active = True
         self.signal_on_update_started.emit(op_desc)
 
@@ -154,8 +157,7 @@ class DashboardModel(QObject):
                 self._heavy_runners.remove(runner)
             logger.error(f"Error launching {op_name}: {error}")
             self.__report_heavy_operation_error(error, error_msg_title, error_msg_template)
-            self._active_task = None
-            self.operation_active = False
+            self._operations.release()
             self.signal_on_update_complete.emit()
             return False
 
@@ -176,8 +178,7 @@ class DashboardModel(QObject):
 
     def cancel_catalogue_wait(self):
         """Cancel the current worker if the library is still waiting for access."""
-        if self._active_task is not None:
-            self._active_task.request_cancellation()
+        self._operations.cancel_wait()
 
     def get_cached_data(self) -> SnappyData | None:
         """
@@ -202,25 +203,18 @@ class DashboardModel(QObject):
             bool: Whether a new dashboard update was started.
         """
         if self.operation_active:
-            logger.info("Ignoring dashboard update request because an operation is already running.")
+            logger.info(
+                "Ignoring dashboard update request because an operation is already running."
+            )
             self.signal_on_update_already_running.emit()
             return False
 
-        self.operation_active = True
         try:
             # Executable monitoring remains implemented but is intentionally inactive.
-            self.task_snap.prepare()
-            self._active_task = self.task_snap
-            tasks = [self.task_snap]
-            self.runner.clear()
-            op = Operation(tasks, self.operation_info)
-            self.runner.add(op)
-            self.runner.start()
+            self._operations.start_refresh(self.runner, self.task_snap, self.operation_info)
             return True
 
         except Exception as e:
-            self._active_task = None
-            self.operation_active = False
             self.signal_on_update_complete.emit()
             logger.error(f"Error launching update: {e}")
             self.__report_update_error(e)
@@ -251,8 +245,7 @@ class DashboardModel(QObject):
         # runner_stop is only a request; runner_finish confirms the tasks have exited.
 
     def on_runner_finished(self, stats: RunnerStatistics):
-        """
-        Slot called when the main update runner finishes execution. Analyzes results and updates cached data.
+        """Update the cached catalogue data and signal that the refresh is complete.
 
         Args:
             stats (RunnerStatistics): The statistics and results from the completed operation.
@@ -285,8 +278,7 @@ class DashboardModel(QObject):
             error_to_report = error
             logger.error(f"Error processing dashboard update: {error}")
         finally:
-            self._active_task = None
-            self.operation_active = False
+            self._operations.release()
             self.signal_on_update_complete.emit()
             if error_to_report is not None:
                 self.__report_update_error(error_to_report)
