@@ -9,12 +9,15 @@ import pytest
 
 from pylizlib.core.os.snap import Snapshot, SnapshotSearchResult, SnapshotSearchParams, QueryType, SearchTarget
 
+from snappy.model import search_results
+
 SNAPSHOT_CREATED = datetime(2025, 1, 1)
 
 def _import_searcher_module(monkeypatch):
     # Mock i18n
     i18n_module = types.ModuleType("snappy.application.i18n")
     i18n_module.tr = lambda x, **kwargs: x.format(**kwargs) if kwargs else x
+    monkeypatch.setattr(search_results, "tr", i18n_module.tr)
     
     # Mock operation_runner & operation_core
     runner_module = types.ModuleType("pylizlib.qt.handler.operation_runner")

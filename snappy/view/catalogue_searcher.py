@@ -1,28 +1,28 @@
-from PySide6.QtCore import QAbstractItemModel, Qt, Signal, QModelIndex
-from PySide6.QtGui import QActionGroup
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QHeaderView, QStackedWidget
-from qfluentwidgets import (
-    LineEdit,
-    TableView,
-    TreeView,
-    FluentStyleSheet,
-    CommandBar,
-    Action,
-    FluentIcon,
-    TransparentDropDownPushButton,
-    CheckableMenu,
-    CardWidget,
-    BodyLabel,
-    ProgressBar,
-    CaptionLabel,
-    RoundMenu,
-    MessageBoxBase,
-    SubtitleLabel
-)
 from pylizlib.core.os.snap import QueryType, SearchTarget
+from PySide6.QtCore import QAbstractItemModel, QModelIndex, Qt, Signal
+from PySide6.QtGui import QActionGroup
+from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QStackedWidget, QVBoxLayout, QWidget
+from qfluentwidgets import (
+    Action,
+    BodyLabel,
+    CaptionLabel,
+    CardWidget,
+    CheckableMenu,
+    CommandBar,
+    FluentIcon,
+    FluentStyleSheet,
+    LineEdit,
+    MessageBoxBase,
+    ProgressBar,
+    RoundMenu,
+    SubtitleLabel,
+    TableView,
+    TransparentDropDownPushButton,
+    TreeView,
+)
 
 from snappy.application.i18n import tr
-from snappy.model.catalogue_searcher import RESULT_FILE_PATH_ROLE
+from snappy.model.search_results import RESULT_FILE_PATH_ROLE
 from snappy.view.util.frame import SnappyQFrame
 
 
