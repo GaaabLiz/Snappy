@@ -212,6 +212,14 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         menu_combobox_sort.setMenu(self.__get_sort_menu())
         menu_combobox_sort.setFixedHeight(34)
 
+        self.column_menu_button = TransparentDropDownPushButton(
+            tr("Columns"), self, FluentIcon.VIEW
+        )
+        self.column_menu = self.__get_column_menu()
+        self.column_menu_button.setMenu(self.column_menu)
+        self.column_menu.aboutToShow.connect(self._refresh_column_menu)
+        self.column_menu_button.setFixedHeight(34)
+
         left_command_bar = CommandBar()
         left_command_bar.setMinimumWidth(600)
         left_command_bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
@@ -219,6 +227,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         left_command_bar.addAction(self.action_import)
         left_command_bar.addAction(self.action_open_catalogue)
         left_command_bar.addWidget(menu_combobox_sort)
+        left_command_bar.addWidget(self.column_menu_button)
 
         lay = QHBoxLayout()
         lay.addWidget(left_command_bar)
@@ -314,6 +323,82 @@ class SnapshotCatalogueWidget(SnappyQFrame):
 
         return menu
 
+    def __get_column_menu(self):
+        """Create a checkable menu for showing or hiding catalogue columns."""
+        menu = CheckableMenu(parent=self, indicatorType=MenuIndicatorType.CHECK)
+        self.__populate_column_menu(menu)
+        return menu
+
+    def __populate_column_menu(self, menu):
+        menu.clear()
+        table_model = self.model.table_model
+        get_column_keys = getattr(table_model, "column_keys", None)
+        if get_column_keys is None:
+            return
+
+        column_keys = get_column_keys()
+        labels = [
+            str(table_model.headerData(index, Qt.Orientation.Horizontal))
+            for index in range(len(column_keys))
+        ]
+        duplicate_labels = {label for label in labels if labels.count(label) > 1}
+        hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
+
+        for index, column_key in enumerate(column_keys):
+            label = labels[index]
+            if column_key.startswith("custom:") and label in duplicate_labels:
+                label = tr("Custom data: {name}", name=label)
+
+            is_name = column_key == "name"
+            action = Action(label, menu, checkable=True)
+            action.setData(column_key)
+            action.setChecked(is_name or column_key not in hidden_columns)
+            action.setEnabled(not is_name)
+            action.triggered.connect(
+                lambda checked, key=column_key, section=index: self._on_column_visibility_changed(
+                    key, section, checked
+                )
+            )
+            menu.addAction(action)
+
+    def _refresh_column_menu(self):
+        update_headers = getattr(self.model.table_model, "update_headers", None)
+        if update_headers is not None:
+            update_headers()
+        self.__populate_column_menu(self.column_menu)
+        self._apply_column_visibility()
+        self._distribuisci_colonne_perc()
+
+    def _apply_column_visibility(self):
+        get_column_keys = getattr(self.model.table_model, "column_keys", None)
+        if get_column_keys is None:
+            return
+
+        hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
+        for index, column_key in enumerate(get_column_keys()):
+            self.table.setColumnHidden(
+                index, column_key != "name" and column_key in hidden_columns
+            )
+
+    def _on_column_visibility_changed(self, column_key: str, section: int, visible: bool):
+        if column_key == "name":
+            self._apply_column_visibility()
+            return
+
+        hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
+        if visible:
+            hidden_columns.discard(column_key)
+        else:
+            hidden_columns.add(column_key)
+        app_settings.set(AppSettings.catalogue_hidden_columns, sorted(hidden_columns))
+
+        column_keys = self.model.table_model.column_keys()
+        if section < len(column_keys) and column_keys[section] == column_key:
+            self.table.setColumnHidden(section, not visible)
+        else:
+            self._apply_column_visibility()
+        self._distribuisci_colonne_perc()
+
     def _on_sort_type_changed(self, sort_key: SnapshotSortKey):
         """
         Handle a change in the selected sorting criterion.
@@ -339,6 +424,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         """
         self.table = TableView(self)
         self.table.setModel(self.model.table_model)
+        self._apply_column_visibility()
 
         # Abilita bordi e angoli arrotondati come nel TableWidget originale
         self.table.setBorderVisible(True)
@@ -551,22 +637,22 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         Distribute the table column widths proportionally based on the viewport width.
         """
         total_width = self.table.viewport().width()
-        if total_width > 0:
-            cols = self.model.table_model.columnCount()
-            # If there are exactly 6 columns, distribute exactly. If more, adjust.
+        cols = self.model.table_model.columnCount()
+        if total_width > 0 and cols > 0:
             percents = [0.20, 0.25]  # Name, Description
-            # Custom columns
             custom_count = max(0, cols - 6)
-            for _ in range(custom_count):
-                percents.append(0.10)
+            percents.extend([0.10] * custom_count)
             percents.extend([0.10, 0.18, 0.17, 0.10])  # Size, Date/Time, Tags, Author
 
-            total_perc = sum(percents)
-            normalized_percents = [p / total_perc for p in percents]
-
-            for idx, perc in enumerate(normalized_percents):
-                width = int(total_width * perc)
-                self.table.setColumnWidth(idx, width)
+            visible_columns = [
+                (index, weight)
+                for index, weight in enumerate(percents[:cols])
+                if not self.table.isColumnHidden(index)
+            ]
+            total_weight = sum(weight for _, weight in visible_columns)
+            if total_weight:
+                for index, weight in visible_columns:
+                    self.table.setColumnWidth(index, int(total_width * weight / total_weight))
 
     def _table_resize_event(self, event):
         """
@@ -604,4 +690,4 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         if self.footer_path_label.text() != new_path:
             self.footer_path_label.setText(new_path)
 
-        self._distribuisci_colonne_perc()
+        self._refresh_column_menu()

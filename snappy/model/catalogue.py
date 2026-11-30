@@ -22,6 +22,7 @@ class SnapshotTableModel(QAbstractTableModel):
         super().__init__(parent)
         self._snapshots: list[Snapshot] = []
         self._headers = []
+        self._column_ids: list[str] = []
         self.update_headers()
 
     def update_headers(self):
@@ -29,16 +30,26 @@ class SnapshotTableModel(QAbstractTableModel):
         Updates the headers based on application settings.
         Dynamically appends any custom snapshot data keys to the header list.
         """
+        snap_custom_data = app_settings.get(AppSettings.snap_custom_data) or []
         headers = [tr("Name"), tr("Description")]
-        snap_custom_data = app_settings.get(AppSettings.snap_custom_data)
-        for i in snap_custom_data:
-            headers.append(i)
-        headers.append(tr("Size"))
-        headers.append(tr("Date/Time"))
-        headers.append(tr("Tags"))
-        headers.append(tr("Author"))
-        self._headers = headers
-        self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(self._headers) - 1)
+        headers.extend(snap_custom_data)
+        headers.extend([tr("Size"), tr("Date/Time"), tr("Tags"), tr("Author")])
+
+        column_ids = ["name", "description"]
+        column_ids.extend(f"custom:{key}" for key in snap_custom_data)
+        column_ids.extend(["size", "date_time", "tags", "author"])
+
+        if headers != self._headers or column_ids != self._column_ids:
+            self.beginResetModel()
+            self._headers = headers
+            self._column_ids = column_ids
+            self.endResetModel()
+        elif self._headers:
+            self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(self._headers) - 1)
+
+    def column_keys(self) -> tuple[str, ...]:
+        """Return stable identifiers for the current table columns."""
+        return tuple(self._column_ids)
 
     def rowCount(self, parent=QModelIndex()) -> int:
         """

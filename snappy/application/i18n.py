@@ -110,6 +110,8 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Attendi il completamento dell’operazione in corso prima di avviarne un’altra."
     },
     "Home": {"it": "Home"},
+    "Columns": {"it": "Colonne"},
+    "Custom data: {name}": {"it": "Dato personalizzato: {name}"},
     "Snapshot Count": {"it": "Numero Snapshot"},
     "Total Size": {"it": "Dimensione Totale"},
     "Total Files": {"it": "File Totali"},

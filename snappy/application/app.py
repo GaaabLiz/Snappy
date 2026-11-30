@@ -205,6 +205,9 @@ class AppSettings(QConfig):
         DEFAULT_SETTING_SNAPSHOTS_CUSTOM_DATA,
         TextListValidator(),
     )
+    catalogue_hidden_columns = QtFwQConfigItem(
+        True, SETTING_GROUP_APP, "Hidden catalogue columns", [], TextListValidator()
+    )
     git_bash_path = QtFwQConfigItem(
         True,
         SETTING_GROUP_SCRIPTS,
