@@ -1,7 +1,5 @@
 """Coordinate snapshot searches and publish results through the Qt models."""
 
-from dataclasses import dataclass, field
-
 from loguru import logger
 from pylizlib.core.os.snap import (
     QueryType,
@@ -10,7 +8,6 @@ from pylizlib.core.os.snap import (
     SnapshotCatalogue,
     SnapshotSearcher,
     SnapshotSearchParams,
-    SnapshotSearchReport,
     SnapshotSearchResult,
 )
 from pylizlib.qt.handler.operation_core import Operation
@@ -20,6 +17,11 @@ from PySide6.QtCore import QObject, Signal
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.model.search_reports import (
+    SearchOutcome,
+    collect_search_results,
+    operation_search_report,
+)
 from snappy.model.search_results import (
     RESULT_FILE_PATH_ROLE as RESULT_FILE_PATH_ROLE,
 )
@@ -34,40 +36,24 @@ class InvalidRegexError(ValueError):
     """The regex query could not be compiled."""
 
 
-@dataclass
-class SearchOutcome:
-    cancelled: bool = False
-    failures: list[tuple[str, str]] = field(default_factory=list)
-    limited: list[tuple[str, str]] = field(default_factory=list)
-
-
 class CatalogueSearcherModel(QObject):
-    """
-    The model for the catalogue searcher component.
-
-    This class orchestrates the search process. It holds the data models for the
-    views, manages the background search operations using an OperationRunner,
-    and communicates state changes back to the UI via signals.
+    """Schedule searches for the current scope and publish progress and results.
 
     Signals:
         signal_search_started: Emitted when the search runner starts.
-        signal_search_stopped: Emitted when the search runner is stopped.
+        signal_search_stopped: Emitted when a stop is requested.
         signal_search_finished: Emitted when the search runner completes all operations.
         signal_status_card_update(str, int, str): Emitted to update the main status card
-                                                   with a message, progress, and ETA.
+            with a message, progress and ETA.
     """
+
     signal_search_started = Signal()
     signal_search_stopped = Signal()
     signal_search_finished = Signal(object)
     signal_status_card_update = Signal(str, int, str)
 
     def __init__(self, catalogue: SnapshotCatalogue, dash_model=None):
-        """
-        Initializes the CatalogueSearcherModel.
-
-        Args:
-            catalogue (SnapshotCatalogue): The catalogue to be searched.
-        """
+        """Connect the catalogue search runner to the result models and signals."""
         super().__init__()
         self.catalogue = catalogue
         self.dash_model = dash_model
@@ -113,8 +99,14 @@ class CatalogueSearcherModel(QObject):
         self._op_id_to_snap_id.clear()
         for snap in self.table_model.get_data():
             current_task = SnapSearchTask(params=params, snapshot=snap, catalogue=self.catalogue)
-            op = Operation([current_task], OperationInfo(delay_each_task=0.0, name=f"Search in {snap.name})",
-                                                 description="Searching snapshot contents"))
+            op = Operation(
+                [current_task],
+                OperationInfo(
+                    delay_each_task=0.0,
+                    name=f"Search in {snap.name})",
+                    description="Searching snapshot contents",
+                ),
+            )
             self._op_id_to_snap_id[op.id] = snap.id
             ops.append(op)
         return ops
@@ -136,7 +128,9 @@ class CatalogueSearcherModel(QObject):
         self._emit_status_card_update()
         return True
 
-    def search(self, text: str, query_type: QueryType, search_target: SearchTarget, extensions: list[str]) -> bool:
+    def search(
+        self, text: str, query_type: QueryType, search_target: SearchTarget, extensions: list[str]
+    ) -> bool:
         """
         Starts a new search operation.
 
@@ -239,7 +233,9 @@ class CatalogueSearcherModel(QObject):
 
     def _emit_status_card_update(self):
         """Helper to emit the signal_status_card_update signal."""
-        self.signal_status_card_update.emit(self._current_message, self._current_progress, self._current_eta)
+        self.signal_status_card_update.emit(
+            self._current_message, self._current_progress, self._current_eta
+        )
 
     def on_task_start(self, task_name: str):
         """
@@ -284,37 +280,14 @@ class CatalogueSearcherModel(QObject):
         self._current_eta = eta
         self._emit_status_card_update()
 
-    @staticmethod
-    def _get_operation_report(op: Operation) -> SnapshotSearchReport:
-        """Read the single search task's report when the task returned one."""
-        task_results = op.get_task_results()
-        if task_results and isinstance(task_results[0], SnapshotSearchReport):
-            return task_results[0]
-        return SnapshotSearchReport([])
-
     def on_runner_finished(self, statistics: RunnerStatistics):
         """Present the completed tasks' results and report incomplete outcomes."""
         outcome = SearchOutcome(cancelled=statistics.cancelled_operations > 0)
         snapshots = {snapshot.id: snapshot for snapshot in self.table_model.get_data()}
-        groups = []
         try:
-            for op in statistics.operations:
-                snapshot_id = self._op_id_to_snap_id.get(op.id)
-                snapshot = snapshots.get(snapshot_id)
-                snapshot_name = snapshot.name if snapshot is not None else snapshot_id or tr("Unknown snapshot")
-                report = self._get_operation_report(op)
-                if snapshot is not None and report.results:
-                    groups.append((snapshot, report.results))
-                outcome.cancelled |= report.cancelled
-
-                if op.is_failed():
-                    cause = str(op.error).strip() if op.error else tr("No error details available.")
-                    outcome.failures.append((snapshot_name, cause))
-                if report.result_limit_exceeded:
-                    outcome.limited.append((snapshot_name, tr("More matches were found than can be displayed.")))
-                if report.file_limit_exceeded:
-                    outcome.limited.append((snapshot_name, tr("The file limit was reached. Some files were skipped.")))
-
+            groups = collect_search_results(
+                statistics.operations, snapshots, self._op_id_to_snap_id, outcome
+            )
             self.tree_model_manager.populate_from_results(groups)
         except Exception as error:
             logger.exception("Failed to assemble search results.")
@@ -342,19 +315,15 @@ class CatalogueSearcherModel(QObject):
         for operation in self._scheduled_operations:
             snapshot = snapshots.get(self._op_id_to_snap_id.get(operation.id))
             if snapshot is not None:
-                groups.append((snapshot, self._get_operation_report(operation).results))
+                groups.append((snapshot, operation_search_report(operation).results))
         self.tree_model_manager.populate_from_results(groups)
 
     def get_results_for_snapshot(self, snap_id: str) -> list[SnapshotSearchResult]:
-        """
-        Retrieves the search results for a specific snapshot.
-        """
-        results = []
+        """Return a copy of the matches for the given snapshot."""
         for op in self._scheduled_operations:
             if self._op_id_to_snap_id.get(op.id) == snap_id:
-                results.extend(self._get_operation_report(op).results)
-                break
-        return results
+                return list(operation_search_report(op).results)
+        return []
 
     def on_operation_finished(self, op: Operation):
         """
@@ -371,7 +340,7 @@ class CatalogueSearcherModel(QObject):
         snap_id = self._op_id_to_snap_id[op.id]
         count_str = ""
         if op.is_completed():
-            op_results = self._get_operation_report(op).results
+            op_results = operation_search_report(op).results
             count_str = str(len(op_results))
         elif op.is_failed():
             count_str = "?"
