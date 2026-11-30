@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot, SnapshotInstallationPlan
+from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotInstallationPlan
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
@@ -77,6 +77,7 @@ class CatalogueController:
         )
         self.view.signal_export_request_snapshot.connect(self.__export_snapshot)
         self.view.signal_export_request_assoc_folders.connect(self.__export_snapshot_folders)
+        self.view.signal_manual_backup_requested.connect(self.__create_manual_backup)
         self.view.signal_delete_installed_folders_requested.connect(
             self.__delete_snap_installed_dirs
         )
@@ -355,6 +356,22 @@ class CatalogueController:
             UiUtils.show_message(
                 tr("Export error"), tr("An error occurred during export: {error}", error=str(e))
             )
+
+    def __create_manual_backup(self, snap: Snapshot, backup_type: BackupType):
+        """Create the selected manual backup type in the configured backup folder."""
+        self.dash_model.run_heavy_operation(
+            tr("Create backup"),
+            tr("Creating backup..."),
+            partial(
+                catalogue_commands.create_manual_backup,
+                self.dash_model.snap_catalogue,
+                snap,
+                backup_type,
+            ),
+            success_msg_title=tr("Backup created"),
+            success_msg=tr("The backup has been created successfully."),
+            error_msg_title=tr("Backup error"),
+        )
 
     def __export_snapshot(self, snap: Snapshot):
         confirmation = MessageBox(

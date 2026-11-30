@@ -151,6 +151,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.signal_search_internal_content_single = FakeSignal()
             self.signal_export_request_snapshot = FakeSignal()
             self.signal_export_request_assoc_folders = FakeSignal()
+            self.signal_manual_backup_requested = FakeSignal()
             self.signal_delete_installed_folders_requested = FakeSignal()
             self.signal_update_with_local_dirs_requested = FakeSignal()
             self.signal_open_assoc_folder_requested = FakeSignal()

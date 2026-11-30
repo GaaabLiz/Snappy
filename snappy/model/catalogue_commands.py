@@ -7,9 +7,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue, SnapshotInstallationPlan
+from pylizlib.core.os.snap import (
+    BackupType,
+    Snapshot,
+    SnapshotCatalogue,
+    SnapshotInstallationPlan,
+    SnapshotManager,
+)
+from pylizlib.core.os.snap.storage.coordination import catalogue_access
 from pylizlib.core.os.system import get_system_username
 
+from snappy.application.i18n import tr
 from snappy.domain.data import SnapshotFormData
 from snappy.model.associated_folders import delete_associated_folders, install_confirmed_snapshot
 from snappy.model.history import ActionCategory, ActionType, log_action
@@ -83,6 +91,38 @@ def delete_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot) -> None:
     logger.info(f"Configuration deletion {snap.name} completed.")
     _log_automatic_backup(snap, result.backup_path, "delete")
     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DELETED, snap.name)
+
+
+def create_manual_backup(
+    catalogue: SnapshotCatalogue, selected_snapshot: Snapshot, backup_type: BackupType
+) -> Path:
+    """Create a manual backup of the latest stored version of a selected snapshot."""
+    if backup_type not in (BackupType.ASSOCIATED_DIRECTORIES, BackupType.SNAPSHOT_DIRECTORY):
+        raise ValueError(f"Unsupported backup type: {backup_type}")
+
+    with catalogue_access(catalogue.path_catalogue):
+        backup_path = catalogue.settings.backup_path
+        if backup_path is None:
+            raise ValueError(tr("The backup folder is not configured."))
+        snapshot = catalogue.get_by_id(selected_snapshot.id)
+        if snapshot is None:
+            raise ValueError(tr("This snapshot is no longer in the catalogue."))
+        archive = SnapshotManager(
+            snapshot, catalogue.path_catalogue, catalogue.settings
+        ).create_backup(backup_path, "manual", backup_type)
+
+    logger.info(
+        "Manual snapshot backup created snapshot={} type={} archive={}",
+        snapshot.name,
+        backup_type.name,
+        archive.name,
+    )
+    log_action(
+        ActionCategory.BACKUPS,
+        ActionType.BACKUP_CREATED_MANUALLY,
+        f"snapshot={snapshot.name}; type={backup_type.name}; archive={archive.name}",
+    )
+    return archive
 
 
 def duplicate_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot) -> None:

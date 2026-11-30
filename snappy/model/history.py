@@ -31,6 +31,7 @@ class ActionType(str, Enum):
 
     BACKUP_OPENED_IN_FINDER = "backup.opened.in.finder"
     BACKUP_CREATED = "backup.created"
+    BACKUP_CREATED_MANUALLY = "backup.created.manually"
     BACKUP_RESTORED = "backup.restored"
     BACKUP_DELETED = "backup.deleted"
     CATALOGUE_CONFIG_DIALOG_OPENED = "catalogue.config.dialog.opened"

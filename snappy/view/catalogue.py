@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-from pylizlib.core.os.snap import Snapshot, SnapshotSortKey
+from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotSortKey
 from PySide6.QtCore import QMargins, QModelIndex, Qt, Signal
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QWidget
@@ -145,6 +145,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
     signal_search_internal_content_single = Signal(Snapshot)
     signal_export_request_snapshot = Signal(Snapshot)
     signal_export_request_assoc_folders = Signal(Snapshot)
+    signal_manual_backup_requested = Signal(Snapshot, object)
     signal_update_with_local_dirs_requested = Signal(Snapshot)
 
     def __init__(self, model: CatalogueModel, parent=None):
@@ -566,6 +567,30 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         )
         return submenu
 
+    def _get_backup_context_menu(self, snapshot: Snapshot) -> RoundMenu:
+        """Create the submenu for manual snapshot backups."""
+        submenu = RoundMenu(tr("Backup"), self)
+        submenu.setIcon(FluentIcon.SAVE)
+        submenu.addActions(
+            [
+                Action(
+                    FluentIcon.FOLDER,
+                    tr("Associated Directories"),
+                    triggered=lambda: self.signal_manual_backup_requested.emit(
+                        snapshot, BackupType.ASSOCIATED_DIRECTORIES
+                    ),
+                ),
+                Action(
+                    FluentIcon.SAVE,
+                    tr("Snapshot Directory"),
+                    triggered=lambda: self.signal_manual_backup_requested.emit(
+                        snapshot, BackupType.SNAPSHOT_DIRECTORY
+                    ),
+                ),
+            ]
+        )
+        return submenu
+
     def _get_delete_context_menu(self, snapshot: Snapshot) -> RoundMenu:
         """
         Create the submenu for deletion actions.
@@ -672,6 +697,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             )
         )
         menu.addSeparator()
+        menu.addMenu(self._get_backup_context_menu(config))
         menu.addMenu(self._get_open_context_menu(config))
         menu.addMenu(self._get_export_context_menu(config))
         menu.addMenu(self._get_delete_context_menu(config))
