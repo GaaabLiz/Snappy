@@ -223,16 +223,16 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         self.column_menu_button.setFixedHeight(34)
 
         left_command_bar = CommandBar()
-        left_command_bar.setMinimumWidth(0)
         left_command_bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         left_command_bar.addAction(self.action_create)
         left_command_bar.addAction(self.action_import)
         left_command_bar.addAction(self.action_open_catalogue)
+        left_command_bar.addWidget(menu_combobox_sort)
+        left_command_bar.addWidget(self.column_menu_button)
+        left_command_bar.setMinimumWidth(left_command_bar.suitableWidth())
 
         lay = QHBoxLayout()
-        lay.addWidget(left_command_bar, 1)
-        lay.addWidget(menu_combobox_sort)
-        lay.addWidget(self.column_menu_button)
+        lay.addWidget(left_command_bar)
         lay.addStretch(1)
         lay.addWidget(self.search_line_edit)
 
