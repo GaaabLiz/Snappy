@@ -24,6 +24,7 @@ class SnappySnapshotData:
     snapshot_list: list[Snapshot]
     home_statistics: SnapshotCatalogueStatistics | None = None
     backup_count: int | None = None
+    backups: list[SnapshotBackupInfo] | None = None
 
 
 # @dataclass

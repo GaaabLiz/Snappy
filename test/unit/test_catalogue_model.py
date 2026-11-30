@@ -41,7 +41,7 @@ def test_snapshot_table_model_empty(monkeypatch):
     model = catalogue_module.SnapshotTableModel()
 
     assert model.rowCount() == 0
-    assert model.columnCount() == 8
+    assert model.columnCount() == 11
 
     # Test valid parent in rowCount and columnCount
     assert model.rowCount(model.createIndex(0, 0)) == 0
@@ -52,7 +52,7 @@ def test_snapshot_table_model_empty(monkeypatch):
 
     assert model.headerData(0, Qt.Orientation.Horizontal) == "Name"
     assert model.headerData(2, Qt.Orientation.Horizontal) == "Author"
-    assert model.headerData(10, Qt.Orientation.Horizontal) is None
+    assert model.headerData(11, Qt.Orientation.Horizontal) is None
     assert model.headerData(0, Qt.Orientation.Horizontal, role=Qt.ItemDataRole.EditRole) is None
     assert model.headerData(0, Qt.Orientation.Vertical) is None
 

@@ -640,9 +640,11 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         cols = self.model.table_model.columnCount()
         if total_width > 0 and cols > 0:
             percents = [0.20, 0.25]  # Name, Description
-            custom_count = max(0, cols - 6)
+            custom_count = max(0, cols - 9)
             percents.extend([0.10] * custom_count)
-            percents.extend([0.10, 0.18, 0.17, 0.10])  # Size, Date/Time, Tags, Author
+            percents.extend(
+                [0.10, 0.18, 0.14, 0.14, 0.14, 0.17, 0.10]
+            )  # Size, dates, Tags, Author
 
             visible_columns = [
                 (index, weight)

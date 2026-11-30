@@ -1,5 +1,12 @@
+from datetime import datetime
+
 from pylizlib.core.data.unit import get_normalized_gb_mb_str
-from pylizlib.core.os.snap import Snapshot, SnapshotCatalogueStatistics, SnapshotSortKey
+from pylizlib.core.os.snap import (
+    Snapshot,
+    SnapshotBackupInfo,
+    SnapshotCatalogueStatistics,
+    SnapshotSortKey,
+)
 from pylizlib.core.os.snap.sorting import sort_snapshots
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
@@ -23,6 +30,7 @@ class SnapshotTableModel(QAbstractTableModel):
         self._snapshots: list[Snapshot] = []
         self._headers = []
         self._column_ids: list[str] = []
+        self._last_backup_by_snapshot_id: dict[str, datetime] = {}
         self.update_headers()
 
     def update_headers(self):
@@ -33,11 +41,31 @@ class SnapshotTableModel(QAbstractTableModel):
         snap_custom_data = app_settings.get(AppSettings.snap_custom_data) or []
         headers = [tr("Name"), tr("Description")]
         headers.extend(snap_custom_data)
-        headers.extend([tr("Size"), tr("Date/Time"), tr("Tags"), tr("Author")])
+        headers.extend(
+            [
+                tr("Size"),
+                tr("Date/Time"),
+                tr("Last Modified"),
+                tr("Last Installation"),
+                tr("Last Backup"),
+                tr("Tags"),
+                tr("Author"),
+            ]
+        )
 
         column_ids = ["name", "description"]
         column_ids.extend(f"custom:{key}" for key in snap_custom_data)
-        column_ids.extend(["size", "date_time", "tags", "author"])
+        column_ids.extend(
+            [
+                "size",
+                "date_time",
+                "last_modified",
+                "last_installed",
+                "last_backup",
+                "tags",
+                "author",
+            ]
+        )
 
         if headers != self._headers or column_ids != self._column_ids:
             self.beginResetModel()
@@ -50,6 +78,20 @@ class SnapshotTableModel(QAbstractTableModel):
     def column_keys(self) -> tuple[str, ...]:
         """Return stable identifiers for the current table columns."""
         return tuple(self._column_ids)
+
+    def set_backups(self, backups: list[SnapshotBackupInfo] | None):
+        """Cache the newest known managed backup timestamp for each snapshot."""
+        self._last_backup_by_snapshot_id = {}
+        for backup in backups or []:
+            if backup.is_export or not backup.snapshot_id or backup.created_at is None:
+                continue
+            current = self._last_backup_by_snapshot_id.get(backup.snapshot_id)
+            if current is None or backup.created_at > current:
+                self._last_backup_by_snapshot_id[backup.snapshot_id] = backup.created_at
+
+    @staticmethod
+    def _format_datetime(value: datetime | None) -> str:
+        return value.strftime("%d/%m/%Y %H:%M:%S") if value is not None else "-"
 
     def rowCount(self, parent=QModelIndex()) -> int:
         """
@@ -107,6 +149,11 @@ class SnapshotTableModel(QAbstractTableModel):
 
             table_data.append(size)
             table_data.append(date)
+            table_data.append(self._format_datetime(snapshot.date_modified))
+            table_data.append(self._format_datetime(snapshot.date_last_used))
+            table_data.append(
+                self._format_datetime(self._last_backup_by_snapshot_id.get(snapshot.id))
+            )
             table_data.append(tags)
             table_data.append(author)
 
@@ -183,6 +230,7 @@ class CatalogueModel:
         self,
         snapshots: list[Snapshot] | None,
         statistics: SnapshotCatalogueStatistics | None = None,
+        backups: list[SnapshotBackupInfo] | None = None,
     ):
         """
         Sets the master list of snapshots and updates the table view.
@@ -190,8 +238,10 @@ class CatalogueModel:
         Args:
             snapshots (list[Snapshot] | None): The snapshots to manage, or None to clear the list.
             statistics (SnapshotCatalogueStatistics | None): Totals for the whole catalogue.
+            backups (list[SnapshotBackupInfo] | None): Backup metadata for snapshots in the catalogue.
         """
         self._statistics = statistics
+        self.table_model.set_backups(backups)
         self._all_snapshots = snapshots if snapshots is not None else []
         self._all_snapshots = sort_snapshots(
             self._all_snapshots, self._sort_key, reverse=self._sort_reverse

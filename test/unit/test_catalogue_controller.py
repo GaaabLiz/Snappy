@@ -205,7 +205,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         def __init__(self):
             self.table_model = FakeTM()
 
-        def set_snapshots(self, snapshots, statistics):
+        def set_snapshots(self, snapshots, statistics, backups=None):
             pass
 
     model_mod.CatalogueModel = FakeModel

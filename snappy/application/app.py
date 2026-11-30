@@ -53,6 +53,11 @@ DEFAULT_SETTING_STARRED_EXES = []
 DEFAULT_SETTING_STARRED_SERVICES = []
 DEFAULT_SETTING_CONFIGURATION_TAGS = []
 DEFAULT_SETTING_SNAPSHOTS_CUSTOM_DATA = []
+DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS = [
+    "last_modified",
+    "last_installed",
+    "last_backup",
+]
 DEFAULT_SETTING_PATH_GIT_BASH = PATH_DEFAULT_GIT_BASH.__str__()
 DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_INSTALL = True
 DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_EDIT = False
@@ -206,7 +211,14 @@ class AppSettings(QConfig):
         TextListValidator(),
     )
     catalogue_hidden_columns = QtFwQConfigItem(
-        True, SETTING_GROUP_APP, "Hidden catalogue columns", [], TextListValidator()
+        True,
+        SETTING_GROUP_APP,
+        "Hidden catalogue columns",
+        DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS,
+        TextListValidator(),
+    )
+    catalogue_date_columns_initialized = QtFwQConfigItem(
+        True, SETTING_GROUP_APP, "Catalogue date columns initialized", False, BoolValidator()
     )
     git_bash_path = QtFwQConfigItem(
         True,
@@ -301,6 +313,12 @@ class AppSettings(QConfig):
 # CARICAMENTO IMPOSTAZIONI
 app_settings = AppSettings()
 qconfig.load(PATH_JSON_SETTING_FILE, app_settings)
+
+if not app_settings.get(AppSettings.catalogue_date_columns_initialized):
+    hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
+    hidden_columns.update(DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS)
+    app_settings.set(AppSettings.catalogue_hidden_columns, sorted(hidden_columns))
+    app_settings.set(AppSettings.catalogue_date_columns_initialized, True)
 
 
 def _optional_directory(value: str) -> Path | None:
