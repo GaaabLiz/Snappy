@@ -214,7 +214,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         menu_combobox_sort.setFixedHeight(34)
 
         self.column_menu_button = TransparentDropDownPushButton(
-            tr("Columns"), self, FluentIcon.VIEW
+            tr("View columns"), self, FluentIcon.VIEW
         )
         self.column_menu = self.__get_column_menu()
         self.column_menu_button.setMenu(self.column_menu)

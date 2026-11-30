@@ -111,6 +111,7 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Home": {"it": "Home"},
     "Columns": {"it": "Colonne"},
+    "View columns": {"it": "Visualizza"},
     "Custom data: {name}": {"it": "Dato personalizzato: {name}"},
     "Last Modified": {"it": "Ultima modifica"},
     "Last Installation": {"it": "Ultima installazione"},
