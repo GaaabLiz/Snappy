@@ -1,29 +1,41 @@
 import pytest
-
-from snappy.view.catalogue import DeleteAssociatedFoldersDialog, InstallSnapshotDialog, SnapshotCatalogueWidget, UpdateSnapshotDialog
 from pylizlib.core.os.snap import SnapshotSortKey
+
+from snappy.view.catalogue import (
+    DeleteAssociatedFoldersDialog,
+    InstallSnapshotDialog,
+    SnapshotCatalogueWidget,
+    UpdateSnapshotDialog,
+)
+
 
 def test_catalogue_view(qtbot):
     from PySide6.QtGui import QStandardItemModel
+
     class DummyModel:
-        def get_all_snapshots(self): return []
-        def filter(self, *args): pass
+        def get_all_snapshots(self):
+            return []
+
+        def filter(self, *args):
+            pass
+
         table_model = QStandardItemModel()
+
     view = SnapshotCatalogueWidget(DummyModel())
     qtbot.addWidget(view)
-    
+
     # Sort Type changed
     view._on_sort_type_changed(SnapshotSortKey.NAME)
     assert view._current_sort_key == SnapshotSortKey.NAME
-    
+
     # Sort Direction changed
     view._on_sort_direction_changed(True)
-    assert view._current_sort_reverse == True
-    
+    assert view._current_sort_reverse is True
+
     # Selection changed
     view.table.clearSelection()
     view._on_item_selection_changed()
-    assert view.action_edit.isEnabled() == False
+    assert view.action_edit.isEnabled() is False
 
 
 def test_delete_folder_confirmation_shows_every_path_literally(qtbot, tmp_path):
@@ -37,11 +49,11 @@ def test_delete_folder_confirmation_shows_every_path_literally(qtbot, tmp_path):
     assert dialog.path_list.toPlainText().splitlines() == [str(path) for path in paths]
     assert dialog.path_list.isReadOnly()
     assert dialog.cancelButton.isDefault()
-    
 
 
-
-@pytest.mark.parametrize(("clear_destination", "label"), [(True, "Replace folders"), (False, "Merge folders")])
+@pytest.mark.parametrize(
+    ("clear_destination", "label"), [(True, "Replace folders"), (False, "Merge folders")]
+)
 def test_install_confirmation_shows_paths_and_mode(qtbot, tmp_path, clear_destination, label):
     from PySide6.QtWidgets import QWidget
 

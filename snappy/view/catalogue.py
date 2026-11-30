@@ -1,26 +1,39 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-from PySide6.QtCore import Signal, Qt, QMargins, QModelIndex
-from PySide6.QtGui import QActionGroup
-from PySide6.QtWidgets import QHBoxLayout, QWidget, QHeaderView
 from pylizlib.core.os.snap import Snapshot, SnapshotSortKey
+from PySide6.QtCore import QMargins, QModelIndex, Qt, Signal
+from PySide6.QtGui import QActionGroup
+from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QWidget
 from qfluentwidgets import (
-    Action, BodyLabel, CheckableMenu, CommandBar, FluentIcon, MenuIndicatorType, MessageBoxBase,
-    PlainTextEdit, RoundMenu, SearchLineEdit, SubtitleLabel, TableView, TransparentDropDownPushButton,
+    Action,
+    BodyLabel,
+    CheckableMenu,
+    CommandBar,
+    FluentIcon,
+    MenuIndicatorType,
+    MessageBoxBase,
+    PlainTextEdit,
+    RoundMenu,
+    SearchLineEdit,
+    SubtitleLabel,
+    TableView,
+    TransparentDropDownPushButton,
     setFont,
 )
 
-from snappy.application.app import app_settings, AppSettings
+from snappy.application.app import AppSettings, app_settings
+from snappy.application.i18n import tr
 from snappy.model.catalogue import CatalogueModel
 from snappy.view.util.frame import SnappyQFrame
-from snappy.application.i18n import tr
 
 
 class AssociatedFoldersDialog(MessageBoxBase):
     """Show affected paths in a scrollable confirmation."""
 
-    def __init__(self, paths: Sequence[Path | str], title: str, description: str, action: str, parent=None):
+    def __init__(
+        self, paths: Sequence[Path | str], title: str, description: str, action: str, parent=None
+    ):
         super().__init__(parent)
         self.viewLayout.addWidget(SubtitleLabel(title, self))
         summary = BodyLabel(description, self)
@@ -44,7 +57,9 @@ class DeleteAssociatedFoldersDialog(AssociatedFoldersDialog):
         super().__init__(
             paths,
             tr("Delete installed folders"),
-            tr("The following associated folders will be backed up and deleted from this computer."),
+            tr(
+                "The following associated folders will be backed up and deleted from this computer."
+            ),
             tr("Delete"),
             parent,
         )
@@ -53,9 +68,19 @@ class DeleteAssociatedFoldersDialog(AssociatedFoldersDialog):
 class InstallSnapshotDialog(AssociatedFoldersDialog):
     def __init__(self, paths: list[Path], clear_destination: bool, parent=None):
         description = (
-            tr("Replace folders: the snapshot will replace the entire contents of these destinations.")
+            tr(
+                (
+                    "Replace folders: the snapshot will replace the entire contents of these "
+                    "destinations."
+                )
+            )
             if clear_destination
-            else tr("Merge folders: matching files and folders at the top level will be replaced. Other contents will be kept.")
+            else tr(
+                (
+                    "Merge folders: matching files and folders at the top level will be "
+                    "replaced. Other contents will be kept."
+                )
+            )
         )
         super().__init__(paths, tr("Install configuration"), description, tr("Install"), parent)
 
@@ -64,14 +89,24 @@ class UpdateSnapshotDialog(AssociatedFoldersDialog):
     """Show which empty local folders will empty their stored copies."""
 
     def __init__(self, paths: Sequence[Path], emptying_paths: Sequence[Path], parent=None):
-        description = tr("The snapshot will be updated with the current contents of these local folders.")
+        description = tr(
+            "The snapshot will be updated with the current contents of these local folders."
+        )
         action = tr("Update")
         if emptying_paths:
-            description = tr("Updating the marked folders will remove all files or clear the stored copies. Check that their volumes are connected.")
+            description = tr(
+                (
+                    "Updating the marked folders will remove all files or clear the stored "
+                    "copies. Check that their volumes are connected."
+                )
+            )
             action = tr("Update anyway")
 
         affected = set(emptying_paths)
-        labels = [tr("{path} (will empty the stored copy)", path=path) if path in affected else str(path) for path in paths]
+        labels = [
+            tr("{path} (will empty the stored copy)", path=path) if path in affected else str(path)
+            for path in paths
+        ]
         super().__init__(labels, tr("Update associated folders"), description, action, parent)
 
 
@@ -94,6 +129,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
     Main widget for displaying and interacting with the snapshot catalogue.
     Features a table view with searching, sorting, and context actions for snapshots.
     """
+
     signal_create_requested = Signal()
     signal_import_requested = Signal()
     signal_open_catalogue_folder_requested = Signal()
@@ -119,9 +155,11 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         :param parent: Optional parent widget.
         """
         super().__init__(
-            name=tr("Catalogue"), 
-            parent=parent, 
-            subtitle=tr("Manage all your snapshot configurations, import new ones, or install them.")
+            name=tr("Catalogue"),
+            parent=parent,
+            subtitle=tr(
+                "Manage all your snapshot configurations, import new ones, or install them."
+            ),
         )
 
         # The model acts as the single source of truth for the table data
@@ -149,13 +187,26 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         self.search_line_edit.textChanged.connect(self.model.filter)
 
         self.action_create = Action(
-            FluentIcon.ADD, tr("Create configuration"), triggered=lambda: self.signal_create_requested.emit()
+            FluentIcon.ADD,
+            tr("Create configuration"),
+            triggered=lambda: self.signal_create_requested.emit(),
         )
         self.action_import = Action(
-            FluentIcon.DOWNLOAD, tr("Import ZIP"), triggered=lambda: self.signal_import_requested.emit()
+            FluentIcon.DOWNLOAD,
+            tr("Import ZIP"),
+            triggered=lambda: self.signal_import_requested.emit(),
         )
-        self.action_open_catalogue = Action(FluentIcon.FOLDER, tr('Open Folder'), triggered=lambda: self.signal_open_catalogue_folder_requested.emit())
-        self.action_edit = Action(FluentIcon.EDIT, tr('Edit'), enabled=False,triggered=lambda: self.signal_edit_requested.emit())
+        self.action_open_catalogue = Action(
+            FluentIcon.FOLDER,
+            tr("Open Folder"),
+            triggered=lambda: self.signal_open_catalogue_folder_requested.emit(),
+        )
+        self.action_edit = Action(
+            FluentIcon.EDIT,
+            tr("Edit"),
+            enabled=False,
+            triggered=lambda: self.signal_edit_requested.emit(),
+        )
 
         menu_combobox_sort = TransparentDropDownPushButton(tr("Sort"), self, FluentIcon.SCROLL)
         menu_combobox_sort.setMenu(self.__get_sort_menu())
@@ -188,8 +239,19 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         """
         menu = CheckableMenu(parent=self, indicatorType=MenuIndicatorType.RADIO)
 
-        action_order_asc = Action(FluentIcon.UP, tr("Ascending"), checkable=True, checked=True, triggered=lambda: self._on_sort_direction_changed(False))
-        action_order_desc = Action(FluentIcon.DOWN, tr("Descending"), checkable=True, triggered=lambda: self._on_sort_direction_changed(True))
+        action_order_asc = Action(
+            FluentIcon.UP,
+            tr("Ascending"),
+            checkable=True,
+            checked=True,
+            triggered=lambda: self._on_sort_direction_changed(False),
+        )
+        action_order_desc = Action(
+            FluentIcon.DOWN,
+            tr("Descending"),
+            checkable=True,
+            triggered=lambda: self._on_sort_direction_changed(True),
+        )
 
         action_order_group = QActionGroup(self)
         action_order_group.addAction(action_order_asc)
@@ -198,11 +260,37 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         menu.addActions([action_order_asc, action_order_desc])
         menu.addSeparator()
 
-        action_sort_name = Action(FluentIcon.QUICK_NOTE, tr("Name"), checkable=True, checked=True, triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.NAME))
-        action_sort_author = Action(FluentIcon.PEOPLE, tr("Author"), checkable=True, triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.AUTHOR))
-        action_sort_date_create = Action(FluentIcon.CALENDAR, tr("Creation date"), checkable=True, triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.DATE_CREATED))
-        action_sort_date_modify = Action(FluentIcon.EDIT, tr("Modification date"), checkable=True, triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.DATE_MODIFIED))
-        action_sort_date_dim_mb_assoc = Action(FluentIcon.FOLDER, tr("Size"), checkable=True, triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.ASSOC_DIR_MB_SIZE))
+        action_sort_name = Action(
+            FluentIcon.QUICK_NOTE,
+            tr("Name"),
+            checkable=True,
+            checked=True,
+            triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.NAME),
+        )
+        action_sort_author = Action(
+            FluentIcon.PEOPLE,
+            tr("Author"),
+            checkable=True,
+            triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.AUTHOR),
+        )
+        action_sort_date_create = Action(
+            FluentIcon.CALENDAR,
+            tr("Creation date"),
+            checkable=True,
+            triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.DATE_CREATED),
+        )
+        action_sort_date_modify = Action(
+            FluentIcon.EDIT,
+            tr("Modification date"),
+            checkable=True,
+            triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.DATE_MODIFIED),
+        )
+        action_sort_date_dim_mb_assoc = Action(
+            FluentIcon.FOLDER,
+            tr("Size"),
+            checkable=True,
+            triggered=lambda: self._on_sort_type_changed(SnapshotSortKey.ASSOC_DIR_MB_SIZE),
+        )
 
         action_sort_group = QActionGroup(self)
         action_sort_group.addAction(action_sort_name)
@@ -211,13 +299,15 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         action_sort_group.addAction(action_sort_date_modify)
         action_sort_group.addAction(action_sort_date_dim_mb_assoc)
 
-        menu.addActions([
-            action_sort_name,
-            action_sort_author,
-            action_sort_date_create,
-            action_sort_date_modify,
-            action_sort_date_dim_mb_assoc,
-        ])
+        menu.addActions(
+            [
+                action_sort_name,
+                action_sort_author,
+                action_sort_date_create,
+                action_sort_date_modify,
+                action_sort_date_dim_mb_assoc,
+            ]
+        )
 
         if pos is not None:
             menu.exec(pos, ani=True)
@@ -266,7 +356,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         self.table.customContextMenuRequested.connect(self._show_context_menu)
 
         self._distribuisci_colonne_perc()
-        self.table.resizeEvent = self._table_resize_event
+        setattr(self.table, "resizeEvent", self._table_resize_event)
 
         self.master_layout.addWidget(self.table)
 
@@ -280,11 +370,17 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         lay = QHBoxLayout()
         self.footer_path_label = BodyLabel(app_settings.get(AppSettings.catalogue_path), self)
         setFont(self.footer_path_label, 12)
-        self.footer_path_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.footer_path_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
 
-        self.footer_stats_label = BodyLabel(tr("Total configurations: {count} ({size})", count=count, size=size), self)
+        self.footer_stats_label = BodyLabel(
+            tr("Total configurations: {count} ({size})", count=count, size=size), self
+        )
         setFont(self.footer_stats_label, 12)
-        self.footer_stats_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.footer_stats_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
 
         lay.addWidget(self.footer_path_label)
         lay.addStretch(1)
@@ -305,10 +401,20 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         """
         submenu = RoundMenu(tr("Export"), self)
         submenu.setIcon(FluentIcon.DOWNLOAD)
-        submenu.addActions([
-            Action(FluentIcon.DICTIONARY, tr('Snapshot (.zip)'), triggered=lambda: self.signal_export_request_snapshot.emit(snapshot)),
-            Action(FluentIcon.FOLDER, tr('Associated folders (.zip)'), triggered=lambda: self.signal_export_request_assoc_folders.emit(snapshot)),
-        ])
+        submenu.addActions(
+            [
+                Action(
+                    FluentIcon.DICTIONARY,
+                    tr("Snapshot (.zip)"),
+                    triggered=lambda: self.signal_export_request_snapshot.emit(snapshot),
+                ),
+                Action(
+                    FluentIcon.FOLDER,
+                    tr("Associated folders (.zip)"),
+                    triggered=lambda: self.signal_export_request_assoc_folders.emit(snapshot),
+                ),
+            ]
+        )
         return submenu
 
     def _get_delete_context_menu(self, snapshot: Snapshot) -> RoundMenu:
@@ -320,10 +426,20 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         """
         submenu = RoundMenu(tr("Delete"), self)
         submenu.setIcon(FluentIcon.DELETE)
-        submenu.addActions([
-            Action(FluentIcon.DELETE, tr('Installed folders'), triggered=lambda: self.signal_delete_installed_folders_requested.emit(snapshot)),
-            Action(FluentIcon.DELETE, tr('Entire snapshot'), triggered=lambda: self.signal_delete_requested.emit(snapshot)),
-        ])
+        submenu.addActions(
+            [
+                Action(
+                    FluentIcon.DELETE,
+                    tr("Installed folders"),
+                    triggered=lambda: self.signal_delete_installed_folders_requested.emit(snapshot),
+                ),
+                Action(
+                    FluentIcon.DELETE,
+                    tr("Entire snapshot"),
+                    triggered=lambda: self.signal_delete_requested.emit(snapshot),
+                ),
+            ]
+        )
         return submenu
 
     def _get_open_context_menu(self, snapshot: Snapshot) -> RoundMenu:
@@ -335,11 +451,25 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         """
         submenu = RoundMenu(tr("Open"), self)
         submenu.setIcon(FluentIcon.VIEW)
-        submenu.addActions([
-            Action(FluentIcon.FOLDER, tr('Snapshot folder'), triggered=lambda: self.signal_open_folder_requested.emit(snapshot)),
-        ])
+        submenu.addActions(
+            [
+                Action(
+                    FluentIcon.FOLDER,
+                    tr("Snapshot folder"),
+                    triggered=lambda: self.signal_open_folder_requested.emit(snapshot),
+                ),
+            ]
+        )
         for assoc in snapshot.directories:
-            submenu.addAction(Action(FluentIcon.FOLDER, tr('Associated local folder: {name}', name=Path(assoc.original_path).name), triggered=lambda checked=False, a=assoc: self.signal_open_assoc_folder_requested.emit(Path(a.original_path))))
+            submenu.addAction(
+                Action(
+                    FluentIcon.FOLDER,
+                    tr("Associated local folder: {name}", name=Path(assoc.original_path).name),
+                    triggered=lambda checked=False, a=assoc: (
+                        self.signal_open_assoc_folder_requested.emit(Path(a.original_path))
+                    ),
+                )
+            )
         return submenu
 
     def _show_context_menu(self, pos):
@@ -357,11 +487,41 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             return
 
         menu = RoundMenu()
-        menu.addAction(Action(FluentIcon.DOWN, tr("Install"), triggered=lambda: self.signal_install_requested.emit(config)))
-        menu.addAction(Action(FluentIcon.EDIT, tr("Edit"), triggered=lambda: self.signal_edit_requested.emit(config)))
-        menu.addAction(Action(FluentIcon.SEARCH, tr("Search content"),triggered=lambda: self.signal_search_internal_content_single.emit(config)))
-        menu.addAction(Action(FluentIcon.UP, tr("Update with local"), triggered=lambda: self.signal_update_with_local_dirs_requested.emit(config)))
-        menu.addAction(Action(FluentIcon.DICTIONARY_ADD, tr("Duplicate"), triggered=lambda: self.signal_duplicate_requested.emit(config)))
+        menu.addAction(
+            Action(
+                FluentIcon.DOWN,
+                tr("Install"),
+                triggered=lambda: self.signal_install_requested.emit(config),
+            )
+        )
+        menu.addAction(
+            Action(
+                FluentIcon.EDIT,
+                tr("Edit"),
+                triggered=lambda: self.signal_edit_requested.emit(config),
+            )
+        )
+        menu.addAction(
+            Action(
+                FluentIcon.SEARCH,
+                tr("Search content"),
+                triggered=lambda: self.signal_search_internal_content_single.emit(config),
+            )
+        )
+        menu.addAction(
+            Action(
+                FluentIcon.UP,
+                tr("Update with local"),
+                triggered=lambda: self.signal_update_with_local_dirs_requested.emit(config),
+            )
+        )
+        menu.addAction(
+            Action(
+                FluentIcon.DICTIONARY_ADD,
+                tr("Duplicate"),
+                triggered=lambda: self.signal_duplicate_requested.emit(config),
+            )
+        )
         menu.addSeparator()
         menu.addMenu(self._get_open_context_menu(config))
         menu.addMenu(self._get_export_context_menu(config))
@@ -400,7 +560,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             for _ in range(custom_count):
                 percents.append(0.10)
             percents.extend([0.10, 0.18, 0.17, 0.10])  # Size, Date/Time, Tags, Author
-            
+
             total_perc = sum(percents)
             normalized_percents = [p / total_perc for p in percents]
 
@@ -431,7 +591,13 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         """
         Refresh the footer statistics and adjust UI layout after data reloading.
         """
-        self.footer_stats_label.setText(tr("Total configurations: {count} ({size})", count=self.model.count(), size=self.model.get_mb_size()))
+        self.footer_stats_label.setText(
+            tr(
+                "Total configurations: {count} ({size})",
+                count=self.model.count(),
+                size=self.model.get_mb_size(),
+            )
+        )
 
         # Aggiorna il path se necessario e le intestazioni della tabella
         new_path = app_settings.get(AppSettings.catalogue_path)
@@ -439,6 +605,3 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             self.footer_path_label.setText(new_path)
 
         self._distribuisci_colonne_perc()
-
-        
-

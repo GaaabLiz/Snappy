@@ -1,57 +1,84 @@
 import sys
 import types
 
+
 def test_splash_controller(monkeypatch):
     import snappy.application.i18n
+
     monkeypatch.setattr(snappy.application.i18n, "tr", lambda x, **kw: x.format(**kw) if kw else x)
-    
+
     # Mock QTimer, QEventLoop
     import PySide6.QtCore
+
     class FakeLoop:
-        def quit(self): pass
-        def exec(self): pass
+        def quit(self):
+            pass
+
+        def exec(self):
+            pass
+
     class FakeTimer:
         @classmethod
-        def singleShot(cls, t, f): f()
+        def singleShot(cls, t, f):
+            f()
+
     monkeypatch.setattr(PySide6.QtCore, "QEventLoop", FakeLoop)
     monkeypatch.setattr(PySide6.QtCore, "QTimer", FakeTimer)
-    
+
     # Mock View & Model
     view_mod = types.ModuleType("snappy.view.splash")
+
     class FakeView:
         res = True
-        def show_splash(self): pass
-        def hide_overlay(self): pass
-        def close_splash(self): pass
-        def show_catalogue_error_dialog(self, path): return self.res
+
+        def show_splash(self):
+            pass
+
+        def hide_overlay(self):
+            pass
+
+        def close_splash(self):
+            pass
+
+        def show_catalogue_error_dialog(self, path):
+            return self.res
+
     view_mod.SplashWindow = FakeView
     monkeypatch.setitem(sys.modules, "snappy.view.splash", view_mod)
-    
+
     model_mod = types.ModuleType("snappy.model.splash")
+
     class FakeModel:
         def __init__(self):
             self.valid = True
             self.default_set = False
-        def check_catalogue_path(self): return self.valid
-        def get_catalogue_path_str(self): return "cat"
-        def set_default_catalogue_path(self): self.default_set = True
+
+        def check_catalogue_path(self):
+            return self.valid
+
+        def get_catalogue_path_str(self):
+            return "cat"
+
+        def set_default_catalogue_path(self):
+            self.default_set = True
+
     model_mod.SplashModel = FakeModel
     monkeypatch.setitem(sys.modules, "snappy.model.splash", model_mod)
-    
+
     sys.modules.pop("snappy.controller.splash", None)
     from snappy.controller.splash import SplashController
-    
+
     ctrl = SplashController()
-    
+
     # start valid
     ctrl.start()
     assert not ctrl.model.default_set
-    
+
     # start invalid, user says yes (use default)
     ctrl.model.valid = False
     ctrl.start()
     assert ctrl.model.default_set
-    
+
     # start invalid, user says cancel (sys.exit)
     ctrl.view.res = False
     exits = []
@@ -59,4 +86,3 @@ def test_splash_controller(monkeypatch):
     ctrl.start()
     assert len(exits) == 1
     assert exits[0] == 0
-

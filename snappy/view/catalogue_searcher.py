@@ -40,11 +40,12 @@ class CatalogueSearcherView(SnappyQFrame):
         signal_file_double_clicked(str): Emitted when a user double-clicks a file
                                          in the results tree (file path).
     """
+
     signal_delete_requested = Signal(int)
     signal_file_double_clicked = Signal(str)
     signal_tree_open_parent_folder = Signal(str)
     signal_snapshot_double_clicked = Signal(int)
-    signal_snapshot_filter_changed = Signal(object) # passing snapshot id or None for all
+    signal_snapshot_filter_changed = Signal(object)  # passing snapshot id or None for all
 
     def __init__(self, parent=None):
         """
@@ -54,9 +55,9 @@ class CatalogueSearcherView(SnappyQFrame):
             parent (QWidget, optional): The parent widget. Defaults to None.
         """
         super().__init__(
-            name=tr("Search"), 
-            parent=parent, 
-            subtitle=tr("Search through the content and files of your snapshots.")
+            name=tr("Search"),
+            parent=parent,
+            subtitle=tr("Search through the content and files of your snapshots."),
         )
 
         self.install_label_title()
@@ -80,10 +81,14 @@ class CatalogueSearcherView(SnappyQFrame):
         self.query_type_button = TransparentDropDownPushButton(tr("Type"), self, FluentIcon.FONT)
         self.query_type_button.setMenu(self.__create_query_type_menu())
 
-        self.extensions_button = TransparentDropDownPushButton(tr("Extensions"), self, FluentIcon.FILTER)
+        self.extensions_button = TransparentDropDownPushButton(
+            tr("Extensions"), self, FluentIcon.FILTER
+        )
         self.extensions_button.setMenu(self.__create_extensions_menu())
 
-        self.snapshot_button = TransparentDropDownPushButton(tr("Snapshot"), self, FluentIcon.FOLDER)
+        self.snapshot_button = TransparentDropDownPushButton(
+            tr("Snapshot"), self, FluentIcon.FOLDER
+        )
         self.snapshot_menu = CheckableMenu(parent=self)
         self._snapshot_actions = {}
         self._snapshot_action_order = []
@@ -130,8 +135,12 @@ class CatalogueSearcherView(SnappyQFrame):
         self.status_card_percentage_label = CaptionLabel("0%", self.status_card)
         self.status_card_eta_label = CaptionLabel("ETA: --", self.status_card)
 
-        self.status_card_percentage_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self.status_card_eta_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.status_card_percentage_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.status_card_eta_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
 
         progress_info_layout.addWidget(self.status_card_percentage_label)
         progress_info_layout.addStretch(1)
@@ -145,10 +154,12 @@ class CatalogueSearcherView(SnappyQFrame):
         self.results_table.verticalHeader().hide()
         self.results_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.results_table.customContextMenuRequested.connect(self._show_context_menu)
-        self.results_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.results_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Interactive
+        )
         self.column_percents = [0.25, 0.25, 0.15, 0.1625, 0.1875]
         self._distribuisci_colonne_perc()
-        self.results_table.resizeEvent = self._table_resize_event
+        setattr(self.results_table, "resizeEvent", self._table_resize_event)
         self.results_table.doubleClicked.connect(self._on_results_table_double_clicked)
 
         # Tree view (Results List)
@@ -216,17 +227,20 @@ class CatalogueSearcherView(SnappyQFrame):
 
         file_path = index.data(RESULT_FILE_PATH_ROLE)
         if file_path:
-            
             menu = RoundMenu(parent=self)
-            
+
             action_open_folder = Action(FluentIcon.FOLDER, tr("Open parent folder"))
-            action_open_folder.triggered.connect(lambda: self.signal_tree_open_parent_folder.emit(file_path))
+            action_open_folder.triggered.connect(
+                lambda: self.signal_tree_open_parent_folder.emit(file_path)
+            )
             menu.addAction(action_open_folder)
-            
+
             action_open_file = Action(FluentIcon.DOCUMENT, tr("Open file"))
-            action_open_file.triggered.connect(lambda: self.signal_file_double_clicked.emit(file_path))
+            action_open_file.triggered.connect(
+                lambda: self.signal_file_double_clicked.emit(file_path)
+            )
             menu.addAction(action_open_file)
-            
+
             menu.exec(self.tree_view.viewport().mapToGlobal(pos))
 
     def _show_context_menu(self, pos):
@@ -312,7 +326,15 @@ class CatalogueSearcherView(SnappyQFrame):
         action_group.addAction(self.action_ext_json)
         action_group.addAction(self.action_ext_xml)
 
-        menu.addActions([self.action_ext_txt, self.action_ext_log, self.action_ext_ini, self.action_ext_json, self.action_ext_xml])
+        menu.addActions(
+            [
+                self.action_ext_txt,
+                self.action_ext_log,
+                self.action_ext_ini,
+                self.action_ext_json,
+                self.action_ext_xml,
+            ]
+        )
         return menu
 
     def __create_target_menu(self):
@@ -329,10 +351,14 @@ class CatalogueSearcherView(SnappyQFrame):
         self.action_target_map = {}
         target_names = {
             SearchTarget.FILE_NAME: tr("File name"),
-            SearchTarget.FILE_CONTENT: tr("File content")
+            SearchTarget.FILE_CONTENT: tr("File content"),
         }
         for target in SearchTarget:
-            action = Action(target_names.get(target, target.name.replace("_", " ").title()), self, checkable=True)
+            action = Action(
+                target_names.get(target, target.name.replace("_", " ").title()),
+                self,
+                checkable=True,
+            )
             action.setData(target)
             action.triggered.connect(self._update_search_bar_placeholder)
             self.action_target_map[target] = action
@@ -360,7 +386,9 @@ class CatalogueSearcherView(SnappyQFrame):
             QueryType.REGEX: tr("Regex"),
         }
         for query_type in QueryType:
-            action = Action(query_type_names.get(query_type, query_type.name.title()), self, checkable=True)
+            action = Action(
+                query_type_names.get(query_type, query_type.name.title()), self, checkable=True
+            )
             action.setData(query_type)
             action.triggered.connect(self._update_search_bar_placeholder)
             self.action_query_type_map[query_type] = action
@@ -480,6 +508,7 @@ class CatalogueSearcherView(SnappyQFrame):
         """Handles the resize event for the results table to redistribute columns."""
         self._distribuisci_colonne_perc()
         super(type(self.results_table), self.results_table).resizeEvent(event)
+
     def update_snapshot_menu(self, snapshots, selected_snapshot_ids: set[str] | None = None):
         """
         Updates the snapshot dropdown menu with the available snapshots.
@@ -488,7 +517,8 @@ class CatalogueSearcherView(SnappyQFrame):
 
         Args:
             snapshots (list): A list of available snapshot objects.
-            selected_snapshot_ids (set[str] | None): IDs to mark checked, or None for the entire catalogue.
+            selected_snapshot_ids (set[str] | None): IDs to mark checked, or None for the entire
+            catalogue.
         """
 
         snapshot_names = {snapshot.id: snapshot.name for snapshot in snapshots}
@@ -508,7 +538,9 @@ class CatalogueSearcherView(SnappyQFrame):
             if action is None:
                 action = Action(snapshot.name, self.snapshot_menu, checkable=True)
                 action.triggered.connect(
-                    lambda checked=False, snap_id=snapshot.id: self._on_single_snapshot_triggered(snap_id)
+                    lambda checked=False, snap_id=snapshot.id: self._on_single_snapshot_triggered(
+                        snap_id
+                    )
                 )
                 self._snapshot_actions[snapshot.id] = action
 
@@ -529,7 +561,9 @@ class CatalogueSearcherView(SnappyQFrame):
         for snap_id, action in self._snapshot_actions.items():
             action.blockSignals(True)
             action.setText(snapshot_names[snap_id])
-            action.setChecked(selected_snapshot_ids is not None and snap_id in selected_snapshot_ids)
+            action.setChecked(
+                selected_snapshot_ids is not None and snap_id in selected_snapshot_ids
+            )
             action.blockSignals(False)
 
     def _on_all_snapshots_triggered(self):
@@ -558,21 +592,21 @@ class CatalogueSearcherView(SnappyQFrame):
         for snap_id, action in self._snapshot_actions.items():
             if action.isChecked():
                 selected_ids.append(snap_id)
-        
+
         # Uncheck "All" if anything is selected, else check it
         if selected_ids:
             self.action_all_snapshots.setChecked(False)
         else:
             self.action_all_snapshots.setChecked(True)
-            
-        self.signal_snapshot_filter_changed.emit(selected_ids)
 
+        self.signal_snapshot_filter_changed.emit(selected_ids)
 
 
 class SnapshotResultsDialog(MessageBoxBase):
     """
     A dialog that displays search results for a specific snapshot.
     """
+
     signal_file_double_clicked = Signal(str)
     signal_tree_open_parent_folder = Signal(str)
 
@@ -585,24 +619,26 @@ class SnapshotResultsDialog(MessageBoxBase):
             parent (QWidget, optional): The parent widget. Defaults to None.
         """
         super().__init__(parent)
-        
-        self.title_label = SubtitleLabel(tr("Results for: {snapshot}", snapshot=snapshot_name), self)
+
+        self.title_label = SubtitleLabel(
+            tr("Results for: {snapshot}", snapshot=snapshot_name), self
+        )
         self.viewLayout.addWidget(self.title_label)
-        
+
         self.tree_view = TreeView(self)
         self.tree_view.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.tree_view.header().setStretchLastSection(False)
         self.tree_view.setIndentation(20)
         self.tree_view.header().hide()
-        
+
         self.tree_view.doubleClicked.connect(self._on_tree_view_double_clicked)
         self.tree_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree_view.customContextMenuRequested.connect(self._show_tree_context_menu)
-        
+
         self.viewLayout.addWidget(self.tree_view)
-        
+
         self.widget.setMinimumSize(800, 600)
-        self.yesButton.hide() # We can hide the yes/no if we want, or keep "Close"
+        self.yesButton.hide()  # We can hide the yes/no if we want, or keep "Close"
         self.cancelButton.setText(tr("Close"))
 
     def _on_tree_view_double_clicked(self, index: QModelIndex):
@@ -630,15 +666,18 @@ class SnapshotResultsDialog(MessageBoxBase):
             return
         file_path = index.data(RESULT_FILE_PATH_ROLE)
         if file_path:
-            
             menu = RoundMenu(parent=self)
-            
+
             action_open_folder = Action(FluentIcon.FOLDER, tr("Open parent folder"))
-            action_open_folder.triggered.connect(lambda: self.signal_tree_open_parent_folder.emit(file_path))
+            action_open_folder.triggered.connect(
+                lambda: self.signal_tree_open_parent_folder.emit(file_path)
+            )
             menu.addAction(action_open_folder)
-            
+
             action_open_file = Action(FluentIcon.DOCUMENT, tr("Open file"))
-            action_open_file.triggered.connect(lambda: self.signal_file_double_clicked.emit(file_path))
+            action_open_file.triggered.connect(
+                lambda: self.signal_file_double_clicked.emit(file_path)
+            )
             menu.addAction(action_open_file)
-            
+
             menu.exec(self.tree_view.viewport().mapToGlobal(pos))

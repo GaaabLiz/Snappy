@@ -15,10 +15,13 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 
 
-def get_installation_plan(catalogue: SnapshotCatalogue, snapshot_id: str) -> SnapshotInstallationPlan:
+def get_installation_plan(
+    catalogue: SnapshotCatalogue, snapshot_id: str
+) -> SnapshotInstallationPlan:
     """Read the destinations using the installation mode selected in Snappy."""
     return catalogue.get_installation_plan(
-        snapshot_id, clear_destination=app_settings.get(AppSettings.clear_snap_attached_folders_before_install),
+        snapshot_id,
+        clear_destination=app_settings.get(AppSettings.clear_snap_attached_folders_before_install),
     )
 
 
@@ -63,7 +66,12 @@ def delete_associated_folders(
             message_callback=message_callback,
         )
     except SourceChangedError as error:
-        raise SourceChangedError(tr(
-            "The local folders differ from the backup. Deletion was cancelled and the folders were restored. {error}",
-            error=error,
-        )) from error
+        raise SourceChangedError(
+            tr(
+                (
+                    "The local folders differ from the backup. Deletion was cancelled and the "
+                    "folders were restored. {error}"
+                ),
+                error=error,
+            )
+        ) from error

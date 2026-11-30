@@ -39,12 +39,13 @@ class SnappySnapshotData:
 class SnappyData:
     """
     Data class representing the overall application data model.
-    
-    This class holds the state for monitored software, monitored services, 
+
+    This class holds the state for monitored software, monitored services,
     and all tracked snapshot data.
     """
-    monitored_software: list[SoftwareData] = None
-    monitored_services: list[SoftwareData] = None
+
+    monitored_software: list[SoftwareData] | None = None
+    monitored_services: list[SoftwareData] | None = None
     snapshots: list[Snapshot] = field(default_factory=list)
     home_statistics: SnapshotCatalogueStatistics | None = None
     backup_count: int | None = None

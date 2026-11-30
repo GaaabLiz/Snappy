@@ -1,4 +1,3 @@
-
 def test_search_e2e(qtbot):
     """
     Test E2E for the Search page.
@@ -18,7 +17,7 @@ def test_search_e2e(qtbot):
     dashboard.view.switchTo(dashboard.searcher.view)
     qtbot.waitUntil(
         lambda: dashboard.view.stackedWidget.currentWidget() == dashboard.searcher.view,
-        timeout=2000
+        timeout=2000,
     )
 
     searcher_view = dashboard.searcher.view
@@ -30,11 +29,10 @@ def test_search_e2e(qtbot):
 
     # Trigger the search directly
     searcher_view.action_start.trigger()
-    
+
     # Give it a short time to process since there are no snapshots
     qtbot.wait(200)
 
     # Cleanup any running threads to avoid teardown crashes
     dashboard.model.runner.thread_pool.waitForDone()
     dashboard.searcher.model.runner.thread_pool.waitForDone()
-

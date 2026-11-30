@@ -1,16 +1,21 @@
 import os
 
-from qfluentwidgets import MessageBox
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtCore import QUrl
-
 from loguru import logger
-from pylizlib.core.os.snap import SnapshotCatalogue, Snapshot
+from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+from qfluentwidgets import MessageBox
 
-from snappy.model.history import log_action, ActionCategory, ActionType
-from snappy.model.catalogue_searcher import CatalogueSearcherModel, InvalidRegexError, SearchOutcome, SearchResultsTreeModel
-from snappy.view.catalogue_searcher import CatalogueSearcherView, SnapshotResultsDialog
 from snappy.application.i18n import tr
+from snappy.model.catalogue_searcher import (
+    CatalogueSearcherModel,
+    InvalidRegexError,
+    SearchOutcome,
+    SearchResultsTreeModel,
+)
+from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.view.catalogue_searcher import CatalogueSearcherView, SnapshotResultsDialog
+
 
 class CatalogueSearcherController:
     """
@@ -110,15 +115,15 @@ class CatalogueSearcherController:
         results = self.model.get_results_for_snapshot(snapshot.id)
 
         dialog = SnapshotResultsDialog(snapshot.name, self.view)
-        
+
         tree_model_manager = SearchResultsTreeModel()
         tree_model_manager.populate_from_results([(snapshot, results)])
-        
+
         dialog.tree_view.setModel(tree_model_manager.model)
-        
+
         dialog.signal_file_double_clicked.connect(self._on_file_double_clicked)
         dialog.signal_tree_open_parent_folder.connect(self._on_tree_open_parent_folder)
-        
+
         dialog.exec()
 
     def _perform_search(self):
@@ -131,9 +136,7 @@ class CatalogueSearcherController:
         search_text = self.view.search_bar.text()
         if not search_text.strip():
             m = MessageBox(
-                tr("Missing text"),
-                tr("Please enter a text before starting the search."),
-                self.view
+                tr("Missing text"), tr("Please enter a text before starting the search."), self.view
             )
             m.exec()
             return
@@ -161,7 +164,9 @@ class CatalogueSearcherController:
         self.view.set_operation_status(True)
         self.view.action_start.setEnabled(False)
         self.view.action_stop.setEnabled(True)
-        logger.info(f"Started search: text='{search_text}', type={query_type}, target={search_target}")
+        logger.info(
+            f"Started search: text='{search_text}', type={query_type}, target={search_target}"
+        )
         log_action(ActionCategory.SEARCH, ActionType.SEARCH_STARTED, f"query={search_text}")
 
     def _stop_search(self):
@@ -191,7 +196,11 @@ class CatalogueSearcherController:
         else:
             title = tr("Search results are incomplete")
             action = ActionType.SEARCH_PARTIAL
-        log_action(ActionCategory.SEARCH, action, f"failed_snapshots={len(outcome.failures)}, limits_reached={len(outcome.limited)}")
+        log_action(
+            ActionCategory.SEARCH,
+            action,
+            f"failed_snapshots={len(outcome.failures)}, limits_reached={len(outcome.limited)}",
+        )
         message = "\n\n".join(f"• {snapshot_name}\n{cause}" for snapshot_name, cause in details)
         MessageBox(title, message, self.view).exec()
 
@@ -209,13 +218,19 @@ class CatalogueSearcherController:
         if snapshot_or_snapshots is None:
             self._selected_ids = None
         else:
-            snapshots = snapshot_or_snapshots if isinstance(snapshot_or_snapshots, list) else [snapshot_or_snapshots]
+            snapshots = (
+                snapshot_or_snapshots
+                if isinstance(snapshot_or_snapshots, list)
+                else [snapshot_or_snapshots]
+            )
             self._selected_ids = {snapshot.id for snapshot in snapshots}
         self._apply_scope()
 
     def _apply_scope(self):
-        visible = self._snapshots if self._selected_ids is None else [
-            snapshot for snapshot in self._snapshots if snapshot.id in self._selected_ids
-        ]
+        visible = (
+            self._snapshots
+            if self._selected_ids is None
+            else [snapshot for snapshot in self._snapshots if snapshot.id in self._selected_ids]
+        )
         if self.model.set_snapshots(visible):
             self.view.update_snapshot_menu(self._snapshots, self._selected_ids)

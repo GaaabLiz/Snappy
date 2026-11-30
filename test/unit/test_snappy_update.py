@@ -3,7 +3,12 @@ import types
 from pathlib import Path
 from unittest.mock import Mock
 
-from pylizlib.core.os.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics, SnapshotCatalogueView
+from pylizlib.core.os.snap import (
+    Snapshot,
+    SnapshotBackupInfo,
+    SnapshotCatalogueStatistics,
+    SnapshotCatalogueView,
+)
 
 
 def _import_snappy_update_module(monkeypatch, starred_exes=None):

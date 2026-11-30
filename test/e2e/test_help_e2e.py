@@ -1,5 +1,6 @@
 from PySide6.QtCore import Qt
 
+
 def test_help_e2e(qtbot, monkeypatch):
     """
     Test E2E for the Help page.
@@ -18,24 +19,30 @@ def test_help_e2e(qtbot, monkeypatch):
     # Navigate to Help
     dashboard.view.switchTo(dashboard.help.view)
     qtbot.waitUntil(
-        lambda: dashboard.view.stackedWidget.currentWidget() == dashboard.help.view,
-        timeout=2000
+        lambda: dashboard.view.stackedWidget.currentWidget() == dashboard.help.view, timeout=2000
     )
 
     help_view = dashboard.help.view
 
     # Mock HelpDetailDialog
     import snappy.view.help
+
     class FakeHelpDialog:
-        def __init__(self, t, s, d, parent=None): pass
-        def exec(self): return True
-        def exec_(self): return True
+        def __init__(self, t, s, d, parent=None):
+            pass
+
+        def exec(self):
+            return True
+
+        def exec_(self):
+            return True
+
     monkeypatch.setattr(snappy.view.help, "HelpDetailDialog", FakeHelpDialog)
 
     # Click a card
     # We find the first card in the view
     card = help_view.findChildren(snappy.view.help.HelpGuideCard)[0]
-    
+
     # We'll click it
     qtbot.mouseClick(card, Qt.LeftButton)
 

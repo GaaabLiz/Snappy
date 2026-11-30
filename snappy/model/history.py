@@ -4,7 +4,7 @@ from enum import Enum
 from pathlib import Path
 
 from loguru import logger
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
 
 from snappy.application.app import app
 from snappy.application.i18n import tr
@@ -14,6 +14,7 @@ class ActionCategory(str, Enum):
     """
     Enumeration representing different categories of actions in the application.
     """
+
     BACKUPS = "Backups"
     CATALOGUE = "Catalogue"
     SEARCH = "Search"
@@ -27,6 +28,7 @@ class ActionType(str, Enum):
     """
     Enumeration representing specific types of actions that can be logged.
     """
+
     BACKUP_OPENED_IN_FINDER = "backup.opened.in.finder"
     BACKUP_CREATED = "backup.created"
     BACKUP_RESTORED = "backup.restored"
@@ -128,7 +130,15 @@ def log_action(screen_key: ActionCategory | str, action_key: ActionType | str, d
             with conn:
                 conn.execute(
                     "INSERT INTO action_history (screen_key, action_key, details) VALUES (?, ?, ?)",
-                    ((screen_key.value if isinstance(screen_key, ActionCategory) else screen_key), (action_key.value if isinstance(action_key, ActionType) else action_key), details),
+                    (
+                        (
+                            screen_key.value
+                            if isinstance(screen_key, ActionCategory)
+                            else screen_key
+                        ),
+                        (action_key.value if isinstance(action_key, ActionType) else action_key),
+                        details,
+                    ),
                 )
                 conn.commit()
     except (sqlite3.Error, OSError) as error:
@@ -140,7 +150,8 @@ def list_actions() -> list[dict[str, str]] | None:
     Retrieves a list of all logged actions from the history database.
 
     Returns:
-        list[dict[str, str]] | None: Logged actions sorted by most recent first, or None if the history is unavailable.
+        list[dict[str, str]] | None: Logged actions sorted by most recent first, or None if the
+        history is unavailable.
     """
     try:
         with closing(_get_connection()) as conn:
@@ -224,7 +235,8 @@ class ActionHistoryTableModel(QAbstractTableModel):
         Args:
             section (int): The section index (column or row number).
             orientation (Qt.Orientation): The orientation of the header.
-            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to Qt.ItemDataRole.DisplayRole.
+            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to
+            Qt.ItemDataRole.DisplayRole.
 
         Returns:
             Any: The header data, or None if not applicable.
@@ -235,13 +247,16 @@ class ActionHistoryTableModel(QAbstractTableModel):
             return self._headers[section]
         return None
 
-    def data(self, index: QModelIndex, role=Qt.ItemDataRole.DisplayRole):
+    def data(
+        self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.ItemDataRole.DisplayRole
+    ):
         """
         Retrieves the data for a specific index and role.
 
         Args:
             index (QModelIndex): The index of the item.
-            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to Qt.ItemDataRole.DisplayRole.
+            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to
+            Qt.ItemDataRole.DisplayRole.
 
         Returns:
             Any: The data at the specified index and role, or None if not applicable.

@@ -1,11 +1,13 @@
 from pathlib import Path
-from snappy.application.app import app_settings, AppSettings, DEFAULT_SETTING_CATALOGUE_PATH
+
+from snappy.application.app import DEFAULT_SETTING_CATALOGUE_PATH, AppSettings, app_settings
+
 
 class SplashModel:
     """
     Model handling the initial splash screen logic and configuration checks.
     """
-    
+
     def __init__(self):
         """
         Initializes the SplashModel.
@@ -15,7 +17,7 @@ class SplashModel:
     def check_catalogue_path(self) -> bool:
         """
         Checks if the catalogue path exists and is accessible.
-        
+
         Returns:
             bool: True if the path exists and is a directory, False otherwise.
         """
@@ -32,7 +34,7 @@ class SplashModel:
     def get_catalogue_path_str(self) -> str:
         """
         Returns the currently configured catalogue path as a string.
-        
+
         Returns:
             str: The currently configured path.
         """

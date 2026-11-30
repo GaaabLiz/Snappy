@@ -1,4 +1,3 @@
-
 def test_dashboard_f5_refresh(qtbot):
     """
     Test E2E for the Dashboard page.

@@ -9,8 +9,8 @@ from qfluentwidgets import (
     FluentStyleSheet,
     IconWidget,
     PrimaryPushButton,
-    SingleDirectionScrollArea,
     SimpleCardWidget,
+    SingleDirectionScrollArea,
     StrongBodyLabel,
 )
 
@@ -26,7 +26,9 @@ class HelpGuideCard(SimpleCardWidget):
 
     signal_clicked = Signal(str)
 
-    def __init__(self, card_id: str, icon: FluentIcon, title: str, subtitle: str, content: str, parent=None):
+    def __init__(
+        self, card_id: str, icon: FluentIcon, title: str, subtitle: str, content: str, parent=None
+    ):
         """
         Initialize the help guide card.
 
@@ -63,15 +65,15 @@ class HelpGuideCard(SimpleCardWidget):
         root_layout.addWidget(content_label)
         root_layout.addStretch(1)
 
-    def mousePressEvent(self, event: QMouseEvent):
+    def mousePressEvent(self, e: QMouseEvent):
         """
         Handle mouse press events on the card to emit the clicked signal.
 
-        :param event: The mouse event object.
+        :param e: The mouse event object.
         """
-        if event.button() == Qt.MouseButton.LeftButton:
+        if e.button() == Qt.MouseButton.LeftButton:
             self.signal_clicked.emit(self.card_id)
-        super().mousePressEvent(event)
+        super().mousePressEvent(e)
 
 
 class HelpDetailDialog(QDialog):
@@ -132,7 +134,7 @@ class HelpView(SnappyQFrame):
     Main view representing the Help module.
     Displays a grid of help guide cards that users can click to see details.
     """
-    
+
     signal_card_clicked = Signal(str)
 
     def __init__(self, parent=None):
@@ -142,12 +144,10 @@ class HelpView(SnappyQFrame):
         :param parent: Parent widget.
         """
         super().__init__(
-            name=tr("Help"), 
-            parent=parent, 
-            subtitle=tr("A complete guide to every screen and workflow in Snappy.")
+            name=tr("Help"),
+            parent=parent,
+            subtitle=tr("A complete guide to every screen and workflow in Snappy."),
         )
-        self.cards_layout = None
-        self.cards_container = None
         self.__setup_ui()
 
     def __setup_ui(self):
@@ -173,7 +173,7 @@ class HelpView(SnappyQFrame):
     def set_cards(self, cards):
         """
         Populate the UI layout with help guide cards.
-        
+
         :param cards: List of card tuples.
         """
         for i in reversed(range(self.cards_layout.count())):

@@ -1,6 +1,5 @@
-
+from pylizlib.core.os.snap.domain import BackupType, SnapshotBackupInfo
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
-from pylizlib.core.os.snap.domain import SnapshotBackupInfo, BackupType
 
 from snappy.application.i18n import tr
 
@@ -9,7 +8,7 @@ class BackupTableModel(QAbstractTableModel):
     """
     Model representing a table of backup items for a QTableView.
 
-    This class provides a table model interface for a list of SnapshotBackupInfo 
+    This class provides a table model interface for a list of SnapshotBackupInfo
     objects, allowing them to be displayed.
     """
 
@@ -58,7 +57,8 @@ class BackupTableModel(QAbstractTableModel):
 
         Args:
             index (QModelIndex): The index of the item.
-            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to Qt.ItemDataRole.DisplayRole.
+            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to
+            Qt.ItemDataRole.DisplayRole.
 
         Returns:
             Any: The data at the specified index and role, or None if not applicable.
@@ -93,7 +93,8 @@ class BackupTableModel(QAbstractTableModel):
         Args:
             section (int): The section index (column or row number).
             orientation (Qt.Orientation): The orientation of the header.
-            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to Qt.ItemDataRole.DisplayRole.
+            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to
+            Qt.ItemDataRole.DisplayRole.
 
         Returns:
             Any: The header data, or None if not applicable.

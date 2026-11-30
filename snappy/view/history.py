@@ -1,10 +1,10 @@
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QVBoxLayout, QHeaderView
+from PySide6.QtWidgets import QHeaderView, QVBoxLayout
 from qfluentwidgets import BodyLabel, TableView
 
 from snappy.application.i18n import tr
-from snappy.view.util.frame import SnappyQFrame
 from snappy.model.history import ActionHistoryTableModel
+from snappy.view.util.frame import SnappyQFrame
 
 
 class ActionHistoryView(SnappyQFrame):
@@ -23,11 +23,10 @@ class ActionHistoryView(SnappyQFrame):
             parent (QWidget, optional): The parent widget. Defaults to None.
         """
         super().__init__(
-            name=tr("Action History"), 
-            parent=parent, 
-            subtitle=tr("View a detailed log of all your actions in the application.")
+            name=tr("Action History"),
+            parent=parent,
+            subtitle=tr("View a detailed log of all your actions in the application."),
         )
-        self.layout = self.get_scroll_layout()
         self.model = ActionHistoryTableModel()
         self.__setup_ui()
 
@@ -43,12 +42,18 @@ class ActionHistoryView(SnappyQFrame):
         self.table.setModel(self.model)
         self.table.verticalHeader().hide()
         self.table.setWordWrap(False)
-        
+
         # Fai in modo che la tabella occupi tutto lo spazio orizzontale
         # e che l'intestazione non appaia tagliata ai lati.
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.table.horizontalHeader().setSectionResizeMode(
+            1, QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.table.horizontalHeader().setSectionResizeMode(
+            2, QHeaderView.ResizeMode.ResizeToContents
+        )
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setStretchLastSection(True)
 
@@ -70,11 +75,14 @@ class ActionHistoryView(SnappyQFrame):
         Also toggles the visibility of the empty state label based on the row count.
 
         Args:
-            rows (list[dict[str, str]] | None): A list of action rows, or None when history is unavailable.
+            rows (list[dict[str, str]] | None): A list of action rows, or None when history is
+            unavailable.
         """
         if rows is None:
             self.model.set_rows([])
-            self.empty_label.setText(tr("Action history is unavailable. New actions may not be recorded."))
+            self.empty_label.setText(
+                tr("Action history is unavailable. New actions may not be recorded.")
+            )
             self.empty_label.setVisible(True)
             return
 

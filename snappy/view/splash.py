@@ -1,12 +1,11 @@
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon
-from qfluentwidgets import SplashScreen, MessageBox
+from qfluentwidgets import MessageBox, SplashScreen
 from qfluentwidgets.components.widgets.frameless_window import FramelessWindow
 
-from snappy.application.app import app, RESOURCE_ID_LOGO
+from snappy.application.app import RESOURCE_ID_LOGO, app
 from snappy.application.i18n import tr
 
-from snappy.application.resources import resources_rc
 
 class SplashWindow(FramelessWindow):
     """
@@ -52,10 +51,16 @@ class SplashWindow(FramelessWindow):
         """
         msg_box = MessageBox(
             tr("Catalogue Error"),
-            tr("The catalogue path is not reachable or does not exist:\n{path}\n\nDo you want to use the default catalogue or close the program?", path=catalogue_path_str),
-            self
+            tr(
+                (
+                    "The catalogue path is not reachable or does not exist:\n{path}\n\nDo you "
+                    "want to use the default catalogue or close the program?"
+                ),
+                path=catalogue_path_str,
+            ),
+            self,
         )
         msg_box.yesButton.setText(tr("Use default catalogue"))
         msg_box.cancelButton.setText(tr("Close"))
-        
-        return msg_box.exec()
+
+        return bool(msg_box.exec())

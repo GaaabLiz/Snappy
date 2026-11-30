@@ -15,12 +15,12 @@ class HomeController:
         """
         Initializes the HomeController.
 
-        Creates the associated HomeModel and HomeView instances, 
+        Creates the associated HomeModel and HomeView instances,
         and sets up the signal-slot connections between them.
         """
         self.model = HomeModel()
         self.view = HomeView()
-        
+
         # MVC: Connect model signals to view slots
         self.model.statistics_updated.connect(self.view.update_statistics)
 

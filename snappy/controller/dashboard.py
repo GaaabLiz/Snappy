@@ -1,21 +1,21 @@
-from PySide6.QtCore import Qt
 from loguru import logger
 from pylizlib.core.os.snap import SnapshotOperationPhase, SnapshotOperationUpdate
 from pylizlib.qt.domain.view import UiWidgetMode
 from pylizlib.qtfw.util.ui import UiUtils
+from PySide6.QtCore import Qt
 from qfluentwidgets import FluentIcon, InfoBar, InfoBarPosition, NavigationItemPosition
 
 from snappy.application.i18n import tr
-from snappy.model.history import log_action, ActionCategory, ActionType
-from snappy.controller.history import ActionHistoryController
 from snappy.controller.backup import BackupController
-from snappy.controller.catalogue_searcher import CatalogueSearcherController
 from snappy.controller.catalogue import CatalogueController
+from snappy.controller.catalogue_searcher import CatalogueSearcherController
 from snappy.controller.help import HelpController
+from snappy.controller.history import ActionHistoryController
 from snappy.controller.home import HomeController
 from snappy.controller.setting import SettingController
 from snappy.domain.data import SnappyData, SnappySnapshotData
 from snappy.model.dashboard import DashboardModel
+from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.operation import operation_status
 from snappy.view.dashboard import DashboardView
 
@@ -42,29 +42,65 @@ class DashboardController:
         self.model = DashboardModel()
 
         self.home = HomeController()
-        self.searcher = CatalogueSearcherController(self.model.snap_catalogue, self.view, self.model)
+        self.searcher = CatalogueSearcherController(
+            self.model.snap_catalogue, self.view, self.model
+        )
         self.history = ActionHistoryController()
         self.backup = BackupController(self.model)
         self.help = HelpController()
         self.catalogue = CatalogueController(self.model, self.__open_search_page)
         self.settings = SettingController(self.model)
         self._operation_views = (
-            self.home.view, self.catalogue.view, self.searcher.view,
-            self.history.view, self.backup.view, self.help.view, self.settings.view,
+            self.home.view,
+            self.catalogue.view,
+            self.searcher.view,
+            self.history.view,
+            self.backup.view,
+            self.help.view,
+            self.settings.view,
         )
 
-        self.view.addSubInterface(self.home.view, FluentIcon.HOME, self.home.view.window_name, NavigationItemPosition.TOP)
-        self.view.addSubInterface(self.catalogue.view, FluentIcon.BOOK_SHELF, self.catalogue.view.window_name, NavigationItemPosition.TOP)
-        self.view.addSubInterface(self.searcher.view, FluentIcon.SEARCH, self.searcher.view.window_name, NavigationItemPosition.TOP)
-        self.view.addSubInterface(self.history.view, FluentIcon.HISTORY, self.history.view.window_name, NavigationItemPosition.TOP)
-        self.view.addSubInterface(self.backup.view, FluentIcon.SAVE, self.backup.view.window_name, NavigationItemPosition.TOP)
-        self.view.addSubInterface(self.help.view, FluentIcon.HELP, self.help.view.window_name, NavigationItemPosition.BOTTOM)
-        self.view.addSubInterface(self.settings.view, FluentIcon.SETTING, self.settings.view.window_name,NavigationItemPosition.BOTTOM)
-
+        self.view.addSubInterface(
+            self.home.view, FluentIcon.HOME, self.home.view.window_name, NavigationItemPosition.TOP
+        )
+        self.view.addSubInterface(
+            self.catalogue.view,
+            FluentIcon.BOOK_SHELF,
+            self.catalogue.view.window_name,
+            NavigationItemPosition.TOP,
+        )
+        self.view.addSubInterface(
+            self.searcher.view,
+            FluentIcon.SEARCH,
+            self.searcher.view.window_name,
+            NavigationItemPosition.TOP,
+        )
+        self.view.addSubInterface(
+            self.history.view,
+            FluentIcon.HISTORY,
+            self.history.view.window_name,
+            NavigationItemPosition.TOP,
+        )
+        self.view.addSubInterface(
+            self.backup.view,
+            FluentIcon.SAVE,
+            self.backup.view.window_name,
+            NavigationItemPosition.TOP,
+        )
+        self.view.addSubInterface(
+            self.help.view,
+            FluentIcon.HELP,
+            self.help.view.window_name,
+            NavigationItemPosition.BOTTOM,
+        )
+        self.view.addSubInterface(
+            self.settings.view,
+            FluentIcon.SETTING,
+            self.settings.view.window_name,
+            NavigationItemPosition.BOTTOM,
+        )
 
         self.cached_data: SnappyData | None = None
-
-
 
     def __handle_data_updated(self, data: SnappyData):
         """
@@ -90,7 +126,6 @@ class DashboardController:
         self.backup.update_data(data.backups if data.backups is not None else [])
         if self.history.view.isVisible():
             self.history.reload()
-
 
     def __handle_catalogue_invalidated(self):
         """Clear every view that could still reference the previous catalogue."""
@@ -160,16 +195,23 @@ class DashboardController:
             view.update_cancel_requested.connect(self.model.cancel_catalogue_wait)
         self.model.signal_on_heavy_operation_success.connect(UiUtils.show_message)
         self.model.signal_on_heavy_operation_error.connect(UiUtils.show_message)
-        
+
     def __handle_operation_update(self, update: SnapshotOperationUpdate):
         """Display the phase received from the catalogue worker."""
         self.__show_operation_feedback(
-            operation_status(update), update.detail, update.progress,
+            operation_status(update),
+            update.detail,
+            update.progress,
             can_cancel=update.phase == SnapshotOperationPhase.WAITING_FOR_CATALOGUE,
         )
 
     def __show_operation_feedback(
-        self, text: str, detail: str = "", progress: int | None = None, *, can_cancel: bool = False,
+        self,
+        text: str,
+        detail: str = "",
+        progress: int | None = None,
+        *,
+        can_cancel: bool = False,
     ):
         for view in self._operation_views:
             view.set_updating_text(text)

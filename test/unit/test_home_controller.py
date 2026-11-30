@@ -63,7 +63,9 @@ def test_home_distinguishes_empty_and_unavailable_statistics(qtbot, monkeypatch,
     assert view.card_last_snap_date.valueLabel.text() == "—"
     assert view.card_backup_count.valueLabel.text() == "0"
 
-    monkeypatch.setattr("snappy.model.home.app_settings", SimpleNamespace(get=lambda _: str(catalogue_path)))
+    monkeypatch.setattr(
+        "snappy.model.home.app_settings", SimpleNamespace(get=lambda _: str(catalogue_path))
+    )
     controller.update_data(SnappySnapshotData([]))
 
     assert view.card_total_files.valueLabel.text() == "—"
@@ -71,4 +73,3 @@ def test_home_distinguishes_empty_and_unavailable_statistics(qtbot, monkeypatch,
     assert view.card_total_size.valueLabel.text() == "—"
     assert view.card_backup_count.valueLabel.text() == "—"
     assert view.card_catalogue_path.valueLabel.text() == str(catalogue_path)
-

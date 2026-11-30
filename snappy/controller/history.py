@@ -43,7 +43,12 @@ class ActionHistoryController:
         if self._storage_initialized is False and not self._warning_shown:
             InfoBar.warning(
                 title=tr("History unavailable"),
-                content=tr("The history database could not be initialized. Existing history may be unavailable and new actions may not be recorded."),
+                content=tr(
+                    (
+                        "The history database could not be initialized. Existing history may "
+                        "be unavailable and new actions may not be recorded."
+                    )
+                ),
                 orient=Qt.Orientation.Horizontal,
                 isClosable=True,
                 position=InfoBarPosition.TOP_RIGHT,

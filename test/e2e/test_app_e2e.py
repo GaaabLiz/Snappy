@@ -1,20 +1,19 @@
-
 def test_app_dashboard_launch(qtbot):
     """
     Test E2E that opens the Dashboard, verifies it loads,
     and navigates to the Settings page.
     """
     from snappy.controller.dashboard import DashboardController
-    
+
     # Inizializza il controller principale della dashboard
     dashboard = DashboardController()
-    
+
     # Registra la vista al qtbot in modo che la finestra venga distrutta a fine test
     qtbot.addWidget(dashboard.view)
-    
+
     # Avvia la dashboard
     dashboard.start()
-    
+
     # Attendiamo che l'interfaccia si aggiorni
     # Importante in E2E: aspettiamo che i task in background della dashboard
     # (es. lettura dei file e calcolo delle statistiche) siano finiti prima
@@ -29,13 +28,13 @@ def test_app_dashboard_launch(qtbot):
     # Per il momento simuliamo lo switch programmatico. Più avanti
     # possiamo cercare il pulsante fisico nella navigazione.
     dashboard.view.switchTo(dashboard.settings.view)
-    
+
     # Attendiamo che l'interfaccia si aggiorni
     qtbot.waitUntil(
         lambda: dashboard.view.stackedWidget.currentWidget() == dashboard.settings.view,
-        timeout=2000
+        timeout=2000,
     )
-    
+
     assert dashboard.view.stackedWidget.currentWidget() == dashboard.settings.view
 
     # Controlliamo che esista un elemento noto nei settings

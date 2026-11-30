@@ -1,5 +1,7 @@
 import sys
+
 from snappy.controller.splash import SplashController
+
 
 def test_splash_e2e_catalogue_exists(qtbot, monkeypatch):
     """Test splash screen when catalogue exists."""
@@ -11,8 +13,9 @@ def test_splash_e2e_catalogue_exists(qtbot, monkeypatch):
     monkeypatch.setattr(controller.model, "check_catalogue_path", lambda: True)
 
     controller.start()
-    
+
     assert controller.view.isHidden()
+
 
 def test_splash_e2e_catalogue_missing_use_default(qtbot, monkeypatch):
     """Test splash screen when catalogue is missing and user clicks yes."""
@@ -24,15 +27,19 @@ def test_splash_e2e_catalogue_missing_use_default(qtbot, monkeypatch):
     monkeypatch.setattr(controller.model, "check_catalogue_path", lambda: False)
 
     from qfluentwidgets import MessageBox
+
     monkeypatch.setattr(MessageBox, "exec", lambda self: True)
     monkeypatch.setattr(MessageBox, "exec_", lambda self: True)
 
     controller.start()
-    
+
     # In case 1 (yes), it sets default catalogue path
-    from snappy.application.app import app_settings, AppSettings, app
     from pathlib import Path
+
+    from snappy.application.app import AppSettings, app, app_settings
+
     assert app_settings.get(AppSettings.catalogue_path) == str(Path(app.path) / "Catalogue")
+
 
 def test_splash_e2e_catalogue_missing_exit(qtbot, monkeypatch):
     """Test splash screen when catalogue is missing and user clicks cancel."""
@@ -44,16 +51,16 @@ def test_splash_e2e_catalogue_missing_exit(qtbot, monkeypatch):
     monkeypatch.setattr(controller.model, "check_catalogue_path", lambda: False)
 
     from qfluentwidgets import MessageBox
+
     monkeypatch.setattr(MessageBox, "exec", lambda self: False)
     monkeypatch.setattr(MessageBox, "exec_", lambda self: False)
 
     # Mock sys.exit
-    import sys
     exits = []
     monkeypatch.setattr(sys, "exit", lambda c: exits.append(c))
 
     controller.start()
-    
+
     # Ensure it exited
     assert len(exits) == 1
     assert exits[0] == 0
