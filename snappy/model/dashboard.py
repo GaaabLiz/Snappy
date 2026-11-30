@@ -80,20 +80,23 @@ class DashboardModel(QObject):
         show_result_message: bool = False,
         on_result: Callable | None = None,
     ):
-        """
-        Executes a potentially time-consuming heavy operation asynchronously.
+        """Start a catalogue action and report its outcome through dashboard signals.
 
         Args:
             op_name (str): The name of the operation.
             op_desc (str): A description of what the operation does.
             func (Callable[[], object]): The worker action.
-            success_msg_title (str, optional): The title of the success message to show when finished. Defaults to "".
-            success_msg (str, optional): The detailed success message to show when finished. Defaults to "".
-            update_dashboard (bool, optional): Whether to refresh the dashboard after the operation. Defaults to True.
-            error_msg_title (str, optional): The title to use for a failed operation. Defaults to "Error".
-            error_msg_template (str, optional): An optional translated error message with an {error} placeholder.
-            show_result_message (bool): Use the task's returned (title, message) for completion feedback.
-            on_result (Callable | None): Receive the result on the GUI thread after the worker is released.
+            success_msg_title (str): Title for the default success message.
+            success_msg (str): Body for the default success message.
+            update_dashboard (bool): Refresh the dashboard after success or failure.
+            error_msg_title (str): Custom failure title. An empty title uses "Error".
+            error_msg_template (str): Custom failure message with an {error} placeholder.
+            show_result_message (bool): Use the task's (title, message) for success feedback.
+            on_result (Callable | None): Receive a successful result on the GUI thread after
+                the worker is released.
+
+        Returns:
+            bool: Whether the action was started.
         """
         if self.operation_active:
             self.signal_on_update_already_running.emit()
@@ -122,13 +125,7 @@ class DashboardModel(QObject):
             if failed:
                 error = stats.get_first_error()
                 logger.error(f"Error during {op_name}: {error}")
-                error_title = error_msg_title or tr("Error")
-                error_message = (
-                    error_msg_template.format(error=str(error))
-                    if error_msg_template
-                    else tr("An error occurred: {error}", error=str(error))
-                )
-                self.signal_on_heavy_operation_error.emit(error_title, error_message)
+                self.__report_heavy_operation_error(error, error_msg_title, error_msg_template)
             elif not cancelled:
                 if show_result_message and task.result is not None:
                     self.signal_on_heavy_operation_success.emit(*task.result)
@@ -152,21 +149,25 @@ class DashboardModel(QObject):
             runner.add(op)
             runner.start()
             return True
-        except Exception as e:
+        except Exception as error:
             if runner in self._heavy_runners:
                 self._heavy_runners.remove(runner)
-            logger.error(f"Error launching {op_name}: {e}")
-            error_title = error_msg_title or tr("Error")
-            error_message = (
-                error_msg_template.format(error=str(e))
-                if error_msg_template
-                else tr("An error occurred: {error}", error=str(e))
-            )
-            self.signal_on_heavy_operation_error.emit(error_title, error_message)
+            logger.error(f"Error launching {op_name}: {error}")
+            self.__report_heavy_operation_error(error, error_msg_title, error_msg_template)
             self._active_task = None
             self.operation_active = False
             self.signal_on_update_complete.emit()
             return False
+
+    def __report_heavy_operation_error(self, error: object, title: str, template: str) -> None:
+        """Use the same message formatting for launch and worker failures."""
+        error_title = title or tr("Error")
+        error_message = (
+            template.format(error=str(error))
+            if template
+            else tr("An error occurred: {error}", error=str(error))
+        )
+        self.signal_on_heavy_operation_error.emit(error_title, error_message)
 
     @Slot(object)
     def _forward_operation_update(self, update):
