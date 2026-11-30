@@ -1,19 +1,23 @@
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, QUrl, Qt, QTimer
-from PySide6.QtGui import QIcon, QDesktopServices
-from PySide6.QtWidgets import QFileDialog, QApplication
 from pylizlib.qtfw.widgets.dialog.about import AboutMessageBox
-from qfluentwidgets import MessageBox, InfoBar, InfoBarPosition
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtWidgets import QApplication, QFileDialog
+from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
-from snappy.application.app import app, RESOURCE_ID_LOGO
+from snappy.application.app import RESOURCE_ID_LOGO, app
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
 from snappy.model.setting import SettingModel
 from snappy.view.catalogue import AssociatedFoldersDialog
 from snappy.view.setting import WidgetSettings
+
+if TYPE_CHECKING:
+    from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan
 
 
 class SettingController:
@@ -34,7 +38,7 @@ class SettingController:
                 and access the catalogue when settings change.
         """
         self.dash_model = dash_model
-        
+
         # Instantiate Model and View
         self.model = SettingModel(dash_model)
         self.view = WidgetSettings()
@@ -69,7 +73,11 @@ class SettingController:
         if self._restart_pending:
             return
 
-        w = MessageBox(tr("Restart required"), tr("The application needs to restart to apply the changes. Restart now?"), parent=self.view)
+        w = MessageBox(
+            tr("Restart required"),
+            tr("The application needs to restart to apply the changes. Restart now?"),
+            parent=self.view,
+        )
         if w.exec_():
             self._restart_pending = True
             if self.dash_model.operation_active:
@@ -181,12 +189,18 @@ class SettingController:
         title = tr("Backup folder cleanup")
         error_message = tr("An error occurred while cleaning the backup folder: {error}")
 
-        def confirm(plan):
+        def confirm(plan: "SnapshotBackupCleanupPlan"):
             if not plan.paths:
-                MessageBox(title, tr("There are no managed backups to delete."), parent=self.view).exec_()
+                MessageBox(
+                    title, tr("There are no managed backups to delete."), parent=self.view
+                ).exec_()
                 return
             dialog = AssociatedFoldersDialog(
-                plan.paths, title, tr("Only the backup archives listed below will be deleted."), tr("Delete"), parent=self.view,
+                plan.paths,
+                title,
+                tr("Only the backup archives listed below will be deleted."),
+                tr("Delete"),
+                parent=self.view,
             )
             if not dialog.exec():
                 return

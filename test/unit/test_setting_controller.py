@@ -1,3 +1,4 @@
+import importlib.util
 import sys
 import types
 from pathlib import Path
@@ -6,18 +7,14 @@ from pylizlib.core.os.snap.domain import BackupType
 
 
 def test_setting_controller(monkeypatch, tmp_path):
-    import snappy.application.i18n
-    monkeypatch.setattr(snappy.application.i18n, "tr", lambda x, **kw: x.format(**kw) if kw else x)
-    
-    # Mock log_action
-    import snappy.model.history as hist_mod
     actions = []
-    def fake_log(c, t, n): actions.append((c,t,n))
-    monkeypatch.setattr(hist_mod, "log_action", fake_log)
-    
+
+    def fake_log(category, action_type, details):
+        actions.append((category, action_type, details))
+
     # Mock QDesktopServices and QProcess
-    import PySide6.QtGui
     import PySide6.QtCore
+    import PySide6.QtGui
     opened = []
     processes = []
     class FakeQDS:
@@ -232,11 +229,21 @@ def test_setting_controller(monkeypatch, tmp_path):
     dash_mod.DashboardModel = FakeDash
     monkeypatch.setitem(sys.modules, "snappy.model.dashboard", dash_mod)
     
-    sys.modules.pop("snappy.controller.setting", None)
-    sys.modules.pop("snappy.model.setting", None)
-    import snappy.model.history as hist_mod
-    monkeypatch.setattr(hist_mod, "log_action", fake_log)
-    from snappy.controller.setting import SettingController
+    for name in ("snappy.model.setting", "snappy.controller.setting"):
+        spec = importlib.util.find_spec(name)
+        module = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, name, module)
+        spec.loader.exec_module(module)
+    model_module = sys.modules["snappy.model.setting"]
+    controller_module = sys.modules["snappy.controller.setting"]
+
+    def translate(text, **kwargs):
+        return text.format(**kwargs) if kwargs else text
+
+    monkeypatch.setattr(model_module, "tr", translate)
+    monkeypatch.setattr(controller_module, "tr", translate)
+    monkeypatch.setattr(model_module, "log_action", fake_log)
+    monkeypatch.setattr(model_module.backup_commands, "log_action", fake_log)
     confirmations = []
 
     class FakeCleanupDialog:
@@ -246,9 +253,9 @@ def test_setting_controller(monkeypatch, tmp_path):
         def exec(self):
             return FakeMessageBox.res
 
-    monkeypatch.setattr(sys.modules["snappy.controller.setting"], "AssociatedFoldersDialog", FakeCleanupDialog)
+    monkeypatch.setattr(controller_module, "AssociatedFoldersDialog", FakeCleanupDialog)
     dash = FakeDash()
-    ctrl = SettingController(dash)
+    ctrl = controller_module.SettingController(dash)
     
     from snappy.model.history import ActionType
     
@@ -273,12 +280,10 @@ def test_setting_controller(monkeypatch, tmp_path):
             return True
 
     with monkeypatch.context() as bundled:
-        import snappy.controller.setting as setting_module
-
         bundled.setattr(sys, "frozen", True, raising=False)
         bundled.setattr(sys, "executable", "/app/Snappy")
         bundled.setattr(sys, "argv", ["/app/Snappy", "--example"])
-        bundled.setattr(setting_module, "QProcess", FrozenProcess)
+        bundled.setattr(controller_module, "QProcess", FrozenProcess)
         ctrl.view.signal_language_changed.emit()
         assert processes[-1] == ("/app/Snappy", ["--example"], "1")
         assert len(quits) == 2
