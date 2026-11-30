@@ -1,0 +1,85 @@
+"""Run snapshot catalogue changes and record their published results."""
+
+from pathlib import Path
+from typing import TypedDict
+
+from loguru import logger
+from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
+from pylizlib.core.os.system import get_system_username
+
+from snappy.domain.data import SnapshotFormData
+from snappy.model.history import ActionCategory, ActionType, log_action
+
+
+class _SnapshotTextChanges(TypedDict, total=False):
+    """Name and description values edited in the form."""
+
+    name: str
+    desc: str
+
+
+def log_automatic_backup(snap: Snapshot, backup_path: Path | None, operation: str) -> None:
+    """Record the automatic backup when the library returns its published path."""
+    if backup_path is not None:
+        log_action(
+            ActionCategory.BACKUPS,
+            ActionType.BACKUP_CREATED,
+            f"snapshot={snap.name}; before={operation}; archive={backup_path.name}",
+        )
+
+
+def create_snapshot(catalogue: SnapshotCatalogue, form: SnapshotFormData) -> None:
+    """Capture the selected folders and record the name of the saved snapshot."""
+    snapshot = catalogue.create_snapshot(
+        snap_id=form["id"],
+        name=form["name"],
+        desc=form["desc"],
+        author=get_system_username(),
+        tags=form["tags"],
+        directory_paths=form["directories"],
+        data=form["custom_data"],
+    )
+    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_CREATED, snapshot.name)
+
+
+def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: SnapshotFormData) -> None:
+    """Send only edited values and let the catalogue verify the original snapshot."""
+    fields: _SnapshotTextChanges = {}
+    if form["name"] != original.name:
+        fields["name"] = form["name"]
+    if form["desc"] != original.desc:
+        fields["desc"] = form["desc"]
+    tags = form["tags"] if set(form["tags"]) != set(original.tags) else None
+    custom = {
+        key: value
+        for key, value in form["custom_data"].items()
+        if value != original.data.get(key, "")
+    }
+    directories = form["directories"] if form["directories_changed"] else None
+    result = catalogue.update_snapshot_with_result(
+        original.id,
+        **fields,
+        tags=tags,
+        directory_paths=directories,
+        data_updates=custom or None,
+        expected_snapshot=original,
+    )
+    log_automatic_backup(original, result.backup_path, "edit")
+    log_action(
+        ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_UPDATED, result.snapshot.name
+    )
+
+
+def delete_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot) -> None:
+    """Delete the confirmed snapshot and record its automatic backup, if created."""
+    result = catalogue.delete_with_result(snap)
+    logger.info(f"Configuration deletion {snap.name} completed.")
+    log_automatic_backup(snap, result.backup_path, "delete")
+    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DELETED, snap.name)
+
+
+def duplicate_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot) -> None:
+    """Duplicate the selected catalogue entry and record the source name."""
+    catalogue.duplicate_by_id(snap.id)
+    logger.info(f"Configuration duplication {snap.name} completed.")
+    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DUPLICATED, snap.name)

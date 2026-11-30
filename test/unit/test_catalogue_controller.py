@@ -1,3 +1,4 @@
+import importlib.util
 import sys
 import types
 from pathlib import Path
@@ -6,10 +7,6 @@ from unittest.mock import Mock
 from pylizlib.core.os.snap import SnapDirAssociation, Snapshot, SnapshotOperationResult
 
 def test_catalogue_controller(monkeypatch, tmp_path):
-    # Mock i18n
-    import snappy.application.i18n
-    monkeypatch.setattr(snappy.application.i18n, "tr", lambda x, **kw: x.format(**kw) if kw else x)
-    
     # Mock MessageBox
     import qfluentwidgets
     confirmations = []
@@ -68,10 +65,8 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "snappy.view.catalogue_imp_dialog", dl_mod)
     
     # Mock log_action
-    import snappy.model.history as hist_mod
     actions = []
     def fake_log(c, t, n): actions.append((c,t,n))
-    monkeypatch.setattr(hist_mod, "log_action", fake_log)
     
     # App Settings mock
     import snappy.application.app
@@ -204,10 +199,21 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     dash_mod.DashboardModel = FakeDash
     monkeypatch.setitem(sys.modules, "snappy.model.dashboard", dash_mod)
 
-    sys.modules.pop("snappy.controller.catalogue", None)
-    import snappy.controller.catalogue as catalogue_module
+    name = "snappy.controller.catalogue"
+    spec = importlib.util.find_spec(name)
+    catalogue_module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, name, catalogue_module)
+    spec.loader.exec_module(catalogue_module)
     from snappy.domain.data import SnappySnapshotData
-    monkeypatch.setattr(catalogue_module, "get_system_username", lambda: "Author")
+
+    monkeypatch.setattr(
+        catalogue_module, "tr", lambda text, **kwargs: text.format(**kwargs) if kwargs else text
+    )
+    monkeypatch.setattr(catalogue_module, "log_action", fake_log)
+    monkeypatch.setattr(catalogue_module.catalogue_commands, "log_action", fake_log)
+    monkeypatch.setattr(
+        catalogue_module.catalogue_commands, "get_system_username", lambda: "Author"
+    )
     
     search_page_calls = []
     ctrl = catalogue_module.CatalogueController(FakeDash(), lambda s: search_page_calls.append(s))
@@ -463,11 +469,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     # test exceptions
     def error_action(*args, **kw): raise Exception("fail")
     
-    import snappy.controller.catalogue
-    old_dc = snappy.controller.catalogue.DialogConfig
-    snappy.controller.catalogue.DialogConfig = error_action
-    ctrl.view.signal_edit_requested.emit(snap) # emits show_message
-    snappy.controller.catalogue.DialogConfig = old_dc
+    with monkeypatch.context() as patched:
+        patched.setattr(catalogue_module, "DialogConfig", error_action)
+        ctrl.view.signal_edit_requested.emit(snap)  # emits show_message
     
     old_exec = FakeDialogConfig.exec
     FakeDialogConfig.exec = error_action
