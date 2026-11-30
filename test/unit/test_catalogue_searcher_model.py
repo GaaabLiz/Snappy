@@ -39,13 +39,13 @@ def searcher_module(monkeypatch):
             self.task_update_message = FakeSignal()
             self.runner_update_progress = FakeSignal()
             self.op_eta_update = FakeSignal()
-            self._all_operations = []
+            self.operations = []
 
         def clear(self):
-            self._all_operations.clear()
+            self.operations.clear()
 
         def adds(self, operations):
-            self._all_operations.extend(operations)
+            self.operations.extend(operations)
 
         def start(self):
             pass
@@ -261,7 +261,8 @@ def test_catalogue_searcher_model(searcher_module):
 
     # Fake callbacks
     op_status = OperationStatus.Completed
-    op_id = model.runner._all_operations[0].id
+    (operation,) = model.runner.operations
+    op_id = operation.id
     model.on_operation_status_changed(op_id, op_status)
     assert model.table_model._status_data["s2"] == OperationStatus.Completed.value
 
@@ -284,30 +285,13 @@ def test_catalogue_searcher_model(searcher_module):
     model.on_eta_update(op_id, "00:01")
     assert msgs[-1][2] == "00:01"
 
-    # Finish
-    class FakeOp:
-        def __init__(self, comp, fail, res):
-            self.id = op_id
-            self.c = comp
-            self.f = fail
-            self.r = res
-
-        def is_completed(self):
-            return self.c
-
-        def is_failed(self):
-            return self.f
-
-        def get_task_results(self):
-            return self.r
-
     res = SnapshotSearchResult(snapshot_name="S2", file_path=Path("path"), searched_text="abc")
-    report = SnapshotSearchReport([res], result_limit_exceeded=True)
-    model.runner._all_operations = [FakeOp(True, False, [report])]
+    operation.tasks[0].result = SnapshotSearchReport([res], result_limit_exceeded=True)
+    operation.status = OperationStatus.Completed
     outcomes = []
     model.signal_search_finished.connect(outcomes.append)
     model.on_runner_finished(
-        types.SimpleNamespace(operations=model.runner._all_operations, cancelled_operations=0)
+        types.SimpleNamespace(operations=model.runner.operations, cancelled_operations=0)
     )
     assert outcomes[0].limited
     assert not outcomes[0].cancelled
@@ -315,7 +299,7 @@ def test_catalogue_searcher_model(searcher_module):
     assert model.tree_model_manager.model.rowCount() == 1
 
     # Operation finished
-    model.on_operation_finished(FakeOp(True, False, [report]))
+    model.on_operation_finished(operation)
     assert model.table_model._results_count_data["s2"] == "1"
 
     last_status = msgs[-1]
@@ -329,43 +313,36 @@ def test_catalogue_searcher_model(searcher_module):
     assert not model.is_search_active
     assert not dash.operation_active
 
-    model.on_operation_finished(FakeOp(True, False, []))
+    operation.tasks[0].result = None
+    model.on_operation_finished(operation)
     assert model.table_model._results_count_data["s2"] == "0"
 
-    model.on_operation_finished(FakeOp(False, True, []))
+    operation.status = OperationStatus.Failed
+    model.on_operation_finished(operation)
     assert model.table_model._results_count_data["s2"] == "?"
 
-    # Invalid op
-    model.on_operation_finished(FakeOp(False, False, []))  # nothing happens but coverage
-
-    # Missing op id
-    class MissingOp:
-        id = "missing"
-
-    model.on_operation_finished(MissingOp())
+    operation.status = OperationStatus.Cancelled
+    model.on_operation_finished(operation)
+    assert model.table_model._results_count_data["s2"] == ""
+    model.on_operation_finished(types.SimpleNamespace(id="missing"))
 
 
 def test_remove_snapshot_hides_its_matches_and_keeps_other_results(searcher_module):
     model = searcher_module.CatalogueSearcherModel(None)
     first = Snapshot("s1", "First", "")
     second = Snapshot("s2", "Second", "")
-    model.set_snapshots([first, second])
-
-    def operation(snapshot):
+    snapshots = [first, second]
+    assert model.set_snapshots(snapshots)
+    assert model.search("abc", QueryType.TEXT, SearchTarget.FILE_NAME, [])
+    for snapshot, operation in zip(snapshots, model.runner.operations, strict=True):
         match = SnapshotSearchResult(
             snapshot_name=snapshot.name,
             file_path=Path(snapshot.id) / "file.txt",
             searched_text="abc",
         )
-        report = SnapshotSearchReport([match])
-        return types.SimpleNamespace(
-            id=snapshot.id, get_task_results=lambda: [report], is_failed=lambda: False
-        )
-
-    model._op_id_to_snap_id = {first.id: first.id, second.id: second.id}
-    model.runner._all_operations = [operation(first), operation(second)]
+        operation.tasks[0].result = SnapshotSearchReport([match])
     model.on_runner_finished(
-        types.SimpleNamespace(operations=model.runner._all_operations, cancelled_operations=0)
+        types.SimpleNamespace(operations=model.runner.operations, cancelled_operations=0)
     )
     tree = model.tree_model_manager.model
     assert tree.rowCount() == 2
