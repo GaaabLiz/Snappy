@@ -1,3 +1,5 @@
+"""Coordinate snapshot searches and publish results through the Qt models."""
+
 from dataclasses import dataclass, field
 
 from loguru import logger
@@ -6,22 +8,18 @@ from pylizlib.core.os.snap import (
     SearchTarget,
     Snapshot,
     SnapshotCatalogue,
-    SnapshotOperationCancelled,
-    SnapshotOperationUpdate,
     SnapshotSearcher,
     SnapshotSearchParams,
     SnapshotSearchReport,
     SnapshotSearchResult,
-    run_snapshot_operation,
 )
-from pylizlib.qt.handler.operation_core import Operation, Task
+from pylizlib.qt.handler.operation_core import Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo, OperationStatus
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
 from PySide6.QtCore import QObject, Signal
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
-from snappy.model.operation import operation_status
 from snappy.model.search_results import (
     RESULT_FILE_PATH_ROLE as RESULT_FILE_PATH_ROLE,
 )
@@ -29,6 +27,7 @@ from snappy.model.search_results import (
     SearchResultsTableModel,
     SearchResultsTreeModel,
 )
+from snappy.model.search_task import SnapSearchTask
 
 
 class InvalidRegexError(ValueError):
@@ -40,54 +39,6 @@ class SearchOutcome:
     cancelled: bool = False
     failures: list[tuple[str, str]] = field(default_factory=list)
     limited: list[tuple[str, str]] = field(default_factory=list)
-
-
-class SnapSearchTask(Task):
-    """A background task for searching within a single snapshot."""
-
-    def __init__(self, params: SnapshotSearchParams, snapshot: Snapshot, catalogue: SnapshotCatalogue):
-        """
-        Initializes the SnapSearchTask.
-
-        Args:
-            params (SnapshotSearchParams): The parameters for the search.
-            snapshot (Snapshot): The snapshot to search within.
-            catalogue (SnapshotCatalogue): The catalogue manager instance.
-        """
-        super().__init__(f"Search in {snapshot.name}")
-        self.params = params
-        self.snapshot = snapshot
-        self.searcher = SnapshotSearcher(catalogue)
-
-    def execute(self) -> SnapshotSearchReport:
-        """
-        Executes the search task.
-
-        Connects a progress callback and runs the search using SnapshotSearcher.
-
-        Returns:
-            SnapshotSearchReport: Results and whether the search exceeded limits or was cancelled.
-        """
-        def on_progress(_file_name: str, _total_files: int, _current_file: int) -> bool:
-            return not self.is_cancelled
-
-        def on_update(update: SnapshotOperationUpdate):
-            message = operation_status(update)
-            if update.detail:
-                message = f"{message} {update.detail}"
-            self.task_update_message.emit(self.name, message)
-            if update.progress is not None:
-                self.update_task_progress(update.progress)
-
-        try:
-            return run_snapshot_operation(
-                lambda: self.searcher.search_with_report(self.snapshot, self.params, on_progress=on_progress),
-                on_update=on_update,
-                is_cancelled=lambda: self.is_cancelled,
-            )
-        except SnapshotOperationCancelled:
-            self.cancel()
-            return SnapshotSearchReport([], cancelled=True)
 
 
 class CatalogueSearcherModel(QObject):
