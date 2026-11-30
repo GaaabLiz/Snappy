@@ -1,3 +1,5 @@
+"""Keep snapshot settings, catalogue paths and dashboard notifications in sync."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -12,17 +14,35 @@ from snappy.model import backup_commands
 from snappy.model.history import ActionCategory, ActionType, log_action
 
 if TYPE_CHECKING:
+    from pylizlib.core.os.snap import SnapshotCatalogue
     from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan
 
 
-class SettingModel(QObject):
-    """
-    Model for application settings.
+def _restore_catalogue_paths(
+    catalogue: SnapshotCatalogue, backend_path: Path, configured_path: str
+) -> None:
+    """Restore the library path and retry saving the previous setting if it changed."""
+    catalogue.path_catalogue = backend_path
+    try:
+        if app_settings.get(AppSettings.catalogue_path) != configured_path:
+            app_settings.set(AppSettings.catalogue_path, configured_path)
+    except Exception as rollback_error:
+        logger.error("Unable to restore the configured catalogue path: {}", rollback_error)
 
-    Handles business logic related to changing configuration paths,
-    clearing backups, and synchronizing global state.
-    It communicates with the Controller exclusively via Signals.
-    """
+
+def _save_backup_path(backup_path: Path) -> None:
+    """Save the backup path and restore QConfig's in-memory value on failure."""
+    option = AppSettings.backup_path
+    previous_path = app_settings.get(option)
+    try:
+        app_settings.set(option, backup_path)
+    except Exception:
+        app_settings.set(option, previous_path, save=False)
+        raise
+
+
+class SettingModel(QObject):
+    """Apply settings and notify the dashboard and views after a successful change."""
 
     # Signals
     catalogue_path_updated = Signal(str)
@@ -46,12 +66,7 @@ class SettingModel(QObject):
         AppSettings.backup_before_delete.valueChanged.connect(self.sync_snap_settings)
 
     def set_catalogue_path(self, directory: str):
-        """
-        Updates the global catalogue path and logs the action.
-
-        Args:
-            directory (str): The new catalogue directory path.
-        """
+        """Save the catalogue path and refresh once the dashboard is released."""
         if self.dash_model.operation_active:
             return False
         catalogue_path = Path(directory)
@@ -74,39 +89,22 @@ class SettingModel(QObject):
             )
             self.catalogue_path_updated.emit(directory)
         except Exception:
-            self.dash_model.snap_catalogue.path_catalogue = previous_backend_path
-            try:
-                if app_settings.get(AppSettings.catalogue_path) != previous_setting_path:
-                    app_settings.set(AppSettings.catalogue_path, previous_setting_path)
-            except Exception as rollback_error:
-                logger.error("Unable to restore the configured catalogue path: {}", rollback_error)
+            _restore_catalogue_paths(
+                self.dash_model.snap_catalogue, previous_backend_path, previous_setting_path
+            )
             logger.exception("Failed to change catalogue path; restored the previous path.")
             raise
-
         finally:
             self.dash_model.operation_active = False
 
-        # We also trigger a dashboard update since the catalogue path changed
         self.dash_model.update()
 
     def set_backup_path(self, directory: str):
-        """
-        Updates the global backup path and synchronizes snapshot settings.
-
-        Args:
-            directory (str): The new backup directory path.
-        """
+        """Save the selected folder before applying it to the live snapshot settings."""
         if self.dash_model.operation_active:
             return False
         backup_path = Path(directory)
-        option = AppSettings.backup_path
-        previous_path = app_settings.get(option)
-        try:
-            app_settings.set(option, backup_path)
-        except Exception:
-            # QConfig changes the in-memory value before it attempts to save.
-            app_settings.set(option, previous_path, save=False)
-            raise
+        _save_backup_path(backup_path)
 
         snap_settings.backup_path = backup_path
         logger.info(f"Backup path changed to: {directory}")
@@ -119,9 +117,7 @@ class SettingModel(QObject):
         return backup_commands.clear_managed_backups(self.dash_model.snap_catalogue, plan)
 
     def sync_snap_settings(self, *args, **kwargs):
-        """
-        Synchronizes snapshot-specific settings with global application settings.
-        """
+        """Apply the automatic backup switches to the live library settings."""
         snap_settings.backup_pre_install = app_settings.get(AppSettings.backup_before_install)
         snap_settings.backup_pre_modify = app_settings.get(AppSettings.backup_before_edit)
         snap_settings.backup_pre_delete = app_settings.get(AppSettings.backup_before_delete)
