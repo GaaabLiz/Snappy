@@ -184,10 +184,12 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.cached_data = None
             self.snap_catalogue = FakeCat()
             self.result_messages = []
+            self.refresh_requests = []
         def run_heavy_operation(
             self, n, d, func, success_msg_title="", success_msg="", update_dashboard=True, *,
             show_result_message=False, on_result=None, error_msg_title="",
         ):
+            self.refresh_requests.append(update_dashboard)
             try:
                 result = func()
             except Exception as error:
@@ -251,6 +253,20 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert title == "Import incomplete"
     assert "Imported: 1. Already present: 1. Failed: 1." in description
     assert "s3: Missing capture." in description
+
+    action_count = len(actions)
+    catalogue.import_catalogue_with_report.return_value = types.SimpleNamespace(
+        imported=[], skipped=["s1"], failed={"s3": "Missing capture.", "s4": "Invalid metadata."},
+    )
+    ctrl.view.signal_import_requested.emit()
+    assert ctrl.dash_model.result_messages[-1] == (
+        "Import incomplete",
+        "Imported: 0. Already present: 1. Failed: 2.\n\n"
+        "First failure in s3: Missing capture.\nSee the log for the other failures.",
+    )
+    assert len(actions) == action_count
+    assert ctrl.dash_model.refresh_requests[-1] is True
+
     FakeQInputDialog.source_index = 0
     filename = FakeQFileDialog.zip_file
     FakeQFileDialog.zip_file = ""
@@ -294,6 +310,11 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     catalogue.install_with_result.return_value = SnapshotOperationResult(Path("/backups/install.zip"))
     ctrl.view.signal_install_requested.emit(snap)
+    assert ctrl.dash_model.refresh_requests[-2:] == [False, True]
+    assert actions[-2][1:] == (
+        ActionType.BACKUP_CREATED, "snapshot=Snap1; before=install; archive=install.zip",
+    )
+    assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_INSTALLED
     
     # __delete_snapshot
     ctrl.view.signal_delete_requested.emit(snap)
@@ -339,8 +360,11 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert search_page_calls[-1] == snap
     
     # __export_snapshot
+    FakeQFileDialog.ret = "/some/dir/"
     ctrl.view.signal_export_request_snapshot.emit(snap)
-    assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_EXPORTED
+    assert actions[-1][1:] == (ActionType.CATALOGUE_SNAPSHOT_EXPORTED, "Snap1 -> /some/dir/")
+    assert ctrl.dash_model.refresh_requests[-1] is False
+    FakeQFileDialog.ret = "/some/dir"
     
     # __export_snapshot_folders
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
@@ -360,13 +384,22 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     FakeQInputDialog.accepted = True
     
     # __delete_snap_installed_dirs
+    original_catalogue_path = catalogue.path_catalogue
+
+    def preview_while_catalogue_path_changes(_catalogue, _snapshot_id):
+        catalogue.path_catalogue = tmp_path / "new catalogue"
+        return folder_paths
+
+    list_associated_folders.side_effect = preview_while_catalogue_path_changes
     ctrl.view.signal_delete_installed_folders_requested.emit(snap)
     assert delete_confirmations[-1] == folder_paths
     list_associated_folders.assert_called_once_with(catalogue, "s1")
     remove_associated_folders.assert_called_once_with(
-        catalogue, "s1", expected_catalogue_path=catalogue.path_catalogue,
+        catalogue, "s1", expected_catalogue_path=original_catalogue_path,
         expected_paths=frozenset(folder_paths),
     )
+    catalogue.path_catalogue = original_catalogue_path
+    list_associated_folders.side_effect = None
     assert actions[-1][1] == ActionType.CATALOGUE_INSTALLED_FOLDERS_DELETED
 
     list_associated_folders.return_value = []
