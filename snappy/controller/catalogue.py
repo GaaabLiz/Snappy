@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -13,7 +14,7 @@ from qfluentwidgets import MessageBox
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.data import SnappySnapshotData
-from snappy.model import catalogue_commands
+from snappy.model import catalogue_commands, catalogue_transfer
 from snappy.model.associated_folders import (
     get_associated_folders_to_delete,
     get_installation_plan,
@@ -34,12 +35,10 @@ if TYPE_CHECKING:
 
 
 class CatalogueController:
-    """
-    Controller for managing the snapshot catalogue view and its associated actions.
+    """Connect catalogue views and confirmations to background commands.
 
-    This class bridges the user interface (SnapshotCatalogueWidget) and the underlying
-    catalogue model, handling tasks such as creating, editing, installing, exporting,
-    and deleting snapshots.
+    The controller collects user choices. The dashboard schedules the commands
+    that change the catalogue and publishes their outcomes.
     """
 
     def __init__(self, dash_model: DashboardModel, search_page_opener=None):
@@ -73,11 +72,17 @@ class CatalogueController:
         self.view.signal_duplicate_requested.connect(self.__duplicate_snapshot)
         self.view.signal_sort_requested.connect(self.view.sort)
         self.view.signal_search_internal_content_all.connect(self.__open_snapshot_searcher)
-        self.view.signal_search_internal_content_single.connect(self.__open_snapshot_searcher_single)
+        self.view.signal_search_internal_content_single.connect(
+            self.__open_snapshot_searcher_single
+        )
         self.view.signal_export_request_snapshot.connect(self.__export_snapshot)
         self.view.signal_export_request_assoc_folders.connect(self.__export_snapshot_folders)
-        self.view.signal_delete_installed_folders_requested.connect(self.__delete_snap_installed_dirs)
-        self.view.signal_update_with_local_dirs_requested.connect(self.__update_assoc_dirs_from_installed)
+        self.view.signal_delete_installed_folders_requested.connect(
+            self.__delete_snap_installed_dirs
+        )
+        self.view.signal_update_with_local_dirs_requested.connect(
+            self.__update_assoc_dirs_from_installed
+        )
         self.view.signal_open_assoc_folder_requested.connect(self.__open_directory)
 
     def update_data(self, snapshot_data: SnappySnapshotData):
@@ -105,7 +110,9 @@ class CatalogueController:
             "edit" if edit_mode else "create",
         )
         dialog = DialogConfig(
-            self.dash_model.cached_data, edit_mode, snap,
+            self.dash_model.cached_data,
+            edit_mode,
+            snap,
             catalogue_path=self.dash_model.snap_catalogue.path_catalogue,
         )
         try:
@@ -163,33 +170,15 @@ class CatalogueController:
         archive = Path(filename)
         catalogue = self.dash_model.snap_catalogue
 
-        def action():
-            title = tr("Import complete")
-            message = tr("Imported snapshots are available in the catalogue.")
-            if kind == single:
-                catalogue.import_snapshot(archive)
-                count = 1
-            else:
-                report = catalogue.import_catalogue_with_report(archive)
-                count = len(report.imported)
-                message = tr(
-                    "Imported: {imported}. Already present: {skipped}. Failed: {failed}.",
-                    imported=count, skipped=len(report.skipped), failed=len(report.failed),
-                )
-                if report.failed:
-                    title = tr("Import incomplete")
-                    first_entry, first_error = next(iter(report.failed.items()))
-                    message += "\n\n" + tr("First failure in {entry}: {error}", entry=first_entry, error=first_error)
-                    if len(report.failed) > 1:
-                        message += "\n" + tr("See the log for the other failures.")
-            if count:
-                log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOTS_IMPORTED, f"{archive.name} ({count})")
-            return title, message
-
         self.dash_model.run_heavy_operation(
             tr("Import ZIP"),
             tr("Importing archive"),
-            action,
+            partial(
+                catalogue_transfer.import_archive,
+                catalogue,
+                archive,
+                single_snapshot=kind == single,
+            ),
             show_result_message=True,
             update_dashboard=True,
         )
@@ -251,7 +240,9 @@ class CatalogueController:
         try:
             self.__open_config_dialog(True, snap)
         except Exception as e:
-            UiUtils.show_message(tr("Edit error"), tr("An error occurred during editing: {error}", error=str(e)))
+            UiUtils.show_message(
+                tr("Edit error"), tr("An error occurred during editing: {error}", error=str(e))
+            )
 
     def __delete_snapshot(self, snap: Snapshot):
         """
@@ -262,27 +253,36 @@ class CatalogueController:
         """
         logger.debug(f"Deletion requested for {snap.name}")
         try:
-            w = MessageBox(tr("Delete configuration"), tr("Are you sure you want to delete the selected configuration? This operation cannot be undone."), parent=self.view)
-            if w.exec_():
-                def action():
-                    catalogue_commands.delete_snapshot(self.dash_model.snap_catalogue, snap)
-                
-                self.dash_model.run_heavy_operation(
-                    tr("Delete configuration"),
-                    tr("Deleting configuration"),
-                    action,
-                    success_msg_title=tr("Configuration deleted"),
-                    success_msg=tr("The configuration has been deleted successfully."),
-                    update_dashboard=True
-                )
+            w = MessageBox(
+                tr("Delete configuration"),
+                tr(
+                    "Are you sure you want to delete the selected configuration? "
+                    "This operation cannot be undone."
+                ),
+                parent=self.view,
+            )
+            if not w.exec_():
+                return
+
+            self.dash_model.run_heavy_operation(
+                tr("Delete configuration"),
+                tr("Deleting configuration"),
+                lambda: catalogue_commands.delete_snapshot(self.dash_model.snap_catalogue, snap),
+                success_msg_title=tr("Configuration deleted"),
+                success_msg=tr("The configuration has been deleted successfully."),
+                update_dashboard=True,
+            )
         except Exception as e:
             logger.error(f"Error during delete process: {e}")
 
     def __open_snap_directory(self, snap: Snapshot):
         """Locate the published snapshot directory in the worker before opening it."""
-        def open_folder(path):
+
+        def open_folder(path: Path | None):
             if path is None:
-                UiUtils.show_message(tr("Warning"), tr("This snapshot is no longer in the catalogue."), self.view)
+                UiUtils.show_message(
+                    tr("Warning"), tr("This snapshot is no longer in the catalogue."), self.view
+                )
                 self.dash_model.update()
             else:
                 self.__open_directory(path)
@@ -305,51 +305,52 @@ class CatalogueController:
         """
         logger.debug(f"Duplication requested for {snap.name}")
         try:
-            def action():
-                catalogue_commands.duplicate_snapshot(self.dash_model.snap_catalogue, snap)
-            
             self.dash_model.run_heavy_operation(
                 tr("Duplicate configuration"),
                 tr("Duplicating configuration"),
-                action,
+                lambda: catalogue_commands.duplicate_snapshot(self.dash_model.snap_catalogue, snap),
                 success_msg_title=tr("Configuration duplicated"),
                 success_msg=tr("The configuration has been duplicated successfully."),
-                update_dashboard=True
+                update_dashboard=True,
             )
         except Exception as e:
             logger.error(f"Error during duplicate process: {e}")
 
     def __execute_export(
-            self,
-            snap: Snapshot,
-            file_dialog_text: str,
-            export_method,
-            action_type: ActionType,
-            log_prefix: str,
-            op_title: str,
-            op_desc: str
+        self,
+        snap: Snapshot,
+        file_dialog_text: str,
+        export_method: Callable[[str, Path], object],
+        action_type: ActionType,
+        log_prefix: str,
+        op_title: str,
+        op_desc: str,
     ):
+        """Select the output directory and schedule the chosen export."""
         logger.debug(f"{log_prefix} requested for {snap.name}")
         try:
-            directory = QFileDialog.getExistingDirectory(
-                None,
-                file_dialog_text,
-                app.path.__str__()
+            directory = QFileDialog.getExistingDirectory(None, file_dialog_text, app.path.__str__())
+            if not directory:
+                return
+            self.dash_model.run_heavy_operation(
+                op_title,
+                op_desc,
+                partial(
+                    catalogue_transfer.export_snapshot_content,
+                    snap,
+                    directory,
+                    export_method,
+                    action_type=action_type,
+                    log_prefix=log_prefix,
+                ),
+                success_msg_title="",
+                success_msg="",
+                update_dashboard=False,
             )
-            if directory:
-                def action():
-                    export_method(snap.id, Path(directory))
-                    logger.info(f"{log_prefix} of {snap.name} to {directory} completed.")
-                    log_action(ActionCategory.CATALOGUE, action_type, f"{snap.name} -> {directory}")
-
-                self.dash_model.run_heavy_operation(
-                    op_title,
-                    op_desc,
-                    action,
-                    success_msg_title="", success_msg="", update_dashboard=False
-                )
         except Exception as e:
-            UiUtils.show_message(tr("Export error"), tr("An error occurred during export: {error}", error=str(e)))
+            UiUtils.show_message(
+                tr("Export error"), tr("An error occurred during export: {error}", error=str(e))
+            )
 
     def __export_snapshot(self, snap: Snapshot):
         confirmation = MessageBox(
@@ -366,7 +367,7 @@ class CatalogueController:
             action_type=ActionType.CATALOGUE_SNAPSHOT_EXPORTED,
             log_prefix="Export",
             op_title=tr("Export snapshot"),
-            op_desc=tr("Exporting snapshot")
+            op_desc=tr("Exporting snapshot"),
         )
 
     def __export_snapshot_folders(self, snap: Snapshot):
@@ -376,8 +377,12 @@ class CatalogueController:
             tr("Current files in the local folders"): catalogue.export_assoc_dirs,
         }
         source, accepted = QInputDialog.getItem(
-            self.view, tr("Export associated folders"), tr("Choose the source of the exported files"),
-            list(sources), 0, False,
+            self.view,
+            tr("Export associated folders"),
+            tr("Choose the source of the exported files"),
+            list(sources),
+            0,
+            False,
         )
         if not accepted:
             return
@@ -388,7 +393,7 @@ class CatalogueController:
             action_type=ActionType.CATALOGUE_ASSOCIATED_FOLDERS_EXPORTED,
             log_prefix=source,
             op_title=tr("Export associated folders"),
-            op_desc=tr("Exporting folders")
+            op_desc=tr("Exporting folders"),
         )
 
     def __delete_snap_installed_dirs(self, snap: Snapshot):
@@ -476,4 +481,6 @@ class CatalogueController:
         if path.exists():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
         else:
-            UiUtils.show_message(tr("Warning"), tr("The folder no longer exists in {path}", path=path.__str__()))
+            UiUtils.show_message(
+                tr("Warning"), tr("The folder no longer exists in {path}", path=path.__str__())
+            )

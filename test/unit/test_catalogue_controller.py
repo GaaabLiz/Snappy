@@ -211,6 +211,8 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(catalogue_module, "log_action", fake_log)
     monkeypatch.setattr(catalogue_module.catalogue_commands, "log_action", fake_log)
+    monkeypatch.setattr(catalogue_module.catalogue_transfer, "log_action", fake_log)
+    monkeypatch.setattr(catalogue_module.catalogue_transfer, "tr", catalogue_module.tr)
     monkeypatch.setattr(
         catalogue_module.catalogue_commands, "get_system_username", lambda: "Author"
     )
