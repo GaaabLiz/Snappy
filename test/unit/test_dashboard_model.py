@@ -1,3 +1,4 @@
+import importlib.util
 import sys
 import types
 
@@ -195,10 +196,13 @@ def _import_dashboard_model_module(monkeypatch):
     fake_catalogue_task_module.CatalogueTask = FakeCatalogueTask
     monkeypatch.setitem(sys.modules, "snappy.model.operation", fake_catalogue_task_module)
 
-    sys.modules.pop("snappy.model.dashboard", None)
-    import snappy.model.dashboard as dashboard_model_module
+    for name in ("snappy.model.catalogue_operations", "snappy.model.dashboard"):
+        spec = importlib.util.find_spec(name)
+        module = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, name, module)
+        spec.loader.exec_module(module)
 
-    return dashboard_model_module, logs
+    return sys.modules["snappy.model.dashboard"], logs
 
 
 def test_update_builds_operation_and_starts_runner(monkeypatch):
