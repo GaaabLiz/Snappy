@@ -3,16 +3,17 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QObject, Signal
 from loguru import logger
+from PySide6.QtCore import QObject, Signal
 
-from snappy.application.app import app_settings, AppSettings, snap_settings
+from snappy.application.app import AppSettings, app_settings, snap_settings
 from snappy.application.i18n import tr
-from snappy.model.history import log_action, ActionCategory, ActionType
-
+from snappy.model import backup_commands
+from snappy.model.history import ActionCategory, ActionType, log_action
 
 if TYPE_CHECKING:
     from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan
+
 
 class SettingModel(QObject):
     """
@@ -58,7 +59,9 @@ class SettingModel(QObject):
             raise ValueError(tr("Choose an absolute catalogue path."))
 
         previous_setting_path = app_settings.get(AppSettings.catalogue_path)
-        previous_backend_path = getattr(self.dash_model.snap_catalogue, "path_catalogue", previous_setting_path)
+        previous_backend_path = getattr(
+            self.dash_model.snap_catalogue, "path_catalogue", previous_setting_path
+        )
         self.dash_model.operation_active = True
         try:
             logger.info(f"Changing catalogue path to: {directory}")
@@ -66,7 +69,9 @@ class SettingModel(QObject):
             app_settings.set(AppSettings.catalogue_path, str(catalogue_path))
             if previous_backend_path != catalogue_path:
                 self.dash_model.invalidate_catalogue_data()
-            log_action(ActionCategory.SETTINGS, ActionType.SETTINGS_CATALOGUE_PATH_CHANGED, directory)
+            log_action(
+                ActionCategory.SETTINGS, ActionType.SETTINGS_CATALOGUE_PATH_CHANGED, directory
+            )
             self.catalogue_path_updated.emit(directory)
         except Exception:
             self.dash_model.snap_catalogue.path_catalogue = previous_backend_path
@@ -110,13 +115,8 @@ class SettingModel(QObject):
         self.dash_model.update()
 
     def clear_backup_directory(self, plan: SnapshotBackupCleanupPlan) -> int:
-        """Remove managed backups through the catalogue operation."""
-        catalogue = self.dash_model.snap_catalogue
-        backup_path = plan.directory
-        deleted_count = catalogue.clear_managed_backups(expected_plan=plan)
-        logger.info("Backup directory cleanup completed: {} file(s) deleted from {}", deleted_count, backup_path)
-        log_action(ActionCategory.SETTINGS, ActionType.SETTINGS_BACKUP_CLEANED, f"path={backup_path}; deleted={deleted_count}")
-        return deleted_count
+        """Apply the cleanup plan confirmed in the settings view."""
+        return backup_commands.clear_managed_backups(self.dash_model.snap_catalogue, plan)
 
     def sync_snap_settings(self, *args, **kwargs):
         """
@@ -132,4 +132,6 @@ class SettingModel(QObject):
         Logs that the user confirmed the application restart due to theme/language change.
         """
         logger.info("User confirmed restart for language/theme change")
-        log_action(ActionCategory.SETTINGS, ActionType.SETTINGS_RESTART_CONFIRMED, "theme/language change")
+        log_action(
+            ActionCategory.SETTINGS, ActionType.SETTINGS_RESTART_CONFIRMED, "theme/language change"
+        )
