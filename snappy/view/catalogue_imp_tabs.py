@@ -1,15 +1,15 @@
 
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QStackedWidget
 from loguru import logger
 from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.util.ui import UiUtils
+from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 from qfluentwidgets import SegmentedWidget
 
-from snappy.application.app import app_settings, AppSettings
-from snappy.domain.data import SnappyData
+from snappy.application.app import AppSettings, app_settings
+from snappy.application.i18n import tr
+from snappy.domain.data import SnappyData, SnapshotFormData
 from snappy.view.catalogue_imp_tab_details import TabDetails
 from snappy.view.catalogue_imp_tab_directories import TabDirectories
-from snappy.application.i18n import tr
 
 
 class DialogConfigTabs(QWidget):
@@ -20,14 +20,14 @@ class DialogConfigTabs(QWidget):
 
     def __init__(
             self,
-            snappy_data: SnappyData,
+            snappy_data: SnappyData | None,
             payload_data: Snapshot | None = None,
     ):
         """
         Initializes the DialogConfigTabs widget.
 
         Args:
-            snappy_data (SnappyData): The main application data object.
+            snappy_data (SnappyData | None): The latest dashboard data, when available.
             payload_data (Snapshot | None, optional): An existing snapshot to edit. 
                 If None, the dialog acts in creation mode. Defaults to None.
         """
@@ -70,13 +70,8 @@ class DialogConfigTabs(QWidget):
         self.stackedWidget.addWidget(widget)
         self.pivot.addItem(routeKey=objectName, text=text)
 
-    def get_actual_data(self) -> dict | None:
-        """
-        Retrieves the raw data collected from the tabs as a simple dictionary.
-        
-        Returns:
-            dict | None: The resulting data dictionary, or None if an error occurs.
-        """
+    def get_actual_data(self) -> SnapshotFormData | None:
+        """Collect the form values from both tabs, or return None on failure."""
         try:
             return {
                 "id": self.tab_details.form_id_value.text(),

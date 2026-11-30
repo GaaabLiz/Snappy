@@ -1,17 +1,17 @@
 import re
 from pathlib import Path
 
-from PySide6.QtCore import Signal, Qt
-from PySide6.QtWidgets import QDialog, QVBoxLayout
 from pylizlib.core.os.snap import Snapshot
 from pylizlib.core.os.snap.operations.destinations import validate_destructive_destinations
 from pylizlib.qtfw.util.ui import UiUtils
-from qfluentwidgets import FluentStyleSheet, PushButton, PrimaryPushButton
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QDialog, QVBoxLayout
+from qfluentwidgets import FluentStyleSheet, PrimaryPushButton, PushButton
 
 from snappy.application.app import AppSettings, app_settings
-from snappy.domain.data import SnappyData
-from snappy.view.catalogue_imp_tabs import DialogConfigTabs
 from snappy.application.i18n import tr
+from snappy.domain.data import SnappyData, SnapshotFormData
+from snappy.view.catalogue_imp_tabs import DialogConfigTabs
 
 
 class DialogConfig(QDialog):
@@ -24,7 +24,7 @@ class DialogConfig(QDialog):
 
     def __init__(
             self,
-            snappy_data: SnappyData,
+            snappy_data: SnappyData | None,
             edit_mode: bool = False,
             edit_data: Snapshot | None = None,
             parent=None,
@@ -34,7 +34,7 @@ class DialogConfig(QDialog):
         """
         Initialize the DialogConfig window.
 
-        :param snappy_data: Core data access object for the application.
+        :param snappy_data: The latest dashboard data, when available.
         :param edit_mode: True if editing an existing snapshot, False for creating a new one.
         :param edit_data: The snapshot data to edit, required if edit_mode is True.
         :param parent: The parent widget.
@@ -46,7 +46,7 @@ class DialogConfig(QDialog):
         self.edit_mode = edit_mode
         self.edit_data: Snapshot | None = edit_data
         self.snappy_data = snappy_data
-        self.output_data: dict | None = None
+        self.output_data: SnapshotFormData | None = None
         self.catalogue_path = catalogue_path or Path(app_settings.get(AppSettings.catalogue_path))
 
         # Global dialog settings

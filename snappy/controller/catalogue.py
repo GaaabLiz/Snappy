@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import TypedDict
 
 from PySide6.QtWidgets import QFileDialog, QInputDialog
 from PySide6.QtGui import QDesktopServices
@@ -11,7 +12,7 @@ from qfluentwidgets import MessageBox
 
 from snappy.application.app import app, AppSettings, app_settings
 from snappy.model.history import log_action, ActionCategory, ActionType
-from snappy.domain.data import SnappySnapshotData
+from snappy.domain.data import SnappySnapshotData, SnapshotFormData
 from snappy.model.associated_folders import (
     delete_associated_folders,
     get_associated_folders_to_delete,
@@ -23,6 +24,11 @@ from snappy.model.dashboard import DashboardModel
 from snappy.view.catalogue import DeleteAssociatedFoldersDialog, InstallSnapshotDialog, SnapshotCatalogueWidget, UpdateSnapshotDialog
 from snappy.view.catalogue_imp_dialog import DialogConfig
 from snappy.application.i18n import tr
+
+
+class _SnapshotTextChanges(TypedDict, total=False):
+    name: str
+    desc: str
 
 
 class CatalogueController:
@@ -92,10 +98,16 @@ class CatalogueController:
                 f"snapshot={snap.name}; before={operation}; archive={backup_path.name}",
             )
 
-    def __save_snapshot_changes(self, original: Snapshot, form: dict) -> SnapshotUpdateResult:
+    def __save_snapshot_changes(
+        self, original: Snapshot, form: SnapshotFormData
+    ) -> SnapshotUpdateResult:
         """Apply the edited fields after checking them against the form's original values."""
         catalogue = self.dash_model.snap_catalogue
-        fields = {key: form[key] for key in ("name", "desc") if form[key] != getattr(original, key)}
+        fields: _SnapshotTextChanges = {}
+        if form["name"] != original.name:
+            fields["name"] = form["name"]
+        if form["desc"] != original.desc:
+            fields["desc"] = form["desc"]
         tags = form["tags"] if set(form["tags"]) != set(original.tags) else None
         custom = {
             key: value for key, value in form["custom_data"].items()
