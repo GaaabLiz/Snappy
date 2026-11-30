@@ -1,6 +1,5 @@
 import sys
 import types
-from pathlib import Path
 
 
 def _import_dashboard_module(monkeypatch):
@@ -31,10 +30,10 @@ def _import_dashboard_module(monkeypatch):
 
         def set_state(self, state):
             self.states.append(state)
-            
+
         def set_updating_progress(self, p):
             self.progress.append(p)
-            
+
         def set_updating_text(self, t):
             self.text.append(t)
 
@@ -193,13 +192,19 @@ def _import_dashboard_module(monkeypatch):
     fake_action_history_module = types.ModuleType("snappy.model.history")
 
     def fake_log_action(screen_key, action_key, details=""):
-        actions.append((getattr(screen_key, "value", screen_key), getattr(action_key, "value", action_key), details))
+        actions.append(
+            (
+                getattr(screen_key, "value", screen_key),
+                getattr(action_key, "value", action_key),
+                details,
+            )
+        )
 
     fake_action_history_module.log_action = fake_log_action
     from snappy.model.history import ActionCategory, ActionType
+
     fake_action_history_module.ActionCategory = ActionCategory
     fake_action_history_module.ActionType = ActionType
-
 
     class FakeSnapSettings:
         pass
@@ -223,13 +228,17 @@ def _import_dashboard_module(monkeypatch):
     fake_ui_module.UiWidgetMode = FakeUiWidgetMode
 
     fake_logger_module = types.ModuleType("loguru")
-    fake_logger_module.logger = types.SimpleNamespace(debug=lambda *a, **k: None, info=lambda *a, **k: None)
+    fake_logger_module.logger = types.SimpleNamespace(
+        debug=lambda *a, **k: None, info=lambda *a, **k: None
+    )
 
     fake_ui_utils_module = types.ModuleType("pylizlib.qtfw.util.ui")
+
     class FakeUiUtils:
         @staticmethod
         def show_message(title, message):
             pass
+
     fake_ui_utils_module.UiUtils = FakeUiUtils
     monkeypatch.setitem(sys.modules, "pylizlib.qtfw.util.ui", fake_ui_utils_module)
 
@@ -242,7 +251,11 @@ def _import_dashboard_module(monkeypatch):
 
     for module_name, cls_name, cls in [
         ("snappy.controller.history", "ActionHistoryController", FakeActionHistoryController),
-        ("snappy.controller.catalogue_searcher", "CatalogueSearcherController", FakeSearcherController),
+        (
+            "snappy.controller.catalogue_searcher",
+            "CatalogueSearcherController",
+            FakeSearcherController,
+        ),
         ("snappy.controller.catalogue", "CatalogueController", FakeCatalogueController),
         ("snappy.controller.help", "HelpController", FakeHelpController),
         ("snappy.controller.home", "HomeController", FakeHomeController),
@@ -264,8 +277,6 @@ def _import_dashboard_module(monkeypatch):
 def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
     dashboard_module, actions = _import_dashboard_module(monkeypatch)
     controller = dashboard_module.DashboardController()
-    if hasattr(controller, "view") and "qtbot" in locals() and hasattr(qtbot, "addWidget"):
-        qtbot.addWidget(controller.view)
 
     assert len(controller.view.added_sub_interfaces) == 7
 
@@ -289,8 +300,6 @@ def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
 def test_open_search_page_switches_view_and_logs_scope(monkeypatch):
     dashboard_module, actions = _import_dashboard_module(monkeypatch)
     controller = dashboard_module.DashboardController()
-    if hasattr(controller, "view") and "qtbot" in locals() and hasattr(qtbot, "addWidget"):
-        qtbot.addWidget(controller.view)
 
     controller._DashboardController__open_search_page()
     assert controller.searcher.open_calls[-1] is None
@@ -306,8 +315,6 @@ def test_open_search_page_switches_view_and_logs_scope(monkeypatch):
 def test_update_started_and_complete_toggle_all_states(monkeypatch):
     dashboard_module, actions = _import_dashboard_module(monkeypatch)
     controller = dashboard_module.DashboardController()
-    if hasattr(controller, "view") and "qtbot" in locals() and hasattr(qtbot, "addWidget"):
-        qtbot.addWidget(controller.view)
 
     controller._DashboardController__handle_update_started("Reading")
     assert controller.home.view.states[-1] == "UPDATING"
@@ -328,8 +335,6 @@ def test_update_started_and_complete_toggle_all_states(monkeypatch):
     assert controller.help.view.states[-1] == "DISPLAYING"
     assert controller.settings.view.states[-1] == "DISPLAYING"
     assert not any(action[1] == "dashboard.refresh.completed" for action in actions)
-    
-
 
 
 def test_settings_view_shows_and_cancels_a_waiting_operation(monkeypatch):
@@ -343,14 +348,18 @@ def test_settings_view_shows_and_cancels_a_waiting_operation(monkeypatch):
     assert settings.text[-1] == "Cleaning backup folder"
 
     controller.model.signal_on_operation_update.emit(
-        dashboard_module.SnapshotOperationUpdate(dashboard_module.SnapshotOperationPhase.WAITING_FOR_CATALOGUE)
+        dashboard_module.SnapshotOperationUpdate(
+            dashboard_module.SnapshotOperationPhase.WAITING_FOR_CATALOGUE
+        )
     )
     assert settings.wait_enabled
     settings.update_cancel_requested.emit()
     assert controller.model.cancel_count == 1
 
     controller.model.signal_on_operation_update.emit(
-        dashboard_module.SnapshotOperationUpdate(dashboard_module.SnapshotOperationPhase.PUBLISHING, 50, "archive")
+        dashboard_module.SnapshotOperationUpdate(
+            dashboard_module.SnapshotOperationPhase.PUBLISHING, 50, "archive"
+        )
     )
     assert not settings.wait_enabled
     assert settings.progress[-1] == 50
@@ -360,10 +369,10 @@ def test_settings_view_shows_and_cancels_a_waiting_operation(monkeypatch):
 def test_handle_data_updated_distributes_worker_data(monkeypatch):
     dashboard_module, actions = _import_dashboard_module(monkeypatch)
     controller = dashboard_module.DashboardController()
-    if hasattr(controller, "view") and "qtbot" in locals() and hasattr(qtbot, "addWidget"):
-        qtbot.addWidget(controller.view)
 
-    data = types.SimpleNamespace(snapshots=["s1", "s2", "s3"], home_statistics=object(), backup_count=2, backups=["archive"])
+    data = types.SimpleNamespace(
+        snapshots=["s1", "s2", "s3"], home_statistics=object(), backup_count=2, backups=["archive"]
+    )
     controller._DashboardController__handle_data_updated(data)
 
     assert controller.cached_data is data
@@ -384,7 +393,9 @@ def test_catalogue_invalidation_clears_previous_views(monkeypatch):
     dashboard_module, _ = _import_dashboard_module(monkeypatch)
     controller = dashboard_module.DashboardController()
     controller.start()
-    data = types.SimpleNamespace(snapshots=["old"], home_statistics=None, backup_count=1, backups=["archive"])
+    data = types.SimpleNamespace(
+        snapshots=["old"], home_statistics=None, backup_count=1, backups=["archive"]
+    )
     controller.model.signal_on_updated_data_available.emit(data)
     controller.model.signal_on_catalogue_invalidated.emit()
 
@@ -401,7 +412,9 @@ def test_backup_path_change_clears_old_rows_even_when_listing_fails(monkeypatch)
     dashboard_module, _ = _import_dashboard_module(monkeypatch)
     controller = dashboard_module.DashboardController()
     controller.start()
-    data = types.SimpleNamespace(snapshots=[], home_statistics=None, backup_count=1, backups=["old archive"])
+    data = types.SimpleNamespace(
+        snapshots=[], home_statistics=None, backup_count=1, backups=["old archive"]
+    )
     controller.model.signal_on_updated_data_available.emit(data)
     assert controller.backup.backups == ["old archive"]
 

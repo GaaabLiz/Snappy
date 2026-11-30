@@ -1,5 +1,6 @@
 from PySide6.QtCore import QPoint
 
+
 def test_backup_e2e_empty(qtbot, monkeypatch):
     """
     Test E2E for Backup view with an empty table.
@@ -17,20 +18,26 @@ def test_backup_e2e_empty(qtbot, monkeypatch):
     # Navigate to Backup
     dashboard.view.switchTo(dashboard.backup.view)
     qtbot.waitUntil(
-        lambda: dashboard.view.stackedWidget.currentWidget() == dashboard.backup.view,
-        timeout=2000
+        lambda: dashboard.view.stackedWidget.currentWidget() == dashboard.backup.view, timeout=2000
     )
 
     backup_view = dashboard.backup.view
 
     # Mock context menu because we don't want it to block if it does
     menu_exec_called = []
+
     class FakeRoundMenu:
-        def __init__(self, parent): pass
-        def addAction(self, action): pass
-        def exec(self, pos): menu_exec_called.append(True)
-    
+        def __init__(self, parent):
+            pass
+
+        def addAction(self, action):
+            pass
+
+        def exec(self, pos):
+            menu_exec_called.append(True)
+
     import snappy.view.backup
+
     monkeypatch.setattr(snappy.view.backup, "RoundMenu", FakeRoundMenu)
 
     # Click on the table (it's empty, so indexAt will be invalid)

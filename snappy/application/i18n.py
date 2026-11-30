@@ -10,8 +10,12 @@ _current_language = "en"
 _translations: dict[str, dict[str, str]] = {
     "Reading backups...": {"it": "Lettura dei backup…"},
     "There are no managed backups to delete.": {"it": "Non ci sono backup gestiti da eliminare."},
-    "Only the backup archives listed below will be deleted.": {"it": "Verranno eliminati esclusivamente gli archivi elencati qui sotto."},
-    "The confirmed backups were deleted successfully.": {"it": "I backup confermati sono stati eliminati."},
+    "Only the backup archives listed below will be deleted.": {
+        "it": "Verranno eliminati esclusivamente gli archivi elencati qui sotto."
+    },
+    "The confirmed backups were deleted successfully.": {
+        "it": "I backup confermati sono stati eliminati."
+    },
     "Waiting for the catalogue...": {"it": "In attesa di accedere al catalogo…"},
     "Catalogue unavailable": {"it": "Catalogo non disponibile"},
     "Preparing...": {"it": "Preparazione…"},
@@ -32,547 +36,1349 @@ _translations: dict[str, dict[str, str]] = {
     "Checking associated folders...": {"it": "Controllo delle cartelle associate…"},
     "Cancel wait": {"it": "Annulla attesa"},
     "Choose an absolute catalogue path.": {"it": "Scegli un percorso assoluto per il catalogo."},
-    "The backup path could not be saved: {error}": {"it": "Impossibile salvare il percorso dei backup: {error}"},
+    "The backup path could not be saved: {error}": {
+        "it": "Impossibile salvare il percorso dei backup: {error}"
+    },
     "Invalid regular expression": {"it": "Espressione regolare non valida"},
     "Search error": {"it": "Errore di ricerca"},
     "The search could not be started: {error}": {"it": "Impossibile avviare la ricerca: {error}"},
     "Invalid regular expression: {error}": {"it": "Espressione regolare non valida: {error}"},
     "Search settings": {"it": "Ricerca"},
     "Copy strategy": {"it": "Strategia di copia"},
-    "Verified copies retry when the source changes during copying.": {"it": "La copia verificata riprova se la sorgente cambia durante la copia."},
+    "Verified copies retry when the source changes during copying.": {
+        "it": "La copia verificata riprova se la sorgente cambia durante la copia."
+    },
     "Standard": {"it": "Standard"},
     "Verified": {"it": "Verificata"},
     "Metadata to preserve": {"it": "Metadati da conservare"},
-    "Extended mode also preserves additional filesystem metadata where supported.": {"it": "La modalità estesa conserva anche i metadati aggiuntivi supportati dal filesystem."},
+    "Extended mode also preserves additional filesystem metadata where supported.": {
+        "it": "La modalità estesa conserva anche i metadati aggiuntivi supportati dal filesystem."
+    },
     "Basic": {"it": "Base"},
     "Extended": {"it": "Estesa"},
     "Allow legacy snapshots": {"it": "Consenti snapshot legacy"},
-    "Allow installation of older snapshots that lack an integrity manifest.": {"it": "Consenti l’installazione di snapshot precedenti privi di un manifesto di integrità."},
+    "Allow installation of older snapshots that lack an integrity manifest.": {
+        "it": "Consenti l’installazione di snapshot precedenti privi di un manifesto di integrità."
+    },
     "Temporary archive directory": {"it": "Cartella temporanea degli archivi"},
     "Automatic location": {"it": "Posizione automatica"},
     "Use automatic location": {"it": "Usa posizione automatica"},
-    "Select the temporary archive directory": {"it": "Seleziona la cartella temporanea degli archivi"},
+    "Select the temporary archive directory": {
+        "it": "Seleziona la cartella temporanea degli archivi"
+    },
     "Maximum expanded archive size": {"it": "Dimensione massima dell’archivio decompresso"},
-    "Maximum total uncompressed size in a snapshot archive.": {"it": "Dimensione totale massima dei dati decompressi in un archivio snapshot."},
+    "Maximum total uncompressed size in a snapshot archive.": {
+        "it": "Dimensione totale massima dei dati decompressi in un archivio snapshot."
+    },
     "Maximum archive entries": {"it": "Numero massimo di voci per archivio"},
-    "Maximum number of files, folders and metadata entries in a snapshot archive.": {"it": "Numero massimo di file, cartelle e voci di metadati in un archivio snapshot."},
+    "Maximum number of files, folders and metadata entries in a snapshot archive.": {
+        "it": "Numero massimo di file, cartelle e voci di metadati in un archivio snapshot."
+    },
     "Maximum results per snapshot": {"it": "Numero massimo di risultati per snapshot"},
-    "Maximum number of matches displayed for each snapshot.": {"it": "Numero massimo di corrispondenze mostrate per ogni snapshot."},
+    "Maximum number of matches displayed for each snapshot.": {
+        "it": "Numero massimo di corrispondenze mostrate per ogni snapshot."
+    },
     "Regex timeout": {"it": "Timeout delle regex"},
-    "Time allowed for each regular-expression match operation.": {"it": "Tempo consentito per ogni operazione di corrispondenza delle espressioni regolari."},
+    "Time allowed for each regular-expression match operation.": {
+        "it": "Tempo consentito per ogni operazione di corrispondenza delle espressioni regolari."
+    },
     "search.failed": {"en": "search failed", "it": "ricerca non riuscita"},
-    "search.partial": {"en": "search results are incomplete", "it": "risultati della ricerca incompleti"},
+    "search.partial": {
+        "en": "search results are incomplete",
+        "it": "risultati della ricerca incompleti",
+    },
     "Search cancelled": {"it": "Ricerca annullata"},
     "Search results are incomplete": {"it": "I risultati della ricerca sono incompleti"},
-    "More matches were found than can be displayed.": {"it": "Sono state trovate più corrispondenze di quante ne possano essere mostrate."},
-    "The file limit was reached. Some files were skipped.": {"it": "È stato raggiunto il limite di file. Alcuni file sono stati saltati."},
+    "More matches were found than can be displayed.": {
+        "it": "Sono state trovate più corrispondenze di quante ne possano essere mostrate."
+    },
+    "The file limit was reached. Some files were skipped.": {
+        "it": "È stato raggiunto il limite di file. Alcuni file sono stati saltati."
+    },
     "Grant Everyone full control": {"it": "Concedi il controllo completo a Everyone"},
     "On Windows, grant Everyone full control of installed folders and their contents.": {
-        "it": "Su Windows, concedi a Everyone il controllo completo sulle cartelle installate e sul loro contenuto."
+        "it": (
+            "Su Windows, concedi a Everyone il controllo completo sulle cartelle installate e "
+            "sul loro contenuto."
+        )
     },
     "Captured copies in the snapshot": {"it": "Copie catturate nello snapshot"},
     "Current files in the local folders": {"it": "File correnti nelle cartelle locali"},
     "Choose the source of the exported files": {"it": "Scegli l’origine dei file da esportare"},
-    'Operation already in progress': {'it': 'Operazione già in corso'},
-    'Wait for the current operation to finish before starting another.': {'it': 'Attendi il completamento dell’operazione in corso prima di avviarne un’altra.'},
-    'Home': {'it': 'Home'},
-    'Snapshot Count': {'it': 'Numero Snapshot'},
-    'Total Size': {'it': 'Dimensione Totale'},
-    'Total Files': {'it': 'File Totali'},
-    'Total Folders': {'it': 'Cartelle Totali'},
-    'Heaviest File': {'it': 'File più Pesante'},
-    'No file found': {'it': 'Nessun file trovato'},
-    'Unavailable': {'it': 'Non disponibile'},
-    'The backup folder changed. Select a backup from the current folder.': {
-        'it': 'La cartella dei backup è cambiata. Seleziona un backup dalla cartella corrente.'
+    "Operation already in progress": {"it": "Operazione già in corso"},
+    "Wait for the current operation to finish before starting another.": {
+        "it": "Attendi il completamento dell’operazione in corso prima di avviarne un’altra."
     },
-    'Catalogue': {'it': 'Catalogo'},
-    'Import': {'it': 'Importa'},
-    'Import ZIP': {'it': 'Importa ZIP'},
-    'Single snapshot': {'it': 'Singolo snapshot'},
-    'Whole catalogue': {'it': 'Intero catalogo'},
-    'Choose the archive type': {'it': 'Scegli il tipo di archivio'},
-    'Select a ZIP archive': {'it': 'Seleziona un archivio ZIP'},
-    'ZIP archives (*.zip)': {'it': 'Archivi ZIP (*.zip)'},
-    'Importing archive': {'it': 'Importazione dell’archivio'},
-    'Import complete': {'it': 'Importazione completata'},
-    'Imported snapshots are available in the catalogue.': {
-        'it': 'Gli snapshot importati sono disponibili nel catalogo.'
+    "Home": {"it": "Home"},
+    "Snapshot Count": {"it": "Numero Snapshot"},
+    "Total Size": {"it": "Dimensione Totale"},
+    "Total Files": {"it": "File Totali"},
+    "Total Folders": {"it": "Cartelle Totali"},
+    "Heaviest File": {"it": "File più Pesante"},
+    "No file found": {"it": "Nessun file trovato"},
+    "Unavailable": {"it": "Non disponibile"},
+    "The backup folder changed. Select a backup from the current folder.": {
+        "it": "La cartella dei backup è cambiata. Seleziona un backup dalla cartella corrente."
     },
-    'Import incomplete': {'it': 'Importazione incompleta'},
-    'Archive processed': {'it': 'Archivio elaborato'},
-    'Imported: {imported}. Already present: {skipped}. Failed: {failed}.': {
-        'it': 'Importati {imported}, già presenti {skipped}, non riusciti {failed}.'
+    "Catalogue": {"it": "Catalogo"},
+    "Import": {"it": "Importa"},
+    "Import ZIP": {"it": "Importa ZIP"},
+    "Single snapshot": {"it": "Singolo snapshot"},
+    "Whole catalogue": {"it": "Intero catalogo"},
+    "Choose the archive type": {"it": "Scegli il tipo di archivio"},
+    "Select a ZIP archive": {"it": "Seleziona un archivio ZIP"},
+    "ZIP archives (*.zip)": {"it": "Archivi ZIP (*.zip)"},
+    "Importing archive": {"it": "Importazione dell’archivio"},
+    "Import complete": {"it": "Importazione completata"},
+    "Imported snapshots are available in the catalogue.": {
+        "it": "Gli snapshot importati sono disponibili nel catalogo."
     },
-    'First failure in {entry}: {error}': {'it': 'Primo errore in {entry}: {error}'},
-    'See the log for the other failures.': {'it': 'Consulta il log per gli altri errori.'},
-    'Imported {count} new snapshots. See the log for skipped entries and errors.': {
-        'it': 'Importati {count} nuovi snapshot. Consulta il log per le voci saltate e gli errori.'
+    "Import incomplete": {"it": "Importazione incompleta"},
+    "Archive processed": {"it": "Archivio elaborato"},
+    "Imported: {imported}. Already present: {skipped}. Failed: {failed}.": {
+        "it": "Importati {imported}, già presenti {skipped}, non riusciti {failed}."
     },
-    'catalogue.snapshots.imported': {'en': 'archive imported', 'it': 'archivio importato'},
-    'Edit': {'it': 'Modifica'},
-    'Sort': {'it': 'Ordina'},
-    'Ascending': {'it': 'Ascendente'},
-    'Descending': {'it': 'Discendente'},
-    'Search content': {'it': 'Cerca contenuto'},
-    'Search': {'it': 'Cerca'},
-    'Action History': {'it': 'Cronologia azioni'},
-    'Help': {'it': 'Aiuto'},
-    'Timestamp': {'it': 'Data/Ora'},
-    'Screen': {'it': 'Schermata'},
-    'Action': {'it': 'Azione'},
-    'Details': {'it': 'Dettagli'},
-    'No actions recorded yet.': {'it': 'Nessuna azione registrata.'},
-    'History unavailable': {'it': 'Cronologia non disponibile'},
-    'The history database could not be initialized. Existing history may be unavailable and new actions may not be recorded.': {'it': 'Impossibile inizializzare il database della cronologia. Lo storico esistente potrebbe non essere disponibile e i nuovi eventi potrebbero non essere registrati.'},
-    'Action history is unavailable. New actions may not be recorded.': {'it': 'Cronologia non disponibile. I nuovi eventi potrebbero non essere registrati.'},
-    ("The Action History screen keeps a chronological record of important operations in Snappy.\n\n"
-     "It includes snapshot creation, edits, installation, deletion and export, along with backup creation, restore, deletion and cleanup.\n\n"
-     "Understanding the Log:\n"
-     "• Timestamp: The exact date and time the action occurred.\n"
-     "• Screen: Identifies which module of Snappy triggered the event (e.g., Catalogue, Backups or Settings).\n"
-     "• Action: Describes what happened, such as a snapshot installation or backup restore.\n"
-     "• Details: Context-specific information, such as the snapshot name or backup file.\n\n"
-     "This screen is invaluable for retracing your steps. If you return to a project after a long break and wonder, 'Which snapshot did I install last?', the Action History provides the definitive answer."): {
-        'it': (
-            "La Cronologia azioni registra in ordine cronologico le operazioni importanti eseguite in Snappy.\n\n"
-            "Include la creazione, la modifica, l'installazione, l'eliminazione e l'esportazione degli snapshot, oltre alla creazione, al ripristino, all'eliminazione e alla pulizia dei backup.\n\n"
-            "Informazioni sulle voci:\n"
-            "• Data/Ora: Il momento esatto in cui è avvenuta l'operazione.\n"
-            "• Schermata: Il modulo di Snappy che ha avviato l'operazione (ad es. Catalogo, Backup o Impostazioni).\n"
-            "• Azione: Descrive l'operazione, ad esempio l'installazione di uno snapshot o il ripristino di un backup.\n"
-            "• Dettagli: Informazioni contestuali, come il nome dello snapshot o il file di backup.\n\n"
-            "La cronologia aiuta a ricostruire le operazioni eseguite. Se vuoi sapere quale snapshot hai installato per ultimo, puoi consultare le voci più recenti."
+    "First failure in {entry}: {error}": {"it": "Primo errore in {entry}: {error}"},
+    "See the log for the other failures.": {"it": "Consulta il log per gli altri errori."},
+    "Imported {count} new snapshots. See the log for skipped entries and errors.": {
+        "it": "Importati {count} nuovi snapshot. Consulta il log per le voci saltate e gli errori."
+    },
+    "catalogue.snapshots.imported": {"en": "archive imported", "it": "archivio importato"},
+    "Edit": {"it": "Modifica"},
+    "Sort": {"it": "Ordina"},
+    "Ascending": {"it": "Ascendente"},
+    "Descending": {"it": "Discendente"},
+    "Search content": {"it": "Cerca contenuto"},
+    "Search": {"it": "Cerca"},
+    "Action History": {"it": "Cronologia azioni"},
+    "Help": {"it": "Aiuto"},
+    "Timestamp": {"it": "Data/Ora"},
+    "Screen": {"it": "Schermata"},
+    "Action": {"it": "Azione"},
+    "Details": {"it": "Dettagli"},
+    "No actions recorded yet.": {"it": "Nessuna azione registrata."},
+    "History unavailable": {"it": "Cronologia non disponibile"},
+    (
+        "The history database could not be initialized. Existing history may be unavailable "
+        "and new actions may not be recorded."
+    ): {
+        "it": (
+            "Impossibile inizializzare il database della cronologia. Lo storico esistente "
+            "potrebbe non essere disponibile e i nuovi eventi potrebbero non essere registrati."
         )
     },
-    'Dashboard': {'it': 'Dashboard'},
-    'Settings': {'it': 'Impostazioni'},
-    'History': {'it': 'Cronologia'},
-    'Name': {'it': 'Nome'},
-    'Author': {'it': 'Autore'},
-    'Creation date': {'it': 'Data creazione'},
-    'Modification date': {'it': 'Data modifica'},
-    'Size': {'it': 'Dimensione'},
-    'Total configurations: {count} ({size})': {'it': 'Totale configurazioni: {count} ({size})'},
-    'Export': {'it': 'Esporta'},
-    'Snapshot (.zip)': {'it': 'Snapshot (.zip)'},
-    'Associated folders (.zip)': {'it': 'Cartelle associate (.zip)'},
-    'Delete': {'it': 'Cancella'},
-    'Installed folders': {'it': 'Cartelle installate'},
-    'Entire snapshot': {'it': 'Snapshot intero'},
-    'Open': {'it': 'Apri'},
-    'Snapshot folder': {'it': 'Cartella snapshot'},
-    'Associated local folder: {name}': {'it': 'Cartella locale associata: {name}'},
-    'Install': {'it': 'Installa'},
-    'Update with local': {'it': 'Aggiorna con locali'},
-    'Duplicate': {'it': 'Duplica'},
-    'Description': {'it': 'Descrizione'},
-    'Date/Time': {'it': 'Data/Ora'},
-    'Tags': {'it': 'Tags'},
-    'Import a configuration': {'it': 'Importa una configurazione'},
-    'Edit a configuration': {'it': 'Modifica una configurazione'},
-    'CREATE CONFIGURATION': {'it': 'CREA CONFIGURAZIONE'},
-    'SAVE CHANGES': {'it': 'SALVA MODIFICHE'},
-    'CLOSE': {'it': 'CHIUDI'},
-    'Error': {'it': 'Errore'},
-    'An error occurred while creating the data.': {'it': 'Si è verificato un errore durante la creazione dei dati.'},
-    "The 'Name' field cannot be empty.": {'it': "Il campo 'Nome' non può essere vuoto."},
-    'The selected folders cannot be used for installation. {error}': {
-        'it': 'Le cartelle selezionate non possono essere usate per l’installazione. {error}'
+    "Action history is unavailable. New actions may not be recorded.": {
+        "it": "Cronologia non disponibile. I nuovi eventi potrebbero non essere registrati."
     },
-    'At least one folder must be associated with the configuration.': {'it': 'Deve essere associata almeno una cartella alla configurazione.'},
-    'ID:': {'it': 'ID:'},
-    'Name:': {'it': 'Nome:'},
-    'Description:': {'it': 'Descrizione:'},
-    'Tags:': {'it': 'Tags:'},
-    'Add tag...': {'it': 'Aggiungi tag...'},
-    'No tags': {'it': 'Nessun tag'},
-    'No tags found. Please create them in the Settings.': {'it': 'Nessun tag configurato. Creane uno nelle Impostazioni.'},
-    'The name contains invalid characters for a folder.': {'it': 'Il nome contiene caratteri non validi per una cartella.'},
-    'Add folder': {'it': 'Aggiungi cartella'},
-    'Remove selected folder': {'it': 'Rimuovi cartella selezionata'},
-    'Add starred folder': {'it': 'Aggiungi cartella preferita'},
-    'Select a folder to add to the list': {'it': 'Seleziona una cartella ad aggiungere alla lista'},
-    'Warning': {'it': 'Attenzione'},
-    'The selected folder is already in the list.': {'it': 'La cartella selezionata è già presente nella lista.'},
-    'The selected folder does not exist on the system.': {'it': 'La cartella selezionata non esiste nel sistema.'},
-    'The selected folder is not a valid folder.': {'it': 'La cartella selezionata non è una cartella valida.'},
-    'Folders': {'it': 'Cartelle'},
-    'An error occurred while collecting the data.': {'it': 'Si è verificato un errore durante la raccolta dei dati.'},
-    'Configuration created': {'it': 'Configurazione creata'},
-    'Configuration modified': {'it': 'Configurazione modificata'},
-    'The configuration has been created successfully.': {'it': 'La configurazione è stata creata con successo.'},
-    'The configuration has been modified successfully.': {'it': 'La configurazione è stata modificata con successo.'},
-    'An error occurred: {error}': {'it': 'Si è verificato un errore: {error}'},
+    (
+        "The Action History screen keeps a chronological record of important operations in "
+        "Snappy.\n\n"
+        "It includes snapshot creation, edits, installation, deletion and export, along "
+        "with backup creation, restore, deletion and cleanup.\n\n"
+        "Understanding the Log:\n"
+        "• Timestamp: The exact date and time the action occurred.\n"
+        "• Screen: Identifies which module of Snappy triggered the event (e.g., Catalogue, "
+        "Backups or Settings).\n"
+        "• Action: Describes what happened, such as a snapshot installation or backup restore.\n"
+        "• Details: Context-specific information, such as the snapshot name or backup file.\n\n"
+        "This screen is invaluable for retracing your steps. If you return to a project "
+        "after a long break and wonder, 'Which snapshot did I install last?', the Action "
+        "History provides the definitive answer."
+    ): {
+        "it": (
+            "La Cronologia azioni registra in ordine cronologico le operazioni importanti "
+            "eseguite in Snappy.\n\n"
+            "Include la creazione, la modifica, l'installazione, l'eliminazione e "
+            "l'esportazione degli snapshot, oltre alla creazione, al ripristino, "
+            "all'eliminazione e alla pulizia dei backup.\n\n"
+            "Informazioni sulle voci:\n"
+            "• Data/Ora: Il momento esatto in cui è avvenuta l'operazione.\n"
+            "• Schermata: Il modulo di Snappy che ha avviato l'operazione (ad es. "
+            "Catalogo, Backup o Impostazioni).\n"
+            "• Azione: Descrive l'operazione, ad esempio l'installazione di uno snapshot o "
+            "il ripristino di un backup.\n"
+            "• Dettagli: Informazioni contestuali, come il nome dello snapshot o il file "
+            "di backup.\n\n"
+            "La cronologia aiuta a ricostruire le operazioni eseguite. Se vuoi sapere "
+            "quale snapshot hai installato per ultimo, puoi consultare le voci più recenti."
+        )
+    },
+    "Dashboard": {"it": "Dashboard"},
+    "Settings": {"it": "Impostazioni"},
+    "History": {"it": "Cronologia"},
+    "Name": {"it": "Nome"},
+    "Author": {"it": "Autore"},
+    "Creation date": {"it": "Data creazione"},
+    "Modification date": {"it": "Data modifica"},
+    "Size": {"it": "Dimensione"},
+    "Total configurations: {count} ({size})": {"it": "Totale configurazioni: {count} ({size})"},
+    "Export": {"it": "Esporta"},
+    "Snapshot (.zip)": {"it": "Snapshot (.zip)"},
+    "Associated folders (.zip)": {"it": "Cartelle associate (.zip)"},
+    "Delete": {"it": "Cancella"},
+    "Installed folders": {"it": "Cartelle installate"},
+    "Entire snapshot": {"it": "Snapshot intero"},
+    "Open": {"it": "Apri"},
+    "Snapshot folder": {"it": "Cartella snapshot"},
+    "Associated local folder: {name}": {"it": "Cartella locale associata: {name}"},
+    "Install": {"it": "Installa"},
+    "Update with local": {"it": "Aggiorna con locali"},
+    "Duplicate": {"it": "Duplica"},
+    "Description": {"it": "Descrizione"},
+    "Date/Time": {"it": "Data/Ora"},
+    "Tags": {"it": "Tags"},
+    "Import a configuration": {"it": "Importa una configurazione"},
+    "Edit a configuration": {"it": "Modifica una configurazione"},
+    "CREATE CONFIGURATION": {"it": "CREA CONFIGURAZIONE"},
+    "SAVE CHANGES": {"it": "SALVA MODIFICHE"},
+    "CLOSE": {"it": "CHIUDI"},
+    "Error": {"it": "Errore"},
+    "An error occurred while creating the data.": {
+        "it": "Si è verificato un errore durante la creazione dei dati."
+    },
+    "The 'Name' field cannot be empty.": {"it": "Il campo 'Nome' non può essere vuoto."},
+    "The selected folders cannot be used for installation. {error}": {
+        "it": "Le cartelle selezionate non possono essere usate per l’installazione. {error}"
+    },
+    "At least one folder must be associated with the configuration.": {
+        "it": "Deve essere associata almeno una cartella alla configurazione."
+    },
+    "ID:": {"it": "ID:"},
+    "Name:": {"it": "Nome:"},
+    "Description:": {"it": "Descrizione:"},
+    "Tags:": {"it": "Tags:"},
+    "Add tag...": {"it": "Aggiungi tag..."},
+    "No tags": {"it": "Nessun tag"},
+    "No tags found. Please create them in the Settings.": {
+        "it": "Nessun tag configurato. Creane uno nelle Impostazioni."
+    },
+    "The name contains invalid characters for a folder.": {
+        "it": "Il nome contiene caratteri non validi per una cartella."
+    },
+    "Add folder": {"it": "Aggiungi cartella"},
+    "Remove selected folder": {"it": "Rimuovi cartella selezionata"},
+    "Add starred folder": {"it": "Aggiungi cartella preferita"},
+    "Select a folder to add to the list": {"it": "Seleziona una cartella ad aggiungere alla lista"},
+    "Warning": {"it": "Attenzione"},
+    "The selected folder is already in the list.": {
+        "it": "La cartella selezionata è già presente nella lista."
+    },
+    "The selected folder does not exist on the system.": {
+        "it": "La cartella selezionata non esiste nel sistema."
+    },
+    "The selected folder is not a valid folder.": {
+        "it": "La cartella selezionata non è una cartella valida."
+    },
+    "Folders": {"it": "Cartelle"},
+    "An error occurred while collecting the data.": {
+        "it": "Si è verificato un errore durante la raccolta dei dati."
+    },
+    "Configuration created": {"it": "Configurazione creata"},
+    "Configuration modified": {"it": "Configurazione modificata"},
+    "The configuration has been created successfully.": {
+        "it": "La configurazione è stata creata con successo."
+    },
+    "The configuration has been modified successfully.": {
+        "it": "La configurazione è stata modificata con successo."
+    },
+    "An error occurred: {error}": {"it": "Si è verificato un errore: {error}"},
     "Replace folders: the snapshot will replace the entire contents of these destinations.": {
-        "it": "Sostituisci cartelle: lo snapshot sostituirà l’intero contenuto di queste destinazioni."
+        "it": (
+            "Sostituisci cartelle: lo snapshot sostituirà l’intero contenuto di queste "
+            "destinazioni."
+        )
     },
-    "Merge folders: matching files and folders at the top level will be replaced. Other contents will be kept.": {
-        "it": "Unisci cartelle: i file e le cartelle omonimi al primo livello verranno sostituiti. Gli altri contenuti saranno conservati."
+    (
+        "Merge folders: matching files and folders at the top level will be replaced. Other "
+        "contents will be kept."
+    ): {
+        "it": (
+            "Unisci cartelle: i file e le cartelle omonimi al primo livello verranno "
+            "sostituiti. Gli altri contenuti saranno conservati."
+        )
     },
     "The installation mode changed. Review the confirmation and try again.": {
         "it": "La modalità di installazione è cambiata. Rivedi la conferma e riprova."
     },
-    'Install configuration': {'it': 'Installa configurazione'},
-    'Installation error': {'it': 'Errore di installazione'},
-    'An error occurred during installation: {error}': {'it': "Si è verificato un errore durante l'installazione: {error}"},
-    'Edit error': {'it': 'Errore di modifica'},
-    'An error occurred during editing: {error}': {'it': 'Si è verificato un errore durante la modifica: {error}'},
-    'Delete configuration': {'it': 'Elimina configurazione'},
-    'Are you sure you want to delete the selected snapshot?\n\nAll associated files will be deleted in ': {'it': 'Sei sicuro di voler eliminare lo snapshot selezionato ?\n\n Verranno eliminati tutti i file associati in '},
-    'Deletion error': {'it': 'Errore di eliminazione'},
-    'An error occurred during deletion: {error}': {'it': "Si è verificato un errore durante l'eliminazione: {error}"},
-    'Duplicate configuration': {'it': 'Duplica configurazione'},
-    'Are you sure you want to duplicate the selected configuration?': {'it': 'Sei sicuro di voler duplicare la configurazione selezionata ?'},
-    'Duplication error': {'it': 'Errore di duplicazione'},
-    'An error occurred during duplication: {error}': {'it': 'Si è verificato un errore durante la duplicazione: {error}'},
-    'Export snapshot': {'it': 'Esporta snapshot'},
-    'Are you sure you want to export the selected snapshot?': {'it': 'Sei sicuro di voler esportare lo snapshot selezionato ?'},
-    'Select the save folder for the snapshot': {'it': 'Seleziona la cartella di salvataggio dello snapshot'},
-    'Export error': {'it': 'Errore di esportazione'},
-    'An error occurred during export: {error}': {'it': "Si è verificato un errore durante l'esportazione: {error}"},
-    'Export associated folders': {'it': 'Esporta cartelle associate'},
-    'Are you sure you want to export the folders associated with the selected snapshot?': {'it': 'Sei sicuro di voler esportare le cartelle associate allo snapshot selezionato ?'},
-    'Select the save folder for the associated folders': {'it': 'Seleziona la cartella di salvataggio delle cartelle associate'},
-    'Delete installed folders': {'it': 'Elimina cartelle installate'},
-    'Verify backup before deletion': {'it': 'Verifica integrità del backup prima dell’eliminazione'},
-    'Compare the backup with the local folders before permanently deleting them.': {
-        'it': 'Confronta il backup con le cartelle locali prima di eliminarle definitivamente.'
+    "Install configuration": {"it": "Installa configurazione"},
+    "Installation error": {"it": "Errore di installazione"},
+    "An error occurred during installation: {error}": {
+        "it": "Si è verificato un errore durante l'installazione: {error}"
     },
-    'The local folders differ from the backup. Deletion was cancelled and the folders were restored. {error}': {
-        'it': 'Le cartelle locali differiscono dal backup. L’eliminazione è stata annullata e le cartelle sono state ripristinate. {error}'
+    "Edit error": {"it": "Errore di modifica"},
+    "An error occurred during editing: {error}": {
+        "it": "Si è verificato un errore durante la modifica: {error}"
     },
-    'The following associated folders will be backed up and deleted from this computer.': {
-        'it': 'Verrà creato un backup delle seguenti cartelle associate prima di eliminarle da questo computer.'
-    },
-    'No associated folders exist on this computer.': {'it': 'Nessuna cartella associata è presente su questo computer.'},
-    'The catalogue changed. Review the folder list and try again.': {'it': 'Il catalogo è cambiato. Controlla l’elenco delle cartelle e riprova.'},
-    'The associated folders changed. Review the list and try again.': {'it': 'Le cartelle associate sono cambiate. Controlla l’elenco e riprova.'},
-    'The snapshot will be updated with the current contents of these local folders.': {
-        'it': 'Lo snapshot verrà aggiornato con il contenuto corrente di queste cartelle locali.'
-    },
-    'Updating the marked folders will remove all files or clear the stored copies. Check that their volumes are connected.': {
-        'it': 'Aggiornare le cartelle indicate eliminerà tutti i file o svuoterà le copie archiviate. Verifica che i volumi siano collegati.'
-    },
-    '{path} (will empty the stored copy)': {'it': '{path} (svuoterà la copia archiviata)'},
-    'Update': {'it': 'Aggiorna'},
-    'Update anyway': {'it': 'Aggiorna comunque'},
-    'Update associated folders': {'it': 'Aggiorna cartelle associate'},
-    'Are you sure you want to update the associated folders of the selected snapshot with the currently installed ones?': {'it': 'Sei sicuro di voler aggiornare le cartelle associate allo snapshot selezionato con quelle attualmente installate nel sistema ?'},
-    'Update error': {'it': 'Errore di aggiornamento'},
-    'An error occurred during update: {error}': {'it': "Si è verificato un errore durante l'aggiornamento: {error}"},
-    'Dashboard refresh failed. The displayed data may be outdated. Error: {error}': {
-        'it': (
-            'Aggiornamento della dashboard non riuscito. '
-            'I dati visualizzati potrebbero essere obsoleti. Errore: {error}'
+    "Delete configuration": {"it": "Elimina configurazione"},
+    (
+        "Are you sure you want to delete the selected snapshot?\n\nAll associated files will be "
+        "deleted in "
+    ): {
+        "it": (
+            "Sei sicuro di voler eliminare lo snapshot selezionato ?\n\n Verranno eliminati "
+            "tutti i file associati in "
         )
     },
-    'The folder no longer exists in {path}': {'it': 'La cartella non esiste più in {path}'},
-    'This snapshot is no longer in the catalogue.': {'it': 'Lo snapshot non è più disponibile nel catalogo.'},
-    'Catalogue Search': {'it': 'Ricerca nel Catalogo'},
-    'Snapshot': {'it': 'Snapshot'},
-    'All Snapshots': {'it': 'Tutti gli snapshot'},
-    'View': {'it': 'Visualizzazione'},
-    'Snapshot Table': {'it': 'Tabella degli snapshot'},
-    'Results List': {'it': 'Lista di risultati'},
-    'Open parent folder': {'it': 'Apri cartella genitore'},
-    'Open file': {'it': 'Apri file'},
-    'Start': {'it': 'Avvia'},
-    'Stop': {'it': 'Ferma'},
-    'Target': {'it': 'Target'},
-    'Type': {'it': 'Tipo'},
-    'Extensions': {'it': 'Estensioni'},
-    'Enter the text to search...': {'it': 'Inserisci il testo da cercare...'},
-    'Waiting...': {'it': 'In attesa...'},
-    'Remove from search': {'it': 'Rimuovi dalla ricerca'},
-    'File name': {'it': 'Nome del file'},
-    'File content': {'it': 'Contenuto del file'},
-    'Search the content of a file': {'it': 'Cerca il contenuto di un file'},
-    'Search the content of a file using a regex': {'it': 'Cerca il contenuto di un file usando una regex'},
-    'Search the name of a file': {'it': 'Cerca il nome di un file'},
-    'Search the name of a file using a regex': {'it': 'Cerca il nome di un file usando una regex'},
-    'dashboard.application.started': {'en': 'application started', 'it': 'applicazione avviata'},
-    'backup.created': {'en': 'automatic backup created', 'it': 'backup automatico creato'},
-    'dashboard.f5.pressed': {'en': 'F5 pressed', 'it': 'F5 premuto'},
-    'dashboard.refresh.started': {'en': 'dashboard refresh started', 'it': 'aggiornamento dashboard avviato'},
-    'dashboard.refresh.completed': {'en': 'dashboard refresh completed', 'it': 'aggiornamento dashboard completato'},
-    'Update already in progress': {'it': 'Aggiornamento già in corso'},
-    'Wait for the current update to finish before starting another.': {'it': 'Attendi il completamento dell’aggiornamento corrente prima di avviarne un altro.'},
-    'dashboard.data.loaded': {'en': 'dashboard data loaded', 'it': 'dati dashboard caricati'},
-    'dashboard.page.changed': {'en': 'page changed', 'it': 'pagina cambiata'},
-    'search.page.opened': {'en': 'search screen opened', 'it': 'schermata cerca aperta'},
-    'search.completed.with.errors': {'en': 'search completed with errors', 'it': 'ricerca completata con errori'},
-    'catalogue.config.dialog.opened': {'en': 'configuration dialog opened', 'it': 'dialog configurazione aperto'},
-    'catalogue.snapshot.created': {'en': 'snapshot created', 'it': 'snapshot creato'},
-    'catalogue.snapshot.updated': {'en': 'snapshot modified', 'it': 'snapshot modificato'},
-    'catalogue.snapshot.installed': {'en': 'snapshot installed', 'it': 'snapshot installato'},
-    'catalogue.snapshot.deleted': {'en': 'snapshot deleted', 'it': 'snapshot eliminato'},
-    'catalogue.snapshot.duplicated': {'en': 'snapshot duplicated', 'it': 'snapshot duplicato'},
-    'catalogue.snapshot.exported': {'en': 'snapshot exported', 'it': 'snapshot esportato'},
-    'catalogue.associated.folders.exported': {'en': 'associated folders exported', 'it': 'cartelle associate esportate'},
-    'catalogue.installed.folders.deleted': {'en': 'installed folders deleted', 'it': 'cartelle installate eliminate'},
-    'catalogue.associated.folders.updated': {'en': 'associated folders updated', 'it': 'cartelle associate aggiornate'},
-    'search.snapshot.removed': {'en': 'snapshot removed from search', 'it': 'snapshot rimosso dalla ricerca'},
-    'search.started': {'en': 'search started', 'it': 'ricerca avviata'},
-    'search.stopped': {'en': 'search stopped', 'it': 'ricerca fermata'},
-    'search.completed': {'en': 'search completed', 'it': 'ricerca completata'},
-    'settings.restart.confirmed': {'en': 'restart confirmed', 'it': 'riavvio confermato'},
-    'settings.catalogue.path.changed': {'en': 'catalogue path modified', 'it': 'percorso catalogo modificato'},
-    'settings.backup.cleaned': {'en': 'backup cleaned', 'it': 'backup pulito'},
-    'help.card.opened': {'en': 'help card opened', 'it': 'card aiuto aperta'},
-    'Close': {'it': 'Chiudi'},
-    'This page gives you a complete guide to every screen and workflow in Snappy. Click a card to open advanced details.': {'it': 'Questa pagina offre una guida completa a ogni schermata e flusso di lavoro di Snappy. Clicca una card per aprire i dettagli avanzati.'},
-    'This page explains all key features of Snappy and the recommended workflow.': {'it': 'Questa pagina spiega tutte le funzionalita principali di Snappy e il flusso di lavoro consigliato.'},
-    'Overview': {'it': 'Panoramica'},
-    'What Snappy is for': {'it': 'A cosa serve Snappy'},
-    'Snappy manages snapshot-based configurations of folders/files. It helps you save, restore, duplicate and compare project states quickly.': {'it': 'Snappy gestisce configurazioni basate su snapshot di cartelle/file. Ti aiuta a salvare, ripristinare, duplicare e confrontare rapidamente gli stati dei progetti.'},
-    'Home screen': {'it': 'Schermata Home'},
-    'System and snapshot indicators': {'it': 'Indicatori di sistema e snapshot'},
-    'Home shows a quick summary: number of snapshots, total size, number of files/folders and the heaviest file across saved data.': {'it': 'Home mostra un riepilogo rapido: numero di snapshot, dimensione totale, numero di file/cartelle e file piu pesante tra i dati salvati.'},
-    'Catalogue screen': {'it': 'Schermata Catalogo'},
-    'Manage snapshot configurations': {'it': 'Gestione configurazioni snapshot'},
-    'Use Catalogue to import, edit, install, duplicate, sort, export and delete snapshots. Context menus expose advanced actions per snapshot.': {'it': 'Usa Catalogo per importare, modificare, installare, duplicare, ordinare, esportare ed eliminare snapshot. I menu contestuali espongono azioni avanzate per ogni snapshot.'},
-    'Search screen': {'it': 'Schermata Cerca'},
-    'Search inside snapshots': {'it': 'Ricerca dentro gli snapshot'},
-    'Use Search to scan snapshot content or file names. You can choose target, query type (text/regex), file extensions and inspect detailed results.': {'it': 'Usa Cerca per analizzare il contenuto degli snapshot o i nomi file. Puoi scegliere target, tipo query (testo/regex), estensioni file e ispezionare risultati dettagliati.'},
-    'Settings screen': {'it': 'Schermata Impostazioni'},
-    'Customize the application': {'it': "Personalizza l'applicazione"},
-    'Settings lets you configure catalogue path, tags, custom fields, favorites, backups, theme and language. Theme/language changes require restart.': {'it': 'Impostazioni permette di configurare percorso catalogo, tag, campi personalizzati, preferiti, backup, tema e lingua. Le modifiche di tema/lingua richiedono il riavvio.'},
-    'Backup and safety': {'it': 'Backup e sicurezza'},
-    'Protect local data': {'it': 'Proteggi i dati locali'},
-    'Enable pre-install/edit/delete backups to preserve current local folders before applying changes. You can clean backup storage from Settings.': {'it': 'Abilita backup pre-installazione/modifica/eliminazione per preservare le cartelle locali correnti prima di applicare modifiche. Puoi pulire lo storage backup da Impostazioni.'},
-    'Refresh and shortcuts': {'it': 'Aggiornamento e scorciatoie'},
-    'Keep data updated': {'it': 'Mantieni i dati aggiornati'},
-    'Press F5 to refresh the dashboard data from all screens. During refresh, the page shows progress until the new snapshot data is loaded.': {'it': "Premi F5 per aggiornare i dati dashboard da tutte le schermate. Durante l'aggiornamento, la pagina mostra il progresso fino al caricamento dei nuovi dati snapshot."},
-    'Recommended workflow': {'it': 'Flusso di lavoro consigliato'},
-    'Suggested daily usage': {'it': 'Utilizzo giornaliero suggerito'},
-    '1) Configure catalogue/favorites in Settings. 2) Create or import snapshots in Catalogue. 3) Use Search for inspection. 4) Install/export when needed.': {'it': "1) Configura catalogo/preferiti in Impostazioni. 2) Crea o importa snapshot in Catalogo. 3) Usa Cerca per l'ispezione. 4) Installa/esporta quando necessario."},
-    'Overview details': {'it': 'Snappy e uno strumento per salvare e gestire stati di lavoro tramite snapshot. Ogni snapshot rappresenta una configurazione composta da metadati (nome, descrizione, tag, campi personalizzati) e associazioni verso cartelle locali.\n\nFunzioni principali:\n- centralizzare configurazioni in un catalogo\n- ripristinare rapidamente una configurazione sul sistema locale\n- duplicare e versionare configurazioni\n- esportare snapshot o cartelle associate\n- cercare contenuti nei dati salvati\n\nQuando usare Snappy:\n- preparare ambienti di progetto\n- mantenere setup ripetibili\n- ridurre errori manuali durante passaggi tra versioni o clienti'},
-    'Home details': {'it': 'La schermata Home mostra una panoramica rapida dello stato del catalogo:\n- numero totale snapshot\n- dimensione complessiva dei dati\n- numero totale file e cartelle\n- file piu pesante\n\nUtilita operativa:\n- verifica immediata della crescita dati\n- controllo della dimensione del catalogo\n- identificazione di file anomali o troppo grandi\n\nAggiornamento:\n- premendo F5 la Home entra in stato di aggiornamento\n- a fine refresh vengono ricalcolate tutte le statistiche'},
-    'Catalogue details': {'it': 'Catalogo e la schermata principale di gestione snapshot.\n\nAzioni disponibili:\n- Import: crea una nuova configurazione snapshot\n- Edit: modifica snapshot esistente\n- Sort: ordina per nome, autore, date, dimensione\n- Search content: apre la schermata Cerca\n\nMenu contestuale per snapshot:\n- Install\n- Edit\n- Search content sul singolo snapshot\n- Update with local\n- Duplicate\n- Export (snapshot zip / cartelle associate zip)\n- Delete (intero snapshot o sole cartelle installate)\n- Open (cartella snapshot e cartelle locali associate)\n\nFooter:\n- totale configurazioni\n- dimensione aggregata'},
-    'Search details': {'it': 'Cerca permette di eseguire ricerche trasversali nei dati snapshot.\n\nConfigurazione ricerca:\n- Target: nome file o contenuto file\n- Type: testo semplice o regex\n- Extensions: filtro su estensioni supportate\n\nDurante la ricerca:\n- stato operazione e progress bar\n- percentuale e ETA\n- avanzamento per singolo snapshot\n\nRisultati:\n- tabella riepilogativa per snapshot\n- albero dettagliato dei file trovati\n- doppio click su file per aprirlo\n- rimozione snapshot dalla sessione di ricerca'},
-    'Settings details': {'it': "Impostazioni consente la personalizzazione completa dell'app.\n\nArea Snapshots:\n- percorso catalogo\n- gestione tag configurazione\n- campi personalizzati\n- backup pre-install / pre-edit / pre-delete\n- pulizia cartelle allegate prima installazione\n\nArea Preferiti:\n- cartelle preferite\n- file preferiti\n\nArea Applicazione:\n- cartella di lavoro\n- pulizia backup\n- tema\n- lingua\n\nArea Informazioni:\n- versione applicazione\n\nNota:\n- modifiche a tema e lingua richiedono riavvio"},
-    'Backup details': {'it': 'La strategia backup protegge i dati locali prima di operazioni distruttive.\n\nBackup supportati:\n- pre-installazione\n- pre-modifica\n- pre-eliminazione\n\nVantaggi:\n- rollback rapido in caso di errori\n- riduzione rischio perdita dati\n- maggiore confidenza nelle operazioni di massa\n\nGestione spazio:\n- da Impostazioni puoi pulire la cartella backup\n- monitorare periodicamente dimensione totale consigliato'},
-    'Refresh details': {'it': "Il refresh globale sincronizza l'intera dashboard.\n\nComportamento:\n- scorciatoia F5 da qualsiasi schermata\n- tutte le pagine principali entrano in stato di aggiornamento\n- aggiornamento modello dati e ricalcolo viste\n\nCosa viene aggiornato:\n- elenco snapshot e metadati\n- statistiche Home\n- dati sorgente per la schermata Cerca\n\nBuone pratiche:\n- eseguire refresh dopo import/install/export/delete\n- usare refresh prima di analisi o confronti"},
-    'Workflow details': {'it': 'Flusso consigliato per uso quotidiano:\n\n1) Setup iniziale\n- definisci percorso catalogo\n- configura backup e preferiti\n- imposta lingua/tema\n\n2) Gestione configurazioni\n- crea/importa snapshot\n- aggiungi tag e metadati utili\n- organizza con ordinamenti\n\n3) Verifica e ricerca\n- usa Cerca per controlli su nomi/contenuti\n- filtra per estensioni e target\n\n4) Applicazione operativa\n- installa snapshot quando necessario\n- aggiorna snapshot con stato locale se richiesto\n- esporta per condivisione o archivio\n\n5) Manutenzione\n- refresh periodico con F5\n- pulizia backup quando opportuno'},
-    'Missing text': {'it': 'Testo mancante'},
-    'Please enter a text before starting the search.': {'it': 'Per favore, inserisci un testo prima di avviare la ricerca.'},
-    'Search completed with errors': {'it': 'Ricerca completata con errori'},
-    'The search finished, but some snapshots could not be analyzed:': {'it': 'La ricerca è terminata, ma non è stato possibile analizzare alcuni snapshot:'},
-    'Cause: {error}': {'it': 'Causa: {error}'},
-    'No error details available.': {'it': 'Nessun dettaglio dell’errore disponibile.'},
-    'Unknown snapshot': {'it': 'Snapshot sconosciuto'},
-    'Snapshot name': {'it': 'Nome snapshot'},
-    'Status': {'it': 'Stato'},
-    'Values found': {'it': 'Valori trovati'},
-    'Progress': {'it': 'Progresso'},
-    'Pending': {'it': 'In attesa'},
-    'Results': {'it': 'Risultati'},
-    'Results ({count})': {'it': 'Risultati ({count})'},
-    'Starting...': {'it': 'Avvio...'},
-    'Searching...': {'it': 'Ricerca in corso...'},
-    'Scan: {file_name}': {'it': 'Scansione: {file_name}'},
-    'Choose directory': {'it': 'Scegli directory'},
-    'Catalogue path': {'it': 'Percorso del catalogo'},
-    'Configuration tags': {'it': 'Tag configurazioni'},
-    'Add tag': {'it': 'Aggiungi tag'},
-    'Add one or more tags to assign to configurations': {'it': 'Aggiungi uno o più tag da assegnare alle configurazioni'},
-    'Enter the tag name': {'it': 'Inserisci il nome del tag'},
-    'Add': {'it': 'Aggiungi'},
-    'Cancel': {'it': 'Annulla'},
-    'The tag cannot be empty or already existing': {'it': 'Il tag non può essere vuoto o già esistente'},
-    'Confirm deletion': {'it': 'Conferma eliminazione'},
-    'Are you sure you want to delete this tag?': {'it': 'Sei sicuro di voler eliminare questo tag?'},
-    'Snapshots - Custom data': {'it': 'Snapshots - Dati personalizzati'},
-    'Add variable': {'it': 'Aggiungi variabile'},
-    'Add one or more custom variables to assign to snapshots': {'it': 'Aggiungi una o un più variabili personalizzate da assegnare agli snapshots'},
-    'Enter the variable name': {'it': 'Inserisci il nome della variabile'},
-    'The variable cannot be empty or already existing': {'it': 'La variabile non può essere vuota o già esistente'},
-    'Are you sure you want to delete this variable?': {'it': 'Sei sicuro di voler eliminare questa variabile?'},
-    'Enable pre-installation backup': {'it': 'Abilita backup pre-installazione'},
-    'Backup local folders (on this PC) contained in the configuration before installing it': {'it': 'Esegui il backup delle cartelle locali (presenti su questo pc) contenute nella configurazione prima di installarla'},
-    'Enable pre-edit backup': {'it': 'Abilita backup pre-modifica'},
-    'Backup local folders (on this PC) contained in the configuration before editing them': {'it': 'Esegui il backup delle cartelle locali (presenti su questo pc) contenute nella configurazione prima di modificarle'},
-    'Enable pre-deletion backup': {'it': 'Abilita backup pre-eliminazione'},
-    'Backup local folders (on this PC) contained in the configuration before deleting them': {'it': 'Esegui il backup delle cartelle locali (presenti su questo pc) contenute nella configurazione prima di eliminarle'},
-    'Clear attached folders before installation': {'it': "Cancella cartelle allegate prima dell'installazione"},
-    'Before installing a configuration, clear the local attached folders (on this PC)': {'it': 'Prima di installare una configurazione, cancella le cartelle allegate locali (presenti su questo pc)'},
-    'Snapshots': {'it': 'Snapshots'},
-    'Starred folders': {'it': 'Cartelle preferite'},
-    'Add one or more starred folders': {'it': 'Aggiungi una o più cartelle preferite'},
-    'Select folder': {'it': 'Seleziona cartella'},
-    'Starred files': {'it': 'File preferiti'},
-    'Add file': {'it': 'Aggiungi file'},
-    'Add one or more starred files': {'it': 'Aggiungi uno o più file preferiti'},
-    'Select file': {'it': 'Seleziona file'},
-    'All Files (*.*)': {'it': 'Tutti i file (*.*)'},
-    'Starred executables': {'it': 'Eseguibili preferiti'},
-    'Choose an executable': {'it': 'Scegli un eseguibile'},
-    'Add one or more starred executables to monitor on the home screen': {'it': 'Aggiungi uno o più file preferiti da monitorare nella home'},
-    'Select executable': {'it': 'Seleziona eseguibile'},
-    'Executable Files (*.exe);;All Files (*.*)': {'it': 'File eseguibili (*.exe);;Tutti i file (*.*)'},
-    'Starred services': {'it': 'Servizi preferiti'},
-    'Add service': {'it': 'Aggiungi servizio'},
-    'Add one or more Windows services to monitor on the home screen': {'it': 'Aggiungi uno o più servizi di Windows da monitorare nella home'},
-    'Enter the Windows service name (e.g. Spooler)': {'it': 'Inserisci il nome del servizio di Windows (es. Spooler)'},
-    'The service name cannot be empty or already existing': {'it': 'Il nome del servizio non può essere vuoto o già esistente'},
-    'Are you sure you want to delete this service?': {'it': 'Sei sicuro di voler eliminare questo servizio?'},
-    'Favorites': {'it': 'Preferiti'},
-    'Open Folder': {'it': 'Apri Cartella'},
-    'Working folder of {name}': {'it': 'Cartella di lavoro di {name}'},
-    'Clear backups': {'it': 'Cancella backups'},
-    'Clear Backups of {name}': {'it': 'Cancella Backups di {name}'},
-    'This operation will delete all backup files created by the application.': {'it': "Questa operazione eliminerà tutti i file di backup creati dall'applicazione."},
-    'Application theme': {'it': "Tema dell'applicazione"},
-    'Select the application theme': {'it': "Seleziona il tema dell'applicazione"},
-    'Auto': {'it': 'Automatico'},
-    'Light': {'it': 'Chiaro'},
-    'Dark': {'it': 'Scuro'},
-    'Application': {'it': 'Applicazione'},
-    'Information': {'it': 'Informazioni'},
-    'About {name}': {'it': 'Informazioni su {name}'},
-    'Select the catalogue folder': {'it': 'Seleziona la cartella del catalogo'},
-    'The catalogue path could not be changed: {error}': {'it': 'Impossibile modificare il percorso del catalogo: {error}'},
-    'Backup folder cleanup': {'it': 'Pulizia cartella di backup'},
-    'Are you sure you want to delete all backups created by the application? Other files in the folder will be preserved.': {'it': "Vuoi eliminare tutti i backup creati dall'applicazione? Gli altri file presenti nella cartella verranno conservati."},
-    'An error occurred while cleaning the backup folder: {error}': {'it': 'Si è verificato un errore durante la pulizia della cartella di backup: {error}'},
-    'Dashboard Update': {'it': 'Aggiornamento Dashboard'},
-    'Dashboard data update': {'it': 'Aggiornamento dati della dashboard'},
-    'Retrieving Monitored Software': {'it': 'Recupero Software Monitorati'},
-    'Retrieving saved snapshots': {'it': 'Recupero snapshots salvati'},
-    'Updating, please wait': {'it': 'Aggiornamento in corso attendere'},
-    'Language': {'it': 'Lingua'},
-    'Select the application language': {'it': "Seleziona la lingua dell'applicazione"},
-    'English': {'it': 'Inglese'},
-    'Italian': {'it': 'Italiano'},
-    'Restart required': {'it': 'Riavvio necessario'},
-    'The application needs to restart to apply the changes. Restart now?': {'it': "L'applicazione deve essere riavviata per applicare le modifiche. Riavviare ora?"},
-    'Restart queued': {'it': 'Riavvio in attesa'},
-    'The application will restart when current operations finish.': {'it': 'L’applicazione verrà riavviata al termine delle operazioni in corso.'},
-    'The application entry point is unavailable.': {'it': 'Il punto di avvio dell’applicazione non è disponibile.'},
-    'Qt did not start the process.': {'it': 'Qt non ha avviato il processo.'},
-    'The new application process could not be started: {error}': {'it': 'Impossibile avviare il nuovo processo dell’applicazione: {error}'},
-    'Backups': {'it': 'Backups'},
-    'File Name': {'it': 'Nome file'},
-    'Snapshot ID': {'it': 'ID Snapshot'},
-    'Backup Type': {'it': 'Tipo Backup'},
-    'Created At': {'it': 'Data creazione'},
-    'Total backups: {count}': {'it': 'Totale backups: {count}'},
-    'Open in Finder': {'it': 'Apri nel Finder'},
-    'Restore': {'it': 'Ripristina'},
-    'Confirm Restore': {'it': 'Conferma ripristino'},
-    'Are you sure you want to restore this backup? This will overwrite current data.': {'it': 'Sei sicuro di voler ripristinare questo backup? I dati attuali verranno sovrascritti.'},
-    'An error occurred during restore: {error}': {'it': 'Si è verificato un errore durante il ripristino: {error}'},
-    'Restore backup': {'it': 'Ripristina backup'},
-    'Restoring backup': {'it': 'Ripristino backup in corso'},
-    'Backup restored': {'it': 'Backup ripristinato'},
-    'The backup has been restored successfully.': {'it': 'Il backup è stato ripristinato correttamente.'},
-    'Confirm Delete': {'it': 'Conferma eliminazione'},
-    'Are you sure you want to delete this backup? This action cannot be undone.': {'it': "Sei sicuro di voler eliminare questo backup? L'azione non può essere annullata."},
-    'Delete backup': {'it': 'Elimina backup'},
-    'Deleting backup': {'it': 'Eliminazione backup in corso'},
-    'Backup deleted': {'it': 'Backup eliminato'},
-    'The backup has been deleted successfully.': {'it': 'Il backup è stato eliminato correttamente.'},
-    'An error occurred during deletion: {error}': {'it': "Si è verificato un errore durante l'eliminazione: {error}"},
-    'Backup path': {'it': 'Percorso backup'},
-    'Clean backups': {'it': 'Pulisci backup'},
-    'Cleaning backup folder': {'it': 'Pulizia cartella backup in corso'},
-    'Backups cleaned': {'it': 'Backup eliminati'},
-    'All application-managed backups were deleted successfully.': {'it': 'Tutti i backup gestiti dall’applicazione sono stati eliminati correttamente.'},
-    'Select the backup folder': {'it': 'Seleziona la cartella di backup'},
-    'Backup Count': {'it': 'Numero Backup'},
-    'Catalogue Path': {'it': 'Percorso Catalogo'},
-    'Latest Snapshot': {'it': 'Snapshot più Recente'},
-    'Oldest Snapshot': {'it': 'Snapshot più Vecchio'},
-    'Average Snap Size': {'it': 'Dimensione Media Snapshot'},
-    'Catalogue Error': {'it': 'Errore Catalogo'},
-    'The catalogue path is not reachable or does not exist:\n{path}\n\nDo you want to use the default catalogue or close the program?': {'it': 'Il percorso del catalogo non è raggiungibile o non esiste:\n{path}\n\nVuoi usare il catalogo di default o chiudere il programma?'},
-    'Use default catalogue': {'it': 'Usa catalogo di default'},
-    'A complete guide to every screen and workflow in Snappy.': {'it': 'Una guida completa a ogni schermata e funzionalità di Snappy.'},
-    'Overview of your application statistics and quick data.': {'it': "Panoramica delle statistiche dell'applicazione e dati rapidi."},
-    'Manage all your snapshot configurations, import new ones, or install them.': {'it': 'Gestisci tutte le tue configurazioni di snapshot, importane di nuove o installale.'},
-    'Search through the content and files of your snapshots.': {'it': 'Cerca tra i contenuti e i file dei tuoi snapshot.'},
-    'View a detailed log of all your actions in the application.': {'it': "Visualizza un registro dettagliato di tutte le tue azioni nell'applicazione."},
-    'Manage and restore automatic backups generated by the application.': {'it': "Gestisci e ripristina i backup automatici generati dall'applicazione."},
-    'Configure the application preferences and default behaviors.': {'it': "Configura le preferenze dell'applicazione e i comportamenti di default."},
-    'Shows the total number of snapshots in the catalogue.': {'it': 'Mostra il numero totale di snapshot nel catalogo.'},
-    'Shows the combined size of all snapshots.': {'it': 'Mostra la dimensione totale di tutti gli snapshot.'},
-    'Shows the total number of files across all snapshots.': {'it': 'Mostra il numero totale di file in tutti gli snapshot.'},
-    'Shows the total number of folders across all snapshots.': {'it': 'Mostra il numero totale di cartelle in tutti gli snapshot.'},
-    'Displays the largest file found in the catalogue.': {'it': 'Mostra il file più grande trovato nel catalogo.'},
-    'Shows the number of automatic backups created.': {'it': 'Mostra il numero di backup automatici creati.'},
-    'Displays the date of the most recently created snapshot.': {'it': 'Mostra la data dello snapshot creato più di recente.'},
-    'Displays the date of the oldest snapshot in the catalogue.': {'it': 'Mostra la data dello snapshot più vecchio nel catalogo.'},
-    'Shows the average size of a snapshot.': {'it': 'Mostra la dimensione media di uno snapshot.'},
-    'Displays the current location of the catalogue folder.': {'it': 'Mostra la posizione corrente della cartella del catalogo.'},
-    'Select the main catalogue directory for configurations': {'it': 'Seleziona la directory principale del catalogo per le configurazioni'},
-    'Manage the tags available for your configurations': {'it': 'Gestisci i tag disponibili per le tue configurazioni'},
-    'Define custom variables to be used within snapshots': {'it': "Definisci variabili personalizzate da utilizzare all'interno degli snapshot"},
-    'Automatically clean up local folders attached to a snapshot before installing it': {'it': 'Pulisci automaticamente le cartelle locali allegate a uno snapshot prima di installarlo'},
-    'Choose the directory where your backups will be saved': {'it': 'Scegli la directory in cui verranno salvati i tuoi backup'},
-    'Enable or disable automatic backup before installing a configuration': {'it': 'Abilita o disabilita il backup automatico prima di installare una configurazione'},
-    'Enable or disable automatic backup before editing a configuration': {'it': 'Abilita o disabilita il backup automatico prima di modificare una configurazione'},
-    'Enable or disable automatic backup before deleting a configuration': {'it': 'Abilita o disabilita il backup automatico prima di eliminare una configurazione'},
-    'Permanently delete all application backups to free up space': {'it': "Elimina definitivamente tutti i backup dell'applicazione per liberare spazio"},
-    'Manage your favorite folders for quick access': {'it': 'Gestisci le tue cartelle preferite per un accesso rapido'},
-    'Manage your favorite files for quick access': {'it': 'Gestisci i tuoi file preferiti per un accesso rapido'},
-    'Manage your favorite executables to monitor their status': {'it': 'Gestisci i tuoi eseguibili preferiti per monitorarne lo stato'},
-    'Manage the Windows services you want to monitor': {'it': 'Gestisci i servizi di Windows che desideri monitorare'},
-    'Open the current working folder of the application': {'it': "Apri l'attuale cartella di lavoro dell'applicazione"},
-    'Change the visual appearance of the application': {'it': "Cambia l'aspetto visivo dell'applicazione"},
-    'Change the display language of the application': {'it': "Cambia la lingua di visualizzazione dell'applicazione"},
-    'View information about the application version': {'it': "Visualizza informazioni sulla versione dell'applicazione"},
-    'backup.opened.in.finder': {'en': 'backup opened in finder', 'it': 'backup aperto nel finder'},
-    'backup.restored': {'en': 'backup restored', 'it': 'backup ripristinato'},
-    'backup.deleted': {'en': 'backup deleted', 'it': 'backup eliminato'},
-    'settings.backup.path.changed': {'en': 'backup path modified', 'it': 'percorso backup modificato'},
-    'open': {'en': 'open', 'it': 'apri'},
-    'refresh': {'en': 'refresh', 'it': 'aggiorna'},
-    'Create configuration': {'it': 'Crea configurazione'},
-    'Creating configuration': {'it': 'Creazione configurazione in corso'},
-    'Modify configuration': {'it': 'Modifica configurazione'},
-    'This snapshot changed in another instance. Reopen it and try again.': {
-        'it': 'Questo snapshot è cambiato in un’altra istanza. Riaprilo e riprova.'
+    "Deletion error": {"it": "Errore di eliminazione"},
+    "Duplicate configuration": {"it": "Duplica configurazione"},
+    "Are you sure you want to duplicate the selected configuration?": {
+        "it": "Sei sicuro di voler duplicare la configurazione selezionata ?"
     },
-    'Modifying configuration': {'it': 'Modifica configurazione in corso'},
-    'Installing configuration': {'it': 'Installazione configurazione in corso'},
-    'Configuration installed': {'it': 'Configurazione installata'},
-    'The configuration has been installed successfully.': {'it': 'La configurazione è stata installata con successo.'},
-    'Are you sure you want to delete the selected configuration? This operation cannot be undone.': {'it': 'Sei sicuro di voler eliminare la configurazione selezionata? Questa operazione non può essere annullata.'},
-    'Deleting configuration': {'it': 'Eliminazione configurazione in corso'},
-    'Configuration deleted': {'it': 'Configurazione eliminata'},
-    'The configuration has been deleted successfully.': {'it': 'La configurazione è stata eliminata con successo.'},
-    'Duplicating configuration': {'it': 'Duplicazione configurazione in corso'},
-    'Configuration duplicated': {'it': 'Configurazione duplicata'},
-    'The configuration has been duplicated successfully.': {'it': 'La configurazione è stata duplicata con successo.'},
-    'Exporting snapshot': {'it': 'Esportazione snapshot in corso'},
-    'Exporting folders': {'it': 'Esportazione cartelle in corso'},
-    'Deleting folders': {'it': 'Eliminazione cartelle in corso'},
-    'Updating folders': {'it': 'Aggiornamento cartelle in corso'},
-    'Updating dashboard data...': {'it': 'Aggiornamento dati della dashboard...'},
-    'Could not create the default catalogue. {error}': {
-        'it': 'Impossibile creare il catalogo predefinito. {error}'
+    "Duplication error": {"it": "Errore di duplicazione"},
+    "An error occurred during duplication: {error}": {
+        "it": "Si è verificato un errore durante la duplicazione: {error}"
     },
-    'Reload the new catalogue with F5 before starting operations.': {
-        'it': 'Ricarica il nuovo catalogo con F5 prima di avviare altre operazioni.'
+    "Export snapshot": {"it": "Esporta snapshot"},
+    "Are you sure you want to export the selected snapshot?": {
+        "it": "Sei sicuro di voler esportare lo snapshot selezionato ?"
     },
-    'Results for: {snapshot}': {'it': 'Risultati per: {snapshot}'},
-    'Line {number} — {preview}': {'it': 'Riga {number} — {preview}'},
-    'Text': {'it': 'Testo'},
-    'Regex': {'it': 'Regex'},
-    'Associated Directories': {'it': 'Cartelle associate'},
-    'Snapshot Directory': {'it': 'Cartella snapshot'},
-    'Track application events': {'it': "Traccia gli eventi dell'applicazione"},
-    'The History screen displays a chronological log of all the actions you perform within Snappy, including details about snapshot changes, installations, and settings updates.': {'it': "La schermata Cronologia mostra un registro cronologico di tutte le azioni eseguite all'interno di Snappy, inclusi i dettagli sulle modifiche agli snapshot, le installazioni e gli aggiornamenti delle impostazioni."},
-    'Snappy is a robust, locally hosted snapshot and configuration manager tailored for developers, system administrators, and power users.\n\nAt its core, Snappy allows you to capture the exact state of specific folders and files on your system. These captures—called "Snapshots"—are securely stored in your Catalogue. Once a snapshot is saved, you can freely experiment with your local files. If something goes wrong, or if you simply need to switch context to another project state, you can "Install" the snapshot to instantly restore your files exactly as they were.\n\nKey benefits include:\n• Rapid Context Switching: Move between different environments or branches of work without worrying about losing uncommitted local changes.\n• State Experimentation: Try out new setups, install unstable packages, or alter configurations with the peace of mind that a clean state is just a click away.\n• Centralized Organization: Use Tags and Custom Fields to categorize your setups. Never lose track of how a specific project was configured.\n• Built-in Safety: Snappy employs an automated backup system that protects your local data before it gets overwritten by a snapshot installation.\n\nWelcome to a safer, more organized workflow.': {'it': 'Snappy è un gestore di snapshot e configurazioni robusto e ospitato localmente, pensato per sviluppatori, amministratori di sistema e utenti esperti.\n\nAlla base, Snappy ti consente di acquisire lo stato esatto di cartelle e file specifici sul tuo sistema. Queste acquisizioni — chiamate "Snapshot" — vengono salvate in modo sicuro nel tuo Catalogo. Una volta salvato uno snapshot, puoi sperimentare liberamente con i tuoi file locali. Se qualcosa va storto o se desideri semplicemente passare a un altro stato di progetto, puoi "Installare" lo snapshot per ripristinare istantaneamente i tuoi file esattamente come erano.\n\nI principali vantaggi includono:\n• Cambio di Contesto Rapido: Passa da un ambiente o ramo di lavoro all\'altro senza preoccuparti di perdere modifiche locali non salvate.\n• Sperimentazione di Stati: Prova nuove configurazioni, installa pacchetti instabili o modifica impostazioni con la sicurezza che uno stato pulito è a portata di click.\n• Organizzazione Centralizzata: Usa Tag e Campi Personalizzati per categorizzare i tuoi setup. Non perdere mai traccia di come era configurato un progetto.\n• Sicurezza Integrata: Snappy impiega un sistema di backup automatico che protegge i tuoi dati locali prima che vengano sovrascritti dall\'installazione di uno snapshot.\n\nBenvenuto in un flusso di lavoro più sicuro e organizzato.'},
-    "The Home screen acts as your high-level command center, providing a unified dashboard of your entire Snappy environment.\n\nThis screen is designed to give you an immediate understanding of your system's footprint. The metrics displayed are calculated in real-time by scanning your active Catalogue:\n\n• Total Snapshots: The absolute number of saved configurations currently managed by Snappy.\n• Total Storage Space: The physical disk space consumed by all your snapshots combined. This is crucial for managing your storage and deciding when to prune old data.\n• File & Folder Counts: A deep dive into the total number of individual files and directories archived across your entire catalogue.\n• Heaviest File: Identifies the single largest file stored in your snapshots, helping you track down large binaries, databases, or media files that might be bloating your backups.\n\nUse the Home screen to regularly audit your usage and ensure your snapshot catalogue remains healthy and performant.": {'it': "La schermata Home funge da centro di comando principale, fornendo una dashboard unificata dell'intero ambiente Snappy.\n\nQuesta schermata è progettata per darti una comprensione immediata dell'ingombro del sistema. Le metriche visualizzate vengono calcolate in tempo reale analizzando il Catalogo attivo:\n\n• Snapshot Totali: Il numero complessivo di configurazioni salvate attualmente gestite da Snappy.\n• Spazio di Archiviazione Totale: Lo spazio su disco fisico occupato da tutti i tuoi snapshot combinati. È fondamentale per gestire lo spazio e decidere quando eliminare i dati obsoleti.\n• Conteggio File e Cartelle: Un'analisi approfondita del numero totale di singoli file e directory archiviati nell'intero catalogo.\n• File più Pesante: Identifica il singolo file più grande salvato nei tuoi snapshot, aiutandoti a individuare binari pesanti, database o file multimediali che potrebbero appesantire i tuoi backup.\n\nUsa la schermata Home per monitorare regolarmente l'utilizzo e garantire che il catalogo snapshot rimanga efficiente e performante."},
-    "The Catalogue is the beating heart of Snappy. It is where you browse, organize, and interact with all your saved snapshots.\n\nThe interface provides a powerful grid view of your configurations, sortable by Name, Author, Creation Date, Modification Date, and Size. You can use the search bar to filter snapshots instantly.\n\nRight-clicking any snapshot reveals a comprehensive context menu:\n• Install: Restores the snapshot's files back to their original local directories. You can configure Snappy to clear the target folders before installing to ensure a pristine state.\n• Update with local: Quickly updates the saved snapshot by pulling the latest changes from the associated local directories, without opening the full edit window.\n• Edit: Modify the snapshot's metadata (Name, Tags, Author, Description) or alter its contents.\n• Duplicate: Clones the snapshot entirely. Perfect for creating a base configuration and branching off different variations.\n• Search content: Opens the Search screen pre-filtered to scan only within this specific snapshot.\n• Open: Quickly open either the archived Snapshot folder or the original Associated local folders in your OS file explorer.\n• Export: Package the snapshot or its associated folders into a standalone `.zip` archive for sharing, archiving, or transferring to another machine.\n• Delete: Remove the snapshot entirely to free up space, or choose to delete only the installed local folders.": {'it': "Il Catalogo è il cuore pulsante di Snappy. È il luogo in cui puoi esplorare, organizzare e interagire con tutti i tuoi snapshot salvati.\n\nL'interfaccia offre una potente vista a tabella delle tue configurazioni, ordinabile per Nome, Autore, Data di creazione, Data di modifica e Dimensione. Puoi utilizzare la barra di ricerca per filtrare gli snapshot all'istante.\n\nFacendo clic con il tasto destro su uno snapshot viene visualizzato un menu contestuale completo:\n• Installa: Ripristina i file dello snapshot nelle loro cartelle locali originali. Puoi configurare Snappy per svuotare le cartelle di destinazione prima dell'installazione per garantire uno stato impeccabile.\n• Aggiorna con locali: Aggiorna rapidamente lo snapshot salvato recuperando le ultime modifiche dalle cartelle locali associate, senza dover aprire la finestra di modifica completa.\n• Modifica: Modifica i metadati dello snapshot (Nome, Tag, Autore, Descrizione) o varia i suoi contenuti.\n• Duplica: Clona completamente lo snapshot. Perfetto per creare una configurazione di base e diramare diverse varianti.\n• Cerca contenuto: Apre la schermata Cerca pre-filtrata per eseguire la scansione solo all'interno di questo snapshot specifico.\n• Apri: Apri rapidamente la cartella archiviata dello Snapshot o le Cartelle locali associate originali nel gestore file del tuo sistema operativo.\n• Esporta: Raggruppa lo snapshot o le sue cartelle associate in un archivio `.zip` autonomo per condividerlo, archiviarlo o trasferirlo su un'altra macchina.\n• Cancella: Rimuovi completamente lo snapshot per liberare spazio, oppure scegli di eliminare solo le cartelle locali installate."},
-    "The Search screen is a powerful, integrated search engine that lets you peer inside your snapshots without having to install or extract them first.\n\nWhether you forgot which snapshot contains a specific code snippet, or you're looking for a lost configuration file, the Search tool can find it.\n\nSearch Capabilities:\n• Scope: By default, it searches across your entire Catalogue. You can also right-click a snapshot in the Catalogue to restrict the search to just that item.\n• Target Content vs. Target Names: Choose whether the search engine should look inside the actual text content of the files, or if it should only match against file and folder names.\n• Plain Text & Regex: Perform standard literal searches, or toggle Regular Expressions (Regex) for advanced pattern matching.\n• Extension Filters: Drastically speed up your searches and reduce noise by limiting the scan to specific file types (e.g., `.py`, `.json`, `.txt`).\n\nThe results pane provides rich context, showing the file path, matching line numbers and text previews. You can double-click a result to inspect it further.": {'it': "La schermata Cerca è un potente motore di ricerca integrato che ti consente di esaminare l'interno dei tuoi snapshot senza doverli prima installare o estrarre.\n\nSia che tu abbia dimenticato quale snapshot contenga uno specifico frammento di codice, sia che tu stia cercando un file di configurazione smarrito, lo strumento Cerca può trovarlo.\n\nFunzionalità di ricerca:\n• Ambito: Per impostazione predefinita, cerca nell'intero Catalogo. Puoi anche fare clic con il tasto destro su uno snapshot nel Catalogo per limitare la ricerca solo a quell'elemento.\n• Contenuto file vs Nome file: Scegli se il motore di ricerca deve cercare all'interno del contenuto testuale effettivo dei file, oppure trovare corrispondenze solo con i nomi di file e cartelle.\n• Testo semplice e Regex: Esegui ricerche letterali standard o attiva le Espressioni Regolari (Regex) per una ricerca avanzata basata su pattern.\n• Filtri estensione: Velocizza drasticamente le tue ricerche e riduci il rumore limitando la scansione a specifici tipi di file (ad es. `.py`, `.json`, `.txt`).\n\nIl pannello dei risultati fornisce un contesto ricco, mostrando il percorso del file, i numeri di riga e le anteprime del testo corrispondente. Puoi fare doppio clic su un risultato per esaminarlo ulteriormente."},
-    "The Settings screen allows you to deeply customize Snappy to fit your specific needs and technical environment.\n\nKey Configuration Areas:\n• Catalogue Path: The absolute path on your system where all snapshots are physically stored. You can change this to a secondary drive or a synced cloud folder.\n• Organization: Define your globally available 'Tags' and 'Custom Fields' to standardize how you categorize snapshots.\n• Favorites: Register directories and files you use often for quick access throughout the app.\n• Safety & Backups: Toggle the automatic backup triggers (Before Install, Before Edit, Before Delete). You can also define the directory where these temporary safety backups are kept.\n• Installation Rules: Toggle 'Clear snap attached folders before install'. When enabled, Snappy will completely wipe the target directory before copying the snapshot files, preventing stale files from lingering.\n• Appearance & Locale: Choose Auto, Light or Dark, and change the application language. (Note: Theme and language changes require an application restart).": {'it': "La schermata Impostazioni ti consente di personalizzare a fondo Snappy per adattarlo alle tue esigenze specifiche e al tuo ambiente tecnico.\n\nAree di configurazione principali:\n• Percorso Catalogo: Il percorso assoluto sul tuo sistema in cui vengono salvati fisicamente tutti gli snapshot. Puoi impostare un disco secondario o una cartella cloud sincronizzata.\n• Organizzazione: Definisci i tuoi 'Tag' e 'Campi personalizzati' disponibili a livello globale per standardizzare il modo in cui categorizzi gli snapshot.\n• Preferiti: Registra le cartelle e i file usati più spesso per accedervi rapidamente dall'applicazione.\n• Sicurezza e Backup: Attiva i trigger di backup automatici (Prima dell'installazione, Prima della modifica, Prima dell'eliminazione). Puoi anche definire la directory in cui conservare questi backup di sicurezza temporanei.\n• Regole di installazione: Attiva 'Cancella cartelle allegate prima dell'installazione'. Quando abilitata, Snappy svuoterà completamente la directory di destinazione prima di copiare i file dello snapshot, evitando residui di file obsoleti.\n• Aspetto e Lingua: Scegli Automatico, Chiaro o Scuro e cambia la lingua dell'applicazione. (Nota: le modifiche a tema e lingua richiedono il riavvio dell'applicazione)."},
-    'Snappy is designed to manipulate your local files, and with that power comes a strict commitment to data safety. The Backup system is your automated safety net.\n\nHow it Works:\nWhen you perform a destructive action, Snappy intercepts the command and automatically creates a temporary backup of the affected local files before proceeding.\n\nTrigger Events (Configurable in Settings):\n• Pre-Install: Before a snapshot overwrites your local files, the current local state is archived.\n• Pre-Edit / Pre-Update: Before modifying an existing snapshot, its previous state is backed up.\n• Pre-Delete: Before permanently erasing a snapshot from the catalogue, a final backup is made.\n\nManaging Backups:\nThese backups consume disk space. From the Backup screen, you can review all currently held safety backups. Once you are confident that your recent operations were successful and you no longer need to revert, you can safely clear the backup storage to reclaim disk space.': {'it': "Snappy è progettato per gestire i tuoi file locali, e con tale facoltà assume un impegno rigoroso per la sicurezza dei dati. Il sistema di Backup è la tua rete di salvataggio automatizzata.\n\nCome funziona:\nQuando esegui un'azione distruttiva, Snappy intercetta il comando e crea automaticamente un backup temporaneo dei file locali interessati prima di procedere.\n\nEventi di trigger (configurabili nelle Impostazioni):\n• Pre-installazione: Prima che uno snapshot sovrascriva i file locali, lo stato locale corrente viene archiviato.\n• Pre-modifica / Pre-aggiornamento: Prima di modificare uno snapshot esistente, viene eseguito il backup del suo stato precedente.\n• Pre-eliminazione: Prima di cancellare definitivamente uno snapshot dal catalogo, viene effettuato un backup finale.\n\nGestione dei backup:\nQuesti backup occupano spazio su disco. Dalla schermata Backups puoi verificare tutti i backup di sicurezza attualmente conservati. Una volta accertato che le operazioni recenti sono andate a buon fine e non è necessario ripristinare, puoi cancellare i backup in tutta sicurezza per recuperare spazio su disco."},
-    "Snappy monitors its internal state, but sometimes changes happen externally. If you manually edit files inside the Catalogue directory using your OS explorer, or if you sync the folder via cloud storage, Snappy needs to rescan the data.\n\nThe Global Refresh (F5):\nAt any point, from any screen, you can press the 'F5' key on your keyboard.\n\nWhat happens during a refresh:\n1. The entire application interface will temporarily lock and display 'Updating...' indicators.\n2. Snappy will rescan your Catalogue path, recalculating file sizes, validating snapshot metadata, and discovering any new or deleted folders.\n3. Once the scan is complete, all dashboards, tables, and search indexes are repopulated with the fresh data.\n\nIt is highly recommended to perform a refresh if you believe external programs have modified your snapshot files.": {'it': "Snappy monitora il proprio stato interno, ma a volte le modifiche avvengono all'esterno. Se modifichi manualmente i file all'interno della directory del Catalogo tramite il gestore file del sistema operativo o sincronizzi la cartella via cloud, Snappy deve scansionare nuovamente i dati.\n\nL'aggiornamento globale (F5):\nIn qualsiasi momento, da qualunque schermata, puoi premere il tasto 'F5' sulla tastiera.\n\nCosa accade durante un aggiornamento:\n1. L'intera interfaccia dell'applicazione si bloccherà temporaneamente mostrando gli indicatori 'Aggiornamento in corso...'.\n2. Snappy riesaminerà il percorso del Catalogo, ricalcolando le dimensioni dei file, convalidando i metadati degli snapshot e rilevando nuove cartelle o cartelle eliminate.\n3. Al termine della scansione, tutte le dashboard, le tabelle e gli indici di ricerca verranno aggiornati con i dati più recenti.\n\nÈ fortemente consigliato eseguire un aggiornamento se ritieni che programmi esterni abbiano modificato i file dei tuoi snapshot."},
-    "To maximize the value of Snappy, we recommend adopting the following structured workflow:\n\n1. Setup & Environment\nStart in the Settings screen. Define a robust Catalogue path (preferably on a fast drive). Set up your standard 'Tags' (e.g., 'Production', 'Testing', 'Broken') so you don't have to type them manually every time.\n\n2. Capture Base States\nOnce your local project is working perfectly, open the Catalogue and choose 'Create configuration'. Give it a descriptive name and tag it as 'Base' or 'Stable'. This is your anchor.\n\n3. Branching and Experimentation\nWhen you need to test a risky change, 'Duplicate' your base snapshot in the Catalogue. Install the duplicate. You can now break things locally. If it fails, simply re-install the 'Stable' snapshot to instantly revert. If it succeeds, use 'Update with local' to save the new successful state.\n\n4. Auditing and Maintenance\nPeriodically check the Home screen to monitor your storage usage. Visit the Backup screen to clear out old safety backups, and delete obsolete snapshots from the Catalogue to keep your environment lean and fast.": {'it': "Per ottenere il massimo valore da Snappy, ti consigliamo di adottare il seguente flusso di lavoro strutturato:\n\n1. Setup e Ambiente\nInizia nella schermata Impostazioni. Definisci un percorso solido per il Catalogo (preferibilmente su un'unità veloce). Configura i tuoi 'Tag' standard (ad es. 'Produzione', 'Testing', 'Bozza') in modo da non doverli digitare ogni volta.\n\n2. Cattura degli Stati Base\nUna volta che il tuo progetto locale funziona alla perfezione, apri il Catalogo e seleziona 'Crea configurazione'. Assegna un nome descrittivo e il tag 'Base' o 'Stabile'. Questo sarà il tuo punto fermo.\n\n3. Diramazioni e Sperimentazione\nQuando devi testare una modifica rischiosa, 'Duplica' il tuo snapshot di base nel Catalogo. Installa il duplicato. Ora puoi apportare modifiche locali liberamente. Se fallisce, reinstalla semplicemente lo snapshot 'Stabile' per tornare indietro istantaneamente. Se ha successo, usa 'Aggiorna con locali' per salvare il nuovo stato.\n\n4. Revisione e Manutenzione\nControlla periodicamente la schermata Home per monitorare l'utilizzo dello spazio. Visita la schermata Backups per ripulire i vecchi backup di sicurezza ed elimina gli snapshot obsoleti dal Catalogo per mantenere il tuo ambiente leggero e reattivo."},
+    "Select the save folder for the snapshot": {
+        "it": "Seleziona la cartella di salvataggio dello snapshot"
+    },
+    "Export error": {"it": "Errore di esportazione"},
+    "An error occurred during export: {error}": {
+        "it": "Si è verificato un errore durante l'esportazione: {error}"
+    },
+    "Export associated folders": {"it": "Esporta cartelle associate"},
+    "Are you sure you want to export the folders associated with the selected snapshot?": {
+        "it": "Sei sicuro di voler esportare le cartelle associate allo snapshot selezionato ?"
+    },
+    "Select the save folder for the associated folders": {
+        "it": "Seleziona la cartella di salvataggio delle cartelle associate"
+    },
+    "Delete installed folders": {"it": "Elimina cartelle installate"},
+    "Verify backup before deletion": {
+        "it": "Verifica integrità del backup prima dell’eliminazione"
+    },
+    "Compare the backup with the local folders before permanently deleting them.": {
+        "it": "Confronta il backup con le cartelle locali prima di eliminarle definitivamente."
+    },
+    (
+        "The local folders differ from the backup. Deletion was cancelled and the folders were "
+        "restored. {error}"
+    ): {
+        "it": (
+            "Le cartelle locali differiscono dal backup. L’eliminazione è stata annullata e le "
+            "cartelle sono state ripristinate. {error}"
+        )
+    },
+    "The following associated folders will be backed up and deleted from this computer.": {
+        "it": (
+            "Verrà creato un backup delle seguenti cartelle associate prima di eliminarle da "
+            "questo computer."
+        )
+    },
+    "No associated folders exist on this computer.": {
+        "it": "Nessuna cartella associata è presente su questo computer."
+    },
+    "The catalogue changed. Review the folder list and try again.": {
+        "it": "Il catalogo è cambiato. Controlla l’elenco delle cartelle e riprova."
+    },
+    "The associated folders changed. Review the list and try again.": {
+        "it": "Le cartelle associate sono cambiate. Controlla l’elenco e riprova."
+    },
+    "The snapshot will be updated with the current contents of these local folders.": {
+        "it": "Lo snapshot verrà aggiornato con il contenuto corrente di queste cartelle locali."
+    },
+    (
+        "Updating the marked folders will remove all files or clear the stored copies. Check "
+        "that their volumes are connected."
+    ): {
+        "it": (
+            "Aggiornare le cartelle indicate eliminerà tutti i file o svuoterà le copie "
+            "archiviate. Verifica che i volumi siano collegati."
+        )
+    },
+    "{path} (will empty the stored copy)": {"it": "{path} (svuoterà la copia archiviata)"},
+    "Update": {"it": "Aggiorna"},
+    "Update anyway": {"it": "Aggiorna comunque"},
+    "Update associated folders": {"it": "Aggiorna cartelle associate"},
+    (
+        "Are you sure you want to update the associated folders of the selected snapshot with "
+        "the currently installed ones?"
+    ): {
+        "it": (
+            "Sei sicuro di voler aggiornare le cartelle associate allo snapshot selezionato "
+            "con quelle attualmente installate nel sistema ?"
+        )
+    },
+    "Update error": {"it": "Errore di aggiornamento"},
+    "An error occurred during update: {error}": {
+        "it": "Si è verificato un errore durante l'aggiornamento: {error}"
+    },
+    "Dashboard refresh failed. The displayed data may be outdated. Error: {error}": {
+        "it": (
+            "Aggiornamento della dashboard non riuscito. "
+            "I dati visualizzati potrebbero essere obsoleti. Errore: {error}"
+        )
+    },
+    "The folder no longer exists in {path}": {"it": "La cartella non esiste più in {path}"},
+    "This snapshot is no longer in the catalogue.": {
+        "it": "Lo snapshot non è più disponibile nel catalogo."
+    },
+    "Catalogue Search": {"it": "Ricerca nel Catalogo"},
+    "Snapshot": {"it": "Snapshot"},
+    "All Snapshots": {"it": "Tutti gli snapshot"},
+    "View": {"it": "Visualizzazione"},
+    "Snapshot Table": {"it": "Tabella degli snapshot"},
+    "Results List": {"it": "Lista di risultati"},
+    "Open parent folder": {"it": "Apri cartella genitore"},
+    "Open file": {"it": "Apri file"},
+    "Start": {"it": "Avvia"},
+    "Stop": {"it": "Ferma"},
+    "Target": {"it": "Target"},
+    "Type": {"it": "Tipo"},
+    "Extensions": {"it": "Estensioni"},
+    "Enter the text to search...": {"it": "Inserisci il testo da cercare..."},
+    "Waiting...": {"it": "In attesa..."},
+    "Remove from search": {"it": "Rimuovi dalla ricerca"},
+    "File name": {"it": "Nome del file"},
+    "File content": {"it": "Contenuto del file"},
+    "Search the content of a file": {"it": "Cerca il contenuto di un file"},
+    "Search the content of a file using a regex": {
+        "it": "Cerca il contenuto di un file usando una regex"
+    },
+    "Search the name of a file": {"it": "Cerca il nome di un file"},
+    "Search the name of a file using a regex": {"it": "Cerca il nome di un file usando una regex"},
+    "dashboard.application.started": {"en": "application started", "it": "applicazione avviata"},
+    "backup.created": {"en": "automatic backup created", "it": "backup automatico creato"},
+    "dashboard.f5.pressed": {"en": "F5 pressed", "it": "F5 premuto"},
+    "dashboard.refresh.started": {
+        "en": "dashboard refresh started",
+        "it": "aggiornamento dashboard avviato",
+    },
+    "dashboard.refresh.completed": {
+        "en": "dashboard refresh completed",
+        "it": "aggiornamento dashboard completato",
+    },
+    "Update already in progress": {"it": "Aggiornamento già in corso"},
+    "Wait for the current update to finish before starting another.": {
+        "it": "Attendi il completamento dell’aggiornamento corrente prima di avviarne un altro."
+    },
+    "dashboard.data.loaded": {"en": "dashboard data loaded", "it": "dati dashboard caricati"},
+    "dashboard.page.changed": {"en": "page changed", "it": "pagina cambiata"},
+    "search.page.opened": {"en": "search screen opened", "it": "schermata cerca aperta"},
+    "search.completed.with.errors": {
+        "en": "search completed with errors",
+        "it": "ricerca completata con errori",
+    },
+    "catalogue.config.dialog.opened": {
+        "en": "configuration dialog opened",
+        "it": "dialog configurazione aperto",
+    },
+    "catalogue.snapshot.created": {"en": "snapshot created", "it": "snapshot creato"},
+    "catalogue.snapshot.updated": {"en": "snapshot modified", "it": "snapshot modificato"},
+    "catalogue.snapshot.installed": {"en": "snapshot installed", "it": "snapshot installato"},
+    "catalogue.snapshot.deleted": {"en": "snapshot deleted", "it": "snapshot eliminato"},
+    "catalogue.snapshot.duplicated": {"en": "snapshot duplicated", "it": "snapshot duplicato"},
+    "catalogue.snapshot.exported": {"en": "snapshot exported", "it": "snapshot esportato"},
+    "catalogue.associated.folders.exported": {
+        "en": "associated folders exported",
+        "it": "cartelle associate esportate",
+    },
+    "catalogue.installed.folders.deleted": {
+        "en": "installed folders deleted",
+        "it": "cartelle installate eliminate",
+    },
+    "catalogue.associated.folders.updated": {
+        "en": "associated folders updated",
+        "it": "cartelle associate aggiornate",
+    },
+    "search.snapshot.removed": {
+        "en": "snapshot removed from search",
+        "it": "snapshot rimosso dalla ricerca",
+    },
+    "search.started": {"en": "search started", "it": "ricerca avviata"},
+    "search.stopped": {"en": "search stopped", "it": "ricerca fermata"},
+    "search.completed": {"en": "search completed", "it": "ricerca completata"},
+    "settings.restart.confirmed": {"en": "restart confirmed", "it": "riavvio confermato"},
+    "settings.catalogue.path.changed": {
+        "en": "catalogue path modified",
+        "it": "percorso catalogo modificato",
+    },
+    "settings.backup.cleaned": {"en": "backup cleaned", "it": "backup pulito"},
+    "help.card.opened": {"en": "help card opened", "it": "card aiuto aperta"},
+    "Close": {"it": "Chiudi"},
+    (
+        "This page gives you a complete guide to every screen and workflow in Snappy. Click a "
+        "card to open advanced details."
+    ): {
+        "it": (
+            "Questa pagina offre una guida completa a ogni schermata e flusso di lavoro di "
+            "Snappy. Clicca una card per aprire i dettagli avanzati."
+        )
+    },
+    "This page explains all key features of Snappy and the recommended workflow.": {
+        "it": (
+            "Questa pagina spiega tutte le funzionalita principali di Snappy e il flusso di "
+            "lavoro consigliato."
+        )
+    },
+    "Overview": {"it": "Panoramica"},
+    "What Snappy is for": {"it": "A cosa serve Snappy"},
+    (
+        "Snappy manages snapshot-based configurations of folders/files. It helps you save, "
+        "restore, duplicate and compare project states quickly."
+    ): {
+        "it": (
+            "Snappy gestisce configurazioni basate su snapshot di cartelle/file. Ti aiuta a "
+            "salvare, ripristinare, duplicare e confrontare rapidamente gli stati dei progetti."
+        )
+    },
+    "Home screen": {"it": "Schermata Home"},
+    "System and snapshot indicators": {"it": "Indicatori di sistema e snapshot"},
+    (
+        "Home shows a quick summary: number of snapshots, total size, number of files/folders "
+        "and the heaviest file across saved data."
+    ): {
+        "it": (
+            "Home mostra un riepilogo rapido: numero di snapshot, dimensione totale, numero di "
+            "file/cartelle e file piu pesante tra i dati salvati."
+        )
+    },
+    "Catalogue screen": {"it": "Schermata Catalogo"},
+    "Manage snapshot configurations": {"it": "Gestione configurazioni snapshot"},
+    (
+        "Use Catalogue to import, edit, install, duplicate, sort, export and delete snapshots. "
+        "Context menus expose advanced actions per snapshot."
+    ): {
+        "it": (
+            "Usa Catalogo per importare, modificare, installare, duplicare, ordinare, "
+            "esportare ed eliminare snapshot. I menu contestuali espongono azioni avanzate per "
+            "ogni snapshot."
+        )
+    },
+    "Search screen": {"it": "Schermata Cerca"},
+    "Search inside snapshots": {"it": "Ricerca dentro gli snapshot"},
+    (
+        "Use Search to scan snapshot content or file names. You can choose target, query type "
+        "(text/regex), file extensions and inspect detailed results."
+    ): {
+        "it": (
+            "Usa Cerca per analizzare il contenuto degli snapshot o i nomi file. Puoi "
+            "scegliere target, tipo query (testo/regex), estensioni file e ispezionare "
+            "risultati dettagliati."
+        )
+    },
+    "Settings screen": {"it": "Schermata Impostazioni"},
+    "Customize the application": {"it": "Personalizza l'applicazione"},
+    (
+        "Settings lets you configure catalogue path, tags, custom fields, favorites, backups, "
+        "theme and language. Theme/language changes require restart."
+    ): {
+        "it": (
+            "Impostazioni permette di configurare percorso catalogo, tag, campi "
+            "personalizzati, preferiti, backup, tema e lingua. Le modifiche di tema/lingua "
+            "richiedono il riavvio."
+        )
+    },
+    "Backup and safety": {"it": "Backup e sicurezza"},
+    "Protect local data": {"it": "Proteggi i dati locali"},
+    (
+        "Enable pre-install/edit/delete backups to preserve current local folders before "
+        "applying changes. You can clean backup storage from Settings."
+    ): {
+        "it": (
+            "Abilita backup pre-installazione/modifica/eliminazione per preservare le cartelle "
+            "locali correnti prima di applicare modifiche. Puoi pulire lo storage backup da "
+            "Impostazioni."
+        )
+    },
+    "Refresh and shortcuts": {"it": "Aggiornamento e scorciatoie"},
+    "Keep data updated": {"it": "Mantieni i dati aggiornati"},
+    (
+        "Press F5 to refresh the dashboard data from all screens. During refresh, the page "
+        "shows progress until the new snapshot data is loaded."
+    ): {
+        "it": (
+            "Premi F5 per aggiornare i dati dashboard da tutte le schermate. Durante "
+            "l'aggiornamento, la pagina mostra il progresso fino al caricamento dei nuovi dati "
+            "snapshot."
+        )
+    },
+    "Recommended workflow": {"it": "Flusso di lavoro consigliato"},
+    "Suggested daily usage": {"it": "Utilizzo giornaliero suggerito"},
+    (
+        "1) Configure catalogue/favorites in Settings. 2) Create or import snapshots in "
+        "Catalogue. 3) Use Search for inspection. 4) Install/export when needed."
+    ): {
+        "it": (
+            "1) Configura catalogo/preferiti in Impostazioni. 2) Crea o importa snapshot in "
+            "Catalogo. 3) Usa Cerca per l'ispezione. 4) Installa/esporta quando necessario."
+        )
+    },
+    "Overview details": {
+        "it": (
+            "Snappy e uno strumento per salvare e gestire stati di lavoro tramite snapshot. "
+            "Ogni snapshot rappresenta una configurazione composta da metadati (nome, "
+            "descrizione, tag, campi personalizzati) e associazioni verso cartelle "
+            "locali.\n\nFunzioni principali:\n- centralizzare configurazioni in un catalogo\n- "
+            "ripristinare rapidamente una configurazione sul sistema locale\n- duplicare e "
+            "versionare configurazioni\n- esportare snapshot o cartelle associate\n- cercare "
+            "contenuti nei dati salvati\n\nQuando usare Snappy:\n- preparare ambienti di "
+            "progetto\n- mantenere setup ripetibili\n- ridurre errori manuali durante passaggi "
+            "tra versioni o clienti"
+        )
+    },
+    "Home details": {
+        "it": (
+            "La schermata Home mostra una panoramica rapida dello stato del catalogo:\n- numero "
+            "totale snapshot\n- dimensione complessiva dei dati\n- numero totale file e "
+            "cartelle\n- file piu pesante\n\nUtilita operativa:\n- verifica immediata della "
+            "crescita dati\n- controllo della dimensione del catalogo\n- identificazione di file "
+            "anomali o troppo grandi\n\nAggiornamento:\n- premendo F5 la Home entra in stato di "
+            "aggiornamento\n- a fine refresh vengono ricalcolate tutte le statistiche"
+        )
+    },
+    "Catalogue details": {
+        "it": (
+            "Catalogo e la schermata principale di gestione snapshot.\n\nAzioni disponibili:\n- "
+            "Import: crea una nuova configurazione snapshot\n- Edit: modifica snapshot "
+            "esistente\n- Sort: ordina per nome, autore, date, dimensione\n- Search content: "
+            "apre la schermata Cerca\n\nMenu contestuale per snapshot:\n- Install\n- "
+            "Edit\n- Search content sul singolo snapshot\n- Update with local\n- Duplicate\n- "
+            "Export (snapshot zip / cartelle associate zip)\n- Delete (intero snapshot o sole "
+            "cartelle installate)\n- Open (cartella snapshot e cartelle locali associate)\n\n"
+            "Footer:\n- "
+            "totale configurazioni\n- dimensione aggregata"
+        )
+    },
+    "Search details": {
+        "it": (
+            "Cerca permette di eseguire ricerche trasversali nei dati "
+            "snapshot.\n\nConfigurazione ricerca:\n- Target: nome file o contenuto file\n- Type: "
+            "testo semplice o regex\n- Extensions: filtro su estensioni supportate\n\nDurante la "
+            "ricerca:\n- stato operazione e progress bar\n- percentuale e ETA\n- avanzamento per "
+            "singolo snapshot\n\nRisultati:\n- tabella riepilogativa per snapshot\n- albero "
+            "dettagliato dei file trovati\n- doppio click su file per aprirlo\n- rimozione "
+            "snapshot dalla sessione di ricerca"
+        )
+    },
+    "Settings details": {
+        "it": (
+            "Impostazioni consente la personalizzazione completa dell'app.\n\nArea Snapshots:\n- "
+            "percorso catalogo\n- gestione tag configurazione\n- campi personalizzati\n- backup "
+            "pre-install / pre-edit / pre-delete\n- pulizia cartelle allegate prima "
+            "installazione\n\nArea Preferiti:\n- cartelle preferite\n- file preferiti\n\nArea "
+            "Applicazione:\n- cartella di lavoro\n- pulizia backup\n- tema\n- lingua\n\nArea "
+            "Informazioni:\n- versione applicazione\n\nNota:\n- modifiche a tema e lingua "
+            "richiedono riavvio"
+        )
+    },
+    "Backup details": {
+        "it": (
+            "La strategia backup protegge i dati locali prima di operazioni "
+            "distruttive.\n\nBackup supportati:\n- pre-installazione\n- pre-modifica\n- "
+            "pre-eliminazione\n\nVantaggi:\n- rollback rapido in caso di errori\n- riduzione "
+            "rischio perdita dati\n- maggiore confidenza nelle operazioni di massa\n\nGestione "
+            "spazio:\n- da Impostazioni puoi pulire la cartella backup\n- monitorare "
+            "periodicamente dimensione totale consigliato"
+        )
+    },
+    "Refresh details": {
+        "it": (
+            "Il refresh globale sincronizza l'intera dashboard.\n\nComportamento:\n- scorciatoia "
+            "F5 da qualsiasi schermata\n- tutte le pagine principali entrano in stato di "
+            "aggiornamento\n- aggiornamento modello dati e ricalcolo viste\n\nCosa viene "
+            "aggiornato:\n- elenco snapshot e metadati\n- statistiche Home\n- dati sorgente per "
+            "la schermata Cerca\n\nBuone pratiche:\n- eseguire refresh dopo "
+            "import/install/export/delete\n- usare refresh prima di analisi o confronti"
+        )
+    },
+    "Workflow details": {
+        "it": (
+            "Flusso consigliato per uso quotidiano:\n\n1) Setup iniziale\n- definisci percorso "
+            "catalogo\n- configura backup e preferiti\n- imposta lingua/tema\n\n2) Gestione "
+            "configurazioni\n- crea/importa snapshot\n- aggiungi tag e metadati utili\n- "
+            "organizza con ordinamenti\n\n3) Verifica e ricerca\n- usa Cerca per controlli su "
+            "nomi/contenuti\n- filtra per estensioni e target\n\n4) Applicazione operativa\n- "
+            "installa snapshot quando necessario\n- aggiorna snapshot con stato locale se "
+            "richiesto\n- esporta per condivisione o archivio\n\n5) Manutenzione\n- refresh "
+            "periodico con F5\n- pulizia backup quando opportuno"
+        )
+    },
+    "Missing text": {"it": "Testo mancante"},
+    "Please enter a text before starting the search.": {
+        "it": "Per favore, inserisci un testo prima di avviare la ricerca."
+    },
+    "Search completed with errors": {"it": "Ricerca completata con errori"},
+    "The search finished, but some snapshots could not be analyzed:": {
+        "it": "La ricerca è terminata, ma non è stato possibile analizzare alcuni snapshot:"
+    },
+    "Cause: {error}": {"it": "Causa: {error}"},
+    "No error details available.": {"it": "Nessun dettaglio dell’errore disponibile."},
+    "Unknown snapshot": {"it": "Snapshot sconosciuto"},
+    "Snapshot name": {"it": "Nome snapshot"},
+    "Status": {"it": "Stato"},
+    "Values found": {"it": "Valori trovati"},
+    "Progress": {"it": "Progresso"},
+    "Pending": {"it": "In attesa"},
+    "Results": {"it": "Risultati"},
+    "Results ({count})": {"it": "Risultati ({count})"},
+    "Starting...": {"it": "Avvio..."},
+    "Searching...": {"it": "Ricerca in corso..."},
+    "Scan: {file_name}": {"it": "Scansione: {file_name}"},
+    "Choose directory": {"it": "Scegli directory"},
+    "Catalogue path": {"it": "Percorso del catalogo"},
+    "Configuration tags": {"it": "Tag configurazioni"},
+    "Add tag": {"it": "Aggiungi tag"},
+    "Add one or more tags to assign to configurations": {
+        "it": "Aggiungi uno o più tag da assegnare alle configurazioni"
+    },
+    "Enter the tag name": {"it": "Inserisci il nome del tag"},
+    "Add": {"it": "Aggiungi"},
+    "Cancel": {"it": "Annulla"},
+    "The tag cannot be empty or already existing": {
+        "it": "Il tag non può essere vuoto o già esistente"
+    },
+    "Confirm deletion": {"it": "Conferma eliminazione"},
+    "Are you sure you want to delete this tag?": {
+        "it": "Sei sicuro di voler eliminare questo tag?"
+    },
+    "Snapshots - Custom data": {"it": "Snapshots - Dati personalizzati"},
+    "Add variable": {"it": "Aggiungi variabile"},
+    "Add one or more custom variables to assign to snapshots": {
+        "it": "Aggiungi una o un più variabili personalizzate da assegnare agli snapshots"
+    },
+    "Enter the variable name": {"it": "Inserisci il nome della variabile"},
+    "The variable cannot be empty or already existing": {
+        "it": "La variabile non può essere vuota o già esistente"
+    },
+    "Are you sure you want to delete this variable?": {
+        "it": "Sei sicuro di voler eliminare questa variabile?"
+    },
+    "Enable pre-installation backup": {"it": "Abilita backup pre-installazione"},
+    "Backup local folders (on this PC) contained in the configuration before installing it": {
+        "it": (
+            "Esegui il backup delle cartelle locali (presenti su questo pc) contenute nella "
+            "configurazione prima di installarla"
+        )
+    },
+    "Enable pre-edit backup": {"it": "Abilita backup pre-modifica"},
+    "Backup local folders (on this PC) contained in the configuration before editing them": {
+        "it": (
+            "Esegui il backup delle cartelle locali (presenti su questo pc) contenute nella "
+            "configurazione prima di modificarle"
+        )
+    },
+    "Enable pre-deletion backup": {"it": "Abilita backup pre-eliminazione"},
+    "Backup local folders (on this PC) contained in the configuration before deleting them": {
+        "it": (
+            "Esegui il backup delle cartelle locali (presenti su questo pc) contenute nella "
+            "configurazione prima di eliminarle"
+        )
+    },
+    "Clear attached folders before installation": {
+        "it": "Cancella cartelle allegate prima dell'installazione"
+    },
+    "Before installing a configuration, clear the local attached folders (on this PC)": {
+        "it": (
+            "Prima di installare una configurazione, cancella le cartelle allegate locali "
+            "(presenti su questo pc)"
+        )
+    },
+    "Snapshots": {"it": "Snapshots"},
+    "Starred folders": {"it": "Cartelle preferite"},
+    "Add one or more starred folders": {"it": "Aggiungi una o più cartelle preferite"},
+    "Select folder": {"it": "Seleziona cartella"},
+    "Starred files": {"it": "File preferiti"},
+    "Add file": {"it": "Aggiungi file"},
+    "Add one or more starred files": {"it": "Aggiungi uno o più file preferiti"},
+    "Select file": {"it": "Seleziona file"},
+    "All Files (*.*)": {"it": "Tutti i file (*.*)"},
+    "Starred executables": {"it": "Eseguibili preferiti"},
+    "Choose an executable": {"it": "Scegli un eseguibile"},
+    "Add one or more starred executables to monitor on the home screen": {
+        "it": "Aggiungi uno o più file preferiti da monitorare nella home"
+    },
+    "Select executable": {"it": "Seleziona eseguibile"},
+    "Executable Files (*.exe);;All Files (*.*)": {
+        "it": "File eseguibili (*.exe);;Tutti i file (*.*)"
+    },
+    "Starred services": {"it": "Servizi preferiti"},
+    "Add service": {"it": "Aggiungi servizio"},
+    "Add one or more Windows services to monitor on the home screen": {
+        "it": "Aggiungi uno o più servizi di Windows da monitorare nella home"
+    },
+    "Enter the Windows service name (e.g. Spooler)": {
+        "it": "Inserisci il nome del servizio di Windows (es. Spooler)"
+    },
+    "The service name cannot be empty or already existing": {
+        "it": "Il nome del servizio non può essere vuoto o già esistente"
+    },
+    "Are you sure you want to delete this service?": {
+        "it": "Sei sicuro di voler eliminare questo servizio?"
+    },
+    "Favorites": {"it": "Preferiti"},
+    "Open Folder": {"it": "Apri Cartella"},
+    "Working folder of {name}": {"it": "Cartella di lavoro di {name}"},
+    "Clear backups": {"it": "Cancella backups"},
+    "Clear Backups of {name}": {"it": "Cancella Backups di {name}"},
+    "This operation will delete all backup files created by the application.": {
+        "it": "Questa operazione eliminerà tutti i file di backup creati dall'applicazione."
+    },
+    "Application theme": {"it": "Tema dell'applicazione"},
+    "Select the application theme": {"it": "Seleziona il tema dell'applicazione"},
+    "Auto": {"it": "Automatico"},
+    "Light": {"it": "Chiaro"},
+    "Dark": {"it": "Scuro"},
+    "Application": {"it": "Applicazione"},
+    "Information": {"it": "Informazioni"},
+    "About {name}": {"it": "Informazioni su {name}"},
+    "Select the catalogue folder": {"it": "Seleziona la cartella del catalogo"},
+    "The catalogue path could not be changed: {error}": {
+        "it": "Impossibile modificare il percorso del catalogo: {error}"
+    },
+    "Backup folder cleanup": {"it": "Pulizia cartella di backup"},
+    (
+        "Are you sure you want to delete all backups created by the application? Other files "
+        "in the folder will be preserved."
+    ): {
+        "it": (
+            "Vuoi eliminare tutti i backup creati dall'applicazione? Gli altri file presenti "
+            "nella cartella verranno conservati."
+        )
+    },
+    "An error occurred while cleaning the backup folder: {error}": {
+        "it": "Si è verificato un errore durante la pulizia della cartella di backup: {error}"
+    },
+    "Dashboard Update": {"it": "Aggiornamento Dashboard"},
+    "Dashboard data update": {"it": "Aggiornamento dati della dashboard"},
+    "Retrieving Monitored Software": {"it": "Recupero Software Monitorati"},
+    "Retrieving saved snapshots": {"it": "Recupero snapshots salvati"},
+    "Updating, please wait": {"it": "Aggiornamento in corso attendere"},
+    "Language": {"it": "Lingua"},
+    "Select the application language": {"it": "Seleziona la lingua dell'applicazione"},
+    "English": {"it": "Inglese"},
+    "Italian": {"it": "Italiano"},
+    "Restart required": {"it": "Riavvio necessario"},
+    "The application needs to restart to apply the changes. Restart now?": {
+        "it": "L'applicazione deve essere riavviata per applicare le modifiche. Riavviare ora?"
+    },
+    "Restart queued": {"it": "Riavvio in attesa"},
+    "The application will restart when current operations finish.": {
+        "it": "L’applicazione verrà riavviata al termine delle operazioni in corso."
+    },
+    "The application entry point is unavailable.": {
+        "it": "Il punto di avvio dell’applicazione non è disponibile."
+    },
+    "Qt did not start the process.": {"it": "Qt non ha avviato il processo."},
+    "The new application process could not be started: {error}": {
+        "it": "Impossibile avviare il nuovo processo dell’applicazione: {error}"
+    },
+    "Backups": {"it": "Backups"},
+    "File Name": {"it": "Nome file"},
+    "Snapshot ID": {"it": "ID Snapshot"},
+    "Backup Type": {"it": "Tipo Backup"},
+    "Created At": {"it": "Data creazione"},
+    "Total backups: {count}": {"it": "Totale backups: {count}"},
+    "Open in Finder": {"it": "Apri nel Finder"},
+    "Restore": {"it": "Ripristina"},
+    "Confirm Restore": {"it": "Conferma ripristino"},
+    "Are you sure you want to restore this backup? This will overwrite current data.": {
+        "it": (
+            "Sei sicuro di voler ripristinare questo backup? I dati attuali verranno sovrascritti."
+        )
+    },
+    "An error occurred during restore: {error}": {
+        "it": "Si è verificato un errore durante il ripristino: {error}"
+    },
+    "Restore backup": {"it": "Ripristina backup"},
+    "Restoring backup": {"it": "Ripristino backup in corso"},
+    "Backup restored": {"it": "Backup ripristinato"},
+    "The backup has been restored successfully.": {
+        "it": "Il backup è stato ripristinato correttamente."
+    },
+    "Confirm Delete": {"it": "Conferma eliminazione"},
+    "Are you sure you want to delete this backup? This action cannot be undone.": {
+        "it": "Sei sicuro di voler eliminare questo backup? L'azione non può essere annullata."
+    },
+    "Delete backup": {"it": "Elimina backup"},
+    "Deleting backup": {"it": "Eliminazione backup in corso"},
+    "Backup deleted": {"it": "Backup eliminato"},
+    "The backup has been deleted successfully.": {
+        "it": "Il backup è stato eliminato correttamente."
+    },
+    "An error occurred during deletion: {error}": {
+        "it": "Si è verificato un errore durante l'eliminazione: {error}"
+    },
+    "Backup path": {"it": "Percorso backup"},
+    "Clean backups": {"it": "Pulisci backup"},
+    "Cleaning backup folder": {"it": "Pulizia cartella backup in corso"},
+    "Backups cleaned": {"it": "Backup eliminati"},
+    "All application-managed backups were deleted successfully.": {
+        "it": "Tutti i backup gestiti dall’applicazione sono stati eliminati correttamente."
+    },
+    "Select the backup folder": {"it": "Seleziona la cartella di backup"},
+    "Backup Count": {"it": "Numero Backup"},
+    "Catalogue Path": {"it": "Percorso Catalogo"},
+    "Latest Snapshot": {"it": "Snapshot più Recente"},
+    "Oldest Snapshot": {"it": "Snapshot più Vecchio"},
+    "Average Snap Size": {"it": "Dimensione Media Snapshot"},
+    "Catalogue Error": {"it": "Errore Catalogo"},
+    (
+        "The catalogue path is not reachable or does not exist:\n{path}\n\nDo you want to use the "
+        "default catalogue or close the program?"
+    ): {
+        "it": (
+            "Il percorso del catalogo non è raggiungibile o non esiste:\n{path}\n\nVuoi usare il "
+            "catalogo di default o chiudere il programma?"
+        )
+    },
+    "Use default catalogue": {"it": "Usa catalogo di default"},
+    "A complete guide to every screen and workflow in Snappy.": {
+        "it": "Una guida completa a ogni schermata e funzionalità di Snappy."
+    },
+    "Overview of your application statistics and quick data.": {
+        "it": "Panoramica delle statistiche dell'applicazione e dati rapidi."
+    },
+    "Manage all your snapshot configurations, import new ones, or install them.": {
+        "it": "Gestisci tutte le tue configurazioni di snapshot, importane di nuove o installale."
+    },
+    "Search through the content and files of your snapshots.": {
+        "it": "Cerca tra i contenuti e i file dei tuoi snapshot."
+    },
+    "View a detailed log of all your actions in the application.": {
+        "it": "Visualizza un registro dettagliato di tutte le tue azioni nell'applicazione."
+    },
+    "Manage and restore automatic backups generated by the application.": {
+        "it": "Gestisci e ripristina i backup automatici generati dall'applicazione."
+    },
+    "Configure the application preferences and default behaviors.": {
+        "it": "Configura le preferenze dell'applicazione e i comportamenti di default."
+    },
+    "Shows the total number of snapshots in the catalogue.": {
+        "it": "Mostra il numero totale di snapshot nel catalogo."
+    },
+    "Shows the combined size of all snapshots.": {
+        "it": "Mostra la dimensione totale di tutti gli snapshot."
+    },
+    "Shows the total number of files across all snapshots.": {
+        "it": "Mostra il numero totale di file in tutti gli snapshot."
+    },
+    "Shows the total number of folders across all snapshots.": {
+        "it": "Mostra il numero totale di cartelle in tutti gli snapshot."
+    },
+    "Displays the largest file found in the catalogue.": {
+        "it": "Mostra il file più grande trovato nel catalogo."
+    },
+    "Shows the number of automatic backups created.": {
+        "it": "Mostra il numero di backup automatici creati."
+    },
+    "Displays the date of the most recently created snapshot.": {
+        "it": "Mostra la data dello snapshot creato più di recente."
+    },
+    "Displays the date of the oldest snapshot in the catalogue.": {
+        "it": "Mostra la data dello snapshot più vecchio nel catalogo."
+    },
+    "Shows the average size of a snapshot.": {"it": "Mostra la dimensione media di uno snapshot."},
+    "Displays the current location of the catalogue folder.": {
+        "it": "Mostra la posizione corrente della cartella del catalogo."
+    },
+    "Select the main catalogue directory for configurations": {
+        "it": "Seleziona la directory principale del catalogo per le configurazioni"
+    },
+    "Manage the tags available for your configurations": {
+        "it": "Gestisci i tag disponibili per le tue configurazioni"
+    },
+    "Define custom variables to be used within snapshots": {
+        "it": "Definisci variabili personalizzate da utilizzare all'interno degli snapshot"
+    },
+    "Automatically clean up local folders attached to a snapshot before installing it": {
+        "it": (
+            "Pulisci automaticamente le cartelle locali allegate a uno snapshot prima di "
+            "installarlo"
+        )
+    },
+    "Choose the directory where your backups will be saved": {
+        "it": "Scegli la directory in cui verranno salvati i tuoi backup"
+    },
+    "Enable or disable automatic backup before installing a configuration": {
+        "it": "Abilita o disabilita il backup automatico prima di installare una configurazione"
+    },
+    "Enable or disable automatic backup before editing a configuration": {
+        "it": "Abilita o disabilita il backup automatico prima di modificare una configurazione"
+    },
+    "Enable or disable automatic backup before deleting a configuration": {
+        "it": "Abilita o disabilita il backup automatico prima di eliminare una configurazione"
+    },
+    "Permanently delete all application backups to free up space": {
+        "it": "Elimina definitivamente tutti i backup dell'applicazione per liberare spazio"
+    },
+    "Manage your favorite folders for quick access": {
+        "it": "Gestisci le tue cartelle preferite per un accesso rapido"
+    },
+    "Manage your favorite files for quick access": {
+        "it": "Gestisci i tuoi file preferiti per un accesso rapido"
+    },
+    "Manage your favorite executables to monitor their status": {
+        "it": "Gestisci i tuoi eseguibili preferiti per monitorarne lo stato"
+    },
+    "Manage the Windows services you want to monitor": {
+        "it": "Gestisci i servizi di Windows che desideri monitorare"
+    },
+    "Open the current working folder of the application": {
+        "it": "Apri l'attuale cartella di lavoro dell'applicazione"
+    },
+    "Change the visual appearance of the application": {
+        "it": "Cambia l'aspetto visivo dell'applicazione"
+    },
+    "Change the display language of the application": {
+        "it": "Cambia la lingua di visualizzazione dell'applicazione"
+    },
+    "View information about the application version": {
+        "it": "Visualizza informazioni sulla versione dell'applicazione"
+    },
+    "backup.opened.in.finder": {"en": "backup opened in finder", "it": "backup aperto nel finder"},
+    "backup.restored": {"en": "backup restored", "it": "backup ripristinato"},
+    "backup.deleted": {"en": "backup deleted", "it": "backup eliminato"},
+    "settings.backup.path.changed": {
+        "en": "backup path modified",
+        "it": "percorso backup modificato",
+    },
+    "open": {"en": "open", "it": "apri"},
+    "refresh": {"en": "refresh", "it": "aggiorna"},
+    "Create configuration": {"it": "Crea configurazione"},
+    "Creating configuration": {"it": "Creazione configurazione in corso"},
+    "Modify configuration": {"it": "Modifica configurazione"},
+    "This snapshot changed in another instance. Reopen it and try again.": {
+        "it": "Questo snapshot è cambiato in un’altra istanza. Riaprilo e riprova."
+    },
+    "Modifying configuration": {"it": "Modifica configurazione in corso"},
+    "Installing configuration": {"it": "Installazione configurazione in corso"},
+    "Configuration installed": {"it": "Configurazione installata"},
+    "The configuration has been installed successfully.": {
+        "it": "La configurazione è stata installata con successo."
+    },
+    (
+        "Are you sure you want to delete the selected configuration? This operation cannot be "
+        "undone."
+    ): {
+        "it": (
+            "Sei sicuro di voler eliminare la configurazione selezionata? Questa operazione "
+            "non può essere annullata."
+        )
+    },
+    "Deleting configuration": {"it": "Eliminazione configurazione in corso"},
+    "Configuration deleted": {"it": "Configurazione eliminata"},
+    "The configuration has been deleted successfully.": {
+        "it": "La configurazione è stata eliminata con successo."
+    },
+    "Duplicating configuration": {"it": "Duplicazione configurazione in corso"},
+    "Configuration duplicated": {"it": "Configurazione duplicata"},
+    "The configuration has been duplicated successfully.": {
+        "it": "La configurazione è stata duplicata con successo."
+    },
+    "Exporting snapshot": {"it": "Esportazione snapshot in corso"},
+    "Exporting folders": {"it": "Esportazione cartelle in corso"},
+    "Deleting folders": {"it": "Eliminazione cartelle in corso"},
+    "Updating folders": {"it": "Aggiornamento cartelle in corso"},
+    "Updating dashboard data...": {"it": "Aggiornamento dati della dashboard..."},
+    "Could not create the default catalogue. {error}": {
+        "it": "Impossibile creare il catalogo predefinito. {error}"
+    },
+    "Reload the new catalogue with F5 before starting operations.": {
+        "it": "Ricarica il nuovo catalogo con F5 prima di avviare altre operazioni."
+    },
+    "Results for: {snapshot}": {"it": "Risultati per: {snapshot}"},
+    "Line {number} — {preview}": {"it": "Riga {number} — {preview}"},
+    "Text": {"it": "Testo"},
+    "Regex": {"it": "Regex"},
+    "Associated Directories": {"it": "Cartelle associate"},
+    "Snapshot Directory": {"it": "Cartella snapshot"},
+    "Track application events": {"it": "Traccia gli eventi dell'applicazione"},
+    (
+        "The History screen displays a chronological log of all the actions you perform within "
+        "Snappy, including details about snapshot changes, installations, and settings updates."
+    ): {
+        "it": (
+            "La schermata Cronologia mostra un registro cronologico di tutte le azioni "
+            "eseguite all'interno di Snappy, inclusi i dettagli sulle modifiche agli snapshot, "
+            "le installazioni e gli aggiornamenti delle impostazioni."
+        )
+    },
+    (
+        "Snappy is a robust, locally hosted snapshot and configuration manager tailored for "
+        "developers, system administrators, and power users.\n\nAt its core, Snappy allows you "
+        "to capture the exact state of specific folders and files on your system. These "
+        'captures—called "Snapshots"—are securely stored in your Catalogue. Once a snapshot is '
+        "saved, you can freely experiment with your local files. If something goes wrong, or "
+        'if you simply need to switch context to another project state, you can "Install" the '
+        "snapshot to instantly restore your files exactly as they were.\n\nKey benefits "
+        "include:\n• Rapid Context Switching: Move between different environments or branches "
+        "of work without worrying about losing uncommitted local changes.\n• State "
+        "Experimentation: Try out new setups, install unstable packages, or alter "
+        "configurations with the peace of mind that a clean state is just a click away.\n• "
+        "Centralized Organization: Use Tags and Custom Fields to categorize your setups. Never "
+        "lose track of how a specific project was configured.\n• Built-in Safety: Snappy "
+        "employs an automated backup system that protects your local data before it gets "
+        "overwritten by a snapshot installation.\n\nWelcome to a safer, more organized workflow."
+    ): {
+        "it": (
+            "Snappy è un gestore di snapshot e configurazioni robusto e ospitato localmente, "
+            "pensato per sviluppatori, amministratori di sistema e utenti esperti.\n\nAlla base, "
+            "Snappy ti consente di acquisire lo stato esatto di cartelle e file specifici sul "
+            'tuo sistema. Queste acquisizioni — chiamate "Snapshot" — vengono salvate in modo '
+            "sicuro nel tuo Catalogo. Una volta salvato uno snapshot, puoi sperimentare "
+            "liberamente con i tuoi file locali. Se qualcosa va storto o se desideri "
+            'semplicemente passare a un altro stato di progetto, puoi "Installare" lo snapshot '
+            "per ripristinare istantaneamente i tuoi file esattamente come erano.\n\nI "
+            "principali vantaggi includono:\n• Cambio di Contesto Rapido: Passa da un ambiente "
+            "o ramo di lavoro all'altro senza preoccuparti di perdere modifiche locali non "
+            "salvate.\n• Sperimentazione di Stati: Prova nuove configurazioni, installa "
+            "pacchetti instabili o modifica impostazioni con la sicurezza che uno stato pulito "
+            "è a portata di click.\n• Organizzazione Centralizzata: Usa Tag e Campi "
+            "Personalizzati per categorizzare i tuoi setup. Non perdere mai traccia di come "
+            "era configurato un progetto.\n• Sicurezza Integrata: Snappy impiega un sistema di "
+            "backup automatico che protegge i tuoi dati locali prima che vengano sovrascritti "
+            "dall'installazione di uno snapshot.\n\nBenvenuto in un flusso di lavoro più sicuro "
+            "e organizzato."
+        )
+    },
+    (
+        "The Home screen acts as your high-level command center, providing a unified dashboard "
+        "of your entire Snappy environment.\n\nThis screen is designed to give you an immediate "
+        "understanding of your system's footprint. The metrics displayed are calculated in "
+        "real-time by scanning your active Catalogue:\n\n• Total Snapshots: The absolute number "
+        "of saved configurations currently managed by Snappy.\n• Total Storage Space: The "
+        "physical disk space consumed by all your snapshots combined. This is crucial for "
+        "managing your storage and deciding when to prune old data.\n• File & Folder Counts: A "
+        "deep dive into the total number of individual files and directories archived across "
+        "your entire catalogue.\n• Heaviest File: Identifies the single largest file stored in "
+        "your snapshots, helping you track down large binaries, databases, or media files that "
+        "might be bloating your backups.\n\nUse the Home screen to regularly audit your usage "
+        "and ensure your snapshot catalogue remains healthy and performant."
+    ): {
+        "it": (
+            "La schermata Home funge da centro di comando principale, fornendo una dashboard "
+            "unificata dell'intero ambiente Snappy.\n\nQuesta schermata è progettata per darti "
+            "una comprensione immediata dell'ingombro del sistema. Le metriche visualizzate "
+            "vengono calcolate in tempo reale analizzando il Catalogo attivo:\n\n• Snapshot "
+            "Totali: Il numero complessivo di configurazioni salvate attualmente gestite da "
+            "Snappy.\n• Spazio di Archiviazione Totale: Lo spazio su disco fisico occupato da "
+            "tutti i tuoi snapshot combinati. È fondamentale per gestire lo spazio e decidere "
+            "quando eliminare i dati obsoleti.\n• Conteggio File e Cartelle: Un'analisi "
+            "approfondita del numero totale di singoli file e directory archiviati nell'intero "
+            "catalogo.\n• File più Pesante: Identifica il singolo file più grande salvato nei "
+            "tuoi snapshot, aiutandoti a individuare binari pesanti, database o file "
+            "multimediali che potrebbero appesantire i tuoi backup.\n\nUsa la schermata Home per "
+            "monitorare regolarmente l'utilizzo e garantire che il catalogo snapshot rimanga "
+            "efficiente e performante."
+        )
+    },
+    (
+        "The Catalogue is the beating heart of Snappy. It is where you browse, organize, and "
+        "interact with all your saved snapshots.\n\nThe interface provides a powerful grid view "
+        "of your configurations, sortable by Name, Author, Creation Date, Modification Date, "
+        "and Size. You can use the search bar to filter snapshots instantly.\n\nRight-clicking "
+        "any snapshot reveals a comprehensive context menu:\n• Install: Restores the snapshot's "
+        "files back to their original local directories. You can configure Snappy to clear the "
+        "target folders before installing to ensure a pristine state.\n• Update with local: "
+        "Quickly updates the saved snapshot by pulling the latest changes from the associated "
+        "local directories, without opening the full edit window.\n• Edit: Modify the "
+        "snapshot's metadata (Name, Tags, Author, Description) or alter its contents.\n• "
+        "Duplicate: Clones the snapshot entirely. Perfect for creating a base configuration "
+        "and branching off different variations.\n• Search content: Opens the Search screen "
+        "pre-filtered to scan only within this specific snapshot.\n• Open: Quickly open either "
+        "the archived Snapshot folder or the original Associated local folders in your OS file "
+        "explorer.\n• Export: Package the snapshot or its associated folders into a standalone "
+        "`.zip` archive for sharing, archiving, or transferring to another machine.\n• Delete: "
+        "Remove the snapshot entirely to free up space, or choose to delete only the installed "
+        "local folders."
+    ): {
+        "it": (
+            "Il Catalogo è il cuore pulsante di Snappy. È il luogo in cui puoi esplorare, "
+            "organizzare e interagire con tutti i tuoi snapshot salvati.\n\nL'interfaccia offre "
+            "una potente vista a tabella delle tue configurazioni, ordinabile per Nome, "
+            "Autore, Data di creazione, Data di modifica e Dimensione. Puoi utilizzare la "
+            "barra di ricerca per filtrare gli snapshot all'istante.\n\nFacendo clic con il "
+            "tasto destro su uno snapshot viene visualizzato un menu contestuale completo:\n• "
+            "Installa: Ripristina i file dello snapshot nelle loro cartelle locali originali. "
+            "Puoi configurare Snappy per svuotare le cartelle di destinazione prima "
+            "dell'installazione per garantire uno stato impeccabile.\n• Aggiorna con locali: "
+            "Aggiorna rapidamente lo snapshot salvato recuperando le ultime modifiche dalle "
+            "cartelle locali associate, senza dover aprire la finestra di modifica completa.\n• "
+            "Modifica: Modifica i metadati dello snapshot (Nome, Tag, Autore, Descrizione) o "
+            "varia i suoi contenuti.\n• Duplica: Clona completamente lo snapshot. Perfetto per "
+            "creare una configurazione di base e diramare diverse varianti.\n• Cerca contenuto: "
+            "Apre la schermata Cerca pre-filtrata per eseguire la scansione solo all'interno "
+            "di questo snapshot specifico.\n• Apri: Apri rapidamente la cartella archiviata "
+            "dello Snapshot o le Cartelle locali associate originali nel gestore file del tuo "
+            "sistema operativo.\n• Esporta: Raggruppa lo snapshot o le sue cartelle associate "
+            "in un archivio `.zip` autonomo per condividerlo, archiviarlo o trasferirlo su "
+            "un'altra macchina.\n• Cancella: Rimuovi completamente lo snapshot per liberare "
+            "spazio, oppure scegli di eliminare solo le cartelle locali installate."
+        )
+    },
+    (
+        "The Search screen is a powerful, integrated search engine that lets you peer inside "
+        "your snapshots without having to install or extract them first.\n\nWhether you forgot "
+        "which snapshot contains a specific code snippet, or you're looking for a lost "
+        "configuration file, the Search tool can find it.\n\nSearch Capabilities:\n• Scope: By "
+        "default, it searches across your entire Catalogue. You can also right-click a "
+        "snapshot in the Catalogue to restrict the search to just that item.\n• Target Content "
+        "vs. Target Names: Choose whether the search engine should look inside the actual text "
+        "content of the files, or if it should only match against file and folder names.\n• "
+        "Plain Text & Regex: Perform standard literal searches, or toggle Regular Expressions "
+        "(Regex) for advanced pattern matching.\n• Extension Filters: Drastically speed up your "
+        "searches and reduce noise by limiting the scan to specific file types (e.g., `.py`, "
+        "`.json`, `.txt`).\n\nThe results pane provides rich context, showing the file path, "
+        "matching line numbers and text previews. You can double-click a result to inspect it "
+        "further."
+    ): {
+        "it": (
+            "La schermata Cerca è un potente motore di ricerca integrato che ti consente di "
+            "esaminare l'interno dei tuoi snapshot senza doverli prima installare o "
+            "estrarre.\n\nSia che tu abbia dimenticato quale snapshot contenga uno specifico "
+            "frammento di codice, sia che tu stia cercando un file di configurazione smarrito, "
+            "lo strumento Cerca può trovarlo.\n\nFunzionalità di ricerca:\n• Ambito: Per "
+            "impostazione predefinita, cerca nell'intero Catalogo. Puoi anche fare clic con il "
+            "tasto destro su uno snapshot nel Catalogo per limitare la ricerca solo a "
+            "quell'elemento.\n• Contenuto file vs Nome file: Scegli se il motore di ricerca "
+            "deve cercare all'interno del contenuto testuale effettivo dei file, oppure "
+            "trovare corrispondenze solo con i nomi di file e cartelle.\n• Testo semplice e "
+            "Regex: Esegui ricerche letterali standard o attiva le Espressioni Regolari "
+            "(Regex) per una ricerca avanzata basata su pattern.\n• Filtri estensione: "
+            "Velocizza drasticamente le tue ricerche e riduci il rumore limitando la scansione "
+            "a specifici tipi di file (ad es. `.py`, `.json`, `.txt`).\n\nIl pannello dei "
+            "risultati fornisce un contesto ricco, mostrando il percorso del file, i numeri di "
+            "riga e le anteprime del testo corrispondente. Puoi fare doppio clic su un "
+            "risultato per esaminarlo ulteriormente."
+        )
+    },
+    (
+        "The Settings screen allows you to deeply customize Snappy to fit your specific needs "
+        "and technical environment.\n\nKey Configuration Areas:\n• Catalogue Path: The absolute "
+        "path on your system where all snapshots are physically stored. You can change this to "
+        "a secondary drive or a synced cloud folder.\n• Organization: Define your globally "
+        "available 'Tags' and 'Custom Fields' to standardize how you categorize snapshots.\n• "
+        "Favorites: Register directories and files you use often for quick access throughout "
+        "the app.\n• Safety & Backups: Toggle the automatic backup triggers (Before Install, "
+        "Before Edit, Before Delete). You can also define the directory where these temporary "
+        "safety backups are kept.\n• Installation Rules: Toggle 'Clear snap attached folders "
+        "before install'. When enabled, Snappy will completely wipe the target directory "
+        "before copying the snapshot files, preventing stale files from lingering.\n• "
+        "Appearance & Locale: Choose Auto, Light or Dark, and change the application language. "
+        "(Note: Theme and language changes require an application restart)."
+    ): {
+        "it": (
+            "La schermata Impostazioni ti consente di personalizzare a fondo Snappy per "
+            "adattarlo alle tue esigenze specifiche e al tuo ambiente tecnico.\n\nAree di "
+            "configurazione principali:\n• Percorso Catalogo: Il percorso assoluto sul tuo "
+            "sistema in cui vengono salvati fisicamente tutti gli snapshot. Puoi impostare un "
+            "disco secondario o una cartella cloud sincronizzata.\n• Organizzazione: Definisci "
+            "i tuoi 'Tag' e 'Campi personalizzati' disponibili a livello globale per "
+            "standardizzare il modo in cui categorizzi gli snapshot.\n• Preferiti: Registra le "
+            "cartelle e i file usati più spesso per accedervi rapidamente dall'applicazione.\n• "
+            "Sicurezza e Backup: Attiva i trigger di backup automatici (Prima "
+            "dell'installazione, Prima della modifica, Prima dell'eliminazione). Puoi anche "
+            "definire la directory in cui conservare questi backup di sicurezza temporanei.\n• "
+            "Regole di installazione: Attiva 'Cancella cartelle allegate prima "
+            "dell'installazione'. Quando abilitata, Snappy svuoterà completamente la directory "
+            "di destinazione prima di copiare i file dello snapshot, evitando residui di file "
+            "obsoleti.\n• Aspetto e Lingua: Scegli Automatico, Chiaro o Scuro e cambia la "
+            "lingua dell'applicazione. (Nota: le modifiche a tema e lingua richiedono il "
+            "riavvio dell'applicazione)."
+        )
+    },
+    (
+        "Snappy is designed to manipulate your local files, and with that power comes a strict "
+        "commitment to data safety. The Backup system is your automated safety net.\n\nHow it "
+        "Works:\nWhen you perform a destructive action, Snappy intercepts the command and "
+        "automatically creates a temporary backup of the affected local files before "
+        "proceeding.\n\nTrigger Events (Configurable in Settings):\n• Pre-Install: Before a "
+        "snapshot overwrites your local files, the current local state is archived.\n• Pre-Edit "
+        "/ Pre-Update: Before modifying an existing snapshot, its previous state is backed "
+        "up.\n• Pre-Delete: Before permanently erasing a snapshot from the catalogue, a final "
+        "backup is made.\n\nManaging Backups:\nThese backups consume disk space. From the Backup "
+        "screen, you can review all currently held safety backups. Once you are confident that "
+        "your recent operations were successful and you no longer need to revert, you can "
+        "safely clear the backup storage to reclaim disk space."
+    ): {
+        "it": (
+            "Snappy è progettato per gestire i tuoi file locali, e con tale facoltà assume un "
+            "impegno rigoroso per la sicurezza dei dati. Il sistema di Backup è la tua rete di "
+            "salvataggio automatizzata.\n\nCome funziona:\nQuando esegui un'azione distruttiva, "
+            "Snappy intercetta il comando e crea automaticamente un backup temporaneo dei file "
+            "locali interessati prima di procedere.\n\nEventi di trigger (configurabili nelle "
+            "Impostazioni):\n• Pre-installazione: Prima che uno snapshot sovrascriva i file "
+            "locali, lo stato locale corrente viene archiviato.\n• Pre-modifica / "
+            "Pre-aggiornamento: Prima di modificare uno snapshot esistente, viene eseguito il "
+            "backup del suo stato precedente.\n• Pre-eliminazione: Prima di cancellare "
+            "definitivamente uno snapshot dal catalogo, viene effettuato un backup "
+            "finale.\n\nGestione dei backup:\nQuesti backup occupano spazio su disco. Dalla "
+            "schermata Backups puoi verificare tutti i backup di sicurezza attualmente "
+            "conservati. Una volta accertato che le operazioni recenti sono andate a buon fine "
+            "e non è necessario ripristinare, puoi cancellare i backup in tutta sicurezza per "
+            "recuperare spazio su disco."
+        )
+    },
+    (
+        "Snappy monitors its internal state, but sometimes changes happen externally. If you "
+        "manually edit files inside the Catalogue directory using your OS explorer, or if you "
+        "sync the folder via cloud storage, Snappy needs to rescan the data.\n\nThe Global "
+        "Refresh (F5):\nAt any point, from any screen, you can press the 'F5' key on your "
+        "keyboard.\n\nWhat happens during a refresh:\n1. The entire application interface will "
+        "temporarily lock and display 'Updating...' indicators.\n2. Snappy will rescan your "
+        "Catalogue path, recalculating file sizes, validating snapshot metadata, and "
+        "discovering any new or deleted folders.\n3. Once the scan is complete, all dashboards, "
+        "tables, and search indexes are repopulated with the fresh data.\n\nIt is highly "
+        "recommended to perform a refresh if you believe external programs have modified your "
+        "snapshot files."
+    ): {
+        "it": (
+            "Snappy monitora il proprio stato interno, ma a volte le modifiche avvengono "
+            "all'esterno. Se modifichi manualmente i file all'interno della directory del "
+            "Catalogo tramite il gestore file del sistema operativo o sincronizzi la cartella "
+            "via cloud, Snappy deve scansionare nuovamente i dati.\n\nL'aggiornamento globale "
+            "(F5):\nIn qualsiasi momento, da qualunque schermata, puoi premere il tasto 'F5' "
+            "sulla tastiera.\n\nCosa accade durante un aggiornamento:\n1. L'intera interfaccia "
+            "dell'applicazione si bloccherà temporaneamente mostrando gli indicatori "
+            "'Aggiornamento in corso...'.\n2. Snappy riesaminerà il percorso del Catalogo, "
+            "ricalcolando le dimensioni dei file, convalidando i metadati degli snapshot e "
+            "rilevando nuove cartelle o cartelle eliminate.\n3. Al termine della scansione, "
+            "tutte le dashboard, le tabelle e gli indici di ricerca verranno aggiornati con i "
+            "dati più recenti.\n\nÈ fortemente consigliato eseguire un aggiornamento se ritieni "
+            "che programmi esterni abbiano modificato i file dei tuoi snapshot."
+        )
+    },
+    (
+        "To maximize the value of Snappy, we recommend adopting the following structured "
+        "workflow:\n\n1. Setup & Environment\nStart in the Settings screen. Define a robust "
+        "Catalogue path (preferably on a fast drive). Set up your standard 'Tags' (e.g., "
+        "'Production', 'Testing', 'Broken') so you don't have to type them manually every "
+        "time.\n\n2. Capture Base States\nOnce your local project is working perfectly, open the "
+        "Catalogue and choose 'Create configuration'. Give it a descriptive name and tag it as "
+        "'Base' or 'Stable'. This is your anchor.\n\n3. Branching and Experimentation\nWhen you "
+        "need to test a risky change, 'Duplicate' your base snapshot in the Catalogue. Install "
+        "the duplicate. You can now break things locally. If it fails, simply re-install the "
+        "'Stable' snapshot to instantly revert. If it succeeds, use 'Update with local' to "
+        "save the new successful state.\n\n4. Auditing and Maintenance\nPeriodically check the "
+        "Home screen to monitor your storage usage. Visit the Backup screen to clear out old "
+        "safety backups, and delete obsolete snapshots from the Catalogue to keep your "
+        "environment lean and fast."
+    ): {
+        "it": (
+            "Per ottenere il massimo valore da Snappy, ti consigliamo di adottare il seguente "
+            "flusso di lavoro strutturato:\n\n1. Setup e Ambiente\nInizia nella schermata "
+            "Impostazioni. Definisci un percorso solido per il Catalogo (preferibilmente su "
+            "un'unità veloce). Configura i tuoi 'Tag' standard (ad es. 'Produzione', "
+            "'Testing', 'Bozza') in modo da non doverli digitare ogni volta.\n\n2. Cattura degli "
+            "Stati Base\nUna volta che il tuo progetto locale funziona alla perfezione, apri il "
+            "Catalogo e seleziona 'Crea configurazione'. Assegna un nome descrittivo e il tag "
+            "'Base' o 'Stabile'. Questo sarà il tuo punto fermo.\n\n3. Diramazioni e "
+            "Sperimentazione\nQuando devi testare una modifica rischiosa, 'Duplica' il tuo "
+            "snapshot di base nel Catalogo. Installa il duplicato. Ora puoi apportare "
+            "modifiche locali liberamente. Se fallisce, reinstalla semplicemente lo snapshot "
+            "'Stabile' per tornare indietro istantaneamente. Se ha successo, usa 'Aggiorna con "
+            "locali' per salvare il nuovo stato.\n\n4. Revisione e Manutenzione\nControlla "
+            "periodicamente la schermata Home per monitorare l'utilizzo dello spazio. Visita "
+            "la schermata Backups per ripulire i vecchi backup di sicurezza ed elimina gli "
+            "snapshot obsoleti dal Catalogo per mantenere il tuo ambiente leggero e reattivo."
+        )
+    },
 }
+
 
 def set_language(lang: str):
     """Set the current language ('en' or 'it')."""

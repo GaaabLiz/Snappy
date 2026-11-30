@@ -1,16 +1,13 @@
 import sys
 
-
 from PySide6.QtCore import Qt, Signal, Slot
-from PySide6.QtGui import QShortcut, QKeySequence, QIcon
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication
-from pylizlib.qt.domain.view import UiWidgetMode
-from qfluentwidgets import FluentWindow, Theme, setTheme, setThemeColor, qconfig
+from qfluentwidgets import FluentWindow, Theme, qconfig, setTheme, setThemeColor
 from qframelesswindow.utils import getSystemAccentColor
 
-from snappy.application.app import app, RESOURCE_ID_LOGO
+from snappy.application.app import RESOURCE_ID_LOGO, app
 
-from snappy.application.resources import resources_rc
 
 class DashboardView(FluentWindow):
     """
@@ -50,7 +47,9 @@ class DashboardView(FluentWindow):
             return
 
         # Update the resolved palette while retaining the saved Auto preference.
-        qconfig.theme = {Qt.ColorScheme.Light: Theme.LIGHT, Qt.ColorScheme.Dark: Theme.DARK}.get(scheme, Theme.AUTO)
+        qconfig.theme = {Qt.ColorScheme.Light: Theme.LIGHT, Qt.ColorScheme.Dark: Theme.DARK}.get(
+            scheme, Theme.AUTO
+        )
         self._apply_theme(Theme.AUTO)
 
     def __init_shortcuts(self):
@@ -59,12 +58,3 @@ class DashboardView(FluentWindow):
         """
         shortcut = QShortcut(QKeySequence("F5"), self)
         shortcut.activated.connect(self.f5_pressed.emit)
-
-    def set_state(self, state: UiWidgetMode):
-        """
-        Update the UI state of the dashboard widgets.
-
-        :param state: The new UI state mode to apply.
-        :type state: UiWidgetMode
-        """
-        self.widget_catalogue.set_state(state)

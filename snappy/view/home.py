@@ -1,22 +1,36 @@
 from pathlib import PurePosixPath
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QVBoxLayout, QHBoxLayout, QGridLayout, QWidget
 from pylizlib.core.data.unit import get_normalized_gb_mb_str
 from pylizlib.core.os.snap import SnapshotCatalogueStatistics
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
-    ElevatedCardWidget, CaptionLabel, TitleLabel,
-    setFont, FluentIcon, IconWidget, SingleDirectionScrollArea, ToolTipFilter
+    CaptionLabel,
+    ElevatedCardWidget,
+    FluentIcon,
+    IconWidget,
+    SingleDirectionScrollArea,
+    TitleLabel,
+    ToolTipFilter,
+    setFont,
 )
 
-from snappy.view.util.frame import SnappyQFrame
 from snappy.application.i18n import tr
+from snappy.view.util.frame import SnappyQFrame
 
 
 class StatCard(ElevatedCardWidget):
     """A card widget that displays a single statistic with an icon, title, and value."""
 
-    def __init__(self, icon: FluentIcon, title: str, tooltip_text: str = "", value: str = "—", subtitle: str = "", parent=None):
+    def __init__(
+        self,
+        icon: FluentIcon,
+        title: str,
+        tooltip_text: str = "",
+        value: str = "—",
+        subtitle: str = "",
+        parent=None,
+    ):
         """
         Initializes the StatCard widget.
 
@@ -56,7 +70,7 @@ class StatCard(ElevatedCardWidget):
         headerLayout = QHBoxLayout()
         headerLayout.setSpacing(10)
         headerLayout.addWidget(self.iconWidget)
-        headerLayout.addWidget(self.titleLabel, 0, Qt.AlignVCenter)
+        headerLayout.addWidget(self.titleLabel, 0, Qt.AlignmentFlag.AlignVCenter)
         headerLayout.addStretch(1)
 
         vLayout.addLayout(headerLayout)
@@ -90,9 +104,9 @@ class HomeView(SnappyQFrame):
             parent (QWidget, optional): The parent widget. Defaults to None.
         """
         super().__init__(
-            name=tr("Home"), 
-            parent=parent, 
-            subtitle=tr("Overview of your application statistics and quick data.")
+            name=tr("Home"),
+            parent=parent,
+            subtitle=tr("Overview of your application statistics and quick data."),
         )
         self.__setup_ui()
 
@@ -104,34 +118,64 @@ class HomeView(SnappyQFrame):
         self.install_label_title()
 
         self.card_snap_count = StatCard(
-            FluentIcon.PHOTO, tr("Snapshot Count"), tr("Shows the total number of snapshots in the catalogue."), parent=self
+            FluentIcon.PHOTO,
+            tr("Snapshot Count"),
+            tr("Shows the total number of snapshots in the catalogue."),
+            parent=self,
         )
         self.card_total_size = StatCard(
-            FluentIcon.CLOUD, tr("Total Size"), tr("Shows the combined size of all snapshots."), parent=self
+            FluentIcon.CLOUD,
+            tr("Total Size"),
+            tr("Shows the combined size of all snapshots."),
+            parent=self,
         )
         self.card_total_files = StatCard(
-            FluentIcon.DOCUMENT, tr("Total Files"), tr("Shows the total number of files across all snapshots."), parent=self
+            FluentIcon.DOCUMENT,
+            tr("Total Files"),
+            tr("Shows the total number of files across all snapshots."),
+            parent=self,
         )
         self.card_total_dirs = StatCard(
-            FluentIcon.FOLDER, tr("Total Folders"), tr("Shows the total number of folders across all snapshots."), parent=self
+            FluentIcon.FOLDER,
+            tr("Total Folders"),
+            tr("Shows the total number of folders across all snapshots."),
+            parent=self,
         )
         self.card_heaviest_file = StatCard(
-            FluentIcon.CALORIES, tr("Heaviest File"), tr("Displays the largest file found in the catalogue."), parent=self
+            FluentIcon.CALORIES,
+            tr("Heaviest File"),
+            tr("Displays the largest file found in the catalogue."),
+            parent=self,
         )
         self.card_backup_count = StatCard(
-            FluentIcon.SAVE, tr("Backup Count"), tr("Shows the number of automatic backups created."), parent=self
+            FluentIcon.SAVE,
+            tr("Backup Count"),
+            tr("Shows the number of automatic backups created."),
+            parent=self,
         )
         self.card_last_snap_date = StatCard(
-            FluentIcon.CALENDAR, tr("Latest Snapshot"), tr("Displays the date of the most recently created snapshot."), parent=self
+            FluentIcon.CALENDAR,
+            tr("Latest Snapshot"),
+            tr("Displays the date of the most recently created snapshot."),
+            parent=self,
         )
         self.card_oldest_snap_date = StatCard(
-            FluentIcon.HISTORY, tr("Oldest Snapshot"), tr("Displays the date of the oldest snapshot in the catalogue."), parent=self
+            FluentIcon.HISTORY,
+            tr("Oldest Snapshot"),
+            tr("Displays the date of the oldest snapshot in the catalogue."),
+            parent=self,
         )
         self.card_avg_size = StatCard(
-            FluentIcon.PIE_SINGLE, tr("Average Snap Size"), tr("Shows the average size of a snapshot."), parent=self
+            FluentIcon.PIE_SINGLE,
+            tr("Average Snap Size"),
+            tr("Shows the average size of a snapshot."),
+            parent=self,
         )
         self.card_catalogue_path = StatCard(
-            FluentIcon.BOOK_SHELF, tr("Catalogue Path"), tr("Displays the current location of the catalogue folder."), parent=self
+            FluentIcon.BOOK_SHELF,
+            tr("Catalogue Path"),
+            tr("Displays the current location of the catalogue folder."),
+            parent=self,
         )
 
         grid = QGridLayout()
@@ -141,15 +185,15 @@ class HomeView(SnappyQFrame):
         grid.addWidget(self.card_snap_count, 0, 0)
         grid.addWidget(self.card_total_size, 0, 1)
         grid.addWidget(self.card_total_files, 0, 2)
-        
+
         grid.addWidget(self.card_total_dirs, 1, 0)
         grid.addWidget(self.card_heaviest_file, 1, 1)
         grid.addWidget(self.card_avg_size, 1, 2)
-        
+
         grid.addWidget(self.card_last_snap_date, 2, 0)
         grid.addWidget(self.card_oldest_snap_date, 2, 1)
         grid.addWidget(self.card_backup_count, 2, 2)
-        
+
         grid.addWidget(self.card_catalogue_path, 3, 0, 1, 3)
 
         grid.setColumnStretch(0, 1)
@@ -170,13 +214,19 @@ class HomeView(SnappyQFrame):
 
         self.master_layout.addWidget(scroll_area, 1)
 
-    def update_statistics(self, stats: SnapshotCatalogueStatistics | None, backup_count: int | None = None, catalogue_path: str = ""):
+    def update_statistics(
+        self,
+        stats: SnapshotCatalogueStatistics | None,
+        backup_count: int | None = None,
+        catalogue_path: str = "",
+    ):
         """
         Updates the values displayed on all the stat cards in the home view.
 
         Args:
             stats (SnapshotCatalogueStatistics | None): Counts and sizes, or None when unavailable.
-            backup_count (int | None, optional): The current number of managed backups, or None when unavailable.
+            backup_count (int | None, optional): The current number of managed backups, or None when
+            unavailable.
             catalogue_path (str, optional): The path to the current catalogue. Defaults to "".
         """
         if backup_count is None:
@@ -186,8 +236,15 @@ class HomeView(SnappyQFrame):
         self.card_catalogue_path.update_value(catalogue_path)
 
         if stats is None:
-            for card in (self.card_snap_count, self.card_total_size, self.card_total_files, self.card_total_dirs,
-                         self.card_last_snap_date, self.card_oldest_snap_date, self.card_avg_size):
+            for card in (
+                self.card_snap_count,
+                self.card_total_size,
+                self.card_total_files,
+                self.card_total_dirs,
+                self.card_last_snap_date,
+                self.card_oldest_snap_date,
+                self.card_avg_size,
+            ):
                 card.update_value("—")
             self.card_heaviest_file.update_value("—", subtitle=tr("Unavailable"))
             return
@@ -196,8 +253,12 @@ class HomeView(SnappyQFrame):
         self.card_total_size.update_value(get_normalized_gb_mb_str(stats.total_size_bytes))
         self.card_total_files.update_value(f"{stats.file_count:,}".replace(",", "."))
         self.card_total_dirs.update_value(f"{stats.directory_count:,}".replace(",", "."))
-        self.card_last_snap_date.update_value(stats.newest_snapshot_date.strftime("%Y-%m-%d") if stats.newest_snapshot_date else "—")
-        self.card_oldest_snap_date.update_value(stats.oldest_snapshot_date.strftime("%Y-%m-%d") if stats.oldest_snapshot_date else "—")
+        self.card_last_snap_date.update_value(
+            stats.newest_snapshot_date.strftime("%Y-%m-%d") if stats.newest_snapshot_date else "—"
+        )
+        self.card_oldest_snap_date.update_value(
+            stats.oldest_snapshot_date.strftime("%Y-%m-%d") if stats.oldest_snapshot_date else "—"
+        )
         self.card_avg_size.update_value(get_normalized_gb_mb_str(stats.average_snapshot_size_bytes))
 
         if stats.largest_file is None:
@@ -207,4 +268,3 @@ class HomeView(SnappyQFrame):
                 get_normalized_gb_mb_str(stats.largest_file.size_bytes),
                 subtitle=PurePosixPath(stats.largest_file.relative_path).name,
             )
-

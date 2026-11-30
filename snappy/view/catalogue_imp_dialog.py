@@ -23,13 +23,13 @@ class DialogConfig(QDialog):
     signal_payload = Signal(dict, bool)
 
     def __init__(
-            self,
-            snappy_data: SnappyData | None,
-            edit_mode: bool = False,
-            edit_data: Snapshot | None = None,
-            parent=None,
-            *,
-            catalogue_path: Path | None = None,
+        self,
+        snappy_data: SnappyData | None,
+        edit_mode: bool = False,
+        edit_data: Snapshot | None = None,
+        parent=None,
+        *,
+        catalogue_path: Path | None = None,
     ):
         """
         Initialize the DialogConfig window.
@@ -54,10 +54,10 @@ class DialogConfig(QDialog):
         self.resize(900, 550)
 
         # Global layout settings
-        self.layout = QVBoxLayout(self)
-        self.layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
-        self.layout.setContentsMargins(50, 0, 50, 50)
-        self.layout.setSpacing(30)
+        self.content_layout = QVBoxLayout(self)
+        self.content_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
+        self.content_layout.setContentsMargins(50, 0, 50, 50)
+        self.content_layout.setSpacing(30)
 
         # Create widgets
         self.__tabs = DialogConfigTabs(self.snappy_data, self.edit_data)
@@ -72,8 +72,8 @@ class DialogConfig(QDialog):
         self.__tabs.tab_directories.signal_data_changed.connect(self._on_directories_changed)
 
         # Add widgets to layout
-        self.layout.addWidget(self.__tabs)
-        self.layout.addLayout(self.__btn_layout)
+        self.content_layout.addWidget(self.__tabs)
+        self.content_layout.addLayout(self.__btn_layout)
 
         FluentStyleSheet.DIALOG.apply(self)
 
@@ -108,7 +108,8 @@ class DialogConfig(QDialog):
 
     def _update_button_state(self):
         """
-        Update the enabled state of the create/save button based on form and directories modifications.
+        Update the enabled state of the create/save button based on form and directories
+        modifications.
         The button is enabled if there are modifications in either the form OR the directories.
         """
         enabled = self._form_modified or self._directories_modified
@@ -145,19 +146,27 @@ class DialogConfig(QDialog):
         """
         data = self.__tabs.get_actual_data()
         if data is None:
-            UiUtils.show_message(tr("Error"), tr("An error occurred while creating the data."), self)
+            UiUtils.show_message(
+                tr("Error"), tr("An error occurred while creating the data."), self
+            )
             return
         if data["name"].strip() == "":
             UiUtils.show_message(tr("Error"), tr("The 'Name' field cannot be empty."), self)
             return
-            
+
         invalid_chars = r'[<>:"/\\|?*]'
         if re.search(invalid_chars, data["name"]):
-            UiUtils.show_message(tr("Error"), tr("The name contains invalid characters for a folder."), self)
+            UiUtils.show_message(
+                tr("Error"), tr("The name contains invalid characters for a folder."), self
+            )
             return
-            
+
         if not data["directories"] or len(data["directories"]) == 0:
-            UiUtils.show_message(tr("Error"), tr("At least one folder must be associated with the configuration."), self)
+            UiUtils.show_message(
+                tr("Error"),
+                tr("At least one folder must be associated with the configuration."),
+                self,
+            )
             return
 
         if not self.edit_mode or data["directories_changed"]:
@@ -171,7 +180,10 @@ class DialogConfig(QDialog):
             except (OSError, RuntimeError, ValueError) as error:
                 UiUtils.show_message(
                     tr("Error"),
-                    tr("The selected folders cannot be used for installation. {error}", error=str(error)),
+                    tr(
+                        "The selected folders cannot be used for installation. {error}",
+                        error=str(error),
+                    ),
                     self,
                 )
                 return

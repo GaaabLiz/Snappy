@@ -1,11 +1,12 @@
 from snappy.application import app
 
+
 def test_network_folder_validator():
     validator = app.NetworkFolderValidator()
     assert validator.validate("some string") is True
     assert validator.validate(123) is False
     assert validator.validate(None) is False
-    
+
     assert validator.correct("test") == "test"
     assert validator.correct(123) == "123"
     assert validator.correct(None) == ""
@@ -20,24 +21,38 @@ def test_unavailable_backup_path_preserves_other_saved_preferences(tmp_path):
     unavailable.touch()
     catalogue_path = (tmp_path / "my-catalogue").as_posix()
     config_file = tmp_path / "Settings.json"
-    config_file.write_text(json.dumps({
-        "Backups": {"Backup Path": unavailable.as_posix(), "Backup Before Install": False},
-        "Configurazioni": {"Catalogue Path": catalogue_path},
-        "App": {"Language": "it"},
-    }), encoding="utf-8")
+    config_file.write_text(
+        json.dumps(
+            {
+                "Backups": {"Backup Path": unavailable.as_posix(), "Backup Before Install": False},
+                "Configurazioni": {"Catalogue Path": catalogue_path},
+                "App": {"Language": "it"},
+            }
+        ),
+        encoding="utf-8",
+    )
     items = (
-        app.AppSettings.backup_path, app.AppSettings.backup_before_install,
-        app.AppSettings.catalogue_path, app.AppSettings.language,
+        app.AppSettings.backup_path,
+        app.AppSettings.backup_before_install,
+        app.AppSettings.catalogue_path,
+        app.AppSettings.language,
     )
     previous = [item.value for item in items]
     try:
         reader = QConfig()
         reader.load(config_file, app.AppSettings())
-        assert [item.value for item in items] == [unavailable.as_posix(), False, catalogue_path, "it"]
+        assert [item.value for item in items] == [
+            unavailable.as_posix(),
+            False,
+            catalogue_path,
+            "it",
+        ]
         reader.save()
         assert json.loads(config_file.read_text(encoding="utf-8"))["App"]["Language"] == "it"
         future_folder = tmp_path / "future"
-        assert app.AppSettings.backup_path.validator.correct(future_folder) == future_folder.as_posix()
+        assert (
+            app.AppSettings.backup_path.validator.correct(future_folder) == future_folder.as_posix()
+        )
         assert not future_folder.exists()
     finally:
         for item, value in zip(items, previous):
@@ -45,23 +60,26 @@ def test_unavailable_backup_path_preserves_other_saved_preferences(tmp_path):
 
 
 def test_sync_snap_settings_immediate(qtbot):
+    import qfluentwidgets
+
     from snappy.application.app import AppSettings, snap_settings
     from snappy.controller.setting import SettingController
-    import qfluentwidgets
-    
+
     # Initialize the controller so it attaches the signals
     class DummyModel:
-        def update(self): pass
+        def update(self):
+            pass
+
     ctrl = SettingController(DummyModel())
     qtbot.addWidget(ctrl.view)
-    
+
     # Inizialmente impostiamo un valore noto
     qfluentwidgets.qconfig.set(AppSettings.backup_before_install, False)
     assert snap_settings.backup_pre_install is False
-    
+
     # Modifichiamo il setting tramite l'interfaccia qconfig (simulando l'UI)
     qfluentwidgets.qconfig.set(AppSettings.backup_before_install, True)
-    
+
     # Verifichiamo che il valore sia stato sincronizzato istantaneamente senza refresh
     assert snap_settings.backup_pre_install is True
 
@@ -98,15 +116,24 @@ def test_everyone_full_control_switch_is_visible_and_updates_settings(qtbot):
 
 
 def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tmp_path):
-    from pylizlib.core.os.snap import CopyMetadataMode, ExtendedMetadataCopyStrategy, VerifiedFileCopyStrategy
+    from pylizlib.core.os.snap import (
+        CopyMetadataMode,
+        ExtendedMetadataCopyStrategy,
+        VerifiedFileCopyStrategy,
+    )
 
     from snappy.application.app import AppSettings, app_settings, snap_settings
     from snappy.view.setting import WidgetSettings
 
     items = (
-        AppSettings.copy_strategy, AppSettings.copy_metadata_mode, AppSettings.allow_legacy_snapshots,
-        AppSettings.max_archive_gib, AppSettings.max_archive_entries, AppSettings.archive_temp_directory,
-        AppSettings.search_max_results, AppSettings.search_regex_timeout,
+        AppSettings.copy_strategy,
+        AppSettings.copy_metadata_mode,
+        AppSettings.allow_legacy_snapshots,
+        AppSettings.max_archive_gib,
+        AppSettings.max_archive_entries,
+        AppSettings.archive_temp_directory,
+        AppSettings.search_max_results,
+        AppSettings.search_regex_timeout,
         AppSettings.verify_backup_before_removal,
     )
     previous = [app_settings.get(item) for item in items]
@@ -145,7 +172,9 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         view.card_verify_backup_before_removal.setChecked(False)
         assert app_settings.get(AppSettings.verify_backup_before_removal) is False
 
-        monkeypatch.setattr("snappy.view.setting.QFileDialog.getExistingDirectory", lambda *_: str(tmp_path))
+        monkeypatch.setattr(
+            "snappy.view.setting.QFileDialog.getExistingDirectory", lambda *_: str(tmp_path)
+        )
         view.card_archive_temp.clicked.emit()
         assert snap_settings.archive_temp_directory == tmp_path
         view.reset_archive_temp.click()
@@ -156,12 +185,12 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
 
 
 def test_auto_theme_updates_the_session_without_saving_a_fixed_theme():
+    from types import SimpleNamespace
+
     from PySide6.QtCore import Qt
     from qfluentwidgets import Theme, qconfig
 
     from snappy.view.dashboard import DashboardView
-
-    from types import SimpleNamespace
 
     view = SimpleNamespace(_apply_theme=lambda theme: DashboardView._apply_theme(None, theme))
     original = qconfig.get(qconfig.themeMode)

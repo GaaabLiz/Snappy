@@ -131,7 +131,9 @@ class SettingController:
 
         self.model.log_restart_confirmed()
         self._restart_pending = False
-        QApplication.instance().quit()
+        current_app = QApplication.instance()
+        if current_app is not None:
+            current_app.quit()
 
     def __show_restart_error(self, error: str):
         """Leaves the current session running and reports a failed restart."""
@@ -227,6 +229,6 @@ class SettingController:
         """
         Opens the 'About' dialog displaying application information and version details.
         """
-        w = AboutMessageBox(QIcon(RESOURCE_ID_LOGO), app.name, app.version, self.view)
+        w = AboutMessageBox(QIcon(RESOURCE_ID_LOGO), app.name, app.version or "", self.view)
         if w.exec_():
             pass

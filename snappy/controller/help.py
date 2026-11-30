@@ -1,6 +1,6 @@
-from snappy.view.help import HelpView
 from snappy.model.help import HelpModel
-from snappy.model.history import log_action, ActionCategory, ActionType
+from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.view.help import HelpView
 
 
 class HelpController:
@@ -29,8 +29,9 @@ class HelpController:
     def _on_card_clicked(self, card_id: str):
         """
         Handles the event when a help card is clicked.
-        
-        Retrieves details from the model, logs the action, and instructs the view to show the dialog.
+
+        Retrieves details from the model, logs the action, and instructs the view to show the
+        dialog.
         """
         details_payload = self.model.get_details(card_id)
         if details_payload:

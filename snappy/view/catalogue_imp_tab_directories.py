@@ -1,11 +1,19 @@
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QListWidgetItem, QFileDialog, QHBoxLayout, QWidget, QSizePolicy, QSpacerItem, QVBoxLayout
 from pylizlib.core.os.paths.identity import same_filesystem_entry
 from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.util.ui import UiUtils
-from qfluentwidgets import FluentIcon, PushButton, Action, RoundMenu, ListWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QListWidgetItem,
+    QSizePolicy,
+    QSpacerItem,
+    QVBoxLayout,
+    QWidget,
+)
+from qfluentwidgets import Action, FluentIcon, ListWidget, PushButton, RoundMenu
 
 from snappy.application.i18n import tr
 
@@ -21,22 +29,18 @@ class TabDirectories(QWidget):
     Signal_btn_choose_dir = Signal()
     signal_data_changed = Signal(bool)
 
-    def __init__(
-            self,
-            payload_data: Snapshot | None = None,
-            starred_dirs: list[Path] = []
-    ):
+    def __init__(self, payload_data: Snapshot | None = None, starred_dirs: list[Path] = []):
         """
         Initializes the TabDirectories widget.
 
         Args:
-            payload_data (Snapshot | None, optional): An existing snapshot whose directories 
+            payload_data (Snapshot | None, optional): An existing snapshot whose directories
                 should be loaded for editing. Defaults to None.
-            starred_dirs (list[Path], optional): A list of favorite directory paths 
+            starred_dirs (list[Path], optional): A list of favorite directory paths
                 that can be quickly added. Defaults to [].
         """
         super().__init__()
-        self.layout = QVBoxLayout(self)
+        self.content_layout = QVBoxLayout(self)
         self.directories: list[Path] = []
         self.starred_dirs_paths = [p.__str__() for p in starred_dirs]
         self.payload_data: Snapshot | None = payload_data
@@ -48,11 +52,15 @@ class TabDirectories(QWidget):
         self.btn_widget = self.__get_btn_widget()
 
         # Aggiungo i widget al layout
-        self.layout.addSpacerItem(QSpacerItem(20, 10, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding))
-        self.layout.addWidget(self.btn_widget)
-        self.layout.addSpacerItem(QSpacerItem(20, 20, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding))
-        self.layout.addWidget(self.listWidget)
-        self.layout.addStretch()
+        self.content_layout.addSpacerItem(
+            QSpacerItem(20, 10, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+        )
+        self.content_layout.addWidget(self.btn_widget)
+        self.content_layout.addSpacerItem(
+            QSpacerItem(20, 20, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+        )
+        self.content_layout.addWidget(self.listWidget)
+        self.content_layout.addStretch()
 
         self.Signal_btn_add_dir.connect(self.__on_add_directory_request)
         self.Signal_btn_choose_dir.connect(self.__on_add_directory_request)
@@ -94,8 +102,9 @@ class TabDirectories(QWidget):
         item = self.listWidget.itemAt(pos)
         if item is not None:
             menu = RoundMenu()
-            action_delete = Action(FluentIcon.DELETE, tr("Delete"),
-                                   triggered=lambda: self.__delete_selected_item(item))
+            action_delete = Action(
+                FluentIcon.DELETE, tr("Delete"), triggered=lambda: self.__delete_selected_item(item)
+            )
             menu.addAction(action_delete)
             global_pos = self.listWidget.mapToGlobal(pos)
             menu.exec(global_pos)
@@ -124,7 +133,7 @@ class TabDirectories(QWidget):
             FluentIcon.FOLDER_ADD,
             False,
             self.Signal_btn_add_dir,
-            FluentIcon.FOLDER
+            FluentIcon.FOLDER,
         )
         self.btn_choose_dir_starred.setMaximumWidth(300)
         btn_layout.addWidget(self.btn_choose_dir_starred)
@@ -141,7 +150,10 @@ class TabDirectories(QWidget):
             path (str | None, optional): The pre-selected path to add. Defaults to None.
         """
         if path is None:
-            dir_path = QFileDialog.getExistingDirectory(self, tr("Select a folder to add to the list"), )
+            dir_path = QFileDialog.getExistingDirectory(
+                self,
+                tr("Select a folder to add to the list"),
+            )
             if dir_path:
                 self.add_directory(Path(dir_path))
             else:
@@ -156,24 +168,33 @@ class TabDirectories(QWidget):
 
         Args:
             directory (Path): The path object of the directory to add.
-            execute_checks (bool, optional): If True, checks for duplicates and path validity. 
+            execute_checks (bool, optional): If True, checks for duplicates and path validity.
                 Defaults to True.
         """
         if execute_checks:
             directory = directory.absolute()
             try:
-                already_selected = any(same_filesystem_entry(directory, selected.absolute()) for selected in self.directories)
+                already_selected = any(
+                    same_filesystem_entry(directory, selected.absolute())
+                    for selected in self.directories
+                )
             except ValueError as error:
                 UiUtils.show_message(tr("Error"), str(error), self)
                 return
             if already_selected:
-                UiUtils.show_message(tr("Warning"), tr("The selected folder is already in the list."), self)
+                UiUtils.show_message(
+                    tr("Warning"), tr("The selected folder is already in the list."), self
+                )
                 return
             if not directory.exists():
-                UiUtils.show_message(tr("Warning"), tr("The selected folder does not exist on the system."), self)
+                UiUtils.show_message(
+                    tr("Warning"), tr("The selected folder does not exist on the system."), self
+                )
                 return
             if not directory.is_dir():
-                UiUtils.show_message(tr("Warning"), tr("The selected folder is not a valid folder."), self)
+                UiUtils.show_message(
+                    tr("Warning"), tr("The selected folder is not a valid folder."), self
+                )
                 return
         self.directories.append(directory)
         item = QListWidgetItem(directory.__str__())
@@ -184,7 +205,8 @@ class TabDirectories(QWidget):
 
     def __delete_selected_item(self, item: QListWidgetItem):
         """
-        Deletes the selected list widget item and its corresponding directory from the internal list.
+        Deletes the selected list widget item and its corresponding directory from the internal
+        list.
 
         Args:
             item (QListWidgetItem): The item representing the directory to remove.

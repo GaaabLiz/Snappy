@@ -121,7 +121,9 @@ def test_delete_requires_backup_for_a_folder_created_outside_snappy(workspace):
 
 
 @pytest.mark.parametrize("verify_backup", [False, True])
-def test_delete_passes_backup_verification_preference_to_pyliz(workspace, monkeypatch, verify_backup):
+def test_delete_passes_backup_verification_preference_to_pyliz(
+    workspace, monkeypatch, verify_backup
+):
     directory = workspace / "local-data"
     archive = workspace / "archive.zip"
     catalogue = SnapshotCatalogue(workspace / "catalogue")
@@ -130,20 +132,28 @@ def test_delete_passes_backup_verification_preference_to_pyliz(workspace, monkey
     monkeypatch.setattr(associated_folders.app_settings, "get", lambda _: verify_backup)
     message_callback = Mock()
 
-    assert delete_associated_folders(
-        catalogue,
+    assert (
+        delete_associated_folders(
+            catalogue,
+            "sample",
+            expected_catalogue_path=catalogue.path_catalogue,
+            expected_paths=[directory],
+            message_callback=message_callback,
+        )
+        == archive
+    )
+    remove_paths.assert_called_once_with(
         "sample",
         expected_catalogue_path=catalogue.path_catalogue,
         expected_paths=[directory],
+        verify_backup=verify_backup,
         message_callback=message_callback,
-    ) == archive
-    remove_paths.assert_called_once_with(
-        "sample", expected_catalogue_path=catalogue.path_catalogue, expected_paths=[directory],
-        verify_backup=verify_backup, message_callback=message_callback,
     )
 
 
-@pytest.mark.parametrize(("change", "message"), [("association", "folders changed"), ("mode", "mode changed")])
+@pytest.mark.parametrize(
+    ("change", "message"), [("association", "folders changed"), ("mode", "mode changed")]
+)
 def test_install_rejects_changes_after_confirmation(workspace, monkeypatch, change, message):
     first = workspace / "A"
     second = workspace / "B"
@@ -176,7 +186,9 @@ def test_install_rejects_changes_after_confirmation(workspace, monkeypatch, chan
 
 
 @pytest.mark.parametrize("mode", [False, True])
-def test_confirmed_install_keeps_lock_between_verification_and_install(workspace, monkeypatch, mode):
+def test_confirmed_install_keeps_lock_between_verification_and_install(
+    workspace, monkeypatch, mode
+):
     source = workspace / "source"
     source.mkdir()
     (source / "config.ini").write_text("captured", encoding="utf-8")
@@ -191,9 +203,12 @@ def test_confirmed_install_keeps_lock_between_verification_and_install(workspace
     install = SnapshotInstaller.install
 
     with ThreadPoolExecutor(max_workers=1) as executor:
+
         def install_while_recheck_lock_is_held(*args, **kwargs):
             with pytest.raises(SnapshotBusyError):
-                executor.submit(other.update_snapshot, snapshot.id, name="Changed").result(timeout=5)
+                executor.submit(other.update_snapshot, snapshot.id, name="Changed").result(
+                    timeout=5
+                )
             return install(*args, **kwargs)
 
         monkeypatch.setattr(SnapshotInstaller, "install", install_while_recheck_lock_is_held)

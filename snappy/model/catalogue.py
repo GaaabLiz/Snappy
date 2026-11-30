@@ -1,9 +1,9 @@
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from pylizlib.core.data.unit import get_normalized_gb_mb_str
 from pylizlib.core.os.snap import Snapshot, SnapshotCatalogueStatistics, SnapshotSortKey
 from pylizlib.core.os.snap.sorting import sort_snapshots
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
-from snappy.application.app import app_settings, AppSettings
+from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 
 
@@ -74,7 +74,8 @@ class SnapshotTableModel(QAbstractTableModel):
 
         Args:
             index (QModelIndex): The index of the item.
-            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to Qt.ItemDataRole.DisplayRole.
+            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to
+            Qt.ItemDataRole.DisplayRole.
 
         Returns:
             Any: The data at the specified index and role, or None if not applicable.
@@ -86,18 +87,18 @@ class SnapshotTableModel(QAbstractTableModel):
             snapshot = self._snapshots[index.row()]
             snap_custom_data_keys = app_settings.get(AppSettings.snap_custom_data)
             table_data = snapshot.get_for_table_array(snap_custom_data_keys)
-            
+
             tags = table_data.pop()
             date = table_data.pop()
-            
+
             author = snapshot.author
             size = f"{snapshot.get_assoc_dir_mb_size:.2f} MB"
-            
+
             table_data.append(size)
             table_data.append(date)
             table_data.append(tags)
             table_data.append(author)
-            
+
             return str(table_data[index.column()])
         except (IndexError, KeyError):
             return None
@@ -109,7 +110,8 @@ class SnapshotTableModel(QAbstractTableModel):
         Args:
             section (int): The section index (column or row number).
             orientation (Qt.Orientation): The orientation of the header.
-            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to Qt.ItemDataRole.DisplayRole.
+            role (Qt.ItemDataRole, optional): The role for which data is requested. Defaults to
+            Qt.ItemDataRole.DisplayRole.
 
         Returns:
             Any: The header data, or None if not applicable.
@@ -166,7 +168,11 @@ class CatalogueModel:
         self._statistics: SnapshotCatalogueStatistics | None = None
         self.table_model = SnapshotTableModel()
 
-    def set_snapshots(self, snapshots: list[Snapshot] | None, statistics: SnapshotCatalogueStatistics | None = None):
+    def set_snapshots(
+        self,
+        snapshots: list[Snapshot] | None,
+        statistics: SnapshotCatalogueStatistics | None = None,
+    ):
         """
         Sets the master list of snapshots and updates the table view.
 
@@ -222,11 +228,17 @@ class CatalogueModel:
         else:
             self._is_filtered = True
             self._filtered_snapshots = [
-                config for config in self._all_snapshots
-                if (text in config.name.lower() or
-                    text in config.desc.lower() or
-                    any(text in tag.lower() for tag in config.tags) or
-                    (config.data and any(text in str(value).lower() for value in config.data.values())))
+                config
+                for config in self._all_snapshots
+                if (
+                    text in config.name.lower()
+                    or text in config.desc.lower()
+                    or any(text in tag.lower() for tag in config.tags)
+                    or (
+                        config.data
+                        and any(text in str(value).lower() for value in config.data.values())
+                    )
+                )
             ]
             self.table_model.set_snapshots(self._filtered_snapshots)
 

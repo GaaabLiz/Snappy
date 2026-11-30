@@ -15,38 +15,57 @@ def test_setting_controller(monkeypatch, tmp_path):
     # Mock QDesktopServices and QProcess
     import PySide6.QtCore
     import PySide6.QtGui
+
     opened = []
     processes = []
+
     class FakeQDS:
         @classmethod
-        def openUrl(cls, u): opened.append(str(u))
+        def openUrl(cls, u):
+            opened.append(str(u))
+
     class FakeProcess:
         @classmethod
         def startDetached(cls, cmd, args):
             processes.append((cmd, args))
             return True, 123
+
     monkeypatch.setattr(PySide6.QtGui, "QDesktopServices", FakeQDS)
     monkeypatch.setattr(PySide6.QtCore, "QProcess", FakeProcess)
-    
+
     # Mock QApplication
     import PySide6.QtWidgets
+
     quits = []
+
     class FakeAppInst:
-        def quit(self): quits.append(1)
-        def processEvents(self, *args, **kwargs): pass
+        def quit(self):
+            quits.append(1)
+
+        def processEvents(self, *args, **kwargs):
+            pass
+
     class FakeQApp:
         @classmethod
-        def instance(cls): return FakeAppInst()
+        def instance(cls):
+            return FakeAppInst()
+
     monkeypatch.setattr(PySide6.QtWidgets, "QApplication", FakeQApp)
-    
+
     # Mock MessageBox
     import qfluentwidgets
+
     class FakeMessageBox:
         res = True
-        def __init__(self, t, d, parent=None): pass
-        def exec_(self): return self.res
+
+        def __init__(self, t, d, parent=None):
+            pass
+
+        def exec_(self):
+            return self.res
+
     monkeypatch.setattr(qfluentwidgets, "MessageBox", FakeMessageBox)
-    
+
     # Mock QFileDialog
     backup_dir = tmp_path / "custom-backups"
     backup_dir.mkdir()
@@ -68,31 +87,46 @@ def test_setting_controller(monkeypatch, tmp_path):
 
     class FakeQFileDialog:
         ret = str(backup_dir)
+
         @classmethod
-        def getExistingDirectory(cls, *args): return cls.ret
+        def getExistingDirectory(cls, *args):
+            return cls.ret
+
     monkeypatch.setattr("PySide6.QtWidgets.QFileDialog", FakeQFileDialog)
-    
+
     msgs = []
-    
+
     # Mock AboutMessageBox
     about_mod = types.ModuleType("pylizlib.qtfw.widgets.dialog.about")
+
     class FakeAbout:
-        def __init__(self, *args): pass
-        def exec_(self): return True
+        def __init__(self, *args):
+            pass
+
+        def exec_(self):
+            return True
+
     about_mod.AboutMessageBox = FakeAbout
     monkeypatch.setitem(sys.modules, "pylizlib.qtfw.widgets.dialog.about", about_mod)
-    
+
     class FakeSignal:
-        def __init__(self): self.c = None
-        def connect(self, f): self.c = f
-        def emit(self, *args): self.c(*args) if self.c else None
+        def __init__(self):
+            self.c = None
+
+        def connect(self, f):
+            self.c = f
+
+        def emit(self, *args):
+            self.c(*args) if self.c else None
 
     # Mock app_settings
     app_mod = types.ModuleType("snappy.application.app")
+
     class FakeConfigItem:
         def __init__(self, key):
             self.key = key
             self.valueChanged = FakeSignal()
+
     class ASK:
         catalogue_path = FakeConfigItem("c")
         backup_path = FakeConfigItem("b")
@@ -100,29 +134,41 @@ def test_setting_controller(monkeypatch, tmp_path):
         backup_before_edit = FakeConfigItem("be")
         backup_before_delete = FakeConfigItem("bd")
         clear_snap_attached_folders_before_install = FakeConfigItem("cb")
+
     class AS:
         def __init__(self):
             self.values = {"b": str(backup_dir)}
+
         def set(self, k, v):
-            key = k.key if hasattr(k, 'key') else k
+            key = k.key if hasattr(k, "key") else k
             self.values[key] = v
+
         def get(self, k):
-            key = k.key if hasattr(k, 'key') else k
+            key = k.key if hasattr(k, "key") else k
             return self.values.get(key)
+
     settings = AS()
     app_mod.AppSettings = ASK
     app_mod.app_settings = settings
     app_mod.snap_settings = types.SimpleNamespace(backup_path=None)
     app_mod.PATH_BACKUPS = default_backup_dir
     app_mod.RESOURCE_ID_LOGO = "logo.png"
-    class FakeApp: path = "/app_path"; name="app"; version="1.0"
+
+    class FakeApp:
+        path = "/app_path"
+        name = "app"
+        version = "1.0"
+
     app_mod.app = FakeApp()
     monkeypatch.setitem(sys.modules, "snappy.application.app", app_mod)
-    
+
     # Mock View & Model
     view_mod = types.ModuleType("snappy.view.setting")
+
     class FakeCard:
-        def setContent(self, c): pass
+        def setContent(self, c):
+            pass
+
     class FakeView:
         def __init__(self):
             self.signal_request_update = FakeSignal()
@@ -135,12 +181,18 @@ def test_setting_controller(monkeypatch, tmp_path):
             self.signal_theme_changed = FakeSignal()
             self.card_general_catalogue = FakeCard()
             self.card_backup_path = FakeCard()
-        def update_catalogue_path(self, path): pass
-        def update_backup_path(self, path): pass
+
+        def update_catalogue_path(self, path):
+            pass
+
+        def update_backup_path(self, path):
+            pass
+
     view_mod.WidgetSettings = FakeView
     monkeypatch.setitem(sys.modules, "snappy.view.setting", view_mod)
-    
+
     dash_mod = types.ModuleType("snappy.model.dashboard")
+
     class FakeCat:
         def __init__(self):
             self.list_calls = []
@@ -168,11 +220,13 @@ def test_setting_controller(monkeypatch, tmp_path):
                     backup_type=None,
                 ),
             ]
+
         @property
         def settings(self):
             return app_mod.snap_settings
 
-        def set_catalogue_path(self, p): pass
+        def set_catalogue_path(self, p):
+            pass
 
         def get_backup_cleanup_plan(self):
             path = self.settings.backup_path
@@ -191,9 +245,11 @@ def test_setting_controller(monkeypatch, tmp_path):
             if self.list_error:
                 raise self.list_error
             return self.backups
+
         def delete_backup(self, path):
             self.deleted_paths.append(path)
             path.unlink()
+
     class FakeDash:
         def __init__(self):
             self.snap_catalogue = FakeCat()
@@ -222,13 +278,15 @@ def test_setting_controller(monkeypatch, tmp_path):
                 return
             finally:
                 self.operation_active = False
-            if on_result := options.get('on_result'):
+            if on_result := options.get("on_result"):
                 on_result(result)
 
-        def update(self): pass
+        def update(self):
+            pass
+
     dash_mod.DashboardModel = FakeDash
     monkeypatch.setitem(sys.modules, "snappy.model.dashboard", dash_mod)
-    
+
     for name in ("snappy.model.setting", "snappy.controller.setting"):
         spec = importlib.util.find_spec(name)
         module = importlib.util.module_from_spec(spec)
@@ -256,9 +314,9 @@ def test_setting_controller(monkeypatch, tmp_path):
     monkeypatch.setattr(controller_module, "AssociatedFoldersDialog", FakeCleanupDialog)
     dash = FakeDash()
     ctrl = controller_module.SettingController(dash)
-    
+
     from snappy.model.history import ActionType
-    
+
     # theme/lang changed
     ctrl.view.signal_language_changed.emit()
     assert actions[-1][1] == ActionType.SETTINGS_RESTART_CONFIRMED
@@ -276,7 +334,9 @@ def test_setting_controller(monkeypatch, tmp_path):
             self.args = args
 
         def startDetached(self):
-            processes.append((self.program, self.args, self.environment.value("PYINSTALLER_RESET_ENVIRONMENT")))
+            processes.append(
+                (self.program, self.args, self.environment.value("PYINSTALLER_RESET_ENVIRONMENT"))
+            )
             return True
 
     with monkeypatch.context() as bundled:
@@ -287,18 +347,18 @@ def test_setting_controller(monkeypatch, tmp_path):
         ctrl.view.signal_language_changed.emit()
         assert processes[-1] == ("/app/Snappy", ["--example"], "1")
         assert len(quits) == 2
-    
+
     # ask cat
     ctrl.view.signal_ask_catalogue_path.emit()
     assert actions[-1][1] == ActionType.SETTINGS_CATALOGUE_PATH_CHANGED
     assert dash.catalogue_invalidations == 1
-    
+
     # ask backup
     ctrl.view.signal_ask_backup_path.emit()
     assert actions[-1][1] == ActionType.SETTINGS_BACKUP_PATH_CHANGED
     assert settings.values["b"] == backup_dir
     assert app_mod.snap_settings.backup_path == backup_dir
-    
+
     # Shared paths and cleanup must not change while another operation is running.
     dash.operation_active = True
     previous_settings = dict(settings.values)
@@ -332,17 +392,17 @@ def test_setting_controller(monkeypatch, tmp_path):
     assert unknown_backup.exists()
     assert unrelated_file.exists()
     assert default_backup.exists()
-    
+
     # open info dialog
     ctrl.view.signal_open_about_dialog_request.emit()
-    
+
     # open directory
     old_exists = Path.exists
     Path.exists = lambda self: True
     ctrl.view.signal_open_dir_request.emit()
     assert len(opened) == 1
     Path.exists = old_exists
-    
+
     # test cancel / None / errors
     FakeQFileDialog.ret = None
     FakeMessageBox.res = False
@@ -355,11 +415,11 @@ def test_setting_controller(monkeypatch, tmp_path):
     dash.run_next_operation()
     assert len(dash.snap_catalogue.list_calls) == list_calls_before_cancel + 1
     assert dash.pending == []
-    
+
     # info dialog fail
     FakeAbout.exec_ = lambda self: False
     ctrl.view.signal_open_about_dialog_request.emit()
-    
+
     # test clear backups error
     FakeMessageBox.res = True
     dash.snap_catalogue.list_error = OSError("list fail")

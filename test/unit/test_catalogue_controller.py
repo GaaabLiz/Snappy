@@ -6,24 +6,37 @@ from unittest.mock import Mock
 
 from pylizlib.core.os.snap import SnapDirAssociation, Snapshot, SnapshotOperationResult
 
+
 def test_catalogue_controller(monkeypatch, tmp_path):
     # Mock MessageBox
     import qfluentwidgets
+
     confirmations = []
+
     class FakeMessageBox:
         res = True
-        def __init__(self, t, d, parent=None): confirmations.append(d)
-        def exec_(self): return self.res
+
+        def __init__(self, t, d, parent=None):
+            confirmations.append(d)
+
+        def exec_(self):
+            return self.res
+
     monkeypatch.setattr(qfluentwidgets, "MessageBox", FakeMessageBox)
-    
+
     # Mock QFileDialog
     class FakeQFileDialog:
         ret = "/some/dir"
         zip_file = "/some/example.zip"
+
         @classmethod
-        def getExistingDirectory(cls, *args): return cls.ret
+        def getExistingDirectory(cls, *args):
+            return cls.ret
+
         @classmethod
-        def getOpenFileName(cls, *args): return cls.zip_file, ""
+        def getOpenFileName(cls, *args):
+            return cls.zip_file, ""
+
     monkeypatch.setattr("PySide6.QtWidgets.QFileDialog", FakeQFileDialog)
 
     class FakeQInputDialog:
@@ -35,19 +48,27 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             return labels[cls.source_index], cls.accepted
 
     monkeypatch.setattr("PySide6.QtWidgets.QInputDialog", FakeQInputDialog)
-    
+
     # Mock UiUtils
     import pylizlib.qtfw.util.ui
+
     msgs = []
+
     class FakeUiUtils:
         @classmethod
-        def show_message(cls, t, text, parent=None): msgs.append(text)
+        def show_message(cls, t, text, parent=None):
+            msgs.append(text)
+
     monkeypatch.setattr(pylizlib.qtfw.util.ui, "UiUtils", FakeUiUtils)
-    
+
     # Mock DialogConfig
     dl_mod = types.ModuleType("snappy.view.catalogue_imp_dialog")
+
     class FakeSnapshot:
-        def __init__(self, id, name): self.id = id; self.name = name
+        def __init__(self, id, name):
+            self.id = id
+            self.name = name
+
     form_data = {
         "id": "d1",
         "name": "D1",
@@ -57,39 +78,63 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         "directories": ["/source/one"],
         "directories_changed": False,
     }
+
     class FakeDialogConfig:
         res = True
-        def __init__(self, d, e, s, *, catalogue_path): self.output_data = form_data
-        def exec(self): return self.res
+
+        def __init__(self, d, e, s, *, catalogue_path):
+            self.output_data = form_data
+
+        def exec(self):
+            return self.res
+
     dl_mod.DialogConfig = FakeDialogConfig
     monkeypatch.setitem(sys.modules, "snappy.view.catalogue_imp_dialog", dl_mod)
-    
+
     # Mock log_action
     actions = []
-    def fake_log(c, t, n): actions.append((c,t,n))
-    
+
+    def fake_log(c, t, n):
+        actions.append((c, t, n))
+
     # App Settings mock
     import snappy.application.app
+
     class AS:
-        def get(self, k): return True
+        def get(self, k):
+            return True
+
     monkeypatch.setattr(snappy.application.app, "app_settings", AS())
-    class FakeApp: path = Path("/app")
+
+    class FakeApp:
+        path = Path("/app")
+
     monkeypatch.setattr(snappy.application.app, "app", FakeApp())
-    
+
     opened = []
 
     import PySide6.QtGui
+
     class FakeQDS:
         @classmethod
-        def openUrl(cls, u): opened.append(str(u))
+        def openUrl(cls, u):
+            opened.append(str(u))
+
     monkeypatch.setattr(PySide6.QtGui, "QDesktopServices", FakeQDS)
-    
+
     # Mock View & Model
     view_mod = types.ModuleType("snappy.view.catalogue")
+
     class FakeSignal:
-        def __init__(self): self.c = None
-        def connect(self, f): self.c = f
-        def emit(self, *args): self.c(*args) if self.c else None
+        def __init__(self):
+            self.c = None
+
+        def connect(self, f):
+            self.c = f
+
+        def emit(self, *args):
+            self.c(*args) if self.c else None
+
     class FakeView:
         def __init__(self, m):
             self.m = m
@@ -110,14 +155,22 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.signal_update_with_local_dirs_requested = FakeSignal()
             self.signal_open_assoc_folder_requested = FakeSignal()
             self.sort_calls = 0
-        def sort(self): self.sort_calls += 1
-        def reload_data(self): pass
+
+        def sort(self):
+            self.sort_calls += 1
+
+        def reload_data(self):
+            pass
+
     delete_confirmations = []
+
     class FakeDeleteAssociatedFoldersDialog:
         def __init__(self, paths, parent=None):
             delete_confirmations.append(paths)
+
         def exec(self):
             return FakeMessageBox.res
+
     install_confirmations = []
 
     class FakeInstallSnapshotDialog:
@@ -141,18 +194,26 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     view_mod.SnapshotCatalogueWidget = FakeView
     view_mod.DeleteAssociatedFoldersDialog = FakeDeleteAssociatedFoldersDialog
     monkeypatch.setitem(sys.modules, "snappy.view.catalogue", view_mod)
-    
+
     model_mod = types.ModuleType("snappy.model.catalogue")
+
     class FakeTM:
-        def update_headers(self): pass
+        def update_headers(self):
+            pass
+
     class FakeModel:
-        def __init__(self): self.table_model = FakeTM()
-        def set_snapshots(self, snapshots, statistics): pass
+        def __init__(self):
+            self.table_model = FakeTM()
+
+        def set_snapshots(self, snapshots, statistics):
+            pass
+
     model_mod.CatalogueModel = FakeModel
     monkeypatch.setitem(sys.modules, "snappy.model.catalogue", model_mod)
-    
+
     # Mock DashboardModel
     dash_mod = types.ModuleType("snappy.model.dashboard")
+
     class FakeCat:
         def __init__(self):
             self.path_catalogue = tmp_path / "catalogue"
@@ -160,29 +221,55 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.get_by_id = Mock()
             self.create_snapshot = Mock(return_value=FakeSnapshot("d1", "D1"))
             self.import_snapshot = Mock()
-            self.import_catalogue_with_report = Mock(return_value=types.SimpleNamespace(imported=["s2"], skipped=[], failed={}))
+            self.import_catalogue_with_report = Mock(
+                return_value=types.SimpleNamespace(imported=["s2"], skipped=[], failed={})
+            )
             self.get_installation_plan = Mock()
-            self.update_snapshot_with_result = Mock(return_value=types.SimpleNamespace(
-                snapshot=FakeSnapshot("s1", "Edited"), backup_path=Path("/backups/edit.zip"),
-            ))
+            self.update_snapshot_with_result = Mock(
+                return_value=types.SimpleNamespace(
+                    snapshot=FakeSnapshot("s1", "Edited"),
+                    backup_path=Path("/backups/edit.zip"),
+                )
+            )
             self.install_with_result = Mock(return_value=SnapshotOperationResult(None))
-            self.delete_with_result = Mock(return_value=SnapshotOperationResult(Path("/backups/delete.zip")))
+            self.delete_with_result = Mock(
+                return_value=SnapshotOperationResult(Path("/backups/delete.zip"))
+            )
             self.export_assoc_dirs = Mock()
             self.export_captured_assoc_dirs = Mock()
             self.get_sync_plan = Mock()
-            self.sync_with_result = Mock(return_value=SnapshotOperationResult(Path("/backups/sync.zip")))
-        def get_snap_directory_path(self, s): return Path("/snap/dir")
-        def duplicate_by_id(self, id, progress_callback=None, message_callback=None): pass
-        def export_snapshot(self, id, d, progress_callback=None, message_callback=None): pass
+            self.sync_with_result = Mock(
+                return_value=SnapshotOperationResult(Path("/backups/sync.zip"))
+            )
+
+        def get_snap_directory_path(self, s):
+            return Path("/snap/dir")
+
+        def duplicate_by_id(self, id, progress_callback=None, message_callback=None):
+            pass
+
+        def export_snapshot(self, id, d, progress_callback=None, message_callback=None):
+            pass
+
     class FakeDash:
         def __init__(self):
             self.cached_data = None
             self.snap_catalogue = FakeCat()
             self.result_messages = []
             self.refresh_requests = []
+
         def run_heavy_operation(
-            self, n, d, func, success_msg_title="", success_msg="", update_dashboard=True, *,
-            show_result_message=False, on_result=None, error_msg_title="",
+            self,
+            n,
+            d,
+            func,
+            success_msg_title="",
+            success_msg="",
+            update_dashboard=True,
+            *,
+            show_result_message=False,
+            on_result=None,
+            error_msg_title="",
         ):
             self.refresh_requests.append(update_dashboard)
             try:
@@ -196,6 +283,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
                 self.result_messages.append(result)
             if on_result is not None:
                 on_result(result)
+
     dash_mod.DashboardModel = FakeDash
     monkeypatch.setitem(sys.modules, "snappy.model.dashboard", dash_mod)
 
@@ -216,7 +304,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     monkeypatch.setattr(
         catalogue_module.catalogue_commands, "get_system_username", lambda: "Author"
     )
-    
+
     search_page_calls = []
     ctrl = catalogue_module.CatalogueController(FakeDash(), lambda s: search_page_calls.append(s))
     ctrl.init()
@@ -224,22 +312,30 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     folder_paths = [tmp_path / "local folder", tmp_path / "other folder"]
     list_associated_folders = Mock(return_value=folder_paths)
     remove_associated_folders = Mock(return_value=Path("/backups/remove.zip"))
-    monkeypatch.setattr(catalogue_module, "get_associated_folders_to_delete", list_associated_folders)
+    monkeypatch.setattr(
+        catalogue_module, "get_associated_folders_to_delete", list_associated_folders
+    )
     monkeypatch.setattr(
         catalogue_module.catalogue_commands, "delete_associated_folders", remove_associated_folders
     )
-    
+
     ctrl.update_data(SnappySnapshotData([]))
-    
+
     snap = Snapshot("s1", "Snap1", "Original", tags=["test"], data={"visible": "old"})
     catalogue.get_by_id.return_value = snap
-    
+
     from snappy.model.history import ActionType
+
     # The create form captures local folders.
     ctrl.view.signal_create_requested.emit()
     catalogue.create_snapshot.assert_called_once_with(
-        snap_id="d1", name="D1", desc="Description", author="Author", tags=["test"],
-        directory_paths=["/source/one"], data={"visible": "value"},
+        snap_id="d1",
+        name="D1",
+        desc="Description",
+        author="Author",
+        tags=["test"],
+        directory_paths=["/source/one"],
+        data={"visible": "value"},
     )
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_CREATED
 
@@ -254,9 +350,13 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert actions[-1][1:] == (ActionType.CATALOGUE_SNAPSHOTS_IMPORTED, "example.zip (1)")
     assert ctrl.dash_model.result_messages[-1][0] == "Import complete"
 
-    catalogue.import_catalogue_with_report = Mock(return_value=types.SimpleNamespace(
-        imported=["s2"], skipped=["s1"], failed={"s3": "Missing capture."},
-    ))
+    catalogue.import_catalogue_with_report = Mock(
+        return_value=types.SimpleNamespace(
+            imported=["s2"],
+            skipped=["s1"],
+            failed={"s3": "Missing capture."},
+        )
+    )
     ctrl.view.signal_import_requested.emit()
     catalogue.import_catalogue_with_report.assert_called_once_with(Path(FakeQFileDialog.zip_file))
     title, description = ctrl.dash_model.result_messages[-1]
@@ -266,7 +366,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     action_count = len(actions)
     catalogue.import_catalogue_with_report.return_value = types.SimpleNamespace(
-        imported=[], skipped=["s1"], failed={"s3": "Missing capture.", "s4": "Invalid metadata."},
+        imported=[],
+        skipped=["s1"],
+        failed={"s3": "Missing capture.", "s4": "Invalid metadata."},
     )
     ctrl.view.signal_import_requested.emit()
     assert ctrl.dash_model.result_messages[-1] == (
@@ -283,12 +385,17 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_import_requested.emit()
     assert catalogue.import_snapshot.call_count == 1
     FakeQFileDialog.zip_file = filename
-    
+
     # __open_config_dialog (edit_mode=True) -> signal_edit_requested
     ctrl.view.signal_edit_requested.emit(snap)
     catalogue.update_snapshot_with_result.assert_called_once_with(
-        "s1", name="D1", desc="Description", tags=None, directory_paths=None,
-        data_updates={"visible": "value"}, expected_snapshot=snap,
+        "s1",
+        name="D1",
+        desc="Description",
+        tags=None,
+        directory_paths=None,
+        data_updates={"visible": "value"},
+        expected_snapshot=snap,
     )
     assert actions[-1][1:] == (ActionType.CATALOGUE_SNAPSHOT_UPDATED, "Edited")
 
@@ -302,41 +409,54 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     form_data["directories_changed"] = True
     ctrl.view.signal_edit_requested.emit(snap)
-    assert catalogue.update_snapshot_with_result.call_args.kwargs["directory_paths"] == ["/source/one"]
-    
+    assert catalogue.update_snapshot_with_result.call_args.kwargs["directory_paths"] == [
+        "/source/one"
+    ]
+
     # __install_snapshot
     confirmed_target = tmp_path / "install target"
     snap.directories = [SnapDirAssociation(0, str(confirmed_target), "folder")]
-    plan = types.SimpleNamespace(paths=[confirmed_target], clear_destination=True, snapshot_id=snap.id)
+    plan = types.SimpleNamespace(
+        paths=[confirmed_target], clear_destination=True, snapshot_id=snap.id
+    )
     catalogue.get_installation_plan.return_value = plan
     prior_actions = len(actions)
     ctrl.view.signal_install_requested.emit(snap)
     catalogue.get_installation_plan.assert_called_once_with(snap.id, clear_destination=True)
     assert install_confirmations[-1] == ([confirmed_target], True)
     catalogue.install_with_result.assert_called_once_with(
-        snap.id, clear_destination=True, expected_plan=plan, progress_callback=None, message_callback=None,
+        snap.id,
+        clear_destination=True,
+        expected_plan=plan,
+        progress_callback=None,
+        message_callback=None,
     )
-    assert [action[1] for action in actions[prior_actions:]] == [ActionType.CATALOGUE_SNAPSHOT_INSTALLED]
+    assert [action[1] for action in actions[prior_actions:]] == [
+        ActionType.CATALOGUE_SNAPSHOT_INSTALLED
+    ]
 
-    catalogue.install_with_result.return_value = SnapshotOperationResult(Path("/backups/install.zip"))
+    catalogue.install_with_result.return_value = SnapshotOperationResult(
+        Path("/backups/install.zip")
+    )
     ctrl.view.signal_install_requested.emit(snap)
     assert ctrl.dash_model.refresh_requests[-2:] == [False, True]
     assert actions[-2][1:] == (
-        ActionType.BACKUP_CREATED, "snapshot=Snap1; before=install; archive=install.zip",
+        ActionType.BACKUP_CREATED,
+        "snapshot=Snap1; before=install; archive=install.zip",
     )
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_INSTALLED
-    
+
     # __delete_snapshot
     ctrl.view.signal_delete_requested.emit(snap)
     catalogue.delete_with_result.assert_called_once_with(snap)
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DELETED
-    
+
     # __open_snap_directory (exists mock)
     old_exists = Path.exists
     Path.exists = lambda self: True
     ctrl.view.signal_open_folder_requested.emit(snap)
     assert "/snap/dir" in opened[-1]
-    
+
     # __open_snap_directory (not exists mock)
     Path.exists = lambda self: False
     ctrl.view.signal_open_folder_requested.emit(snap)
@@ -352,47 +472,49 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert opened == opened_before
     ctrl.dash_model.update.assert_called_once_with()
     catalogue.get_snap_directory_path = lookup
-    
+
     # __duplicate_snapshot
     ctrl.view.signal_duplicate_requested.emit(snap)
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DUPLICATED
-    
+
     # sort
     ctrl.view.signal_sort_requested.emit()
     assert ctrl.view.sort_calls == 1
-    
+
     # searcher all
     ctrl.view.signal_search_internal_content_all.emit()
     assert search_page_calls[-1] is None
-    
+
     # searcher single
     ctrl.view.signal_search_internal_content_single.emit(snap)
     assert search_page_calls[-1] == snap
-    
+
     # __export_snapshot
     FakeQFileDialog.ret = "/some/dir/"
     ctrl.view.signal_export_request_snapshot.emit(snap)
     assert actions[-1][1:] == (ActionType.CATALOGUE_SNAPSHOT_EXPORTED, "Snap1 -> /some/dir/")
     assert ctrl.dash_model.refresh_requests[-1] is False
     FakeQFileDialog.ret = "/some/dir"
-    
+
     # __export_snapshot_folders
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
     assert actions[-1][1] == ActionType.CATALOGUE_ASSOCIATED_FOLDERS_EXPORTED
     catalogue.export_captured_assoc_dirs.assert_called_once_with(
-        "s1", Path("/some/dir"),
+        "s1",
+        Path("/some/dir"),
     )
     catalogue.export_assoc_dirs.assert_not_called()
     FakeQInputDialog.source_index = 1
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
     catalogue.export_assoc_dirs.assert_called_once_with(
-        "s1", Path("/some/dir"),
+        "s1",
+        Path("/some/dir"),
     )
     FakeQInputDialog.accepted = False
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
     assert catalogue.export_assoc_dirs.call_count == 1
     FakeQInputDialog.accepted = True
-    
+
     # __delete_snap_installed_dirs
     original_catalogue_path = catalogue.path_catalogue
 
@@ -405,7 +527,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert delete_confirmations[-1] == folder_paths
     list_associated_folders.assert_called_once_with(catalogue, "s1")
     remove_associated_folders.assert_called_once_with(
-        catalogue, "s1", expected_catalogue_path=original_catalogue_path,
+        catalogue,
+        "s1",
+        expected_catalogue_path=original_catalogue_path,
         expected_paths=frozenset(folder_paths),
     )
     catalogue.path_catalogue = original_catalogue_path
@@ -419,7 +543,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert len(delete_confirmations) == confirmation_count
     assert remove_associated_folders.call_count == 1
     list_associated_folders.return_value = folder_paths
-    
+
     # Missing local paths stop the update before the confirmation.
     catalogue.get_sync_plan.side_effect = FileNotFoundError("Original path does not exist")
     ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
@@ -448,14 +572,17 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         (ActionType.BACKUP_CREATED, "snapshot=Snap1; before=edit; archive=edit.zip"),
         (ActionType.BACKUP_CREATED, "snapshot=Snap1; before=install; archive=install.zip"),
         (ActionType.BACKUP_CREATED, "snapshot=Snap1; before=delete; archive=delete.zip"),
-        (ActionType.BACKUP_CREATED, "snapshot=Snap1; before=remove installed folders; archive=remove.zip"),
+        (
+            ActionType.BACKUP_CREATED,
+            "snapshot=Snap1; before=remove installed folders; archive=remove.zip",
+        ),
         (ActionType.BACKUP_CREATED, "snapshot=Snap1; before=update with local; archive=sync.zip"),
     }
-    
+
     # test cancel modal / dialogs
     FakeDialogConfig.res = False
-    ctrl.view.signal_create_requested.emit() # does nothing
-    
+    ctrl.view.signal_create_requested.emit()  # does nothing
+
     FakeMessageBox.res = False
     ctrl.view.signal_install_requested.emit(snap)
     ctrl.view.signal_delete_requested.emit(snap)
@@ -464,24 +591,25 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_delete_installed_folders_requested.emit(snap)
     assert remove_associated_folders.call_count == 1
     ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
-    
+
     FakeMessageBox.res = True
     FakeQFileDialog.ret = ""
     ctrl.view.signal_export_request_snapshot.emit(snap)
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
-    
+
     # test exceptions
-    def error_action(*args, **kw): raise Exception("fail")
-    
+    def error_action(*args, **kw):
+        raise Exception("fail")
+
     with monkeypatch.context() as patched:
         patched.setattr(catalogue_module, "DialogConfig", error_action)
         ctrl.view.signal_edit_requested.emit(snap)  # emits show_message
-    
+
     old_exec = FakeDialogConfig.exec
     FakeDialogConfig.exec = error_action
-    ctrl.view.signal_create_requested.emit() # caught, no assert
+    ctrl.view.signal_create_requested.emit()  # caught, no assert
     FakeDialogConfig.exec = old_exec
-    
+
     FakeMessageBox.exec_ = lambda self: False
     FakeMessageBox.res = False
     ctrl.view.signal_install_requested.emit(snap)
@@ -490,12 +618,11 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
     ctrl.view.signal_delete_installed_folders_requested.emit(snap)
     ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
-    
+
     ctrl.search_page_opener = None
     ctrl.view.signal_search_internal_content_all.emit()
     ctrl.view.signal_search_internal_content_single.emit(snap)
-    
+
     # test duplicate exception
     ctrl.dash_model.run_heavy_operation = error_action
     ctrl.view.signal_duplicate_requested.emit(snap)
-

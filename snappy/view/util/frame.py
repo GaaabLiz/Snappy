@@ -1,6 +1,6 @@
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QWidget, QVBoxLayout
 from pylizlib.qt.domain.view import UiWidgetMode
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QFrame, QVBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
@@ -13,7 +13,6 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
-
 
 
 class SnappyQFrameUiBuilder:
@@ -75,7 +74,8 @@ class SnappyQFrameUiBuilder:
 
 class SnappyQFrame(QFrame):
     """
-    Base frame widget for Snappy views, providing standard layout, scrolling, and update state handling.
+    Base frame widget for Snappy views, providing standard layout, scrolling, and update state
+    handling.
     """
 
     update_cancel_requested = Signal()
@@ -89,7 +89,7 @@ class SnappyQFrame(QFrame):
         :param subtitle: Optional subtitle displayed below the title.
         """
         super().__init__(parent=parent)
-        self.setObjectName(name.replace(' ', '-'))
+        self.setObjectName(name.replace(" ", "-"))
         self.window_name = name
         self.window_subtitle = subtitle
         self.__builder = SnappyQFrameUiBuilder(self)
@@ -103,7 +103,7 @@ class SnappyQFrame(QFrame):
         self.__updating_widget = QWidget(self)
         updating_layout = QVBoxLayout(self.__updating_widget)
         updating_layout.setContentsMargins(0, 0, 0, 0)
-        
+
         self.__det_prog_bar = self.__builder.get_updating_progress_bar()
         self.__indeterminate_bar = IndeterminateProgressBar(self, start=False)
         self.__indeterminate_bar.hide()
@@ -112,7 +112,7 @@ class SnappyQFrame(QFrame):
         self.__cancel_button.hide()
         self.__upd_label = self.__builder.get_label_updating()
         self.__upd_detail_label = self.__builder.get_label_updating_details()
-        
+
         updating_layout.addWidget(self.__det_prog_bar)
         updating_layout.addWidget(self.__indeterminate_bar)
         updating_layout.addStretch()
@@ -129,7 +129,6 @@ class SnappyQFrame(QFrame):
         self.master_layout = QVBoxLayout(self.__main_content_widget)
         self.master_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-
         self.__scroll_area = SingleDirectionScrollArea(orient=Qt.Orientation.Vertical)
         self.__scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.__scroll_area.setWidgetResizable(True)
@@ -137,7 +136,6 @@ class SnappyQFrame(QFrame):
         self.scroll_layout = QVBoxLayout(self.__scroll_view)
 
         self.set_state(UiWidgetMode.DISPLAYING)
-
 
     def get_scroll_layout(self) -> QVBoxLayout:
         """
@@ -179,14 +177,14 @@ class SnappyQFrame(QFrame):
         """
         title_label = self.__builder.get_label_title(self.window_name)
         self.master_layout.addWidget(title_label)
-        
+
         if self.window_subtitle:
             subtitle_label = CaptionLabel(self.window_subtitle, self)
             subtitle_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             subtitle_label.setWordWrap(True)
             subtitle_label.setTextColor("#606060", "#c5c5c5")
             self.master_layout.addWidget(subtitle_label)
-        
+
     def set_updating_progress(self, progress: int | None):
         """Show phase progress, or animate while there is no measurable percentage."""
         self.__det_prog_bar.setVisible(progress is not None)

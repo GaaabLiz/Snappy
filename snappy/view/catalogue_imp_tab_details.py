@@ -1,8 +1,8 @@
-from PySide6.QtCore import Qt, Signal, QEvent
-from PySide6.QtWidgets import QFormLayout, QVBoxLayout, QWidget
 from pylizlib.core.data.gen import gen_random_string
 from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.widgets.input import MultiSelectionComboBox
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtWidgets import QFormLayout, QVBoxLayout, QWidget
 from qfluentwidgets import BodyLabel, LineEdit, MessageBox
 
 from snappy.application.app import snap_settings
@@ -18,10 +18,10 @@ class TabDetails(QWidget):
     signal_data_changed = Signal(bool)
 
     def __init__(
-            self,
-            payload_data: Snapshot | None = None,
-            tags: list[str] = [],
-            custom_data_keys: list[str] = [],
+        self,
+        payload_data: Snapshot | None = None,
+        tags: list[str] = [],
+        custom_data_keys: list[str] = [],
     ):
         """
         Initialize the TabDetails widget.
@@ -35,7 +35,7 @@ class TabDetails(QWidget):
         self.tags = list(tags)
         if self.payload_data:
             self.tags.extend(tag for tag in (self.payload_data.tags or []) if tag not in self.tags)
-        self.layout = QVBoxLayout(self)
+        self.content_layout = QVBoxLayout(self)
         self.custom_data_keys = custom_data_keys
         self.custom_data_inputs = {}
 
@@ -49,15 +49,14 @@ class TabDetails(QWidget):
         self.__create_fields(self.tags)
 
         # Add to main layout
-        self.layout.addLayout(self.form_layout)
-        self.layout.addStretch()
+        self.content_layout.addLayout(self.form_layout)
+        self.content_layout.addStretch()
 
         # If in edit mode, populate the fields
         if self.payload_data:
             self.__populate_fields()
             self._capture_initial_state()
             self._connect_change_signals()
-
 
     def __create_fields(self, tags: list[str]):
         """
@@ -92,7 +91,7 @@ class TabDetails(QWidget):
         self.form_tags_input.setMaximumWidth(500)
         self.form_tags_input.setPlaceholderText(tr("Add tag..."))
         self.form_layout.addRow(self.form_tags_label, self.form_tags_input)
-        
+
         self.form_tags_input.installEventFilter(self)
 
         # Custom Fields
@@ -102,14 +101,16 @@ class TabDetails(QWidget):
             line_edit.setMaximumWidth(500)
             self.form_layout.addRow(label, line_edit)
             self.custom_data_inputs[key] = line_edit
-            
+
     def eventFilter(self, obj, event):
         """
         Event filter to handle specific UI events on widgets, like empty tags feedback.
         """
         if obj == self.form_tags_input and event.type() == QEvent.Type.MouseButtonPress:
             if not self.tags:
-                w = MessageBox(tr("No tags"), tr("No tags found. Please create them in the Settings."), self)
+                w = MessageBox(
+                    tr("No tags"), tr("No tags found. Please create them in the Settings."), self
+                )
                 w.yesButton.hide()
                 w.cancelButton.setText(tr("Close"))
                 w.exec()
@@ -126,7 +127,7 @@ class TabDetails(QWidget):
         self.form_name_input.setText(self.payload_data.name)
         self.form_desc_input.setText(self.payload_data.desc)
         self.form_tags_input.setCheckedItems(self.payload_data.tags)
-        if hasattr(self.payload_data, 'data') and self.payload_data.data:
+        if hasattr(self.payload_data, "data") and self.payload_data.data:
             for key, widget in self.custom_data_inputs.items():
                 widget.setText(self.payload_data.data.get(key, ""))
 
@@ -138,9 +139,7 @@ class TabDetails(QWidget):
             "name": self.form_name_input.text(),
             "desc": self.form_desc_input.text(),
             "tags": set(self.form_tags_input.get_items()),
-            "custom_data": {
-                key: widget.text() for key, widget in self.custom_data_inputs.items()
-            }
+            "custom_data": {key: widget.text() for key, widget in self.custom_data_inputs.items()},
         }
 
     def _connect_change_signals(self):
@@ -155,17 +154,16 @@ class TabDetails(QWidget):
 
     def _on_changed(self):
         """
-        Evaluate if the current form state differs from the initial one and emit the signal_data_changed signal.
+        Evaluate if the current form state differs from the initial one and emit the
+        signal_data_changed signal.
         """
         current = {
             "name": self.form_name_input.text(),
             "desc": self.form_desc_input.text(),
             "tags": set(self.form_tags_input.get_items()),
-            "custom_data": {
-                key: widget.text() for key, widget in self.custom_data_inputs.items()
-            }
+            "custom_data": {key: widget.text() for key, widget in self.custom_data_inputs.items()},
         }
-        changed = (current != self._initial)
+        changed = current != self._initial
         self.signal_data_changed.emit(changed)
 
     def get_custom_data(self) -> dict[str, str]:

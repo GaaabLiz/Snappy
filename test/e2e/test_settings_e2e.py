@@ -1,12 +1,13 @@
 from PySide6.QtCore import Qt
 
+
 def test_settings_toggle_switch(qtbot):
     """
     Test E2E for the Settings page.
     Navigates to settings and toggles a SwitchSettingCard.
     """
-    from snappy.controller.dashboard import DashboardController
     from snappy.application.app import snap_settings
+    from snappy.controller.dashboard import DashboardController
 
     # Initialize
     dashboard = DashboardController()
@@ -21,7 +22,7 @@ def test_settings_toggle_switch(qtbot):
     dashboard.view.switchTo(dashboard.settings.view)
     qtbot.waitUntil(
         lambda: dashboard.view.stackedWidget.currentWidget() == dashboard.settings.view,
-        timeout=2000
+        timeout=2000,
     )
 
     # Get the view
@@ -45,9 +46,8 @@ def test_settings_toggle_switch(qtbot):
 
     # Verify that changing the UI actually updated the application settings!
     assert card.switchButton.isChecked() != initial_value
-    
+
     # Wait for the valueChanged signal to propagate to controllers
     qtbot.wait(100)
-    
-    assert snap_settings.backup_pre_install == card.switchButton.isChecked()
 
+    assert snap_settings.backup_pre_install == card.switchButton.isChecked()

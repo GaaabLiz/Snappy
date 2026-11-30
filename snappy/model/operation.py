@@ -13,7 +13,6 @@ from pylizlib.qt.handler.operation_core import Task
 
 from snappy.application.i18n import tr
 
-
 _PHASE_TEXT = {
     SnapshotOperationPhase.WAITING_FOR_CATALOGUE: "Waiting for the catalogue...",
     SnapshotOperationPhase.CATALOGUE_UNAVAILABLE: "Catalogue unavailable",

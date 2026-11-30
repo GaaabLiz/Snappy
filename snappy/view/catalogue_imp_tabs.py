@@ -1,4 +1,3 @@
-
 from loguru import logger
 from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.util.ui import UiUtils
@@ -15,20 +14,21 @@ from snappy.view.catalogue_imp_tab_directories import TabDirectories
 class DialogConfigTabs(QWidget):
     """
     A widget that provides a tabbed interface for configuring a snapshot.
-    It contains two main tabs: 'Details' for snapshot metadata and 'Folders' for directory selection.
+    It contains two main tabs: 'Details' for snapshot metadata and 'Folders' for directory
+    selection.
     """
 
     def __init__(
-            self,
-            snappy_data: SnappyData | None,
-            payload_data: Snapshot | None = None,
+        self,
+        snappy_data: SnappyData | None,
+        payload_data: Snapshot | None = None,
     ):
         """
         Initializes the DialogConfigTabs widget.
 
         Args:
             snappy_data (SnappyData | None): The latest dashboard data, when available.
-            payload_data (Snapshot | None, optional): An existing snapshot to edit. 
+            payload_data (Snapshot | None, optional): An existing snapshot to edit.
                 If None, the dialog acts in creation mode. Defaults to None.
         """
         super().__init__()
@@ -40,8 +40,14 @@ class DialogConfigTabs(QWidget):
         self.vBoxLayout = QVBoxLayout(self)
 
         # Creo i tabs
-        self.tab_details = TabDetails(self.payload_data, app_settings.get(AppSettings.config_tags), app_settings.get(AppSettings.snap_custom_data))
-        self.tab_directories = TabDirectories(self.payload_data, app_settings.get(AppSettings.starred_dirs))
+        self.tab_details = TabDetails(
+            self.payload_data,
+            app_settings.get(AppSettings.config_tags),
+            app_settings.get(AppSettings.snap_custom_data),
+        )
+        self.tab_directories = TabDirectories(
+            self.payload_data, app_settings.get(AppSettings.starred_dirs)
+        )
 
         # Aggiungo i tabs al pivot
         self.__add_sub_interface(self.tab_details, "details", tr("Details"))
@@ -55,7 +61,12 @@ class DialogConfigTabs(QWidget):
         # Impostazioni globali del pivot
         self.stackedWidget.setCurrentWidget(self.tab_details)
         self.pivot.setCurrentItem(self.tab_details.objectName())
-        self.pivot.currentItemChanged.connect(lambda k: self.stackedWidget.setCurrentWidget(self.findChild(QWidget, k)))
+        self.pivot.currentItemChanged.connect(self._switch_tab)
+
+    def _switch_tab(self, key: str):
+        page = self.findChild(QWidget, key)
+        if page is not None:
+            self.stackedWidget.setCurrentWidget(page)
 
     def __add_sub_interface(self, widget: QWidget, objectName, text):
         """
@@ -84,5 +95,7 @@ class DialogConfigTabs(QWidget):
             }
         except Exception as e:
             logger.error(e)
-            UiUtils.show_message(tr("Error"), tr("An error occurred while collecting the data."), self)
+            UiUtils.show_message(
+                tr("Error"), tr("An error occurred while collecting the data."), self
+            )
             return None

@@ -1,10 +1,12 @@
 import sys
-from PySide6.QtCore import QEventLoop, QTimer
+
 from pylizlib.qtfw.util.ui import UiUtils
+from PySide6.QtCore import QEventLoop, QTimer
 
 from snappy.application.i18n import tr
 from snappy.model.splash import SplashModel
 from snappy.view.splash import SplashWindow
+
 
 class SplashController:
     """
