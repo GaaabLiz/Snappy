@@ -475,7 +475,10 @@ def test_dashboard_model_run_heavy_operation_success_no_update(monkeypatch):
 def test_heavy_operation_blocks_refresh_and_recovers_from_launch_error(monkeypatch):
     module, _ = _import_dashboard_model_module(monkeypatch)
     model = module.DashboardModel()
-    assert model.run_heavy_operation("install", "Installing", lambda: None)
+    results = []
+    assert model.run_heavy_operation(
+        "install", "Installing", lambda: None, on_result=results.append
+    )
     assert model.operation_active
     assert not model.update()
     assert not model.run_heavy_operation("delete", "Deleting", lambda: None)
@@ -490,8 +493,29 @@ def test_heavy_operation_blocks_refresh_and_recovers_from_launch_error(monkeypat
     def fail_start():
         raise RuntimeError("cannot launch")
 
+    notifications = []
+    model.signal_on_heavy_operation_error.connect(
+        lambda title, message: notifications.append(
+            ("error", model.operation_active, title, message)
+        )
+    )
+    model.signal_on_update_complete.connect(
+        lambda: notifications.append(("complete", model.operation_active))
+    )
     monkeypatch.setattr(module.OperationRunner, "start", lambda self: fail_start())
-    assert not model.run_heavy_operation("delete", "Deleting", lambda: None)
+    assert not model.run_heavy_operation(
+        "delete",
+        "Deleting",
+        lambda: None,
+        error_msg_title="Delete error",
+        error_msg_template="Delete failed: {error}",
+        on_result=results.append,
+    )
+    assert notifications == [
+        ("error", True, "Delete error", "Delete failed: cannot launch"),
+        ("complete", False),
+    ]
+    assert results == []
     assert not model.operation_active
     assert model._heavy_runners == []
 
