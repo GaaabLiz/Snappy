@@ -822,7 +822,7 @@ wheels = [
 
 [[package]]
 name = "pylizlib"
-version = "1.0.10"
+version = "1.0.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "psutil" },
@@ -834,9 +834,9 @@ dependencies = [
     { name = "rich" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ac/a5/808e8a53284be121064943f0fdae9405b985303be413987e906c21eabf81/pylizlib-1.0.10.tar.gz", hash = "sha256:4087a77ff47bae7012f2b3788bb63342429925d0a8214edfd7497537b853d432", size = 280622, upload-time = "2026-11-28T19:59:00.503Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/e9/c91f403614318b4dc4aaedb67e6509f593828126516a9bcd3f93abca30aa/pylizlib-1.0.11.tar.gz", hash = "sha256:e12861c8a52f0b1cb1f027fb47560e5c587ea079541e9d6dabdc8615f11e3959", size = 292120, upload-time = "2026-11-30T16:21:55.487Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a6/c3/705a4980deb5f8868218f18a96e40a85b982f2f37d452d872ae14df707d6/pylizlib-1.0.10-py3-none-any.whl", hash = "sha256:0e27558307654bb156e13cebb18ab74947e6a4fe1b70a76ea1599d4d45953f4a", size = 365455, upload-time = "2026-11-28T19:58:59.258Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/ea/dcd7e0948b3ce54f6706d74dda8585894ad92bd941d6c88a61e84a75653a/pylizlib-1.0.11-py3-none-any.whl", hash = "sha256:bc1cee3915df653dc50d5fe87069f04a240ce54d9aef949a1125fecb1f7dbc8d", size = 387269, upload-time = "2026-11-30T16:21:54.306Z" },
 ]
 
 [package.optional-dependencies]
@@ -4195,8 +4195,8 @@ dev = [
 requires-dist = [
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "loguru-logging-intercept", specifier = ">=0.1.5" },
-    { name = "pylizlib", specifier = ">=1.0.10" },
-    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.10" },
+    { name = "pylizlib", specifier = ">=1.0.11" },
+    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.11" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
 ]
