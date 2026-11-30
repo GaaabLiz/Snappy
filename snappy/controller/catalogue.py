@@ -1,18 +1,17 @@
 from pathlib import Path
-from typing import TypedDict
 
 from PySide6.QtWidgets import QFileDialog, QInputDialog
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtCore import QUrl
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot, SnapshotUpdateResult
-from pylizlib.core.os.system import get_system_username
+from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.util.ui import UiUtils
 from qfluentwidgets import MessageBox
 
 from snappy.application.app import app, AppSettings, app_settings
 from snappy.model.history import log_action, ActionCategory, ActionType
-from snappy.domain.data import SnappySnapshotData, SnapshotFormData
+from snappy.domain.data import SnappySnapshotData
+from snappy.model import catalogue_commands
 from snappy.model.associated_folders import (
     delete_associated_folders,
     get_associated_folders_to_delete,
@@ -24,11 +23,6 @@ from snappy.model.dashboard import DashboardModel
 from snappy.view.catalogue import DeleteAssociatedFoldersDialog, InstallSnapshotDialog, SnapshotCatalogueWidget, UpdateSnapshotDialog
 from snappy.view.catalogue_imp_dialog import DialogConfig
 from snappy.application.i18n import tr
-
-
-class _SnapshotTextChanges(TypedDict, total=False):
-    name: str
-    desc: str
 
 
 class CatalogueController:
@@ -89,36 +83,6 @@ class CatalogueController:
         self.model.table_model.update_headers()
         self.view.reload_data()
 
-    @staticmethod
-    def __log_automatic_backup(snap: Snapshot, backup_path: Path | None, operation: str):
-        if backup_path is not None:
-            log_action(
-                ActionCategory.BACKUPS,
-                ActionType.BACKUP_CREATED,
-                f"snapshot={snap.name}; before={operation}; archive={backup_path.name}",
-            )
-
-    def __save_snapshot_changes(
-        self, original: Snapshot, form: SnapshotFormData
-    ) -> SnapshotUpdateResult:
-        """Apply the edited fields after checking them against the form's original values."""
-        catalogue = self.dash_model.snap_catalogue
-        fields: _SnapshotTextChanges = {}
-        if form["name"] != original.name:
-            fields["name"] = form["name"]
-        if form["desc"] != original.desc:
-            fields["desc"] = form["desc"]
-        tags = form["tags"] if set(form["tags"]) != set(original.tags) else None
-        custom = {
-            key: value for key, value in form["custom_data"].items()
-            if value != original.data.get(key, "")
-        }
-        directories = form["directories"] if form["directories_changed"] else None
-        return catalogue.update_snapshot_with_result(
-            original.id, **fields, tags=tags, directory_paths=directories,
-            data_updates=custom or None, expected_snapshot=original,
-        )
-
     def __open_config_dialog(self, edit_mode: bool, snap: Snapshot | None = None):
         """
         Opens a dialog for creating or editing a snapshot configuration.
@@ -127,52 +91,50 @@ class CatalogueController:
             edit_mode (bool): True if editing an existing snapshot, False if creating a new one.
             snap (Snapshot | None): The snapshot to edit if edit_mode is True, otherwise None.
         """
-        log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_CONFIG_DIALOG_OPENED, "edit" if edit_mode else "create")
+        log_action(
+            ActionCategory.CATALOGUE,
+            ActionType.CATALOGUE_CONFIG_DIALOG_OPENED,
+            "edit" if edit_mode else "create",
+        )
         dialog = DialogConfig(
             self.dash_model.cached_data, edit_mode, snap,
             catalogue_path=self.dash_model.snap_catalogue.path_catalogue,
         )
         try:
-            if dialog.exec():
-                raw_data = dialog.output_data
-                if raw_data is None:
+            if not dialog.exec():
+                return
+            form = dialog.output_data
+            if form is None:
+                return
+            if edit_mode:
+                if snap is None:
                     return
-                if edit_mode:
-                    if snap is None:
-                        return
-                    op_name = tr("Modify configuration")
-                    op_desc = tr("Modifying configuration")
-                    
-                    def action():
-                        result = self.__save_snapshot_changes(snap, raw_data)
-                        self.__log_automatic_backup(snap, result.backup_path, "edit")
-                        log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_UPDATED, result.snapshot.name)
-                        
-                    titolo = tr("Configuration modified")
-                    testo = tr("The configuration has been modified successfully.")
-                else:
-                    op_name = tr("Create configuration")
-                    op_desc = tr("Creating configuration")
-                    
-                    def action():
-                        new = self.dash_model.snap_catalogue.create_snapshot(
-                            snap_id=raw_data["id"],
-                            name=raw_data["name"],
-                            desc=raw_data["desc"],
-                            author=get_system_username(),
-                            tags=raw_data["tags"],
-                            directory_paths=raw_data["directories"],
-                            data=raw_data["custom_data"],
-                        )
-                        log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_CREATED, new.name)
-                        
-                    titolo = tr("Configuration created")
-                    testo = tr("The configuration has been created successfully.")
-                
-                self.dash_model.run_heavy_operation(
-                    op_name, op_desc, action, 
-                    success_msg_title=titolo, success_msg=testo, update_dashboard=True
-                )
+                op_name = tr("Modify configuration")
+                op_desc = tr("Modifying configuration")
+
+                def action():
+                    catalogue_commands.edit_snapshot(self.dash_model.snap_catalogue, snap, form)
+
+                success_title = tr("Configuration modified")
+                success_message = tr("The configuration has been modified successfully.")
+            else:
+                op_name = tr("Create configuration")
+                op_desc = tr("Creating configuration")
+
+                def action():
+                    catalogue_commands.create_snapshot(self.dash_model.snap_catalogue, form)
+
+                success_title = tr("Configuration created")
+                success_message = tr("The configuration has been created successfully.")
+
+            self.dash_model.run_heavy_operation(
+                op_name,
+                op_desc,
+                action,
+                success_msg_title=success_title,
+                success_msg=success_message,
+                update_dashboard=True,
+            )
         except Exception as e:
             logger.error(f"Error executing dialog: {e}")
 
@@ -254,7 +216,7 @@ class CatalogueController:
             def action():
                 result = install_confirmed_snapshot(catalogue, confirmed)
                 logger.info(f"Configuration installation {snap.name} completed.")
-                self.__log_automatic_backup(snap, result.backup_path, "install")
+                catalogue_commands.log_automatic_backup(snap, result.backup_path, "install")
                 log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_INSTALLED, snap.name)
 
             self.dash_model.run_heavy_operation(
@@ -299,10 +261,7 @@ class CatalogueController:
             w = MessageBox(tr("Delete configuration"), tr("Are you sure you want to delete the selected configuration? This operation cannot be undone."), parent=self.view)
             if w.exec_():
                 def action():
-                    result = self.dash_model.snap_catalogue.delete_with_result(snap)
-                    logger.info(f"Configuration deletion {snap.name} completed.")
-                    self.__log_automatic_backup(snap, result.backup_path, "delete")
-                    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DELETED, snap.name)
+                    catalogue_commands.delete_snapshot(self.dash_model.snap_catalogue, snap)
                 
                 self.dash_model.run_heavy_operation(
                     tr("Delete configuration"),
@@ -343,9 +302,7 @@ class CatalogueController:
         logger.debug(f"Duplication requested for {snap.name}")
         try:
             def action():
-                self.dash_model.snap_catalogue.duplicate_by_id(snap.id)
-                logger.info(f"Configuration duplication {snap.name} completed.")
-                log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DUPLICATED, snap.name)
+                catalogue_commands.duplicate_snapshot(self.dash_model.snap_catalogue, snap)
             
             self.dash_model.run_heavy_operation(
                 tr("Duplicate configuration"),
@@ -455,7 +412,7 @@ class CatalogueController:
                 )
                 if backup is not None:
                     logger.info(f"Installed folders deletion for {snap.name} completed.")
-                    self.__log_automatic_backup(snap, backup, "remove installed folders")
+                    catalogue_commands.log_automatic_backup(snap, backup, "remove installed folders")
                     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_INSTALLED_FOLDERS_DELETED, snap.name)
 
             self.dash_model.run_heavy_operation(
@@ -487,7 +444,7 @@ class CatalogueController:
             def action():
                 result = catalogue.sync_with_result(snap.id, expected_plan=plan)
                 logger.info(f"Associated folders update for {snap.name} completed.")
-                self.__log_automatic_backup(snap, result.backup_path, "update with local")
+                catalogue_commands.log_automatic_backup(snap, result.backup_path, "update with local")
                 log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_ASSOCIATED_FOLDERS_UPDATED, snap.name)
 
             self.dash_model.run_heavy_operation(
