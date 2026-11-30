@@ -212,6 +212,52 @@ def test_backup_path_change_is_rolled_back_if_settings_cannot_be_saved(monkeypat
     dashboard.update.assert_not_called()
 
 
+def test_catalogue_path_change_restores_both_paths_after_a_save_error(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    import pytest
+    from pylizlib.core.os.snap import SnapshotCatalogue
+
+    from snappy.application.app import AppSettings, app_settings
+    from snappy.model.setting import SettingModel
+
+    option = AppSettings.catalogue_path
+    previous_value = app_settings.get(option)
+    old_path = tmp_path / "loaded-catalogue"
+    new_path = tmp_path / "requested-catalogue"
+    catalogue = SnapshotCatalogue(old_path)
+    dashboard = SimpleNamespace(
+        snap_catalogue=catalogue,
+        operation_active=False,
+        invalidate_catalogue_data=Mock(),
+        update=Mock(),
+    )
+    model = SettingModel(dashboard)
+    notifications = []
+    model.catalogue_path_updated.connect(notifications.append)
+    save_attempts = []
+
+    def fail_first_save():
+        save_attempts.append(
+            (app_settings.get(option), catalogue.path_catalogue, dashboard.operation_active)
+        )
+        if len(save_attempts) == 1:
+            raise OSError("Could not save catalogue path")
+
+    monkeypatch.setattr(app_settings, "save", fail_first_save)
+    with pytest.raises(OSError, match="Could not save catalogue path"):
+        model.set_catalogue_path(str(new_path))
+
+    assert save_attempts == [(str(new_path), new_path, True), (previous_value, old_path, True)]
+    assert app_settings.get(option) == previous_value
+    assert catalogue.path_catalogue == old_path
+    assert not dashboard.operation_active
+    assert notifications == []
+    dashboard.invalidate_catalogue_data.assert_not_called()
+    dashboard.update.assert_not_called()
+
+
 def test_catalogue_setting_rejects_relative_paths_and_keeps_offline_absolute_paths(tmp_path):
     from snappy.application.app import AppSettings
 
