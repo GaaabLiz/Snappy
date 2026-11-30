@@ -1,7 +1,12 @@
 from datetime import datetime
 from types import SimpleNamespace
 
-from pylizlib.core.os.snap import SnapshotCatalogueStatistics, SnapshotFileInfo
+from pylizlib.core.os.snap import (
+    SnapDirAssociation,
+    Snapshot,
+    SnapshotCatalogueStatistics,
+    SnapshotFileInfo,
+)
 
 from snappy.controller.home import HomeController
 from snappy.domain.data import SnappySnapshotData
@@ -21,10 +26,22 @@ def test_home_displays_catalogue_statistics(qtbot, tmp_path):
         largest_file=SnapshotFileInfo("s1", "folder", "nested/large.dat", 4 * 1024 * 1024),
         oldest_snapshot_date=datetime(2026, 1, 2),
         newest_snapshot_date=datetime(2026, 2, 3),
-        backup_count=None,
+        backup_count=3,
     )
 
-    controller.update_data(SnappySnapshotData([], home_statistics=stats, backup_count=3))
+    snapshot = Snapshot(
+        "s1",
+        "Configuration",
+        "",
+        directories=[SnapDirAssociation(1, str(tmp_path), "folder")],
+        date_last_used=datetime(2026, 2, 4, 12, 30),
+    )
+    controller.update_data(SnappySnapshotData([snapshot], home_statistics=stats))
+
+    assert view.card_association_count.valueLabel.text() == "1"
+    assert view.card_last_installation.valueLabel.text() == "2026-02-04 12:30"
+    assert "Configuration" in view.card_heaviest_file.subtitleLabel.toolTip()
+    assert "nested/large.dat" in view.card_heaviest_file.subtitleLabel.toolTip()
 
     assert view.card_snap_count.valueLabel.text() == "2"
     assert view.card_total_size.valueLabel.text() == "6.00 MB"
@@ -57,6 +74,8 @@ def test_home_distinguishes_empty_and_unavailable_statistics(qtbot, monkeypatch,
     )
 
     controller.update_data(SnappySnapshotData([], home_statistics=stats, backup_count=0))
+    assert view.card_association_count.valueLabel.text() == "0"
+    assert view.card_last_installation.valueLabel.text() == "—"
     assert view.card_total_files.valueLabel.text() == "0"
     assert view.card_snap_count.valueLabel.text() == "0"
     assert view.card_heaviest_file.valueLabel.text() == "—"
@@ -68,6 +87,7 @@ def test_home_distinguishes_empty_and_unavailable_statistics(qtbot, monkeypatch,
     )
     controller.update_data(SnappySnapshotData([]))
 
+    assert view.card_association_count.valueLabel.text() == "—"
     assert view.card_total_files.valueLabel.text() == "—"
     assert view.card_snap_count.valueLabel.text() == "—"
     assert view.card_total_size.valueLabel.text() == "—"

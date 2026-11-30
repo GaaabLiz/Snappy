@@ -16,6 +16,7 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
+from snappy.model.home import HomeSnapshotSummary
 from snappy.view.util.frame import SnappyQFrame
 
 
@@ -150,7 +151,7 @@ class HomeView(SnappyQFrame):
         self.card_backup_count = StatCard(
             FluentIcon.SAVE,
             tr("Backup Count"),
-            tr("Shows the number of automatic backups created."),
+            tr("Shows the number of ZIP archives in the configured backup folder."),
             parent=self,
         )
         self.card_last_snap_date = StatCard(
@@ -178,6 +179,19 @@ class HomeView(SnappyQFrame):
             parent=self,
         )
 
+        self.card_association_count = StatCard(
+            FluentIcon.FOLDER,
+            tr("Folder Associations"),
+            tr("Counts the folders configured as sources across all snapshots."),
+            parent=self,
+        )
+        self.card_last_installation = StatCard(
+            FluentIcon.HISTORY,
+            tr("Latest Recorded Installation"),
+            tr("Shows the latest installation date recorded on a snapshot in this catalogue."),
+            parent=self,
+        )
+
         grid = QGridLayout()
         grid.setSpacing(16)
         grid.setContentsMargins(16, 16, 16, 16)
@@ -194,7 +208,9 @@ class HomeView(SnappyQFrame):
         grid.addWidget(self.card_oldest_snap_date, 2, 1)
         grid.addWidget(self.card_backup_count, 2, 2)
 
-        grid.addWidget(self.card_catalogue_path, 3, 0, 1, 3)
+        grid.addWidget(self.card_association_count, 3, 0)
+        grid.addWidget(self.card_last_installation, 3, 1, 1, 2)
+        grid.addWidget(self.card_catalogue_path, 4, 0, 1, 3)
 
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
@@ -219,6 +235,7 @@ class HomeView(SnappyQFrame):
         stats: SnapshotCatalogueStatistics | None,
         backup_count: int | None = None,
         catalogue_path: str = "",
+        summary: HomeSnapshotSummary | None = None,
     ):
         """
         Updates the values displayed on all the stat cards in the home view.
@@ -228,12 +245,20 @@ class HomeView(SnappyQFrame):
             backup_count (int | None, optional): The current number of managed backups, or None when
             unavailable.
             catalogue_path (str, optional): The path to the current catalogue. Defaults to "".
+            summary (HomeSnapshotSummary | None): Statistics derived from the loaded snapshot list.
         """
         if backup_count is None:
             self.card_backup_count.update_value("—", subtitle=tr("Unavailable"))
         else:
             self.card_backup_count.update_value(str(backup_count))
-        self.card_catalogue_path.update_value(catalogue_path)
+        self.card_catalogue_path.update_value(catalogue_path or "—")
+        self.card_association_count.update_value(str(summary.association_count) if summary else "—")
+        last_installation = summary.last_installation if summary else None
+        self.card_last_installation.update_value(
+            last_installation.strftime("%Y-%m-%d %H:%M") if last_installation else "—",
+            subtitle=tr("No installation recorded") if summary and not last_installation else "",
+        )
+        self.card_heaviest_file.subtitleLabel.setToolTip("")
 
         if stats is None:
             for card in (
@@ -267,4 +292,14 @@ class HomeView(SnappyQFrame):
             self.card_heaviest_file.update_value(
                 get_normalized_gb_mb_str(stats.largest_file.size_bytes),
                 subtitle=PurePosixPath(stats.largest_file.relative_path).name,
+            )
+
+            snapshot_name = summary.largest_file_snapshot if summary else None
+            self.card_heaviest_file.subtitleLabel.setToolTip(
+                tr(
+                    "Snapshot {snapshot} · Association {folder}\n{path}",
+                    snapshot=snapshot_name or stats.largest_file.snapshot_id,
+                    folder=stats.largest_file.folder_id,
+                    path=stats.largest_file.relative_path,
+                )
             )

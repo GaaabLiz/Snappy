@@ -115,6 +115,18 @@ _translations: dict[str, dict[str, str]] = {
     "Total Files": {"it": "File Totali"},
     "Total Folders": {"it": "Cartelle Totali"},
     "Heaviest File": {"it": "File più Pesante"},
+    "Folder Associations": {"it": "Cartelle associate"},
+    "Counts the folders configured as sources across all snapshots.": {
+        "it": "Conta le cartelle configurate come sorgenti in tutti gli snapshot."
+    },
+    "Latest Recorded Installation": {"it": "Ultima installazione registrata"},
+    "Shows the latest installation date recorded on a snapshot in this catalogue.": {
+        "it": "Mostra la data di installazione più recente registrata nel catalogo."
+    },
+    "No installation recorded": {"it": "Nessuna installazione registrata"},
+    "Snapshot {snapshot} · Association {folder}\n{path}": {
+        "it": "Snapshot {snapshot} · Associazione {folder}\n{path}"
+    },
     "No file found": {"it": "Nessun file trovato"},
     "Unavailable": {"it": "Non disponibile"},
     "The backup folder changed. Select a backup from the current folder.": {
@@ -962,8 +974,8 @@ _translations: dict[str, dict[str, str]] = {
     "Displays the largest file found in the catalogue.": {
         "it": "Mostra il file più grande trovato nel catalogo."
     },
-    "Shows the number of automatic backups created.": {
-        "it": "Mostra il numero di backup automatici creati."
+    "Shows the number of ZIP archives in the configured backup folder.": {
+        "it": "Mostra il numero di archivi ZIP nella cartella dei backup configurata."
     },
     "Displays the date of the most recently created snapshot.": {
         "it": "Mostra la data dello snapshot creato più di recente."
