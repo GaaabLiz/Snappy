@@ -126,7 +126,7 @@ class DialogConfig(QDialog):
         btn_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         btn_layout.setSpacing(5)
         # Create accept button
-        btn_create_text = tr("CREATE CONFIGURATION") if not self.edit_mode else tr("SAVE CHANGES")
+        btn_create_text = tr("CREATE SNAPSHOT") if not self.edit_mode else tr("SAVE CHANGES")
         self.btn_create = PrimaryPushButton(btn_create_text, self)
         self.btn_create.setMaximumWidth(600)
         self.btn_create.setEnabled(False) if self.edit_mode else None

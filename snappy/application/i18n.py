@@ -244,6 +244,7 @@ _translations: dict[str, dict[str, str]] = {
     "Import a configuration": {"it": "Importa una configurazione"},
     "Edit a configuration": {"it": "Modifica una configurazione"},
     "CREATE CONFIGURATION": {"it": "CREA CONFIGURAZIONE"},
+    "CREATE SNAPSHOT": {"it": "CREA SNAPSHOT"},
     "SAVE CHANGES": {"it": "SALVA MODIFICHE"},
     "CLOSE": {"it": "CHIUDI"},
     "Error": {"it": "Errore"},

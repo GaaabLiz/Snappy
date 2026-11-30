@@ -109,8 +109,10 @@ class TabDetails(QWidget):
         if obj == self.form_tags_input and event.type() == QEvent.Type.MouseButtonPress:
             if not self.tags:
                 w = MessageBox(
-                    tr("No tags"), tr("No tags found. Please create them in the Settings."), self
+                    tr("No tags"), tr("No tags found. Please create them in the Settings.")
                 )
+                w.setWindowModality(Qt.WindowModality.ApplicationModal)
+                w.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
                 w.yesButton.hide()
                 w.cancelButton.setText(tr("Close"))
                 w.exec()
