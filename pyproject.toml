@@ -30,12 +30,21 @@ qtfw = [
 
 [dependency-groups]
 dev = [
-    "ty",
-    "pdoc",
     "pytest",
     "pytest-cov",
     "ruff",
-    "pyinstaller>=6.22.2",
     "pytest-qt>=4.5.0",
+]
+
+
+build = ["pyinstaller>=6.22.2"]
+typing = ["ty"]
+docs = ["pdoc"]
+graphics = [
+	"cairosvg>=2.7",
+	"pillow>=10.0",
+	"svglib>=1.5",
+	"reportlab>=4.0",
+	"skia-python>=87.6",
 ]
 

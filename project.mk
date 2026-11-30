@@ -17,9 +17,9 @@
 #                     PROJECT CONFIGURATION FILE
 #
 #  ► Edit THIS file to customise your project.
-#  ► Do NOT modify Makefile directly (unless you need new build rules).
+#  ► Shared commands are implemented in Makefile and the modules under .mk/.
 #
-#  All variables use ?= so they can always be overridden from the command line:
+#  Override project defaults from the command line:
 #      make build PYTHON_MAIN_PACKAGE=mypkg
 #
 #  Optional modules
@@ -32,109 +32,122 @@
 
 
 # ==============================================================================
-#  1. PROJECT IDENTITY
+#  1. PROJECT IDENTITY AND METADATA
 #
-#  The fundamental metadata that identifies your Python project.
+#  Importable package and paths used to generate package metadata.
 # ==============================================================================
 
-# Name of the importable Python package – the directory that contains
-# __init__.py.  Must match the name declared in [project] > name in
-# pyproject.toml (with hyphens replaced by underscores if needed).
+# Importable package directory. Use the same directory in the wheel
+# configuration in pyproject.toml.
 PYTHON_MAIN_PACKAGE ?= snappy
-
-
-# ==============================================================================
-#  2. FILE PATHS
-#
-#  Locations of key files used by the build and generation targets.
-# ==============================================================================
 
 # Path to the pyproject.toml at the root of the repository.
 FILE_PROJECT_TOML ?= pyproject.toml
 
 # Destination path for the auto-generated Python module that mirrors the
 # pyproject.toml metadata (name, version, authors, …) as Python constants.
-# The gen-project-py target writes to this path at build time.
+# The gen-project-module target writes to this path at build time.
 FILE_PROJECT_PY_GENERATED ?= $(PYTHON_MAIN_PACKAGE)/project.py
 
 
 # ==============================================================================
-#  3. RELEASE SETTINGS
+#  2. DEVELOPMENT AND QUALITY
 #
-#  Variables consumed by CI/CD workflows and the release helper targets.
+#  Test paths, coverage thresholds, and tool configuration files.
 # ==============================================================================
 
-# Git branch that receives the updated CHANGELOG after each release run.
-RELEASE_CHANGELOG_TARGET_BRANCH ?= main
-
-# Set to 1 to enable the Windows installer step in CI, or 0 to skip it.
-# When enabled, the workflow expects an Inno Setup script at INNO_SETUP_FILE.
-ENABLE_WINDOWS_INSTALLER ?= 1
-
-# Glob patterns for the files to attach to a GitHub Release as artefacts.
-# Separate multiple patterns with spaces.
+# Directory (or pytest arguments) used by make test, make test-cov, and CI.
 # Examples:
-#   dist/*                                          – wheel + sdist only
-#   dist/* Output/*.exe                             – wheel + sdist + installer
-#   $(foreach a,$(APPS_LIST),dist/$($(a)_NAME)-*)  – per-app wheel globs
-RELEASE_ARTIFACTS ?= dist/* Output/*.exe
+#   tests
+#   tests/unit
+#   tests/unit tests/integration
+TESTS_PATH ?= test
 
-# Python version used by CI jobs via uv-managed environments.
+# Minimum code coverage threshold (percentage) required by test-cov-verify.
+MIN_COVERAGE ?= 80
+
+# Configuration files used by Ruff and ty.
+RUFF_CONFIG_FILE ?= ruff.toml
+TY_CONFIG_FILE ?= ty.toml
+
+
+# ==============================================================================
+#  3. CONTINUOUS INTEGRATION
+#
+#  Tool versions, test runners, and quality checks used by CI.
+# ==============================================================================
+
+# Single Python version used by CI tests, quality checks, builds, and release assets.
 CI_PYTHON_VERSION ?= 3.13
 
-# Enable/disable test execution in the CI workflow quality step.
-# Set to 0 when CI runners cannot access required external infrastructure.
-CI_RUN_TESTS ?= 1
+# Operating systems used for the test job. Python stays fixed at CI_PYTHON_VERSION.
+CI_TEST_OS_MATRIX ?= ["ubuntu-latest"]
 
-# Enable/disable per-platform asset builds in the release workflow.
-# Set to 0 to skip a platform completely.
+# Pin uv so upstream releases cannot silently change CI behavior.
+CI_UV_VERSION ?= 0.13.6
+
+# Select the quality targets to run in CI. Add `type-check` if the project uses ty.
+CI_QUALITY_TARGETS ?= lint format-check type-check
+
+# Override this for unittest, nox, tox, or a project-specific test runner.
+CI_TEST_COMMAND ?= uv run pytest $(TESTS_PATH)
+
+
+# ==============================================================================
+#  4. STANDALONE APPLICATIONS
+#
+#  PyInstaller applications and the platforms to build on release.
+# ==============================================================================
+
+# Enable/disable per-platform executable/installer builds in the release workflow.
+# Python wheel and sdist builds run once in the reusable CI gate.
+# Set a platform to 1 only when APPS_LIST or the Windows installer is configured.
 CI_BUILD_LINUX ?= 1
 CI_BUILD_MACOS ?= 1
 CI_BUILD_WINDOWS ?= 1
 
-# Enable/disable automated publication to PyPI on version tags.
-# Keep this at 0 until PYPI_API_TOKEN is configured in repository secrets.
-CI_ENABLE_PYPI_PUBLISH ?= 0
-
-# GitHub Actions environment name used by the PyPI publish workflow.
-CI_PYPI_ENVIRONMENT ?= pypi
-
-# Files generated by changelog/release jobs.
-CI_CHANGELOG_FILE ?= CHANGELOG.md
-CI_RELEASE_NOTES_FILE ?= RELEASE_NOTES.md
-
-# git-cliff configuration file used by CI release targets.
-CI_GIT_CLIFF_CONFIG ?= cliff.toml
-
-# Enable/disable Docker image publication to Docker Hub on release tags.
-# Keep this at 0 until Docker Hub repository and GitHub secrets are configured.
-CI_ENABLE_DOCKERHUB_PUBLISH ?= 0
-
-# GitHub Actions environment name used by the Docker Hub publish workflow.
-CI_DOCKERHUB_ENVIRONMENT ?= dockerhub
-
-# Full Docker Hub image name in the form: <namespace>/<repository>.
-# Example: gaaabliz/myapp
-CI_DOCKERHUB_IMAGE ?= your-dockerhub-user/your-image
-
-# Path to the Dockerfile used for image builds.
-CI_DOCKERFILE ?= Dockerfile
-
-# Build context path passed to `docker build`.
-CI_DOCKER_BUILD_CONTEXT ?= .
-
-# Also push the `latest` tag during release publication (1=yes, 0=no).
-CI_DOCKER_PUSH_LATEST ?= 1
-
-
-# ==============================================================================
-#  4. WINDOWS INSTALLER SETTINGS  (only relevant when ENABLE_WINDOWS_INSTALLER=1)
+# Space-separated list of logical application identifiers to build.
+# For each entry <id> you MUST define the four companion variables below.
 #
-#  These variables drive the `gen-inno-iss`, `installer`, and
-#  `build-installer` targets.
+# Leave empty for pure wheel/sdist projects.
+# Set it only when you want CI/release jobs to build PyInstaller executables too.
+APPS_LIST ?= snappy
+snappy_NAME := snappy
+snappy_MAIN := snappy/main.py
+snappy_ICO := resources/logo2.ico
+snappy_ICNS := resources/logo2.icns
+
+# Set to 1 only for GUI apps; CLI applications should keep a visible console.
+PYINSTALLER_WINDOWED ?= 1
+
+# ── Template – copy and fill in one block per entry in APPS_LIST ──────────────
+#
+# Replace <id> with the actual identifier (must match the entry in APPS_LIST).
+#
+#   <id>_NAME  := <id>                            # Output binary name (no extension)
+#   <id>_MAIN  := $(PYTHON_MAIN_PACKAGE)/cli.py   # Entry-point script for PyInstaller
+#   <id>_ICO   := resources/logo.ico              # Windows icon (.ico)
+#   <id>_ICNS  := resources/logo.icns             # macOS  icon (.icns)
+#
+# Example (single CLI app):
+#   APPS_LIST      := myapp
+#   myapp_NAME     := myapp
+#   myapp_MAIN     := myapp/__main__.py
+#   myapp_ICO      := resources/logo.ico
+#   myapp_ICNS     := resources/logo.icns
+
+
+# ==============================================================================
+#  5. WINDOWS INSTALLER
+#
+#  Inno Setup configuration and installer output.
 # ==============================================================================
 
-# Path to the Inno Setup script (.iss) used to generate the Windows installer.
+# Set to 1 to enable the Windows installer step in CI, or 0 to skip it.
+# When enabled, the build generates the Inno Setup script at INNO_SETUP_FILE.
+ENABLE_WINDOWS_INSTALLER ?= 1
+
+# Path to the generated Inno Setup script (.iss) for the Windows installer.
 INNO_SETUP_FILE ?= installer.iss
 
 # Name of the #define inside the .iss file that holds the application version
@@ -151,8 +164,7 @@ INNO_APP_PUBLISHER ?= Your Company
 # Must point to a .ico file for Windows installers.
 INNO_APP_ICON ?= resources/logo2.ico
 
-# Relative path to the one-file executable produced by build-exe-onefile.
-# This is the binary that Inno Setup will package.
+# One-file executable that the installer packages.
 INNO_APP_EXE ?= dist/snappy-windows.exe
 
 # Default install directory under Program Files.
@@ -176,59 +188,209 @@ INNO_SOLID_COMPRESSION ?= yes
 
 
 # ==============================================================================
-#  5. EXECUTABLE APPLICATIONS LIST
+#  6. RELEASE AND API DOCUMENTATION
 #
-#  Only required when building standalone binaries with PyInstaller.
-#  Leave APPS_LIST empty (default) if you are distributing only a wheel.
+#  Release branch, artifacts, release notes, and the optional docs PR.
 # ==============================================================================
 
-# Space-separated list of logical application identifiers to build.
-# For each entry <id> you MUST define the four companion variables below.
-#
-# Leave empty to skip all PyInstaller targets.
-APPS_LIST ?= snappy
-snappy_NAME	 := snappy
-snappy_MAIN	 := snappy/main.py
-snappy_ICO	 := resources/logo2.ico
-snappy_ICNS := resources/logo2.icns
+# Branch that release tags must belong to and optional API-documentation PRs target.
+ifeq ($(origin RELEASE_TARGET_BRANCH),undefined)
+ifneq ($(origin RELEASE_CHANGELOG_TARGET_BRANCH),undefined)
+RELEASE_TARGET_BRANCH = $(RELEASE_CHANGELOG_TARGET_BRANCH)
+else
+RELEASE_TARGET_BRANCH = main
+endif
+endif
+# Backwards-compatible alias for projects created from earlier template versions.
+RELEASE_CHANGELOG_TARGET_BRANCH ?= $(RELEASE_TARGET_BRANCH)
 
-# ── Template – copy and fill in one block per entry in APPS_LIST ──────────────
-#
-# Replace <id> with the actual identifier (must match the entry in APPS_LIST).
-#
-#   <id>_NAME  := <id>                            # Output binary name (no extension)
-#   <id>_MAIN  := $(PYTHON_MAIN_PACKAGE)/cli.py   # Entry-point script for PyInstaller
-#   <id>_ICO   := resources/icon.ico              # Windows icon (.ico)
-#   <id>_ICNS  := resources/icon.icns             # macOS  icon (.icns)
-#
-# Example (single CLI app):
-#   APPS_LIST      := myapp
-#   myapp_NAME     := myapp
-#   myapp_MAIN     := myapp/__main__.py
-#   myapp_ICO      := resources/icon.ico
-#   myapp_ICNS     := resources/icon.icns
+# Files or globs to attach to the GitHub Release. Quote paths with spaces.
+# For an installer in the default output directory, use dist/* Output/*.exe.
+RELEASE_ARTIFACTS ?= dist/* Output/*.exe
+
+# Per-release notes are generated in CI, attached to GitHub Releases, and added to PyPI package descriptions.
+CI_RELEASE_NOTES_FILE ?= RELEASE_NOTES.md
+
+# git-cliff configuration file used by CI release targets.
+CI_GIT_CLIFF_CONFIG ?= cliff.toml
+
+# Pin the release-notes generator so tag releases use reproducible tooling.
+CI_GIT_CLIFF_VERSION ?= 2.14.2
+
+# Enable/disable API docs generation during the release workflow.
+# When enabled, CI opens a separate pull request for generated docs/api/ pages.
+CI_ENABLE_RELEASE_DOCS ?= 0
+
+# pdoc docstring format used by make docs.
+PDOC_DOCFORMAT ?= markdown
 
 
 # ==============================================================================
-#  6. OPTIONAL MODULES
+#  7. PUBLISHING
 #
-#  Uncomment the relevant include line to pull in additional make targets.
-#  Each .mk file is self-contained and documents its own variables.
+#  Settings for the optional publishing destinations. See docs/ci-cd.md.
+# ==============================================================================
+
+# Repository URL used for publisher metadata and default download links.
+PROJECT_REPOSITORY_URL ?= https://github.com/GaaabLiz/Snappy
+
+# Default download URL for the Windows installer. Keep the {version} placeholder.
+CI_RELEASE_INSTALLER_URL ?= $(PROJECT_REPOSITORY_URL)/releases/download/v{version}/$(INNO_OUTPUT_BASE_FILENAME).exe
+
+#  7.1 PYPI
+#  -------------------------------------------------------------------------
+
+# Enable/disable automated publication to PyPI after a verified release tag.
+# Configure the GitHub trusted publisher and environment before setting this to 1.
+CI_ENABLE_PYPI_PUBLISH ?= 0
+
+# GitHub Actions environment name used by the PyPI publish workflow.
+CI_PYPI_ENVIRONMENT ?= pypi
+
+#  7.2 DOCKER HUB
+#  -------------------------------------------------------------------------
+
+# Enable/disable Docker image publication to Docker Hub on release tags.
+# Keep this at 0 until Docker Hub repository and GitHub secrets are configured.
+CI_ENABLE_DOCKERHUB_PUBLISH ?= 0
+
+# GitHub Actions environment name used by the Docker Hub publish workflow.
+CI_DOCKERHUB_ENVIRONMENT ?= dockerhub
+
+# Full Docker Hub image name in the form: <namespace>/<repository>.
+# Example: gaaabliz/myapp
+CI_DOCKERHUB_IMAGE ?= your-dockerhub-user/your-image
+
+# Path to the Dockerfile used for image builds.
+CI_DOCKERFILE ?= Dockerfile
+
+# Command that starts the application inside the container.
+# Examples: python -m myapp, myapp
+CI_DOCKER_ENTRYPOINT ?= python -m snappy.main
+
+# Python and uv versions used by the sample Dockerfile.
+CI_DOCKER_PYTHON_VERSION ?= $(CI_PYTHON_VERSION)
+CI_DOCKER_UV_VERSION ?= $(CI_UV_VERSION)
+
+# Build context path passed to `docker build`.
+CI_DOCKER_BUILD_CONTEXT ?= .
+
+# Also push the `latest` tag during release publication (1=yes, 0=no).
+CI_DOCKER_PUSH_LATEST ?= 1
+
+#  7.3 CHOCOLATEY
+#  -------------------------------------------------------------------------
+
+# Enable/disable automated publication to Chocolatey on version tags.
+# Keep this at 0 until CHOCOLATEY_API_KEY is configured in GitHub secrets.
+CI_ENABLE_CHOCOLATEY_PUBLISH ?= 0
+
+# GitHub Actions environment name used by the Chocolatey publish workflow.
+CI_CHOCOLATEY_ENVIRONMENT ?= chocolatey
+
+# Chocolatey package metadata.
+CI_CHOCOLATEY_PACKAGE_ID ?= myapp
+CI_CHOCOLATEY_PACKAGE_TITLE ?= My App
+CI_CHOCOLATEY_AUTHORS ?= Your Name
+CI_CHOCOLATEY_PROJECT_URL ?= $(PROJECT_REPOSITORY_URL)
+CI_CHOCOLATEY_LICENSE_URL ?= $(PROJECT_REPOSITORY_URL)/blob/main/LICENSE
+CI_CHOCOLATEY_TAGS ?= python cli
+
+# Human-readable metadata shown on Chocolatey package page.
+CI_CHOCOLATEY_SUMMARY ?= Windows package for $(INNO_APP_NAME)
+CI_CHOCOLATEY_DESCRIPTION ?= $(INNO_APP_NAME) packaged from the GitHub release artifacts.
+
+# Installer artifact and install-script settings.
+# CI_CHOCOLATEY_INSTALLER_URL supports the {version} placeholder.
+CI_CHOCOLATEY_INSTALLER_URL ?= $(CI_RELEASE_INSTALLER_URL)
+CI_CHOCOLATEY_SILENT_ARGS ?= /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+CI_CHOCOLATEY_VALID_EXIT_CODES ?= 0 3010 1641
+
+# Chocolatey push endpoint. Default is the community feed.
+CI_CHOCOLATEY_SOURCE_URL ?= https://push.chocolatey.org/
+
+#  7.4 HOMEBREW
+#  -------------------------------------------------------------------------
+
+# Enable/disable automated publication to a Homebrew tap on version tags.
+# Keep this at 0 until HOMEBREW_TAP_TOKEN is configured in GitHub secrets.
+CI_ENABLE_HOMEBREW_PUBLISH ?= 0
+
+# GitHub Actions environment name used by the Homebrew publish workflow.
+CI_HOMEBREW_ENVIRONMENT ?= homebrew
+
+# Homebrew tap repository in the form: <owner>/homebrew-<tap>.
+# You must create this repository on GitHub before enabling publication.
+# Example: your-org/homebrew-tap
+CI_HOMEBREW_TAP_REPO ?= your-org/homebrew-tap
+
+# Formula name as it will appear in the tap (without .rb extension).
+CI_HOMEBREW_FORMULA_NAME ?= myapp
+
+# Homepage URL shown in the formula metadata.
+CI_HOMEBREW_HOMEPAGE ?= $(PROJECT_REPOSITORY_URL)
+
+# Short description shown by `brew info`.
+CI_HOMEBREW_DESCRIPTION ?= A Python CLI application
+
+# License code used in the formula, for example MIT.
+CI_HOMEBREW_LICENSE ?=
+
+# Optional console script used for the formula's `--version` smoke check.
+# Leave empty to verify the installed distribution metadata instead.
+CI_HOMEBREW_EXECUTABLE ?=
+
+# Optional file listing download details for the Python packages your app needs.
+# Required when pyproject.toml declares runtime dependencies.
+CI_HOMEBREW_RESOURCES_FILE ?=
+
+#  7.5 WINGET
+#  -------------------------------------------------------------------------
+
+# Enable/disable automated publication of WinGet manifests on version tags.
+# Keep this at 0 until WINGET_GITHUB_TOKEN is configured in GitHub secrets.
+CI_ENABLE_WINGET_PUBLISH ?= 0
+
+# GitHub Actions environment name used by the WinGet publish workflow.
+CI_WINGET_ENVIRONMENT ?= winget
+
+# Fork of microsoft/winget-pkgs where the workflow pushes the generated branch.
+# Create this fork manually on GitHub before enabling publication.
+# Example: your-github-user/winget-pkgs
+CI_WINGET_FORK_REPO ?= your-github-user/winget-pkgs
+
+# Unique WinGet identifier in Publisher.Package format.
+CI_WINGET_PACKAGE_IDENTIFIER ?= YourCompany.MyApp
+
+# Metadata shown by `winget show` and in the community repository.
+CI_WINGET_PACKAGE_NAME ?= $(INNO_APP_NAME)
+CI_WINGET_PUBLISHER ?= $(INNO_APP_PUBLISHER)
+CI_WINGET_PACKAGE_LOCALE ?= en-US
+CI_WINGET_SHORT_DESCRIPTION ?= Windows installer for $(INNO_APP_NAME)
+CI_WINGET_LICENSE ?=
+CI_WINGET_LICENSE_URL ?=
+CI_WINGET_HOMEPAGE ?= $(PROJECT_REPOSITORY_URL)
+CI_WINGET_TAGS ?= python cli
+
+# Installer manifest settings. CI_WINGET_INSTALLER_URL supports {version}.
+CI_WINGET_INSTALLER_URL ?= $(CI_RELEASE_INSTALLER_URL)
+CI_WINGET_INSTALLER_TYPE ?= inno
+CI_WINGET_INSTALLER_ARCHITECTURE ?= x64
+CI_WINGET_INSTALLER_FILE ?= $(INNO_OUTPUT_DIR)/$(INNO_OUTPUT_BASE_FILENAME).exe
+
+# WinGet manifest schema version used for generated YAML files.
+CI_WINGET_MANIFEST_VERSION ?= 1.12.0
+
+
+# ==============================================================================
+#  8. OPTIONAL MODULES
+#
+#  Uncomment the include for any additional Make module you need.
 # ==============================================================================
 
 # ── Qt / PySide6 ─────────────────────────────────────────────────────────────
 # Provides the `gen-qt-res-py` target for compiling .qrc resource files.
 # Configure the variables in qt.mk before including it.
 #
+QT_RESOURCE_PY ?= $(PYTHON_MAIN_PACKAGE)/application/resources/resources_rc.py
 include qt.mk
-
-
-# ==============================================================================
-#  7. TOOL CONFIGURATION FILES
-#
-#  Qui si configurano i file di configurazione per i tool di qualità.
-# ==============================================================================
-
-# Configurazione file per Ruff e Ty
-RUFF_CONFIG_FILE ?= ruff.toml
-TY_CONFIG_FILE ?= ty.toml
