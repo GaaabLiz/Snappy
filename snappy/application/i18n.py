@@ -1051,6 +1051,7 @@ _translations: dict[str, dict[str, str]] = {
     "open": {"en": "open", "it": "apri"},
     "refresh": {"en": "refresh", "it": "aggiorna"},
     "Create configuration": {"it": "Crea configurazione"},
+    "Create snapshot": {"it": "Crea snapshot"},
     "Creating configuration": {"it": "Creazione configurazione in corso"},
     "Modify configuration": {"it": "Modifica configurazione"},
     "This snapshot changed in another instance. Reopen it and try again.": {

@@ -188,12 +188,12 @@ class SnapshotCatalogueWidget(SnappyQFrame):
 
         self.action_create = Action(
             FluentIcon.ADD,
-            tr("Create configuration"),
+            tr("Create snapshot"),
             triggered=lambda: self.signal_create_requested.emit(),
         )
         self.action_import = Action(
             FluentIcon.DOWNLOAD,
-            tr("Import ZIP"),
+            tr("Import"),
             triggered=lambda: self.signal_import_requested.emit(),
         )
         self.action_open_catalogue = Action(
