@@ -3,7 +3,6 @@ from pathlib import Path
 
 from loguru import logger
 from pylizlib.core.os.snap import SnapshotCatalogue
-from pylizlib.qt.handler.operation_core import Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
 from PySide6.QtCore import QObject, Signal, Slot
@@ -48,7 +47,7 @@ class DashboardModel(QObject):
         self.task_snap = TaskGetSnapshots(self.snap_catalogue)
         self._worker_operation_update.connect(self._forward_operation_update)
         self.task_snap.on_update = self._worker_operation_update.emit
-        self._operations = CatalogueOperationCoordinator()
+        self._operations = CatalogueOperationCoordinator(self._worker_operation_update.emit)
         self.operation_info = OperationInfo(
             name=tr("Dashboard Update"),
             description=tr("Dashboard data update"),
@@ -58,7 +57,6 @@ class DashboardModel(QObject):
         self.runner.runner_start.connect(self.on_runner_started)
         self.runner.runner_stop.connect(self.on_runner_stopped)
         self.runner.runner_finish.connect(self.on_runner_finished)
-        self._heavy_runners = []
 
     @property
     def operation_active(self) -> bool:
@@ -96,7 +94,7 @@ class DashboardModel(QObject):
             error_msg_template (str): Custom failure message with an {error} placeholder.
             show_result_message (bool): Use the task's (title, message) for success feedback.
             on_result (Callable | None): Receive a successful result on the GUI thread after
-                the worker is released.
+                the worker is released. A requested refresh starts before this callback.
 
         Returns:
             bool: Whether the action was started.
@@ -111,18 +109,7 @@ class DashboardModel(QObject):
             )
             return False
 
-        task = CatalogueTask(op_name, func, self._worker_operation_update.emit)
-        op_info = OperationInfo(name=op_name, description=op_desc)
-        op = Operation([task], op_info)
-
-        runner = OperationRunner(abort_all_on_error=True)
-        self._heavy_runners.append(runner)
-
-        def on_finish(stats: RunnerStatistics):
-            if runner in self._heavy_runners:
-                self._heavy_runners.remove(runner)
-
-            self._operations.set_task(None)
+        def on_finish(stats: RunnerStatistics, task: CatalogueTask) -> None:
             cancelled = getattr(stats, "cancelled_operations", 0)
             failed = stats.has_ops_failed()
             if failed:
@@ -143,23 +130,21 @@ class DashboardModel(QObject):
             if not (cancelled or failed) and on_result is not None:
                 on_result(task.result)
 
-        runner.runner_finish.connect(on_finish)
-        self._operations.set_task(task)
-        self.operation_active = True
-        self.signal_on_update_started.emit(op_desc)
-
-        try:
-            runner.add(op)
-            runner.start()
-            return True
-        except Exception as error:
-            if runner in self._heavy_runners:
-                self._heavy_runners.remove(runner)
+        def on_launch_error(error: Exception) -> None:
             logger.error(f"Error launching {op_name}: {error}")
             self.__report_heavy_operation_error(error, error_msg_title, error_msg_template)
-            self._operations.release()
+
+        started = self._operations.start_action(
+            op_name,
+            op_desc,
+            func,
+            on_started=self.signal_on_update_started.emit,
+            on_finished=on_finish,
+            on_launch_error=on_launch_error,
+        )
+        if not started:
             self.signal_on_update_complete.emit()
-            return False
+        return started
 
     def __report_heavy_operation_error(self, error: object, title: str, template: str) -> None:
         """Use the same message formatting for launch and worker failures."""

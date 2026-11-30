@@ -58,7 +58,7 @@ def test_dashboard_receives_wait_feedback_on_gui_thread(qtbot, dashboard, action
                     model.snap_catalogue.get_overview,
                     on_result=results.append,
                 )
-                runner = model._heavy_runners[0]
+                runner = model._operations._action_runners[0]
             else:
                 assert model.update()
             waiting = SnapshotOperationPhase.WAITING_FOR_CATALOGUE
