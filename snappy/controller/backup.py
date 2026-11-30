@@ -1,23 +1,19 @@
-from PySide6.QtCore import QObject, QUrl
-from PySide6.QtGui import QDesktopServices
 from loguru import logger
 from pylizlib.core.os.snap.domain import SnapshotBackupInfo
+from PySide6.QtCore import QObject, QUrl
+from PySide6.QtGui import QDesktopServices
 from qfluentwidgets import MessageBox
 
-from snappy.model.history import log_action, ActionCategory, ActionType
 from snappy.application.i18n import tr
+from snappy.model import backup_commands
 from snappy.model.backup import BackupModel
 from snappy.model.dashboard import DashboardModel
+from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.view.backup import BackupView
 
 
 class BackupController(QObject):
-    """
-    Controller responsible for managing backups of the catalogue.
-
-    Provides mechanisms to list, open, restore, and delete backups by
-    interacting with the SnapshotCatalogue and communicating with the UI view.
-    """
+    """Display backup data and route confirmed actions to the dashboard worker."""
 
     def __init__(self, dash_model: DashboardModel):
         """
@@ -41,11 +37,6 @@ class BackupController(QObject):
         self.model.set_backups(backups)
         self.view.reload_data()
 
-    def _require_current_backup(self, backup: SnapshotBackupInfo):
-        """Reject an action that still references the previous backup folder."""
-        if backup.path.parent != self.snap_catalogue.settings.backup_path:
-            raise ValueError(tr("The backup folder changed. Select a backup from the current folder."))
-
     def __handle_open(self, backup: SnapshotBackupInfo):
         """
         Opens the directory containing the specified backup in the system's file explorer.
@@ -55,7 +46,7 @@ class BackupController(QObject):
         """
         logger.info(f"Opening backup folder in file system: {backup.file_name}")
         try:
-            self._require_current_backup(backup)
+            backup_commands.require_current_backup(self.snap_catalogue, backup)
             folder = backup.path.parent
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
             log_action(ActionCategory.BACKUPS, ActionType.BACKUP_OPENED_IN_FINDER, backup.file_name)
@@ -63,35 +54,20 @@ class BackupController(QObject):
             logger.error(f"Error opening backup folder: {e}")
 
     def __handle_restore(self, backup: SnapshotBackupInfo):
-        """
-        Prompts the user for confirmation and restores a given backup if confirmed.
-
-        Overwrites current data with the backup contents and emits a refresh signal
-        to update the rest of the application.
-
-        Args:
-            backup (SnapshotBackupInfo): Information about the backup to restore.
-        """
+        """Confirm the restore and schedule it with a dashboard refresh."""
         w = MessageBox(
             tr("Confirm Restore"),
             tr("Are you sure you want to restore this backup? This will overwrite current data."),
-            parent=self.view
+            parent=self.view,
         )
         if not w.exec_():
             logger.debug("Backup restore cancelled by user.")
             return
 
-        def action():
-            self._require_current_backup(backup)
-            logger.info(f"Restoring backup {backup.file_name}...")
-            self.snap_catalogue.restore_backup(backup.path)
-            log_action(ActionCategory.BACKUPS, ActionType.BACKUP_RESTORED, backup.file_name)
-            logger.info("Backup restored successfully.")
-
         self.dash_model.run_heavy_operation(
             tr("Restore backup"),
             tr("Restoring backup"),
-            action,
+            lambda: backup_commands.restore_backup(self.snap_catalogue, backup),
             success_msg_title=tr("Backup restored"),
             success_msg=tr("The backup has been restored successfully."),
             error_msg_title=tr("Error"),
@@ -100,32 +76,20 @@ class BackupController(QObject):
         )
 
     def __handle_delete(self, backup: SnapshotBackupInfo):
-        """
-        Prompts the user for confirmation and deletes the specified backup.
-
-        Args:
-            backup (SnapshotBackupInfo): Information about the backup to delete.
-        """
+        """Confirm the deletion and schedule it with a dashboard refresh."""
         w = MessageBox(
             tr("Confirm Delete"),
             tr("Are you sure you want to delete this backup? This action cannot be undone."),
-            parent=self.view
+            parent=self.view,
         )
         if not w.exec_():
             logger.debug("Backup deletion cancelled by user.")
             return
 
-        def action():
-            self._require_current_backup(backup)
-            logger.info(f"Deleting backup {backup.file_name}...")
-            self.snap_catalogue.delete_backup(backup.path)
-            log_action(ActionCategory.BACKUPS, ActionType.BACKUP_DELETED, backup.file_name)
-            logger.info("Backup deletion completed.")
-
         self.dash_model.run_heavy_operation(
             tr("Delete backup"),
             tr("Deleting backup"),
-            action,
+            lambda: backup_commands.delete_backup(self.snap_catalogue, backup),
             success_msg_title=tr("Backup deleted"),
             success_msg=tr("The backup has been deleted successfully."),
             error_msg_title=tr("Error"),

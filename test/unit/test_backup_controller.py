@@ -1,27 +1,21 @@
+import importlib.util
 import sys
 import types
 from pathlib import Path
 
+from pylizlib.core.os.snap.domain import SnapshotBackupInfo
+
+
 def test_backup_controller(monkeypatch):
-    import snappy.application.i18n
-    monkeypatch.setattr(snappy.application.i18n, "tr", lambda x, **kw: x.format(**kw) if kw else x)
-    
     # Mock action history
     import snappy.model.history as hist_mod
+
     actions = []
-    def fake_log(c, t, d): actions.append((c, t, d))
-    monkeypatch.setattr(hist_mod, "log_action", fake_log)
-    
+
+    def fake_log(category, action_type, details):
+        actions.append((category, action_type, details))
+
     msgs = []
-    
-    # Mock app_settings
-    app_mod = types.ModuleType("snappy.application.app")
-    class ASK: backup_path = "b"
-    class AS:
-        def get(self, k): return "/backup/path"
-    app_mod.AppSettings = ASK
-    app_mod.app_settings = AS()
-    monkeypatch.setitem(sys.modules, "snappy.application.app", app_mod)
     
     # Mock View & Signals
     view_mod = types.ModuleType("snappy.view.backup")
@@ -107,16 +101,25 @@ def test_backup_controller(monkeypatch):
         def exec_(self): return self.res
 
     # Import Controller
-    sys.modules.pop("snappy.controller.backup", None)
-    from snappy.controller.backup import BackupController
-    from pylizlib.core.os.snap.domain import SnapshotBackupInfo
-    
-    monkeypatch.setattr("snappy.controller.backup.QDesktopServices", FakeQDS)
-    monkeypatch.setattr("snappy.controller.backup.MessageBox", FakeMessageBox)
-    
+    name = "snappy.controller.backup"
+    spec = importlib.util.find_spec(name)
+    backup_module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, name, backup_module)
+    spec.loader.exec_module(backup_module)
+
+    def translate(text, **kwargs):
+        return text.format(**kwargs) if kwargs else text
+
+    monkeypatch.setattr(backup_module, "tr", translate)
+    monkeypatch.setattr(backup_module, "log_action", fake_log)
+    monkeypatch.setattr(backup_module, "QDesktopServices", FakeQDS)
+    monkeypatch.setattr(backup_module, "MessageBox", FakeMessageBox)
+    monkeypatch.setattr(backup_module.backup_commands, "tr", translate)
+    monkeypatch.setattr(backup_module.backup_commands, "log_action", fake_log)
+
     cat = FakeCat()
     dash = FakeDash(cat)
-    ctrl = BackupController(dash)
+    ctrl = backup_module.BackupController(dash)
     
     # update_data
     ctrl.update_data([])
