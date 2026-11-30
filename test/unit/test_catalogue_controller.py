@@ -223,7 +223,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     list_associated_folders = Mock(return_value=folder_paths)
     remove_associated_folders = Mock(return_value=Path("/backups/remove.zip"))
     monkeypatch.setattr(catalogue_module, "get_associated_folders_to_delete", list_associated_folders)
-    monkeypatch.setattr(catalogue_module, "delete_associated_folders", remove_associated_folders)
+    monkeypatch.setattr(
+        catalogue_module.catalogue_commands, "delete_associated_folders", remove_associated_folders
+    )
     
     ctrl.update_data(SnappySnapshotData([]))
     

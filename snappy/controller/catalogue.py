@@ -1,28 +1,36 @@
+from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QFileDialog, QInputDialog
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtCore import QUrl
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot
+from pylizlib.core.os.snap import Snapshot, SnapshotInstallationPlan
 from pylizlib.qtfw.util.ui import UiUtils
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QFileDialog, QInputDialog
 from qfluentwidgets import MessageBox
 
-from snappy.application.app import app, AppSettings, app_settings
-from snappy.model.history import log_action, ActionCategory, ActionType
+from snappy.application.app import AppSettings, app, app_settings
+from snappy.application.i18n import tr
 from snappy.domain.data import SnappySnapshotData
 from snappy.model import catalogue_commands
 from snappy.model.associated_folders import (
-    delete_associated_folders,
     get_associated_folders_to_delete,
     get_installation_plan,
-    install_confirmed_snapshot,
 )
 from snappy.model.catalogue import CatalogueModel
 from snappy.model.dashboard import DashboardModel
-from snappy.view.catalogue import DeleteAssociatedFoldersDialog, InstallSnapshotDialog, SnapshotCatalogueWidget, UpdateSnapshotDialog
+from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.view.catalogue import (
+    DeleteAssociatedFoldersDialog,
+    InstallSnapshotDialog,
+    SnapshotCatalogueWidget,
+    UpdateSnapshotDialog,
+)
 from snappy.view.catalogue_imp_dialog import DialogConfig
-from snappy.application.i18n import tr
+
+if TYPE_CHECKING:
+    from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
 
 
 class CatalogueController:
@@ -208,21 +216,17 @@ class CatalogueController:
         logger.debug(f"Installation requested for {snap.name}")
         catalogue = self.dash_model.snap_catalogue
 
-        def confirm(confirmed):
-            dialog = InstallSnapshotDialog(confirmed.paths, confirmed.clear_destination, parent=self.view)
+        def confirm(confirmed: SnapshotInstallationPlan):
+            dialog = InstallSnapshotDialog(
+                confirmed.paths, confirmed.clear_destination, parent=self.view
+            )
             if not dialog.exec():
                 return
-
-            def action():
-                result = install_confirmed_snapshot(catalogue, confirmed)
-                logger.info(f"Configuration installation {snap.name} completed.")
-                catalogue_commands.log_automatic_backup(snap, result.backup_path, "install")
-                log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_INSTALLED, snap.name)
 
             self.dash_model.run_heavy_operation(
                 tr("Install configuration"),
                 tr("Installing configuration"),
-                action,
+                partial(catalogue_commands.install_snapshot, catalogue, snap, confirmed),
                 success_msg_title=tr("Configuration installed"),
                 success_msg=tr("The configuration has been installed successfully."),
                 error_msg_title=tr("Installation error"),
@@ -393,7 +397,7 @@ class CatalogueController:
         catalogue = self.dash_model.snap_catalogue
         catalogue_path = catalogue.path_catalogue
 
-        def confirm(paths):
+        def confirm(paths: list[Path]):
             if not paths:
                 UiUtils.show_message(
                     tr("Delete installed folders"),
@@ -406,19 +410,16 @@ class CatalogueController:
                 return
             confirmed_paths = frozenset(paths)
 
-            def action():
-                backup = delete_associated_folders(
-                    catalogue, snap.id, expected_catalogue_path=catalogue_path, expected_paths=confirmed_paths,
-                )
-                if backup is not None:
-                    logger.info(f"Installed folders deletion for {snap.name} completed.")
-                    catalogue_commands.log_automatic_backup(snap, backup, "remove installed folders")
-                    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_INSTALLED_FOLDERS_DELETED, snap.name)
-
             self.dash_model.run_heavy_operation(
                 tr("Delete installed folders"),
                 tr("Deleting folders"),
-                action,
+                partial(
+                    catalogue_commands.remove_installed_folders,
+                    catalogue,
+                    snap,
+                    expected_catalogue_path=catalogue_path,
+                    expected_paths=confirmed_paths,
+                ),
                 error_msg_title=tr("Deletion error"),
             )
 
@@ -436,21 +437,15 @@ class CatalogueController:
         logger.debug(f"Associated folders update requested for {snap.name}")
         catalogue = self.dash_model.snap_catalogue
 
-        def confirm(plan):
+        def confirm(plan: "SnapshotSyncPlan"):
             dialog = UpdateSnapshotDialog(plan.paths, plan.emptying_paths, parent=self.view)
             if not dialog.exec():
                 return
 
-            def action():
-                result = catalogue.sync_with_result(snap.id, expected_plan=plan)
-                logger.info(f"Associated folders update for {snap.name} completed.")
-                catalogue_commands.log_automatic_backup(snap, result.backup_path, "update with local")
-                log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_ASSOCIATED_FOLDERS_UPDATED, snap.name)
-
             self.dash_model.run_heavy_operation(
                 tr("Update associated folders"),
                 tr("Updating folders"),
-                action,
+                partial(catalogue_commands.sync_snapshot, catalogue, snap, plan),
                 error_msg_title=tr("Update error"),
             )
 
