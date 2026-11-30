@@ -50,6 +50,8 @@ def _import_dashboard_model_module(monkeypatch):
             return self._first_error
 
     class FakeOperationRunner:
+        instances = []
+
         def __init__(self, abort_all_on_error):
             self.abort_all_on_error = abort_all_on_error
             self.runner_start = FakeSignal()
@@ -60,6 +62,7 @@ def _import_dashboard_model_module(monkeypatch):
             self.clear_count = 0
             self.added_ops = []
             self.start_count = 0
+            self.instances.append(self)
 
         def clear(self):
             self.clear_count += 1
@@ -107,7 +110,14 @@ def _import_dashboard_model_module(monkeypatch):
             self.catalogue = catalogue
 
     class FakeSnappyData:
-        def __init__(self, snapshots=None, monitored_software=None, home_statistics=None, backup_count=None, backups=None):
+        def __init__(
+            self,
+            snapshots=None,
+            monitored_software=None,
+            home_statistics=None,
+            backup_count=None,
+            backups=None,
+        ):
             self.snapshots = snapshots
             self.monitored_software = monitored_software
             self.home_statistics = home_statistics
@@ -124,7 +134,8 @@ def _import_dashboard_model_module(monkeypatch):
     fake_runner_module.RunnerStatistics = FakeRunnerStatistics
 
     class FakeGenericTask:
-        def __init__(self, name, func): pass
+        def __init__(self, name, func):
+            pass
 
     fake_operation_core_module = types.ModuleType("pylizlib.qt.handler.operation_core")
     fake_operation_core_module.Operation = FakeOperation
@@ -181,8 +192,12 @@ def _import_dashboard_model_module(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "PySide6.QtCore", fake_qtcore)
     monkeypatch.setitem(sys.modules, "pylizlib.qt.handler.operation_runner", fake_runner_module)
-    monkeypatch.setitem(sys.modules, "pylizlib.qt.handler.operation_core", fake_operation_core_module)
-    monkeypatch.setitem(sys.modules, "pylizlib.qt.handler.operation_domain", fake_operation_domain_module)
+    monkeypatch.setitem(
+        sys.modules, "pylizlib.qt.handler.operation_core", fake_operation_core_module
+    )
+    monkeypatch.setitem(
+        sys.modules, "pylizlib.qt.handler.operation_domain", fake_operation_domain_module
+    )
     monkeypatch.setitem(sys.modules, "pylizlib.core.os.snap", fake_snap_module)
     monkeypatch.setitem(sys.modules, "snappy.domain.data", fake_data_module)
     monkeypatch.setitem(sys.modules, "snappy.model.snappy_update", fake_update_module)
@@ -238,7 +253,9 @@ def test_on_runner_finished_success_emits_data_and_caches(monkeypatch):
     dashboard_model_module, _logs = _import_dashboard_model_module(monkeypatch)
     model = dashboard_model_module.DashboardModel()
 
-    overview = types.SimpleNamespace(snapshots=["s1"], statistics=object(), backup_count=2, backups=["archive"])
+    overview = types.SimpleNamespace(
+        snapshots=["s1"], statistics=object(), backup_count=2, backups=["archive"]
+    )
     fake_operation = types.SimpleNamespace(
         get_task_result_by_id={model.task_snap.id: overview}.__getitem__,
     )
@@ -249,7 +266,9 @@ def test_on_runner_finished_success_emits_data_and_caches(monkeypatch):
 
     model.update()
     states = []
-    model.signal_on_updated_data_available.connect(lambda _data: states.append(model.operation_active))
+    model.signal_on_updated_data_available.connect(
+        lambda _data: states.append(model.operation_active)
+    )
     model.signal_on_update_complete.connect(lambda: states.append(model.operation_active))
     model.on_runner_finished(stats)
     assert states == [True, False]
@@ -303,7 +322,9 @@ def test_update_logs_error_if_runner_add_raises(monkeypatch):
 
     model.runner.add = raise_on_add
     errors = []
-    model.signal_on_heavy_operation_error.connect(lambda title, message: errors.append((title, message)))
+    model.signal_on_heavy_operation_error.connect(
+        lambda title, message: errors.append((title, message))
+    )
 
     model.update()
 
@@ -334,6 +355,7 @@ def test_failed_reload_after_catalogue_change_blocks_operations_until_retry(monk
     assert model.get_cached_data().snapshots == ["new"]
     assert model.run_heavy_operation("Delete", "Deleting", lambda: None)
 
+
 def test_dashboard_model_on_runner_stopped(monkeypatch):
     """
     Test on_runner_stopped logs info.
@@ -345,135 +367,56 @@ def test_dashboard_model_on_runner_stopped(monkeypatch):
     assert model.operation_active
     assert any("Dashboard update stopped." in msg for msg in logs["info"])
 
+
 def test_dashboard_model_run_heavy_operation_success_update(monkeypatch):
-    dashboard_model_module, logs = _import_dashboard_model_module(monkeypatch)
-    model = dashboard_model_module.DashboardModel()
-    
-    import sys
-    import types
-    
-    core_mod = types.ModuleType("pylizlib.qt.handler.operation_core")
-    class FakeGenericTask:
-        def __init__(self, name, func): pass
-    class FakeOperation:
-        def __init__(self, t, i): pass
-    class FakeTask: pass
-    core_mod.GenericTask = FakeGenericTask
-    core_mod.Operation = FakeOperation
-    core_mod.Task = FakeTask
-    monkeypatch.setitem(sys.modules, "pylizlib.qt.handler.operation_core", core_mod)
-    
-    class FakeOperationInfo2:
-        def __init__(self, *args, **kwargs): pass
-    dashboard_model_module.OperationInfo = FakeOperationInfo2
-
+    module, _ = _import_dashboard_model_module(monkeypatch)
+    model = module.DashboardModel()
     completed = []
+    success_messages = []
     model.signal_on_update_complete.connect(lambda: completed.append(True))
-    
-    success_msgs = []
-    model.signal_on_heavy_operation_success.connect(lambda title, msg: success_msgs.append((title, msg)))
-
-    model.run_heavy_operation(
-        "op", "desc", lambda: None, "Success", "Did it", update_dashboard=True
+    model.signal_on_heavy_operation_success.connect(
+        lambda title, message: success_messages.append((title, message))
     )
-    
-    runner = model._heavy_runners[-1] if model._heavy_runners else model.runner
-    
-    class FakeStats:
-        def has_ops_failed(self): return False
-    
-    runner.runner_finish.emit(FakeStats())
-    
-    assert success_msgs[-1] == ("Success", "Did it")
+
+    assert model.run_heavy_operation("op", "desc", lambda: None, "Success", "Did it")
+    runner = module.OperationRunner.instances[-1]
+    assert runner is not model.runner
+    runner.runner_finish.emit(module.RunnerStatistics())
+
+    assert success_messages == [("Success", "Did it")]
     assert model.runner.start_count == 1
     assert model.operation_active
     assert completed == []
 
+
 def test_dashboard_model_run_heavy_operation_fail(monkeypatch):
-    dashboard_model_module, logs = _import_dashboard_model_module(monkeypatch)
-    model = dashboard_model_module.DashboardModel()
-    
-    import sys
-    import types
-    
-    core_mod = types.ModuleType("pylizlib.qt.handler.operation_core")
-    class FakeGenericTask:
-        def __init__(self, name, func): pass
-    class FakeOperation:
-        def __init__(self, t, i): pass
-    class FakeTask: pass
-    core_mod.GenericTask = FakeGenericTask
-    core_mod.Operation = FakeOperation
-    core_mod.Task = FakeTask
-    monkeypatch.setitem(sys.modules, "pylizlib.qt.handler.operation_core", core_mod)
-
-    class FakeOperationInfo2:
-        def __init__(self, *args, **kwargs): pass
-    dashboard_model_module.OperationInfo = FakeOperationInfo2
-
-    error_msgs = []
-    model.signal_on_heavy_operation_error.connect(lambda title, msg: error_msgs.append((title, msg)))
-
-    model.run_heavy_operation(
-        "op", "desc", lambda: None, update_dashboard=False
+    module, _ = _import_dashboard_model_module(monkeypatch)
+    model = module.DashboardModel()
+    error_messages = []
+    model.signal_on_heavy_operation_error.connect(
+        lambda title, message: error_messages.append((title, message))
     )
-    
-    runner = model._heavy_runners[-1] if model._heavy_runners else model.runner
-    class FakeStats:
-        def has_ops_failed(self): return True
-        def get_first_error(self): return "Big Error"
-    
-    runner.runner_finish.emit(FakeStats())
-    
-    assert error_msgs[-1] == ("Error", "An error occurred: Big Error")
+
+    assert model.run_heavy_operation("op", "desc", lambda: None, update_dashboard=False)
+    runner = module.OperationRunner.instances[-1]
+    runner.runner_finish.emit(module.RunnerStatistics(failed=True, first_error="Big Error"))
+
+    assert error_messages == [("Error", "An error occurred: Big Error")]
     assert not model.operation_active
+
 
 def test_dashboard_model_run_heavy_operation_success_no_update(monkeypatch):
-    dashboard_model_module, logs = _import_dashboard_model_module(monkeypatch)
-    model = dashboard_model_module.DashboardModel()
-    
-    import sys
-    import types
-    qtfw_mod = types.ModuleType("pylizlib.qtfw.util.ui")
-    class FakeUiUtils:
-        msgs = []
-        @classmethod
-        def show_message(cls, title, text):
-            cls.msgs.append((title, text))
-    qtfw_mod.UiUtils = FakeUiUtils
-    monkeypatch.setitem(sys.modules, "pylizlib.qtfw.util.ui", qtfw_mod)
-    
-    core_mod = types.ModuleType("pylizlib.qt.handler.operation_core")
-    class FakeGenericTask:
-        def __init__(self, name, func): pass
-    class FakeOperation:
-        def __init__(self, t, i): pass
-    class FakeTask: pass
-    core_mod.GenericTask = FakeGenericTask
-    core_mod.Operation = FakeOperation
-    core_mod.Task = FakeTask
-    monkeypatch.setitem(sys.modules, "pylizlib.qt.handler.operation_core", core_mod)
+    module, _ = _import_dashboard_model_module(monkeypatch)
+    model = module.DashboardModel()
+    completed = []
+    model.signal_on_update_complete.connect(lambda: completed.append(True))
 
-    class FakeOperationInfo2:
-        def __init__(self, *args, **kwargs): pass
-    dashboard_model_module.OperationInfo = FakeOperationInfo2
+    assert model.run_heavy_operation("op", "desc", lambda: None, update_dashboard=False)
+    runner = module.OperationRunner.instances[-1]
+    runner.runner_finish.emit(module.RunnerStatistics())
 
-    c = []
-    model.signal_on_update_complete.connect(lambda: c.append(1))
-    
-    model.run_heavy_operation(
-        "op", "desc", lambda: None, update_dashboard=False
-    )
-    
-    runner = model._heavy_runners[-1] if model._heavy_runners else model.runner
-    class FakeStats:
-        def has_ops_failed(self): return False
-    
-    runner.runner_finish.emit(FakeStats())
-    
-    assert len(c) == 1
+    assert completed == [True]
     assert not model.operation_active
-
 
 
 def test_heavy_operation_blocks_refresh_and_recovers_from_launch_error(monkeypatch):
@@ -486,11 +429,14 @@ def test_heavy_operation_blocks_refresh_and_recovers_from_launch_error(monkeypat
     assert model.operation_active
     assert not model.update()
     assert not model.run_heavy_operation("delete", "Deleting", lambda: None)
-    model._heavy_runners[0].runner_finish.emit(module.RunnerStatistics(failed=True))
+    action_runner = module.OperationRunner.instances[-1]
+    action_runner.runner_finish.emit(module.RunnerStatistics(failed=True))
     assert model.operation_active
     assert model.runner.start_count == 1
     refresh = model.runner.added_ops[0]
-    refresh._results[model.task_snap.id] = types.SimpleNamespace(snapshots=[], statistics=None, backup_count=0, backups=[])
+    refresh._results[model.task_snap.id] = types.SimpleNamespace(
+        snapshots=[], statistics=None, backup_count=0, backups=[]
+    )
     model.runner.runner_finish.emit(module.RunnerStatistics(operations=[refresh]))
     assert not model.operation_active
 
@@ -521,7 +467,7 @@ def test_heavy_operation_blocks_refresh_and_recovers_from_launch_error(monkeypat
     ]
     assert results == []
     assert not model.operation_active
-    assert model._heavy_runners == []
+    assert model._operations._action_runners == []
 
 
 @pytest.mark.parametrize("configured_path", ["", "  ", "catalogue"])
