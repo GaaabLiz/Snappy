@@ -91,7 +91,8 @@ class CatalogueSearcherModel(QObject):
         self.runner.runner_update_progress.connect(self.on_runner_progress)
         self.runner.op_eta_update.connect(self.on_eta_update)
 
-        self._op_id_to_snap_id = {}
+        self._op_id_to_snap_id: dict[str, str] = {}
+        self._scheduled_operations: list[Operation] = []
 
     @property
     def is_search_active(self) -> bool:
@@ -125,6 +126,7 @@ class CatalogueSearcherModel(QObject):
             return False
 
         self.runner.clear()
+        self._scheduled_operations.clear()
         self._op_id_to_snap_id.clear()
         self.tree_model_manager.clear()
         self.table_model.update_data(snapshots)
@@ -189,7 +191,9 @@ class CatalogueSearcherModel(QObject):
             if self.dash_model:
                 self.dash_model.operation_active = True
             self.runner.clear()
+            self._scheduled_operations.clear()
             self.runner.adds(operations)
+            self._scheduled_operations = operations
             logger.debug("Starting search operations in model")
             self.runner.start()
             return True
@@ -335,7 +339,7 @@ class CatalogueSearcherModel(QObject):
         self.table_model.remove_snapshot(row)
         snapshots = {snapshot.id: snapshot for snapshot in self.table_model.get_data()}
         groups = []
-        for operation in self.runner._all_operations:
+        for operation in self._scheduled_operations:
             snapshot = snapshots.get(self._op_id_to_snap_id.get(operation.id))
             if snapshot is not None:
                 groups.append((snapshot, self._get_operation_report(operation).results))
@@ -346,7 +350,7 @@ class CatalogueSearcherModel(QObject):
         Retrieves the search results for a specific snapshot.
         """
         results = []
-        for op in self.runner._all_operations:
+        for op in self._scheduled_operations:
             if self._op_id_to_snap_id.get(op.id) == snap_id:
                 results.extend(self._get_operation_report(op).results)
                 break
