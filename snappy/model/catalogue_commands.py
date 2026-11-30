@@ -1,14 +1,21 @@
 """Run snapshot catalogue changes and record their published results."""
 
+from __future__ import annotations
+
+from collections.abc import Collection
 from pathlib import Path
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
+from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue, SnapshotInstallationPlan
 from pylizlib.core.os.system import get_system_username
 
 from snappy.domain.data import SnapshotFormData
+from snappy.model.associated_folders import delete_associated_folders, install_confirmed_snapshot
 from snappy.model.history import ActionCategory, ActionType, log_action
+
+if TYPE_CHECKING:
+    from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
 
 
 class _SnapshotTextChanges(TypedDict, total=False):
@@ -18,7 +25,7 @@ class _SnapshotTextChanges(TypedDict, total=False):
     desc: str
 
 
-def log_automatic_backup(snap: Snapshot, backup_path: Path | None, operation: str) -> None:
+def _log_automatic_backup(snap: Snapshot, backup_path: Path | None, operation: str) -> None:
     """Record the automatic backup when the library returns its published path."""
     if backup_path is not None:
         log_action(
@@ -64,7 +71,7 @@ def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: Snapsh
         data_updates=custom or None,
         expected_snapshot=original,
     )
-    log_automatic_backup(original, result.backup_path, "edit")
+    _log_automatic_backup(original, result.backup_path, "edit")
     log_action(
         ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_UPDATED, result.snapshot.name
     )
@@ -74,7 +81,7 @@ def delete_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot) -> None:
     """Delete the confirmed snapshot and record its automatic backup, if created."""
     result = catalogue.delete_with_result(snap)
     logger.info(f"Configuration deletion {snap.name} completed.")
-    log_automatic_backup(snap, result.backup_path, "delete")
+    _log_automatic_backup(snap, result.backup_path, "delete")
     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DELETED, snap.name)
 
 
@@ -83,3 +90,42 @@ def duplicate_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot) -> None:
     catalogue.duplicate_by_id(snap.id)
     logger.info(f"Configuration duplication {snap.name} completed.")
     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DUPLICATED, snap.name)
+
+
+def install_snapshot(
+    catalogue: SnapshotCatalogue, snap: Snapshot, confirmed: SnapshotInstallationPlan
+) -> None:
+    """Install using the plan the user confirmed."""
+    result = install_confirmed_snapshot(catalogue, confirmed)
+    logger.info(f"Configuration installation {snap.name} completed.")
+    _log_automatic_backup(snap, result.backup_path, "install")
+    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_INSTALLED, snap.name)
+
+
+def remove_installed_folders(
+    catalogue: SnapshotCatalogue,
+    snap: Snapshot,
+    *,
+    expected_catalogue_path: Path,
+    expected_paths: Collection[Path],
+) -> None:
+    """Remove the confirmed local paths and record a deletion when a backup is returned."""
+    backup = delete_associated_folders(
+        catalogue,
+        snap.id,
+        expected_catalogue_path=expected_catalogue_path,
+        expected_paths=expected_paths,
+    )
+    if backup is None:
+        return
+    logger.info(f"Installed folders deletion for {snap.name} completed.")
+    _log_automatic_backup(snap, backup, "remove installed folders")
+    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_INSTALLED_FOLDERS_DELETED, snap.name)
+
+
+def sync_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot, plan: SnapshotSyncPlan) -> None:
+    """Recapture the local folders using the plan shown in the confirmation."""
+    result = catalogue.sync_with_result(snap.id, expected_plan=plan)
+    logger.info(f"Associated folders update for {snap.name} completed.")
+    _log_automatic_backup(snap, result.backup_path, "update with local")
+    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_ASSOCIATED_FOLDERS_UPDATED, snap.name)
