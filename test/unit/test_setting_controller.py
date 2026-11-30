@@ -149,6 +149,8 @@ def test_setting_controller(monkeypatch, tmp_path):
             self.list_calls = []
             self.deleted_paths = []
             self.list_error = None
+            self.cleanup_plan = None
+            self.applied_cleanup_plan = None
             self.backups = [
                 types.SimpleNamespace(
                     file_name=managed_backup.name,
@@ -178,9 +180,11 @@ def test_setting_controller(monkeypatch, tmp_path):
         def get_backup_cleanup_plan(self):
             path = self.settings.backup_path
             paths = (managed_backup,) if path.exists() and self.list_backups(path) else ()
-            return types.SimpleNamespace(directory=path, paths=paths)
+            self.cleanup_plan = types.SimpleNamespace(directory=path, paths=paths)
+            return self.cleanup_plan
 
         def clear_managed_backups(self, *, expected_plan):
+            self.applied_cleanup_plan = expected_plan
             for path in expected_plan.paths:
                 self.delete_backup(path)
             return len(expected_plan.paths)
@@ -308,10 +312,12 @@ def test_setting_controller(monkeypatch, tmp_path):
     assert dash.snap_catalogue.deleted_paths == []
     assert dash.pending[0][1]["update_dashboard"] is False
     dash.run_next_operation()
+    confirmed_plan = dash.snap_catalogue.cleanup_plan
     assert confirmations[-1] == (managed_backup,)
     assert managed_backup.exists()
     assert dash.pending[0][1].get("update_dashboard", True)
     dash.run_next_operation()
+    assert dash.snap_catalogue.applied_cleanup_plan is confirmed_plan
     assert actions[-1][1] == ActionType.SETTINGS_BACKUP_CLEANED
     assert actions[-1][2] == f"path={backup_dir}; deleted=1"
     assert dash.snap_catalogue.list_calls == [backup_dir]

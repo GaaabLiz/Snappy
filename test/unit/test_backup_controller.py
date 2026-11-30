@@ -177,13 +177,20 @@ def test_backup_controller(monkeypatch):
     # A queued action must still use the backup folder configured at execution.
     restores = list(cat.restore_calls)
     deletes = list(cat.delete_calls)
+    recorded_actions = list(actions)
+    opened_folders = list(opened)
     ctrl.view.signal_restore_requested.emit(b1)
     cat.settings.backup_path = Path("/new/backups")
     dash.finish_next()
+    cat.settings.backup_path = b1.path.parent
     ctrl.view.signal_delete_requested.emit(b1)
+    cat.settings.backup_path = Path("/new/backups")
     dash.finish_next()
+    ctrl.view.signal_open_requested.emit(b1)
     assert cat.restore_calls == restores
     assert cat.delete_calls == deletes
+    assert actions == recorded_actions
+    assert opened == opened_folders
     assert "The backup folder changed" in msgs[-1]
     cat.settings.backup_path = b1.path.parent
     
