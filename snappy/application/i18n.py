@@ -247,6 +247,7 @@ _translations: dict[str, dict[str, str]] = {
     "Snapshot path": {"it": "Percorso dello snapshot"},
     "Reason": {"it": "Motivo"},
     "View details": {"it": "Visualizza dettagli"},
+    "Compared local folders": {"it": "Cartelle locali confrontate"},
     "Compare with local folders": {"it": "Confronta con locali"},
     "Comparing captured and local files…": {"it": "Confronto tra file archiviati e locali…"},
     "Comparison error": {"it": "Errore di confronto"},

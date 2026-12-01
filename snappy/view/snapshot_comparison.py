@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from qfluentwidgets import (
+    BodyLabel,
     FluentStyleSheet,
     PlainTextEdit,
     PushButton,
@@ -33,9 +34,21 @@ class SnapshotComparisonDialog(QDialog):
         FluentStyleSheet.DIALOG.apply(self)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 20, 24, 20)
         name = TitleLabel(report.snapshot_name, self)
         name.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(name)
+        compared_paths = dict.fromkeys(
+            str(folder.local_path) for folder in report.associations if not folder.error
+        )
+        if compared_paths:
+            subtitle = BodyLabel(
+                tr("Compared local folders") + "\n" + "\n".join(compared_paths), self
+            )
+            subtitle.setTextFormat(Qt.TextFormat.PlainText)
+            subtitle.setWordWrap(True)
+            subtitle.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            layout.addWidget(subtitle)
         errors = [
             f"{folder.local_path}\n{folder.error}" for folder in report.associations if folder.error
         ]
@@ -48,8 +61,10 @@ class SnapshotComparisonDialog(QDialog):
             )
             layout.addWidget(warning)
 
+        layout.addSpacing(12)
         tabs = SegmentedWidget(self)
         pages = QStackedWidget(self)
+        pages_by_key = {}
         for key, label in (
             ("added", tr("Added files")),
             ("modified", tr("Modified files")),
@@ -92,11 +107,10 @@ class SnapshotComparisonDialog(QDialog):
                 table = self._table(entries, page)
                 page_layout.addWidget(table)
             pages.addWidget(page)
-            tabs.addItem(
-                key,
-                f"{label} ({table.rowCount()})",
-                onClick=lambda current=page: pages.setCurrentWidget(current),
-            )
+            pages_by_key[key] = page
+            tabs.addItem(key, f"{label} ({table.rowCount()})")
+
+        tabs.currentItemChanged.connect(lambda key: pages.setCurrentWidget(pages_by_key[key]))
         tabs.setCurrentItem("added")
         layout.addWidget(tabs)
         layout.addWidget(pages, 1)
