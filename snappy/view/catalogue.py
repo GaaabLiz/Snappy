@@ -131,7 +131,8 @@ class SnapshotCatalogueWidget(SnappyQFrame):
     """
 
     signal_create_requested = Signal()
-    signal_import_requested = Signal()
+    signal_import_requested = Signal(bool)
+    signal_export_catalogue_requested = Signal()
     signal_open_catalogue_folder_requested = Signal()
     signal_sort_requested = Signal(object, bool)
     signal_edit_requested = Signal(Snapshot)
@@ -193,16 +194,11 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             tr("Create snapshot"),
             triggered=lambda: self.signal_create_requested.emit(),
         )
-        self.action_import = Action(
-            FluentIcon.DOWNLOAD,
-            tr("Import"),
-            triggered=lambda: self.signal_import_requested.emit(),
+        catalogue_options = TransparentDropDownPushButton(
+            tr("Catalogue options"), self, FluentIcon.SETTING
         )
-        self.action_open_catalogue = Action(
-            FluentIcon.FOLDER,
-            tr("Open Folder"),
-            triggered=lambda: self.signal_open_catalogue_folder_requested.emit(),
-        )
+        catalogue_options.setMenu(self.__get_catalogue_options_menu())
+        catalogue_options.setFixedHeight(34)
         self.action_edit = Action(
             FluentIcon.EDIT,
             tr("Edit"),
@@ -225,8 +221,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         left_command_bar = CommandBar()
         left_command_bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         left_command_bar.addAction(self.action_create)
-        left_command_bar.addAction(self.action_import)
-        left_command_bar.addAction(self.action_open_catalogue)
+        left_command_bar.addWidget(catalogue_options)
         left_command_bar.addWidget(menu_combobox_sort)
         left_command_bar.addWidget(self.column_menu_button)
         left_command_bar.setMinimumWidth(left_command_bar.suitableWidth())
@@ -240,6 +235,34 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         container.setLayout(lay)
 
         self.master_layout.addWidget(container)
+
+    def __get_catalogue_options_menu(self) -> RoundMenu:
+        menu = RoundMenu(parent=self)
+        import_menu = RoundMenu(tr("Import"), menu)
+        import_menu.setIcon(FluentIcon.DOWNLOAD)
+        self.action_import_snapshot = Action(
+            tr("Import snapshot"), triggered=lambda: self.signal_import_requested.emit(True)
+        )
+        self.action_import_catalogue = Action(
+            tr("Import catalogue"), triggered=lambda: self.signal_import_requested.emit(False)
+        )
+        import_menu.addActions([self.action_import_snapshot, self.action_import_catalogue])
+
+        export_menu = RoundMenu(tr("Export"), menu)
+        export_menu.addAction(
+            Action(tr("Export catalogue"), triggered=self.signal_export_catalogue_requested.emit)
+        )
+
+        menu.addMenu(import_menu)
+        menu.addMenu(export_menu)
+        menu.addAction(
+            Action(
+                FluentIcon.FOLDER,
+                tr("Open Folder"),
+                triggered=self.signal_open_catalogue_folder_requested.emit,
+            )
+        )
+        return menu
 
     def __get_sort_menu(self, pos=None):
         """

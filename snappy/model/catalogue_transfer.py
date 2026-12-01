@@ -45,6 +45,13 @@ def import_archive(
     return title, message
 
 
+def export_catalogue(catalogue: SnapshotCatalogue, destination: Path) -> tuple[str, str]:
+    archive = catalogue.export_catalogue(destination.parent, destination.name)
+    if archive is None:
+        return tr("Export catalogue"), tr("There are no snapshots to export.")
+    return tr("Export complete"), tr("Catalogue exported to {path}.", path=str(archive))
+
+
 def export_snapshot_content(
     snap: Snapshot,
     directory: str,

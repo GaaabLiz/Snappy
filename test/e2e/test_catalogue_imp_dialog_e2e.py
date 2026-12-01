@@ -3,7 +3,7 @@ from zipfile import ZipFile
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog, QInputDialog
+from PySide6.QtWidgets import QFileDialog
 
 from snappy.domain.data import SnappyData
 from snappy.view.catalogue_imp_dialog import DialogConfig
@@ -121,18 +121,17 @@ def test_import_zip_action_migrates_a_legacy_snapshot(qtbot, monkeypatch, tmp_pa
             archive.writestr(f"{prefix}snapshot.json", json.dumps(metadata))
             archive.writestr(f"{prefix}1-data/settings.txt", b"legacy content")
 
-        monkeypatch.setattr(
-            QInputDialog,
-            "getItem",
-            lambda _parent, _title, _text, options, *_: (options[batch], True),
-        )
         monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(zip_path), ""))
         errors = []
         dashboard.signal_on_heavy_operation_error.connect(
             lambda _title, error: errors.append(error)
         )
         with qtbot.waitSignal(dashboard.signal_on_update_complete, timeout=5000):
-            controller.view.action_import.trigger()
+            (
+                controller.view.action_import_catalogue
+                if batch
+                else controller.view.action_import_snapshot
+            ).trigger()
 
         assert errors == []
         (snapshot,) = dashboard.cached_data.snapshots

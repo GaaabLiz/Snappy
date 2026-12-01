@@ -28,6 +28,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     class FakeQFileDialog:
         ret = "/some/dir"
         zip_file = "/some/example.zip"
+        export_file = "/some/catalogue.zip"
 
         @classmethod
         def getExistingDirectory(cls, *args):
@@ -36,6 +37,10 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         @classmethod
         def getOpenFileName(cls, *args):
             return cls.zip_file, ""
+
+        @classmethod
+        def getSaveFileName(cls, *args):
+            return cls.export_file, ""
 
     monkeypatch.setattr("PySide6.QtWidgets.QFileDialog", FakeQFileDialog)
 
@@ -140,6 +145,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.m = m
             self.signal_create_requested = FakeSignal()
             self.signal_import_requested = FakeSignal()
+            self.signal_export_catalogue_requested = FakeSignal()
             self.signal_open_catalogue_folder_requested = FakeSignal()
             self.signal_install_requested = FakeSignal()
             self.signal_edit_requested = FakeSignal()
@@ -341,12 +347,11 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_CREATED
 
     # ZIP import goes through the corresponding library entry points.
-    ctrl.view.signal_import_requested.emit()
+    ctrl.view.signal_import_requested.emit(True)
     catalogue.import_snapshot.assert_called_once_with(Path(FakeQFileDialog.zip_file))
     assert actions[-1][1:] == (ActionType.CATALOGUE_SNAPSHOTS_IMPORTED, "example.zip (1)")
     assert ctrl.dash_model.result_messages[-1][0] == "Import complete"
-    FakeQInputDialog.source_index = 1
-    ctrl.view.signal_import_requested.emit()
+    ctrl.view.signal_import_requested.emit(False)
     catalogue.import_catalogue_with_report.assert_called_once_with(Path(FakeQFileDialog.zip_file))
     assert actions[-1][1:] == (ActionType.CATALOGUE_SNAPSHOTS_IMPORTED, "example.zip (1)")
     assert ctrl.dash_model.result_messages[-1][0] == "Import complete"
@@ -358,7 +363,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             failed={"s3": "Missing capture."},
         )
     )
-    ctrl.view.signal_import_requested.emit()
+    ctrl.view.signal_import_requested.emit(False)
     catalogue.import_catalogue_with_report.assert_called_once_with(Path(FakeQFileDialog.zip_file))
     title, description = ctrl.dash_model.result_messages[-1]
     assert title == "Import incomplete"
@@ -371,7 +376,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         skipped=["s1"],
         failed={"s3": "Missing capture.", "s4": "Invalid metadata."},
     )
-    ctrl.view.signal_import_requested.emit()
+    ctrl.view.signal_import_requested.emit(False)
     assert ctrl.dash_model.result_messages[-1] == (
         "Import incomplete",
         "Imported: 0. Already present: 1. Failed: 2.\n\n"
@@ -380,10 +385,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert len(actions) == action_count
     assert ctrl.dash_model.refresh_requests[-1] is True
 
-    FakeQInputDialog.source_index = 0
     filename = FakeQFileDialog.zip_file
     FakeQFileDialog.zip_file = ""
-    ctrl.view.signal_import_requested.emit()
+    ctrl.view.signal_import_requested.emit(True)
     assert catalogue.import_snapshot.call_count == 1
     FakeQFileDialog.zip_file = filename
 
@@ -489,6 +493,19 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     # searcher single
     ctrl.view.signal_search_internal_content_single.emit(snap)
     assert search_page_calls[-1] == snap
+
+    catalogue.export_catalogue = Mock(return_value=Path(FakeQFileDialog.export_file))
+    ctrl.view.signal_export_catalogue_requested.emit()
+    catalogue.export_catalogue.assert_called_once_with(Path("/some"), "catalogue.zip")
+    assert ctrl.dash_model.result_messages[-1] == (
+        "Export complete",
+        "Catalogue exported to /some/catalogue.zip.",
+    )
+    assert ctrl.dash_model.refresh_requests[-1] is False
+
+    FakeQFileDialog.export_file = ""
+    ctrl.view.signal_export_catalogue_requested.emit()
+    assert catalogue.export_catalogue.call_count == 1
 
     # __export_snapshot
     FakeQFileDialog.ret = "/some/dir/"

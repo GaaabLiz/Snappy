@@ -109,6 +109,14 @@ _translations: dict[str, dict[str, str]] = {
     "Wait for the current operation to finish before starting another.": {
         "it": "Attendi il completamento dell’operazione in corso prima di avviarne un’altra."
     },
+    "Catalogue options": {"it": "Opzioni catalogo"},
+    "Import snapshot": {"it": "Importa snapshot"},
+    "Import catalogue": {"it": "Importa catalogo"},
+    "Export catalogue": {"it": "Esporta catalogo"},
+    "Exporting catalogue…": {"it": "Esportazione del catalogo…"},
+    "Export complete": {"it": "Esportazione completata"},
+    "There are no snapshots to export.": {"it": "Non ci sono snapshot da esportare."},
+    "Catalogue exported to {path}.": {"it": "Catalogo esportato in {path}."},
     "Configure": {"it": "Configura"},
     "Edit custom field": {"it": "Modifica campo personalizzato"},
     "Add custom field": {"it": "Aggiungi campo personalizzato"},

@@ -64,6 +64,7 @@ class CatalogueController:
         """
         self.view.signal_create_requested.connect(lambda: self.__open_config_dialog(False, None))
         self.view.signal_import_requested.connect(self.__import_zip)
+        self.view.signal_export_catalogue_requested.connect(self.__export_catalogue)
         self.view.signal_open_catalogue_folder_requested.connect(self.__open_catalogue_directory)
         self.view.signal_install_requested.connect(self.__install_snapshot)
         self.view.signal_edit_requested.connect(self.__edit_snapshot)
@@ -158,15 +159,8 @@ class CatalogueController:
         except Exception as e:
             logger.error(f"Error executing dialog: {e}")
 
-    def __import_zip(self):
-        """Import a snapshot or catalogue archive using the corresponding library workflow."""
-        single = tr("Single snapshot")
-        batch = tr("Whole catalogue")
-        kind, accepted = QInputDialog.getItem(
-            self.view, tr("Import ZIP"), tr("Choose the archive type"), [single, batch], 0, False
-        )
-        if not accepted:
-            return
+    def __import_zip(self, single_snapshot: bool):
+        """Import the selected archive with the chosen catalogue workflow."""
         filename, _ = QFileDialog.getOpenFileName(
             self.view, tr("Select a ZIP archive"), str(app.path), tr("ZIP archives (*.zip)")
         )
@@ -182,7 +176,7 @@ class CatalogueController:
                 catalogue_transfer.import_archive,
                 catalogue,
                 archive,
-                single_snapshot=kind == single,
+                single_snapshot=single_snapshot,
             ),
             show_result_message=True,
             update_dashboard=True,
@@ -320,6 +314,28 @@ class CatalogueController:
             )
         except Exception as e:
             logger.error(f"Error during duplicate process: {e}")
+
+    def __export_catalogue(self):
+        title = tr("Export catalogue")
+        filename, _ = QFileDialog.getSaveFileName(
+            self.view,
+            title,
+            str(Path(app.path) / "catalogue_export.zip"),
+            tr("ZIP archives (*.zip)"),
+        )
+        if not filename:
+            return
+
+        self.dash_model.run_heavy_operation(
+            title,
+            tr("Exporting catalogue…"),
+            partial(
+                catalogue_transfer.export_catalogue, self.dash_model.snap_catalogue, Path(filename)
+            ),
+            show_result_message=True,
+            update_dashboard=False,
+            error_msg_title=tr("Export error"),
+        )
 
     def __execute_export(
         self,
