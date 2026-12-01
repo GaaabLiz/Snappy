@@ -13,7 +13,7 @@ from qfluentwidgets import MessageBox
 
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
-from snappy.domain.data import SnappySnapshotData
+from snappy.domain.data import DuplicateMode, SnappySnapshotData
 from snappy.model import catalogue_commands, catalogue_transfer
 from snappy.model.associated_folders import (
     get_associated_folders_to_delete,
@@ -408,37 +408,32 @@ class CatalogueController:
             error_msg_title=tr("Warning"),
         )
 
-    def __duplicate_snapshot(self, snap: Snapshot):
-        """
-        Duplicates an existing snapshot as a new entry.
-
-        Args:
-            snap (Snapshot): The snapshot to duplicate.
-        """
-        logger.debug(f"Duplication requested for {snap.name}")
-        try:
-            if not confirm_operation(
-                self.view,
-                tr("Duplicate configuration"),
-                tr("Create a new snapshot from the captured copy of {name}.", name=snap.name),
-                tr("Duplicate"),
-                [
-                    ConfirmationSection(
-                        tr("Catalogue destination"), [self.dash_model.snap_catalogue.path_catalogue]
-                    )
-                ],
-            ):
-                return
-            self.dash_model.run_heavy_operation(
-                tr("Duplicate configuration"),
-                tr("Duplicating configuration"),
-                lambda: catalogue_commands.duplicate_snapshot(self.dash_model.snap_catalogue, snap),
-                success_msg_title=tr("Configuration duplicated"),
-                success_msg=tr("The configuration has been duplicated successfully."),
-                update_dashboard=True,
+    def __duplicate_snapshot(self, snap: Snapshot, mode: DuplicateMode):
+        catalogue = self.dash_model.snap_catalogue
+        title = tr("Duplicate configuration")
+        sections = []
+        form = None
+        if mode is DuplicateMode.LOCAL:
+            form = catalogue_commands.local_duplicate_form(catalogue, snap)
+            sections.append(ConfirmationSection(tr("Folders to capture"), form["directories"]))
+            description = tr("Duplicate {name} using the current local folders.", name=snap.name)
+        else:
+            description = tr(
+                "Create a new snapshot from the captured copy of {name}.", name=snap.name
             )
-        except Exception as e:
-            logger.error(f"Error during duplicate process: {e}")
+        sections.append(
+            ConfirmationSection(tr("Catalogue destination"), [catalogue.path_catalogue])
+        )
+        if not confirm_operation(self.view, title, description, tr("Duplicate"), sections):
+            return
+        self.dash_model.run_heavy_operation(
+            title,
+            tr("Duplicating configuration"),
+            partial(catalogue_commands.duplicate_snapshot, catalogue, snap, local_form=form),
+            success_msg_title=tr("Configuration duplicated"),
+            success_msg=tr("The configuration has been duplicated successfully."),
+            error_msg_title=tr("Duplication error"),
+        )
 
     def __export_catalogue(self):
         title = tr("Export catalogue")

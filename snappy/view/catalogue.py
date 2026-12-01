@@ -34,6 +34,7 @@ from qfluentwidgets import (
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.domain.data import DuplicateMode
 from snappy.model.catalogue import CatalogueModel
 from snappy.view.util.frame import SnappyQFrame
 
@@ -104,7 +105,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
     signal_delete_installed_folders_requested = Signal(Snapshot)
     signal_open_folder_requested = Signal(Snapshot)
     signal_open_assoc_folder_requested = Signal(Path)
-    signal_duplicate_requested = Signal(Snapshot)
+    signal_duplicate_requested = Signal(Snapshot, object)
     signal_search_internal_content_all = Signal()
     signal_search_internal_content_single = Signal(Snapshot)
     signal_export_request_snapshot = Signal(Snapshot)
@@ -576,6 +577,22 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         )
         return submenu
 
+    def _duplicate_menu(self, snapshot: Snapshot) -> RoundMenu:
+        menu = RoundMenu(tr("Duplicate"), self)
+        menu.setIcon(FluentIcon.DICTIONARY_ADD)
+        for label, mode in (
+            (tr("With captured snapshot folders"), DuplicateMode.CAPTURED),
+            (tr("With current local folders"), DuplicateMode.LOCAL),
+        ):
+            action = Action(label)
+            action.triggered.connect(
+                lambda checked=False, selected=mode: self.signal_duplicate_requested.emit(
+                    snapshot, selected
+                )
+            )
+            menu.addAction(action)
+        return menu
+
     def _get_backup_context_menu(self, snapshot: Snapshot) -> RoundMenu:
         """Create the submenu for manual snapshot backups."""
         submenu = RoundMenu(tr("Backup"), self)
@@ -698,13 +715,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
                 triggered=lambda: self.signal_update_with_local_dirs_requested.emit(config),
             )
         )
-        menu.addAction(
-            Action(
-                FluentIcon.DICTIONARY_ADD,
-                tr("Duplicate"),
-                triggered=lambda: self.signal_duplicate_requested.emit(config),
-            )
-        )
+        menu.addMenu(self._duplicate_menu(config))
         menu.addSeparator()
         menu.addMenu(self._get_backup_context_menu(config))
         menu.addMenu(self._get_open_context_menu(config))

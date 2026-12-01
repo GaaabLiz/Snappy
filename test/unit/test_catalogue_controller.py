@@ -201,6 +201,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
                 backup_path=Path("/backups"),
                 bck_before_modify_enabled=True,
                 bck_before_install_enabled=True,
+                snap_id_length=20,
                 bck_before_delete_enabled=True,
             )
             self.get_all = Mock()
@@ -281,7 +282,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue_module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, name, catalogue_module)
     spec.loader.exec_module(catalogue_module)
-    from snappy.domain.data import SnappySnapshotData
+    from snappy.domain.data import DuplicateMode, SnappySnapshotData
 
     monkeypatch.setattr(
         catalogue_module, "tr", lambda text, **kwargs: text.format(**kwargs) if kwargs else text
@@ -503,7 +504,16 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue.get_snap_directory_path = lookup
 
     # __duplicate_snapshot
-    ctrl.view.signal_duplicate_requested.emit(snap)
+    ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.CAPTURED)
+    assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DUPLICATED
+
+    ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.LOCAL)
+    captured = catalogue.create_snapshot.call_args.kwargs
+    assert captured["snap_id"] != snap.id
+    assert captured["directory_paths"] == [
+        association.original_path for association in snap.directories
+    ]
+    assert captured["data"] == snap.data
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DUPLICATED
 
     # sort
@@ -671,6 +681,5 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_search_internal_content_all.emit()
     ctrl.view.signal_search_internal_content_single.emit(snap)
 
-    # test duplicate exception
-    ctrl.dash_model.run_heavy_operation = error_action
-    ctrl.view.signal_duplicate_requested.emit(snap)
+    # Cancelling duplication must not schedule an operation.
+    ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.CAPTURED)

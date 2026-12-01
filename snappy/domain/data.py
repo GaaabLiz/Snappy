@@ -1,9 +1,15 @@
 from dataclasses import dataclass, field
+from enum import Enum, auto
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from pylizlib.core.os.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics
 from pylizlib.qtfw.domain.sw import SoftwareData
+
+
+class DuplicateMode(Enum):
+    CAPTURED = auto()
+    LOCAL = auto()
 
 
 class SnapshotFormData(TypedDict):

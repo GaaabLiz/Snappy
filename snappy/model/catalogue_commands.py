@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from loguru import logger
+from pylizlib.core.data.gen import gen_random_string
 from pylizlib.core.os.snap import (
     BackupType,
     Snapshot,
@@ -44,7 +45,12 @@ def _log_automatic_backup(snap: Snapshot, backup_path: Path | None, operation: s
         )
 
 
-def create_snapshot(catalogue: SnapshotCatalogue, form: SnapshotFormData) -> None:
+def create_snapshot(
+    catalogue: SnapshotCatalogue,
+    form: SnapshotFormData,
+    *,
+    action_type: ActionType = ActionType.CATALOGUE_SNAPSHOT_CREATED,
+) -> None:
     """Capture the selected folders and record the name of the saved snapshot."""
     snapshot = catalogue.create_snapshot(
         snap_id=form["id"],
@@ -55,7 +61,7 @@ def create_snapshot(catalogue: SnapshotCatalogue, form: SnapshotFormData) -> Non
         directory_paths=form["directories"],
         data=form["custom_data"],
     )
-    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_CREATED, snapshot.name)
+    log_action(ActionCategory.CATALOGUE, action_type, snapshot.name)
 
 
 def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: SnapshotFormData) -> None:
@@ -136,8 +142,29 @@ def create_manual_backup(
     return archive
 
 
-def duplicate_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot) -> None:
+def local_duplicate_form(catalogue: SnapshotCatalogue, snap: Snapshot) -> SnapshotFormData:
+    """Prepare a fresh snapshot from the original metadata and live source paths."""
+    snap_id = gen_random_string(catalogue.settings.snap_id_length)
+    while snap_id == snap.id:
+        snap_id = gen_random_string(catalogue.settings.snap_id_length)
+    return {
+        "id": snap_id,
+        "name": tr("{name} Copy", name=snap.name),
+        "desc": snap.desc,
+        "tags": list(snap.tags),
+        "custom_data": dict(snap.data),
+        "directories": [association.original_path for association in snap.directories],
+        "directories_changed": True,
+    }
+
+
+def duplicate_snapshot(
+    catalogue: SnapshotCatalogue, snap: Snapshot, *, local_form: SnapshotFormData | None = None
+) -> None:
     """Duplicate the selected catalogue entry and record the source name."""
+    if local_form is not None:
+        create_snapshot(catalogue, local_form, action_type=ActionType.CATALOGUE_SNAPSHOT_DUPLICATED)
+        return
     catalogue.duplicate_by_id(snap.id)
     logger.info(f"Configuration duplication {snap.name} completed.")
     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DUPLICATED, snap.name)
