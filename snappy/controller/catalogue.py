@@ -24,6 +24,7 @@ from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.view.catalogue import SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig
+from snappy.view.snapshot_comparison import SnapshotComparisonDialog
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
@@ -66,6 +67,7 @@ class CatalogueController:
         self.view.signal_edit_requested.connect(self.__edit_snapshot)
         self.view.signal_delete_requested.connect(self.__delete_snapshot)
         self.view.signal_open_folder_requested.connect(self.__open_snap_directory)
+        self.view.signal_compare_requested.connect(self.__compare_with_local)
         self.view.signal_duplicate_requested.connect(self.__duplicate_snapshot)
         self.view.signal_sort_requested.connect(self.view.sort)
         self.view.signal_search_internal_content_all.connect(self.__open_snapshot_searcher)
@@ -430,6 +432,17 @@ class CatalogueController:
         for key in form.get("custom_data_remove", ()):
             custom_data.pop(key, None)
         return {**form, "custom_data": custom_data}
+
+    def __compare_with_local(self, snap: Snapshot):
+        catalogue = self.dash_model.snap_catalogue
+        self.dash_model.run_heavy_operation(
+            tr("Compare with local folders"),
+            tr("Comparing captured and local files…"),
+            partial(catalogue.compare_snapshot_with_local, snap.id),
+            on_result=lambda report: SnapshotComparisonDialog(report, self.view).exec(),
+            update_dashboard=False,
+            error_msg_title=tr("Comparison error"),
+        )
 
     def __duplicate_snapshot(self, snap: Snapshot, mode: DuplicateMode):
         catalogue = self.dash_model.snap_catalogue

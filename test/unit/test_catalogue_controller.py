@@ -162,6 +162,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.signal_delete_requested = FakeSignal()
             self.signal_open_folder_requested = FakeSignal()
             self.signal_duplicate_requested = FakeSignal()
+            self.signal_compare_requested = FakeSignal()
             self.signal_sort_requested = FakeSignal()
             self.signal_search_internal_content_all = FakeSignal()
             self.signal_search_internal_content_single = FakeSignal()
@@ -512,6 +513,16 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert opened == opened_before
     ctrl.dash_model.update.assert_called_once_with()
     catalogue.get_snap_directory_path = lookup
+
+    report = object()
+    catalogue.compare_snapshot_with_local = Mock(return_value=report)
+    comparison_dialog = Mock()
+    monkeypatch.setattr(catalogue_module, "SnapshotComparisonDialog", comparison_dialog)
+    ctrl.view.signal_compare_requested.emit(snap)
+    catalogue.compare_snapshot_with_local.assert_called_once_with(snap.id)
+    comparison_dialog.assert_called_once_with(report, ctrl.view)
+    comparison_dialog.return_value.exec.assert_called_once_with()
+    assert ctrl.dash_model.refresh_requests[-1] is False
 
     # __duplicate_snapshot
     ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.CAPTURED)

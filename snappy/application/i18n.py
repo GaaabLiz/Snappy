@@ -247,6 +247,27 @@ _translations: dict[str, dict[str, str]] = {
     "Snapshot path": {"it": "Percorso dello snapshot"},
     "Reason": {"it": "Motivo"},
     "View details": {"it": "Visualizza dettagli"},
+    "Compare with local folders": {"it": "Confronta con locali"},
+    "Comparing captured and local files…": {"it": "Confronto tra file archiviati e locali…"},
+    "Comparison error": {"it": "Errore di confronto"},
+    "Some folders could not be compared.": {"it": "Impossibile confrontare alcune cartelle."},
+    "Added files": {"it": "File aggiunti"},
+    "Modified files": {"it": "File modificati"},
+    "Removed files": {"it": "File eliminati"},
+    "Local folder": {"it": "Cartella locale"},
+    "Relative file path": {"it": "Percorso relativo"},
+    "Size (bytes)": {"it": "Dimensione (byte)"},
+    "Select a modified file to see its differences.": {
+        "it": "Seleziona un file modificato per vedere le differenze."
+    },
+    "Text preview unavailable for this file.": {"it": "Anteprima testuale non disponibile."},
+    "The file is too large for a text preview.": {"it": "Il file è troppo grande per l’anteprima."},
+    "The report reached its text preview limit.": {
+        "it": "Il resoconto ha raggiunto il limite per le anteprime testuali."
+    },
+    "The file bytes changed, but the decoded text is the same.": {
+        "it": "La codifica del file è cambiata. Il testo è rimasto uguale."
+    },
     "Catalogue options": {"it": "Opzioni catalogo"},
     "Import snapshot": {"it": "Importa snapshot"},
     "Import catalogue": {"it": "Importa catalogo"},
