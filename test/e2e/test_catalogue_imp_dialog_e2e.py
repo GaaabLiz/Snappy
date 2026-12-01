@@ -93,9 +93,10 @@ def test_catalogue_import_dialog_e2e(qtbot, monkeypatch, tmp_path):
 @pytest.mark.parametrize("batch", [False, True])
 def test_import_zip_action_migrates_a_legacy_snapshot(qtbot, monkeypatch, tmp_path, batch):
     from snappy.application.app import AppSettings, app_settings
-    from snappy.controller.catalogue import CatalogueController
+    from snappy.controller import catalogue as catalogue_controller
     from snappy.model.dashboard import DashboardModel
 
+    monkeypatch.setattr(catalogue_controller, "confirm_operation", lambda *_: True)
     previous_path = app_settings.get(AppSettings.catalogue_path)
     app_settings.set(AppSettings.catalogue_path, str(tmp_path / "catalogue"))
     try:
@@ -103,7 +104,7 @@ def test_import_zip_action_migrates_a_legacy_snapshot(qtbot, monkeypatch, tmp_pa
         monkeypatch.setattr(
             dashboard.snap_catalogue.settings, "allow_unverified_legacy_snapshots", True
         )
-        controller = CatalogueController(dashboard)
+        controller = catalogue_controller.CatalogueController(dashboard)
         qtbot.addWidget(controller.view)
         controller.init()
 

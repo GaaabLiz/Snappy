@@ -46,9 +46,9 @@ class DashboardController:
             self.model.snap_catalogue, self.view, self.model
         )
         self.history = ActionHistoryController()
-        self.backup = BackupController(self.model)
         self.help = HelpController()
         self.catalogue = CatalogueController(self.model, self.__open_search_page)
+        self.backup = BackupController(self.model, self.catalogue.create_manual_backup)
         self.settings = SettingController(self.model)
         self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)
         self._operation_views = (
@@ -125,7 +125,7 @@ class DashboardController:
         self.catalogue.update_data(snap_data)
         self.home.update_data(snap_data)
         self.searcher.update_snapshots(data.snapshots)
-        self.backup.update_data(data.backups if data.backups is not None else [])
+        self.backup.update_data(data.backups or [], data.snapshots)
         if self.history.view.isVisible():
             self.history.reload()
 
@@ -191,7 +191,11 @@ class DashboardController:
         self.model.signal_on_update_already_running.connect(self.__handle_update_already_running)
         self.model.signal_on_updated_data_available.connect(self.__handle_data_updated)
         self.model.signal_on_catalogue_invalidated.connect(self.__handle_catalogue_invalidated)
-        self.settings.model.backup_path_updated.connect(lambda _: self.backup.update_data([]))
+        self.settings.model.backup_path_updated.connect(
+            lambda _: self.backup.update_data(
+                [], self.cached_data.snapshots if self.cached_data else []
+            )
+        )
         self.model.signal_on_operation_update.connect(self.__handle_operation_update)
         for view in self._operation_views:
             view.update_cancel_requested.connect(self.model.cancel_catalogue_wait)

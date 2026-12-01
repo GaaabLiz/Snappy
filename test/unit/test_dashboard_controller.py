@@ -117,6 +117,9 @@ def _import_dashboard_module(monkeypatch):
         def init(self):
             self.init_count += 1
 
+        def create_manual_backup(self, *_):
+            pass
+
     class FakeSettingController:
         def __init__(self, _model):
             self.view = FakePageView("Settings")
@@ -185,11 +188,11 @@ def _import_dashboard_module(monkeypatch):
             self.snapshots = snapshots or []
 
     class FakeBackupController:
-        def __init__(self, _model):
+        def __init__(self, _model, _create_backup):
             self.view = FakePageView("Backup")
             self.update_data_calls = 0
 
-        def update_data(self, backups):
+        def update_data(self, backups, snapshots=None):
             self.backups = backups
             self.update_data_calls += 1
 

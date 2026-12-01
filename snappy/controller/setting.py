@@ -13,9 +13,9 @@ from snappy.application.app import RESOURCE_ID_LOGO, AppSettings, app, app_setti
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
 from snappy.model.setting import SettingModel
-from snappy.view.catalogue import AssociatedFoldersDialog
 from snappy.view.custom_fields import CustomFieldsDialog
 from snappy.view.setting import WidgetSettings
+from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
     from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan
@@ -162,7 +162,13 @@ class SettingController:
         if self.dash_model.operation_active:
             return
         directory = QFileDialog.getExistingDirectory(None, tr("Select the catalogue folder"))
-        if directory:
+        if directory and confirm_operation(
+            self.view,
+            tr("Select the catalogue folder"),
+            tr("Use this folder as the catalogue for future operations."),
+            tr("Use this folder"),
+            [ConfirmationSection(tr("Catalogue folder"), [directory])],
+        ):
             try:
                 self.model.set_catalogue_path(directory)
             except Exception as error:
@@ -178,7 +184,13 @@ class SettingController:
         Delegates the logic to the model.
         """
         directory = QFileDialog.getExistingDirectory(None, tr("Select the backup folder"))
-        if directory:
+        if directory and confirm_operation(
+            self.view,
+            tr("Select the backup folder"),
+            tr("Save future backups here. Existing archives stay in place."),
+            tr("Use this folder"),
+            [ConfirmationSection(tr("Backup folder"), [directory])],
+        ):
             try:
                 self.model.set_backup_path(directory)
             except Exception as error:
@@ -207,14 +219,13 @@ class SettingController:
                     title, tr("There are no managed backups to delete."), parent=self.view
                 ).exec_()
                 return
-            dialog = AssociatedFoldersDialog(
-                plan.paths,
+            if not confirm_operation(
+                self.view,
                 title,
                 tr("Only the backup archives listed below will be deleted."),
                 tr("Delete"),
-                parent=self.view,
-            )
-            if not dialog.exec():
+                [ConfirmationSection(tr("Archives to delete"), plan.paths)],
+            ):
                 return
 
             self.dash_model.run_heavy_operation(

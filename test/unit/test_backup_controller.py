@@ -3,7 +3,7 @@ import sys
 import types
 from pathlib import Path
 
-from pylizlib.core.os.snap.domain import SnapshotBackupInfo
+from pylizlib.core.os.snap import BackupType, SnapshotBackupInfo
 
 
 def test_backup_controller(monkeypatch):
@@ -32,10 +32,15 @@ def test_backup_controller(monkeypatch):
 
     class FakeView:
         def __init__(self, _model=None):
+            self.signal_create_requested = FakeSignal()
             self.signal_open_requested = FakeSignal()
             self.signal_restore_requested = FakeSignal()
+            self.signal_recover_requested = FakeSignal()
             self.signal_delete_requested = FakeSignal()
             self.reloaded = False
+
+        def set_snapshots(self, snapshots):
+            self.snapshots = snapshots
 
         def reload_data(self):
             self.reloaded = True
@@ -66,9 +71,25 @@ def test_backup_controller(monkeypatch):
             self.restore_calls = []
             self.delete_calls = []
 
-        def restore_backup(self, p):
-            self.restore_calls.append(p)
-            if "error" in str(p):
+        def get_restore_plan(self, path, *, alternative_directory):
+            target = types.SimpleNamespace(
+                path=alternative_directory / "1-folder"
+                if alternative_directory
+                else Path("/local/folder"),
+                original_path="/local/folder",
+                replaces_existing=alternative_directory is None,
+            )
+            return types.SimpleNamespace(
+                archive_path=path,
+                archive_created_at=None,
+                backup_type=BackupType.ASSOCIATED_DIRECTORIES,
+                snapshot_id="sample",
+                targets=(target,),
+            )
+
+        def restore_backup_from_plan(self, plan):
+            self.restore_calls.append(plan.archive_path)
+            if "error" in str(plan.archive_path):
                 raise Exception("fail restore")
 
         def delete_backup(self, p):
@@ -94,15 +115,16 @@ def test_backup_controller(monkeypatch):
 
         def finish_next(self):
             name, description, action, options = self.pending.pop(0)
+            self.operation_active = False
             try:
-                action()
+                result = action()
             except Exception as error:
                 msgs.append(options["error_msg_template"].format(error=str(error)))
             else:
                 if options["update_dashboard"]:
                     self.refreshes += 1
-            finally:
-                self.operation_active = False
+                if callback := options.get("on_result"):
+                    callback(result)
             return name, description, options
 
     # Mock QDesktopServices
@@ -113,15 +135,12 @@ def test_backup_controller(monkeypatch):
         def openUrl(cls, u):
             opened.append(u.toLocalFile())
 
-    # Mock MessageBox
-    class FakeMessageBox:
-        res = True
+    confirmations = []
+    accepted = True
 
-        def __init__(self, t, d, parent=None):
-            pass
-
-        def exec_(self):
-            return self.res
+    def confirm_operation(_parent, title, _description, button, details):
+        confirmations.append((title, button, details))
+        return accepted
 
     # Import Controller
     name = "snappy.controller.backup"
@@ -136,13 +155,18 @@ def test_backup_controller(monkeypatch):
     monkeypatch.setattr(backup_module, "tr", translate)
     monkeypatch.setattr(backup_module, "log_action", fake_log)
     monkeypatch.setattr(backup_module, "QDesktopServices", FakeQDS)
-    monkeypatch.setattr(backup_module, "MessageBox", FakeMessageBox)
+    monkeypatch.setattr(backup_module, "confirm_operation", confirm_operation)
+    monkeypatch.setattr(
+        backup_module,
+        "QFileDialog",
+        types.SimpleNamespace(getExistingDirectory=lambda *_: "/recovery"),
+    )
     monkeypatch.setattr(backup_module.backup_commands, "tr", translate)
     monkeypatch.setattr(backup_module.backup_commands, "log_action", fake_log)
 
     cat = FakeCat()
     dash = FakeDash(cat)
-    ctrl = backup_module.BackupController(dash)
+    ctrl = backup_module.BackupController(dash, lambda *_: None)
 
     # update_data
     ctrl.update_data([])
@@ -166,6 +190,14 @@ def test_backup_controller(monkeypatch):
     # test __handle_restore
     ctrl.view.signal_restore_requested.emit(b1)
     assert cat.restore_calls == []
+    _, _, preview_options = dash.finish_next()
+    assert preview_options["update_dashboard"] is False
+    sections = confirmations[-1][2]
+    assert sections[0].title == "Source archive"
+    assert sections[0].entries == [b1.path]
+    assert sections[1].title == "Destinations to replace"
+    assert sections[1].entries == ["/local/folder"]
+    assert cat.restore_calls == []
     name, _, options = dash.finish_next()
     assert name == "Restore backup"
     assert options["update_dashboard"] is True
@@ -182,14 +214,23 @@ def test_backup_controller(monkeypatch):
     assert actions[-1][1] == hist_mod.ActionType.BACKUP_DELETED
     assert dash.refreshes == 2
 
+    ctrl.view.signal_recover_requested.emit(b1)
+    dash.finish_next()
+    assert confirmations[-1][1] == "Recover"
+    assert confirmations[-1][2][1].title == "Destinations to create"
+    assert confirmations[-1][2][1].entries == ["/local/folder → /recovery/1-folder"]
+    dash.finish_next()
+    assert cat.restore_calls == [b1.path, b1.path]
+
     # test MessageBox cancel
-    FakeMessageBox.res = False
+    accepted = False
     ctrl.view.signal_restore_requested.emit(b1)
+    dash.finish_next()
     ctrl.view.signal_delete_requested.emit(b1)
     assert dash.pending == []
 
     dash.operation_active = True
-    FakeMessageBox.res = True
+    accepted = True
     ctrl.view.signal_restore_requested.emit(b1)
     ctrl.view.signal_delete_requested.emit(b1)
     assert dash.rejected == 2
@@ -197,7 +238,7 @@ def test_backup_controller(monkeypatch):
     dash.operation_active = False
 
     # test exceptions
-    FakeMessageBox.res = True
+    accepted = True
     b_err = SnapshotBackupInfo(
         file_name="error",
         path=Path("/a/b/error"),
@@ -208,6 +249,7 @@ def test_backup_controller(monkeypatch):
         is_export=False,
     )
     ctrl.view.signal_restore_requested.emit(b_err)
+    dash.finish_next()
     dash.finish_next()
     assert "fail restore" in msgs[-1]
 
@@ -222,6 +264,7 @@ def test_backup_controller(monkeypatch):
     recorded_actions = list(actions)
     opened_folders = list(opened)
     ctrl.view.signal_restore_requested.emit(b1)
+    dash.finish_next()
     cat.settings.backup_path = Path("/new/backups")
     dash.finish_next()
     cat.settings.backup_path = b1.path.parent

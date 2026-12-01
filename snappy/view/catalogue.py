@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from pathlib import Path
 
 from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotSortKey
@@ -12,11 +11,8 @@ from qfluentwidgets import (
     CommandBar,
     FluentIcon,
     MenuIndicatorType,
-    MessageBoxBase,
-    PlainTextEdit,
     RoundMenu,
     SearchLineEdit,
-    SubtitleLabel,
     TableView,
     TransparentDropDownPushButton,
     setFont,
@@ -26,88 +22,6 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.model.catalogue import CatalogueModel
 from snappy.view.util.frame import SnappyQFrame
-
-
-class AssociatedFoldersDialog(MessageBoxBase):
-    """Show affected paths in a scrollable confirmation."""
-
-    def __init__(
-        self, paths: Sequence[Path | str], title: str, description: str, action: str, parent=None
-    ):
-        super().__init__(parent)
-        self.viewLayout.addWidget(SubtitleLabel(title, self))
-        summary = BodyLabel(description, self)
-        summary.setWordWrap(True)
-        self.viewLayout.addWidget(summary)
-        self.path_list = PlainTextEdit(self)
-        self.path_list.setReadOnly(True)
-        self.path_list.setPlainText("\n".join(str(path) for path in paths))
-        self.viewLayout.addWidget(self.path_list)
-        self.widget.setMinimumWidth(450)
-
-        self.yesButton.setText(action)
-        self.yesButton.setAutoDefault(False)
-        self.cancelButton.setText(tr("Cancel"))
-        self.cancelButton.setDefault(True)
-        self.cancelButton.setFocus()
-
-
-class DeleteAssociatedFoldersDialog(AssociatedFoldersDialog):
-    def __init__(self, paths: list[Path], parent=None):
-        super().__init__(
-            paths,
-            tr("Delete installed folders"),
-            tr(
-                "The following associated folders will be backed up and deleted from this computer."
-            ),
-            tr("Delete"),
-            parent,
-        )
-
-
-class InstallSnapshotDialog(AssociatedFoldersDialog):
-    def __init__(self, paths: list[Path], clear_destination: bool, parent=None):
-        description = (
-            tr(
-                (
-                    "Replace folders: the snapshot will replace the entire contents of these "
-                    "destinations."
-                )
-            )
-            if clear_destination
-            else tr(
-                (
-                    "Merge folders: matching files and folders at the top level will be "
-                    "replaced. Other contents will be kept."
-                )
-            )
-        )
-        super().__init__(paths, tr("Install configuration"), description, tr("Install"), parent)
-
-
-class UpdateSnapshotDialog(AssociatedFoldersDialog):
-    """Show which empty local folders will empty their stored copies."""
-
-    def __init__(self, paths: Sequence[Path], emptying_paths: Sequence[Path], parent=None):
-        description = tr(
-            "The snapshot will be updated with the current contents of these local folders."
-        )
-        action = tr("Update")
-        if emptying_paths:
-            description = tr(
-                (
-                    "Updating the marked folders will remove all files or clear the stored "
-                    "copies. Check that their volumes are connected."
-                )
-            )
-            action = tr("Update anyway")
-
-        affected = set(emptying_paths)
-        labels = [
-            tr("{path} (will empty the stored copy)", path=path) if path in affected else str(path)
-            for path in paths
-        ]
-        super().__init__(labels, tr("Update associated folders"), description, action, parent)
 
 
 class SnapshotCatalogueUiBuilder:

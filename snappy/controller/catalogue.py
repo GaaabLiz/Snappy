@@ -22,13 +22,9 @@ from snappy.model.associated_folders import (
 from snappy.model.catalogue import CatalogueModel
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
-from snappy.view.catalogue import (
-    DeleteAssociatedFoldersDialog,
-    InstallSnapshotDialog,
-    SnapshotCatalogueWidget,
-    UpdateSnapshotDialog,
-)
+from snappy.view.catalogue import SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig
+from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
     from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
@@ -78,7 +74,7 @@ class CatalogueController:
         )
         self.view.signal_export_request_snapshot.connect(self.__export_snapshot)
         self.view.signal_export_request_assoc_folders.connect(self.__export_snapshot_folders)
-        self.view.signal_manual_backup_requested.connect(self.__create_manual_backup)
+        self.view.signal_manual_backup_requested.connect(self.create_manual_backup)
         self.view.signal_delete_installed_folders_requested.connect(
             self.__delete_snap_installed_dirs
         )
@@ -101,6 +97,37 @@ class CatalogueController:
         )
         self.model.table_model.update_headers()
         self.view.reload_data()
+
+    def __automatic_backup_section(
+        self, enabled: bool, *, local: bool = False
+    ) -> ConfirmationSection:
+        title = tr("Backup")
+        backup_path = self.dash_model.snap_catalogue.settings.backup_path
+        if not enabled or backup_path is None:
+            description = (
+                tr(
+                    "No backup of existing local destination folders "
+                    "will be created before installation."
+                )
+                if local
+                else tr(
+                    "The current stored snapshot version will not be "
+                    "backed up before the operation."
+                )
+            )
+            return ConfirmationSection(title, description=description)
+        description = (
+            tr("The contents of existing local destination folders will be backed up here.")
+            if local
+            else tr(
+                "The current stored snapshot version will be backed up here before the operation."
+            )
+        )
+        return ConfirmationSection(title, [backup_path], description)
+
+    @staticmethod
+    def __local_paths(snapshot: Snapshot) -> list[str]:
+        return [association.original_path for association in snapshot.directories]
 
     def __open_config_dialog(self, edit_mode: bool, snap: Snapshot | None = None):
         """
@@ -127,11 +154,28 @@ class CatalogueController:
             form = dialog.output_data
             if form is None:
                 return
+            catalogue = self.dash_model.snap_catalogue
+            destination = catalogue.path_catalogue / form["id"]
+            sections = []
             if edit_mode:
                 if snap is None:
                     return
                 op_name = tr("Modify configuration")
                 op_desc = tr("Modifying configuration")
+                sections.append(
+                    self.__automatic_backup_section(catalogue.settings.bck_before_modify_enabled)
+                )
+                sections.append(ConfirmationSection(tr("Stored snapshot"), [destination]))
+                if form["directories_changed"]:
+                    original_paths = self.__local_paths(snap)
+                    removed = [path for path in original_paths if path not in form["directories"]]
+                    added = [path for path in form["directories"] if path not in original_paths]
+                    if removed:
+                        sections.append(ConfirmationSection(tr("Stored copies to remove"), removed))
+                    if added:
+                        sections.append(ConfirmationSection(tr("Folders to capture"), added))
+                description = tr("You are about to save changes to “{name}”.", name=snap.name)
+                button = tr("Save")
 
                 def action():
                     catalogue_commands.edit_snapshot(self.dash_model.snap_catalogue, snap, form)
@@ -141,12 +185,24 @@ class CatalogueController:
             else:
                 op_name = tr("Create configuration")
                 op_desc = tr("Creating configuration")
+                if form["directories"]:
+                    sections.append(
+                        ConfirmationSection(tr("Folders to capture"), form["directories"])
+                    )
+                sections.append(ConfirmationSection(tr("Catalogue destination"), [destination]))
+                description = tr(
+                    "You are about to create the snapshot “{name}”.", name=form["name"]
+                )
+                button = tr("Create")
 
                 def action():
                     catalogue_commands.create_snapshot(self.dash_model.snap_catalogue, form)
 
                 success_title = tr("Configuration created")
                 success_message = tr("The configuration has been created successfully.")
+
+            if not confirm_operation(self.view, op_name, description, button, sections):
+                return
 
             self.dash_model.run_heavy_operation(
                 op_name,
@@ -168,6 +224,23 @@ class CatalogueController:
             return
         archive = Path(filename)
         catalogue = self.dash_model.snap_catalogue
+
+        description = (
+            tr("Import one snapshot. Its ID must be new to the catalogue.")
+            if single_snapshot
+            else tr("Import snapshots from this archive. Existing snapshot IDs will be skipped.")
+        )
+        if not confirm_operation(
+            self.view,
+            tr("Import ZIP"),
+            description,
+            tr("Import"),
+            [
+                ConfirmationSection(tr("Source archive"), [archive]),
+                ConfirmationSection(tr("Catalogue destination"), [catalogue.path_catalogue]),
+            ],
+        ):
+            return
 
         self.dash_model.run_heavy_operation(
             tr("Import ZIP"),
@@ -205,10 +278,30 @@ class CatalogueController:
         catalogue = self.dash_model.snap_catalogue
 
         def confirm(confirmed: SnapshotInstallationPlan):
-            dialog = InstallSnapshotDialog(
-                confirmed.paths, confirmed.clear_destination, parent=self.view
-            )
-            if not dialog.exec():
+            if confirmed.clear_destination:
+                heading = tr("Replace folders")
+                effect = tr("The snapshot will replace the entire contents of these folders.")
+            else:
+                heading = tr("Merge folders")
+                effect = tr(
+                    "Matching files and folders at the top level will be replaced. "
+                    "Other contents will be kept."
+                )
+            if not confirm_operation(
+                self.view,
+                tr("Install snapshot"),
+                tr(
+                    "You are about to install the snapshot “{name}” on this computer.",
+                    name=snap.name,
+                ),
+                tr("Install"),
+                [
+                    self.__automatic_backup_section(
+                        catalogue.settings.bck_before_install_enabled, local=True
+                    ),
+                    ConfirmationSection(heading, confirmed.paths, effect),
+                ],
+            ):
                 return
 
             self.dash_model.run_heavy_operation(
@@ -252,15 +345,33 @@ class CatalogueController:
         """
         logger.debug(f"Deletion requested for {snap.name}")
         try:
-            w = MessageBox(
+            catalogue = self.dash_model.snap_catalogue
+            sections = [
+                self.__automatic_backup_section(catalogue.settings.bck_before_delete_enabled),
+                ConfirmationSection(
+                    tr("Stored snapshot to delete"),
+                    [catalogue.path_catalogue / snap.folder_name],
+                ),
+            ]
+            if local_sources := self.__local_paths(snap):
+                sections.append(
+                    ConfirmationSection(
+                        tr("Captured copies to delete"),
+                        local_sources,
+                        tr("These are the original paths of the copies stored in the snapshot."),
+                    )
+                )
+            if not confirm_operation(
+                self.view,
                 tr("Delete configuration"),
                 tr(
-                    "Are you sure you want to delete the selected configuration? "
-                    "This operation cannot be undone."
+                    "You are about to remove the snapshot “{name}” from the catalogue. "
+                    "Local folders will be kept.",
+                    name=snap.name,
                 ),
-                parent=self.view,
-            )
-            if not w.exec_():
+                tr("Delete"),
+                sections,
+            ):
                 return
 
             self.dash_model.run_heavy_operation(
@@ -304,6 +415,18 @@ class CatalogueController:
         """
         logger.debug(f"Duplication requested for {snap.name}")
         try:
+            if not confirm_operation(
+                self.view,
+                tr("Duplicate configuration"),
+                tr("Create a new snapshot from the captured copy of {name}.", name=snap.name),
+                tr("Duplicate"),
+                [
+                    ConfirmationSection(
+                        tr("Catalogue destination"), [self.dash_model.snap_catalogue.path_catalogue]
+                    )
+                ],
+            ):
+                return
             self.dash_model.run_heavy_operation(
                 tr("Duplicate configuration"),
                 tr("Duplicating configuration"),
@@ -326,6 +449,19 @@ class CatalogueController:
         if not filename:
             return
 
+        catalogue = self.dash_model.snap_catalogue
+        if not confirm_operation(
+            self.view,
+            title,
+            tr("Write a ZIP containing the snapshots stored in the catalogue."),
+            tr("Export"),
+            [
+                ConfirmationSection(tr("Source catalogue"), [catalogue.path_catalogue]),
+                ConfirmationSection(tr("Destination archive"), [filename]),
+            ],
+        ):
+            return
+
         self.dash_model.run_heavy_operation(
             title,
             tr("Exporting catalogue…"),
@@ -344,6 +480,7 @@ class CatalogueController:
         export_method: Callable[[str, Path], object],
         action_type: ActionType,
         log_prefix: str,
+        source: ConfirmationSection,
         op_title: str,
         op_desc: str,
     ):
@@ -352,6 +489,14 @@ class CatalogueController:
         try:
             directory = QFileDialog.getExistingDirectory(None, file_dialog_text, app.path.__str__())
             if not directory:
+                return
+            if not confirm_operation(
+                self.view,
+                op_title,
+                tr("You are about to export a ZIP for “{name}”.", name=snap.name),
+                tr("Export"),
+                [source, ConfirmationSection(tr("Destination folder"), [directory])],
+            ):
                 return
             self.dash_model.run_heavy_operation(
                 op_title,
@@ -373,8 +518,42 @@ class CatalogueController:
                 tr("Export error"), tr("An error occurred during export: {error}", error=str(e))
             )
 
-    def __create_manual_backup(self, snap: Snapshot, backup_type: BackupType):
+    def create_manual_backup(
+        self,
+        snap: Snapshot,
+        backup_type: BackupType,
+        on_created: Callable[[object], None] | None = None,
+    ):
         """Create the selected manual backup type in the configured backup folder."""
+        catalogue = self.dash_model.snap_catalogue
+        backup_path = catalogue.settings.backup_path
+        if backup_path is None:
+            MessageBox(
+                tr("Backup error"), tr("The backup folder is not configured."), parent=self.view
+            ).exec_()
+            return
+        local = backup_type == BackupType.ASSOCIATED_DIRECTORIES
+        description = (
+            tr("Back up the current contents of the local folders for {name}.", name=snap.name)
+            if local
+            else tr("Back up the stored copy of {name}.", name=snap.name)
+        )
+        if not confirm_operation(
+            self.view,
+            tr("Create backup"),
+            description,
+            tr("Create backup"),
+            [
+                ConfirmationSection(
+                    tr("Local folders") if local else tr("Stored snapshot"),
+                    self.__local_paths(snap)
+                    if local
+                    else [catalogue.path_catalogue / snap.folder_name],
+                ),
+                ConfirmationSection(tr("Backup folder"), [backup_path]),
+            ],
+        ):
+            return
         self.dash_model.run_heavy_operation(
             tr("Create backup"),
             tr("Creating backup..."),
@@ -383,26 +562,25 @@ class CatalogueController:
                 self.dash_model.snap_catalogue,
                 snap,
                 backup_type,
+                expected_backup_path=backup_path,
             ),
+            on_result=on_created,
             success_msg_title=tr("Backup created"),
             success_msg=tr("The backup has been created successfully."),
             error_msg_title=tr("Backup error"),
         )
 
     def __export_snapshot(self, snap: Snapshot):
-        confirmation = MessageBox(
-            tr("Export snapshot"),
-            tr("Are you sure you want to export the selected snapshot?"),
-            parent=self.view,
-        )
-        if not confirmation.exec_():
-            return
         self.__execute_export(
             snap,
             file_dialog_text=tr("Select the save folder for the snapshot"),
             export_method=self.dash_model.snap_catalogue.export_snapshot,
             action_type=ActionType.CATALOGUE_SNAPSHOT_EXPORTED,
             log_prefix="Export",
+            source=ConfirmationSection(
+                tr("Stored snapshot"),
+                [self.dash_model.snap_catalogue.path_catalogue / snap.folder_name],
+            ),
             op_title=tr("Export snapshot"),
             op_desc=tr("Exporting snapshot"),
         )
@@ -429,6 +607,7 @@ class CatalogueController:
             export_method=sources[source],
             action_type=ActionType.CATALOGUE_ASSOCIATED_FOLDERS_EXPORTED,
             log_prefix=source,
+            source=ConfirmationSection(source, self.__local_paths(snap)),
             op_title=tr("Export associated folders"),
             op_desc=tr("Exporting folders"),
         )
@@ -447,8 +626,26 @@ class CatalogueController:
                     self.view,
                 )
                 return
-            dialog = DeleteAssociatedFoldersDialog(paths, parent=self.view)
-            if not dialog.exec():
+            backup_path = catalogue.settings.backup_path
+            if backup_path is None:
+                UiUtils.show_message(
+                    tr("Backup error"), tr("The backup folder is not configured."), self.view
+                )
+                return
+            if not confirm_operation(
+                self.view,
+                tr("Delete installed folders"),
+                tr("You are about to remove the local folders for “{name}”.", name=snap.name),
+                tr("Delete"),
+                [
+                    ConfirmationSection(
+                        tr("Backup"),
+                        [backup_path],
+                        tr("The folders will be backed up here before deletion."),
+                    ),
+                    ConfirmationSection(tr("Local folders to delete"), paths),
+                ],
+            ):
                 return
             confirmed_paths = frozenset(paths)
 
@@ -480,8 +677,32 @@ class CatalogueController:
         catalogue = self.dash_model.snap_catalogue
 
         def confirm(plan: "SnapshotSyncPlan"):
-            dialog = UpdateSnapshotDialog(plan.paths, plan.emptying_paths, parent=self.view)
-            if not dialog.exec():
+            description = tr(
+                "You are about to update “{name}” using the current local files.", name=snap.name
+            )
+            sections = [
+                self.__automatic_backup_section(catalogue.settings.bck_before_modify_enabled),
+                ConfirmationSection(
+                    tr("Stored snapshot"), [catalogue.path_catalogue / snap.folder_name]
+                ),
+            ]
+            if plan.emptying_paths:
+                description += " " + tr("Some stored copies will lose all their files.")
+                sections.append(
+                    ConfirmationSection(
+                        tr("Local sources that will empty stored copies"), plan.emptying_paths
+                    )
+                )
+            remaining = [path for path in plan.paths if path not in plan.emptying_paths]
+            if remaining:
+                sections.append(ConfirmationSection(tr("Folders to capture"), remaining))
+            if not confirm_operation(
+                self.view,
+                tr("Update associated folders"),
+                description,
+                tr("Update anyway") if plan.emptying_paths else tr("Update"),
+                sections,
+            ):
                 return
 
             self.dash_model.run_heavy_operation(

@@ -144,11 +144,23 @@ class BackupModel:
         """
         self._backups: list[SnapshotBackupInfo] = []
         self.table_model = BackupTableModel()
+        self.snapshot_filter: str | None = None
 
     def set_backups(self, backups: list[SnapshotBackupInfo]):
         """Display a new list of backups from the dashboard refresh."""
         self._backups = backups
-        self.table_model.set_backups(backups)
+        self.filter_by_snapshot(self.snapshot_filter)
+
+    def backup_snapshot_ids(self) -> set[str]:
+        return {backup.snapshot_id for backup in self._backups if backup.snapshot_id is not None}
+
+    def filter_by_snapshot(self, snapshot_id: str | None):
+        self.snapshot_filter = snapshot_id
+        self.table_model.set_backups(
+            self._backups
+            if snapshot_id is None
+            else [backup for backup in self._backups if backup.snapshot_id == snapshot_id]
+        )
 
     def get_backup_at(self, row: int) -> SnapshotBackupInfo | None:
         """
@@ -169,4 +181,4 @@ class BackupModel:
         Returns:
             int: The number of backups.
         """
-        return len(self._backups)
+        return self.table_model.rowCount()

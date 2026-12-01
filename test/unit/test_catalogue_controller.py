@@ -169,37 +169,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         def reload_data(self):
             pass
 
-    delete_confirmations = []
-
-    class FakeDeleteAssociatedFoldersDialog:
-        def __init__(self, paths, parent=None):
-            delete_confirmations.append(paths)
-
-        def exec(self):
-            return FakeMessageBox.res
-
-    install_confirmations = []
-
-    class FakeInstallSnapshotDialog:
-        def __init__(self, paths, clear_destination, parent=None):
-            install_confirmations.append((paths, clear_destination))
-
-        def exec(self):
-            return FakeMessageBox.res
-
-    update_confirmations = []
-
-    class FakeUpdateSnapshotDialog:
-        def __init__(self, paths, emptying_paths, parent=None):
-            update_confirmations.append((paths, emptying_paths))
-
-        def exec(self):
-            return FakeMessageBox.res
-
-    view_mod.UpdateSnapshotDialog = FakeUpdateSnapshotDialog
-    view_mod.InstallSnapshotDialog = FakeInstallSnapshotDialog
     view_mod.SnapshotCatalogueWidget = FakeView
-    view_mod.DeleteAssociatedFoldersDialog = FakeDeleteAssociatedFoldersDialog
     monkeypatch.setitem(sys.modules, "snappy.view.catalogue", view_mod)
 
     model_mod = types.ModuleType("snappy.model.catalogue")
@@ -224,6 +194,12 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     class FakeCat:
         def __init__(self):
             self.path_catalogue = tmp_path / "catalogue"
+            self.settings = types.SimpleNamespace(
+                backup_path=Path("/backups"),
+                bck_before_modify_enabled=True,
+                bck_before_install_enabled=True,
+                bck_before_delete_enabled=True,
+            )
             self.get_all = Mock()
             self.get_by_id = Mock()
             self.create_snapshot = Mock(return_value=FakeSnapshot("d1", "D1"))
@@ -306,6 +282,12 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(catalogue_module, "log_action", fake_log)
     monkeypatch.setattr(catalogue_module.catalogue_commands, "log_action", fake_log)
+
+    def confirm_operation(_parent, title, description, action, sections):
+        confirmations.append((title, description, action, sections))
+        return FakeMessageBox.res
+
+    monkeypatch.setattr(catalogue_module, "confirm_operation", confirm_operation)
     monkeypatch.setattr(catalogue_module.catalogue_transfer, "log_action", fake_log)
     monkeypatch.setattr(catalogue_module.catalogue_transfer, "tr", catalogue_module.tr)
     monkeypatch.setattr(
@@ -344,6 +326,8 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         directory_paths=["/source/one"],
         data={"visible": "value"},
     )
+    assert confirmations[-1][3][0].title == "Folders to capture"
+    assert confirmations[-1][3][0].entries == ["/source/one"]
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_CREATED
 
     # ZIP import goes through the corresponding library entry points.
@@ -428,7 +412,12 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     prior_actions = len(actions)
     ctrl.view.signal_install_requested.emit(snap)
     catalogue.get_installation_plan.assert_called_once_with(snap.id, clear_destination=True)
-    assert install_confirmations[-1] == ([confirmed_target], True)
+    title, description, _, sections = confirmations[-1]
+    assert title == "Install snapshot"
+    assert snap.name in description
+    assert [section.title for section in sections] == ["Backup", "Replace folders"]
+    assert sections[0].entries == [Path("/backups")]
+    assert sections[1].entries == [confirmed_target]
     catalogue.install_with_result.assert_called_once_with(
         snap.id,
         clear_destination=True,
@@ -451,9 +440,24 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     )
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_INSTALLED
 
+    FakeMessageBox.res = False
+    plan.clear_destination = False
+    catalogue.settings.bck_before_install_enabled = False
+    ctrl.view.signal_install_requested.emit(snap)
+    sections = confirmations[-1][3]
+    assert sections[0].description == (
+        "No backup of existing local destination folders will be created before installation."
+    )
+    assert sections[1].title == "Merge folders"
+    assert "top level" in sections[1].description
+    assert catalogue.install_with_result.call_count == 2
+    FakeMessageBox.res = True
+    plan.clear_destination = True
+    catalogue.settings.bck_before_install_enabled = True
+
     # __delete_snapshot
     ctrl.view.signal_delete_requested.emit(snap)
-    catalogue.delete_with_result.assert_called_once_with(snap)
+    catalogue.delete_with_result.assert_called_once_with(snap, require_unchanged=True)
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DELETED
 
     # __open_snap_directory (exists mock)
@@ -542,7 +546,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     list_associated_folders.side_effect = preview_while_catalogue_path_changes
     ctrl.view.signal_delete_installed_folders_requested.emit(snap)
-    assert delete_confirmations[-1] == folder_paths
+    sections = confirmations[-1][3]
+    assert [section.title for section in sections] == ["Backup", "Local folders to delete"]
+    assert sections[1].entries == folder_paths
     list_associated_folders.assert_called_once_with(catalogue, "s1")
     remove_associated_folders.assert_called_once_with(
         catalogue,
@@ -555,10 +561,10 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert actions[-1][1] == ActionType.CATALOGUE_INSTALLED_FOLDERS_DELETED
 
     list_associated_folders.return_value = []
-    confirmation_count = len(delete_confirmations)
+    confirmation_count = len(confirmations)
     ctrl.view.signal_delete_installed_folders_requested.emit(snap)
     assert "No associated folders" in msgs[-1]
-    assert len(delete_confirmations) == confirmation_count
+    assert len(confirmations) == confirmation_count
     assert remove_associated_folders.call_count == 1
     list_associated_folders.return_value = folder_paths
 
@@ -566,7 +572,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue.get_sync_plan.side_effect = FileNotFoundError("Original path does not exist")
     ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
     assert "does not exist" in msgs[-1]
-    assert not update_confirmations
+    assert len(confirmations) == confirmation_count
     catalogue.sync_with_result.assert_not_called()
 
     plan = types.SimpleNamespace(paths=tuple(folder_paths), emptying_paths=(folder_paths[0],))
@@ -574,7 +580,11 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue.get_sync_plan.return_value = plan
     FakeMessageBox.res = False
     ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
-    assert update_confirmations[-1] == (plan.paths, plan.emptying_paths)
+    _, description, action, sections = confirmations[-1]
+    assert "lose all their files" in description
+    assert action == "Update anyway"
+    assert sections[2].entries == plan.emptying_paths
+    assert sections[3].entries == folder_paths[1:]
     catalogue.sync_with_result.assert_not_called()
 
     FakeMessageBox.res = True

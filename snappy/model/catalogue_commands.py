@@ -90,14 +90,18 @@ def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: Snapsh
 
 def delete_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot) -> None:
     """Delete the confirmed snapshot and record its automatic backup, if created."""
-    result = catalogue.delete_with_result(snap)
+    result = catalogue.delete_with_result(snap, require_unchanged=True)
     logger.info(f"Configuration deletion {snap.name} completed.")
     _log_automatic_backup(snap, result.backup_path, "delete")
     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DELETED, snap.name)
 
 
 def create_manual_backup(
-    catalogue: SnapshotCatalogue, selected_snapshot: Snapshot, backup_type: BackupType
+    catalogue: SnapshotCatalogue,
+    selected_snapshot: Snapshot,
+    backup_type: BackupType,
+    *,
+    expected_backup_path: Path,
 ) -> Path:
     """Create a manual backup of the latest stored version of a selected snapshot."""
     if backup_type not in (BackupType.ASSOCIATED_DIRECTORIES, BackupType.SNAPSHOT_DIRECTORY):
@@ -107,9 +111,13 @@ def create_manual_backup(
         backup_path = catalogue.settings.backup_path
         if backup_path is None:
             raise ValueError(tr("The backup folder is not configured."))
+        if backup_path != expected_backup_path:
+            raise ValueError(tr("The backup folder changed. Review the backup again."))
         snapshot = catalogue.get_by_id(selected_snapshot.id)
         if snapshot is None:
             raise ValueError(tr("This snapshot is no longer in the catalogue."))
+        if snapshot != selected_snapshot:
+            raise ValueError(tr("The snapshot changed. Reload it and review the backup again."))
         archive = SnapshotManager(
             snapshot, catalogue.path_catalogue, catalogue.settings
         ).create_backup(backup_path, "manual", backup_type)

@@ -305,14 +305,11 @@ def test_setting_controller(monkeypatch, tmp_path):
     monkeypatch.setattr(model_module.backup_commands, "log_action", fake_log)
     confirmations = []
 
-    class FakeCleanupDialog:
-        def __init__(self, paths, *_args, **_kwargs):
-            confirmations.append(tuple(paths))
+    def confirm_operation(_parent, _title, _description, _action, sections):
+        confirmations.append(sections)
+        return FakeMessageBox.res
 
-        def exec(self):
-            return FakeMessageBox.res
-
-    monkeypatch.setattr(controller_module, "AssociatedFoldersDialog", FakeCleanupDialog)
+    monkeypatch.setattr(controller_module, "confirm_operation", confirm_operation)
     dash = FakeDash()
     ctrl = controller_module.SettingController(dash)
 
@@ -379,7 +376,8 @@ def test_setting_controller(monkeypatch, tmp_path):
     assert dash.pending[0][1]["update_dashboard"] is False
     dash.run_next_operation()
     confirmed_plan = dash.snap_catalogue.cleanup_plan
-    assert confirmations[-1] == (managed_backup,)
+    assert confirmations[-1][0].title == "Archives to delete"
+    assert tuple(confirmations[-1][0].entries) == (managed_backup,)
     assert managed_backup.exists()
     assert dash.pending[0][1].get("update_dashboard", True)
     dash.run_next_operation()

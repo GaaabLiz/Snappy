@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from loguru import logger
@@ -11,7 +12,7 @@ from snappy.application.i18n import tr
 from snappy.model.history import ActionCategory, ActionType, log_action
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan
+    from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan, SnapshotRestorePlan
 
 
 def require_current_backup(catalogue: SnapshotCatalogue, backup: SnapshotBackupInfo) -> None:
@@ -20,11 +21,20 @@ def require_current_backup(catalogue: SnapshotCatalogue, backup: SnapshotBackupI
         raise ValueError(tr("The backup folder changed. Select a backup from the current folder."))
 
 
-def restore_backup(catalogue: SnapshotCatalogue, backup: SnapshotBackupInfo) -> None:
-    """Recheck the backup folder before restoring the selected archive."""
+def plan_restore(
+    catalogue: SnapshotCatalogue, backup: SnapshotBackupInfo, alternative_directory: Path | None
+) -> SnapshotRestorePlan:
+    """Prepare a preview for an archive in the selected backup directory."""
     require_current_backup(catalogue, backup)
-    logger.info(f"Restoring backup {backup.file_name}...")
-    catalogue.restore_backup(backup.path)
+    return catalogue.get_restore_plan(backup.path, alternative_directory=alternative_directory)
+
+
+def restore_backup(
+    catalogue: SnapshotCatalogue, backup: SnapshotBackupInfo, plan: SnapshotRestorePlan
+) -> None:
+    """Execute the preview accepted by the user."""
+    require_current_backup(catalogue, backup)
+    catalogue.restore_backup_from_plan(plan)
     log_action(ActionCategory.BACKUPS, ActionType.BACKUP_RESTORED, backup.file_name)
     logger.info("Backup restored successfully.")
 

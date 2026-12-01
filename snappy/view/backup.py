@@ -1,6 +1,7 @@
-from PySide6.QtCore import QMargins, Qt, Signal
+from pylizlib.core.os.snap import BackupType, Snapshot
+from PySide6.QtCore import QMargins, QPoint, Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QWidget
-from qfluentwidgets import Action, BodyLabel, FluentIcon, RoundMenu, TableView, setFont
+from qfluentwidgets import Action, BodyLabel, ComboBox, FluentIcon, RoundMenu, TableView, setFont
 
 from snappy.application.i18n import tr
 from snappy.model.backup import BackupModel
@@ -14,8 +15,10 @@ class BackupView(SnappyQFrame):
     Emits signals when open, restore, or delete actions are requested.
     """
 
+    signal_create_requested = Signal(Snapshot, object)
     signal_open_requested = Signal(object)
     signal_restore_requested = Signal(object)
+    signal_recover_requested = Signal(object)
     signal_delete_requested = Signal(object)
 
     def __init__(self, model: BackupModel, parent=None):
@@ -40,8 +43,90 @@ class BackupView(SnappyQFrame):
         the table, and the footer.
         """
         self.install_label_title()
+        self.__setup_toolbar()
         self.__setup_table()
         self.__setup_footer()
+        self.set_snapshots([])
+
+    def __setup_toolbar(self):
+        self.create_backup = ComboBox(self)
+        self.create_backup.setPlaceholderText(tr("Create backup"))
+        self.create_backup.setMaxVisibleItems(12)
+        self.create_backup.currentIndexChanged.connect(self._select_backup_snapshot)
+        self.snapshot_filter = ComboBox(self)
+        self.snapshot_filter.setMaxVisibleItems(12)
+        self.snapshot_filter.currentIndexChanged.connect(self._filter_backups)
+
+        toolbar = QHBoxLayout()
+        toolbar.addWidget(self.create_backup)
+        toolbar.addWidget(BodyLabel(tr("Filter by snapshot"), self))
+        toolbar.addWidget(self.snapshot_filter)
+        toolbar.addStretch()
+        self.master_layout.addLayout(toolbar)
+
+    def set_snapshots(self, snapshots: list[Snapshot]):
+        selected = self.model.snapshot_filter
+        snapshots = sorted(snapshots, key=lambda snap: (snap.name.casefold(), snap.id))
+        names = {snapshot.id: f"{snapshot.name} [{snapshot.id}]" for snapshot in snapshots}
+        for snapshot_id in sorted(self.model.backup_snapshot_ids()):
+            names.setdefault(snapshot_id, snapshot_id)
+
+        for combo in (self.create_backup, self.snapshot_filter):
+            previous = combo.blockSignals(True)
+            combo.clear()
+            if combo is self.create_backup:
+                for snapshot in snapshots:
+                    combo.addItem(names[snapshot.id], userData=snapshot)
+                combo.setCurrentIndex(-1)
+                combo.setEnabled(bool(snapshots))
+            else:
+                combo.addItem(tr("All snapshots"), userData=None)
+                for snapshot_id, label in names.items():
+                    combo.addItem(label, userData=snapshot_id)
+                combo.setCurrentIndex(max(0, combo.findData(selected)))
+            combo.blockSignals(previous)
+        if selected not in names:
+            self.model.filter_by_snapshot(None)
+
+    def _select_backup_snapshot(self, index: int):
+        if index < 0:
+            return
+        snapshot = self.create_backup.itemData(index)
+        QTimer.singleShot(0, lambda: self._show_backup_types(snapshot))
+
+    def _show_backup_types(self, snapshot: Snapshot):
+        self.create_backup.setCurrentIndex(-1)
+        menu = RoundMenu(parent=self.create_backup)
+        menu.addActions(
+            [
+                Action(
+                    FluentIcon.FOLDER,
+                    tr("Associated Directories"),
+                    triggered=lambda: self.signal_create_requested.emit(
+                        snapshot, BackupType.ASSOCIATED_DIRECTORIES
+                    ),
+                ),
+                Action(
+                    FluentIcon.SAVE,
+                    tr("Snapshot Directory"),
+                    triggered=lambda: self.signal_create_requested.emit(
+                        snapshot, BackupType.SNAPSHOT_DIRECTORY
+                    ),
+                ),
+            ]
+        )
+        menu.closedSignal.connect(menu.deleteLater)
+        menu.exec(self.create_backup.mapToGlobal(QPoint(0, self.create_backup.height())))
+
+    def reveal_new_backup(self, snapshot_id: str):
+        """Keep the new archive visible if a different snapshot was selected."""
+        if self.model.snapshot_filter not in (None, snapshot_id):
+            self.snapshot_filter.setCurrentIndex(max(0, self.snapshot_filter.findData(snapshot_id)))
+
+    def _filter_backups(self, index: int):
+        if index >= 0:
+            self.model.filter_by_snapshot(self.snapshot_filter.itemData(index))
+            self.reload_data()
 
     def __setup_table(self):
         """
@@ -115,6 +200,14 @@ class BackupView(SnappyQFrame):
                 triggered=lambda: self.signal_restore_requested.emit(backup),
             )
         )
+        if backup.backup_type == BackupType.ASSOCIATED_DIRECTORIES:
+            menu.addAction(
+                Action(
+                    FluentIcon.FOLDER,
+                    tr("Recover in another folder"),
+                    triggered=lambda: self.signal_recover_requested.emit(backup),
+                )
+            )
         menu.addSeparator()
         menu.addAction(
             Action(

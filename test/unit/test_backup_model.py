@@ -117,3 +117,49 @@ def test_backup_model_load():
     assert model.count() == 1
     assert model.get_backup_at(0).file_name == "fake.zip"
     assert model.get_backup_at(1) is None
+
+
+def test_backup_toolbar_filters_and_keeps_new_archives_visible(qtbot, monkeypatch):
+    from pylizlib.core.os.snap import Snapshot
+    from qfluentwidgets import RoundMenu
+
+    from snappy.view.backup import BackupView
+
+    snapshots = [Snapshot(str(i), "Snapshot", "") for i in range(5000)]
+    model = BackupModel()
+    view = BackupView(model)
+    qtbot.addWidget(view)
+    view.set_snapshots(snapshots)
+    assert view.create_backup.count() == 5000
+    assert view.snapshot_filter.count() == 5001
+    assert view.create_backup.maxVisibleItems() == view.snapshot_filter.maxVisibleItems() == 12
+
+    menus = []
+    monkeypatch.setattr(RoundMenu, "exec", lambda menu, _: menus.append(menu))
+    view.create_backup.setCurrentIndex(view.create_backup.findData(snapshots[0]))
+    qtbot.waitUntil(lambda: bool(menus))
+    with qtbot.waitSignal(view.signal_create_requested) as emitted:
+        menus[-1].menuActions()[0].trigger()
+    assert emitted.args == [snapshots[0], BackupType.ASSOCIATED_DIRECTORIES]
+    assert view.create_backup.currentIndex() == -1
+
+    def archive(snapshot_id, filename):
+        return SnapshotBackupInfo(
+            Path(filename), filename, snapshot_id, BackupType.SNAPSHOT_DIRECTORY, "", None, False
+        )
+
+    old = archive("0", "old.zip")
+    other = archive("1", "other.zip")
+    model.set_backups([old, other])
+    view.snapshot_filter.setCurrentIndex(view.snapshot_filter.findData("0"))
+    assert model.count() == 1
+    new = archive("0", "new.zip")
+    model.set_backups([new, old, other])
+    view.set_snapshots(snapshots)
+    assert model.count() == 2
+    assert model.get_backup_at(0) == new
+    view.snapshot_filter.setCurrentIndex(view.snapshot_filter.findData("1"))
+    view.reveal_new_backup("0")
+    assert model.get_backup_at(0) == new
+    view.snapshot_filter.setCurrentIndex(0)
+    assert model.count() == 3

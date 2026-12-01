@@ -1,12 +1,13 @@
+from pathlib import Path
+
 import pytest
 from pylizlib.core.os.snap import SnapshotSortKey
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QDialog, QWidget
+from qfluentwidgets import BodyLabel, StrongBodyLabel, Theme, qconfig, setTheme
 
-from snappy.view.catalogue import (
-    DeleteAssociatedFoldersDialog,
-    InstallSnapshotDialog,
-    SnapshotCatalogueWidget,
-    UpdateSnapshotDialog,
-)
+from snappy.view.catalogue import SnapshotCatalogueWidget
+from snappy.view.util.confirmation import ConfirmationSection, OperationConfirmationDialog
 
 
 def test_catalogue_view(qtbot):
@@ -38,50 +39,64 @@ def test_catalogue_view(qtbot):
     assert view.action_edit.isEnabled() is False
 
 
-def test_delete_folder_confirmation_shows_every_path_literally(qtbot, tmp_path):
-    from PySide6.QtWidgets import QWidget
+@pytest.mark.parametrize("theme", [Theme.LIGHT, Theme.DARK])
+def test_confirmation_keeps_sections_and_paths_visible_in_a_compact_dialog(qtbot, theme):
+    previous_theme = qconfig.theme
+    setTheme(theme)
+    try:
+        parent = QWidget()
+        parent.resize(640, 480)
+        qtbot.addWidget(parent)
+        parent.show()
 
-    parent = QWidget()
-    qtbot.addWidget(parent)
-    paths = [tmp_path / "Project & config <b>", *(tmp_path / f"folder {i}" for i in range(50))]
-    dialog = DeleteAssociatedFoldersDialog(paths, parent)
-    qtbot.addWidget(dialog)
-    assert dialog.path_list.toPlainText().splitlines() == [str(path) for path in paths]
-    assert dialog.path_list.isReadOnly()
-    assert dialog.cancelButton.isDefault()
+        base = Path("/example")
+        path = base / "Project & config <b>"
+        many_paths = [path, base / ("long" * 60), *(base / f"folder {i}" for i in range(50))]
 
+        def make_dialog(entries):
+            dialog = OperationConfirmationDialog(
+                [
+                    ConfirmationSection("Backup", [base / "backup"], "Create an archive."),
+                    ConfirmationSection("Replace folders", entries),
+                ],
+                "Install snapshot",
+                "You are about to install the snapshot “Test & <b>”.",
+                "Install",
+                parent,
+            )
+            qtbot.addWidget(dialog)
+            dialog.show()
+            return dialog
 
-@pytest.mark.parametrize(
-    ("clear_destination", "label"), [(True, "Replace folders"), (False, "Merge folders")]
-)
-def test_install_confirmation_shows_paths_and_mode(qtbot, tmp_path, clear_destination, label):
-    from PySide6.QtWidgets import QWidget
+        compact = make_dialog([path])
+        expanded = make_dialog(many_paths)
+        qtbot.waitUntil(lambda: expanded.summary.verticalScrollBar().maximum() > 0)
 
-    parent = QWidget()
-    qtbot.addWidget(parent)
-    paths = [tmp_path / "Config <b>", tmp_path / "Missing folder"]
-    dialog = InstallSnapshotDialog(paths, clear_destination, parent)
-    qtbot.addWidget(dialog)
-
-    assert dialog.path_list.toPlainText().splitlines() == [str(path) for path in paths]
-    assert dialog.viewLayout.itemAt(1).widget().text().startswith(label)
-    assert dialog.cancelButton.isDefault()
-
-
-def test_update_confirmation_marks_folders_that_will_be_emptied(qtbot, tmp_path):
-    from PySide6.QtWidgets import QWidget
-
-    parent = QWidget()
-    qtbot.addWidget(parent)
-    populated = tmp_path / "populated"
-    empty = tmp_path / "empty mount point"
-    dialog = UpdateSnapshotDialog([populated, empty], [empty], parent)
-    qtbot.addWidget(dialog)
-
-    assert dialog.path_list.toPlainText().splitlines() == [
-        str(populated),
-        f"{empty} (will empty the stored copy)",
-    ]
-    assert "remove all files" in dialog.viewLayout.itemAt(1).widget().text()
-    assert dialog.yesButton.text() == "Update anyway"
-    assert dialog.cancelButton.isDefault()
+        assert compact.summary.height() < expanded.summary.height() <= 210
+        assert compact.summary.verticalScrollBar().maximum() == 0
+        assert expanded.viewLayout.itemAt(1).widget().text().endswith("“Test & <b>”.")
+        assert [label.text() for label in expanded.summary.findChildren(StrongBodyLabel)] == [
+            "Backup",
+            "Replace folders",
+        ]
+        rows = [
+            label
+            for label in expanded.summary.findChildren(BodyLabel)
+            if label.textInteractionFlags() & Qt.TextInteractionFlag.TextSelectableByMouse
+        ]
+        assert [label.text() for label in rows] == [
+            str(base / "backup"),
+            *(str(entry) for entry in many_paths),
+        ]
+        assert all(label.textFormat() == Qt.TextFormat.PlainText for label in rows)
+        expanded.summary.verticalScrollBar().setValue(
+            expanded.summary.verticalScrollBar().maximum()
+        )
+        viewport = expanded.summary.viewport()
+        assert viewport.rect().contains(rows[-1].mapTo(viewport, QPoint(0, 0)))
+        assert expanded.cancelButton.isVisible()
+        assert expanded.cancelButton.isDefault()
+        expanded.cancelButton.click()
+        assert expanded.result() == QDialog.DialogCode.Rejected
+    finally:
+        setTheme(previous_theme)

@@ -109,6 +109,135 @@ _translations: dict[str, dict[str, str]] = {
     "Wait for the current operation to finish before starting another.": {
         "it": "Attendi il completamento dell’operazione in corso prima di avviarne un’altra."
     },
+    "Automatic backup is disabled.": {"it": "Il backup automatico è disattivato."},
+    "No backup of existing local destination folders will be created before installation.": {
+        "it": (
+            "Prima dell’installazione non verrà creato un backup delle cartelle locali di "
+            "destinazione già esistenti."
+        )
+    },
+    "The contents of existing local destination folders will be backed up here.": {
+        "it": "Qui verrà salvato il contenuto delle cartelle locali di destinazione già esistenti."
+    },
+    "The current stored snapshot version will not be backed up before the operation.": {
+        "it": (
+            "La versione attuale dello snapshot nel catalogo non verrà salvata prima "
+            "dell’operazione."
+        )
+    },
+    "The current stored snapshot version will be backed up here before the operation.": {
+        "it": (
+            "Qui verrà salvata la versione attuale dello snapshot nel catalogo prima "
+            "dell’operazione."
+        )
+    },
+    "Stored snapshot": {"it": "Snapshot archiviato"},
+    "Stored copies to remove": {"it": "Copie archiviate da rimuovere"},
+    "Folders to capture": {"it": "Cartelle da acquisire"},
+    "You are about to save changes to “{name}”.": {
+        "it": "Stai per salvare le modifiche allo snapshot «{name}»."
+    },
+    "Catalogue destination": {"it": "Catalogo di destinazione"},
+    "You are about to create the snapshot “{name}”.": {
+        "it": "Stai per creare lo snapshot «{name}»."
+    },
+    "Source archive": {"it": "Archivio di origine"},
+    "Replace folders": {"it": "Sostituzione delle cartelle"},
+    "Merge folders": {"it": "Unione delle cartelle"},
+    "The snapshot will replace the entire contents of these folders.": {
+        "it": "Il contenuto delle cartelle seguenti verrà sostituito per intero."
+    },
+    "Matching files and folders at the top level will be replaced. Other contents will be kept.": {
+        "it": (
+            "Gli elementi con lo stesso nome al primo livello verranno sostituiti. "
+            "Gli altri resteranno al loro posto."
+        )
+    },
+    "Install snapshot": {"it": "Installa snapshot"},
+    "You are about to install the snapshot “{name}” on this computer.": {
+        "it": "Stai per installare lo snapshot «{name}» su questo computer."
+    },
+    "Captured copies to delete": {"it": "Copie acquisite da eliminare"},
+    "These are the original paths of the copies stored in the snapshot.": {
+        "it": "Questi sono i percorsi originali delle copie salvate nello snapshot."
+    },
+    (
+        "You are about to remove the snapshot “{name}” from the catalogue. "
+        "Local folders will be kept."
+    ): {"it": "Stai per rimuovere «{name}» dal catalogo. Le cartelle locali verranno conservate."},
+    "Catalogue folder": {"it": "Cartella del catalogo"},
+    "Stored snapshot to delete": {"it": "Snapshot archiviato da eliminare"},
+    "Source catalogue": {"it": "Catalogo di origine"},
+    "Destination archive": {"it": "Archivio di destinazione"},
+    "You are about to export a ZIP for “{name}”.": {
+        "it": "Stai per esportare «{name}» in un file ZIP."
+    },
+    "Destination folder": {"it": "Cartella di destinazione"},
+    "Local folders": {"it": "Cartelle locali"},
+    "Backup folder": {"it": "Cartella dei backup"},
+    "You are about to remove the local folders for “{name}”.": {
+        "it": "Stai per rimuovere le cartelle locali di «{name}»."
+    },
+    "The folders will be backed up here before deletion.": {
+        "it": "Le cartelle verranno salvate qui prima di essere eliminate."
+    },
+    "Local folders to delete": {"it": "Cartelle locali da eliminare"},
+    "You are about to update “{name}” using the current local files.": {
+        "it": "Stai per aggiornare «{name}» con i file locali correnti."
+    },
+    "Some stored copies will lose all their files.": {
+        "it": "Da alcune copie archiviate verranno rimossi tutti i file."
+    },
+    "Local sources that will empty stored copies": {
+        "it": "Cartelle locali che svuoteranno le copie archiviate"
+    },
+    "Created on {date}.": {"it": "Creato il {date}."},
+    "You are about to restore the snapshot “{name}” in the catalogue.": {
+        "it": "Stai per ripristinare lo snapshot «{name}» nel catalogo."
+    },
+    "Stored version": {"it": "Versione archiviata"},
+    "You are about to recover the local folders for “{name}” in another folder.": {
+        "it": "Stai per recuperare le cartelle locali di «{name}» in un’altra cartella."
+    },
+    "You are about to restore the local folders for “{name}”.": {
+        "it": "Stai per ripristinare le cartelle locali di «{name}»."
+    },
+    "Destinations to replace": {"it": "Destinazioni da sostituire"},
+    "Destinations to create": {"it": "Destinazioni da creare"},
+    "Archive to delete": {"it": "Archivio da eliminare"},
+    "Archives to delete": {"it": "Archivi da eliminare"},
+    "Recover in another folder": {"it": "Recupera in un’altra cartella"},
+    "Recover": {"it": "Recupera"},
+    "Reading backup preview…": {"it": "Lettura dell’anteprima del backup…"},
+    "This archive will be permanently deleted.": {
+        "it": "Questo archivio verrà eliminato definitivamente."
+    },
+    "Import one snapshot. Its ID must be new to the catalogue.": {
+        "it": "Importa uno snapshot. Il suo ID deve essere nuovo nel catalogo."
+    },
+    "Import snapshots from this archive. Existing snapshot IDs will be skipped.": {
+        "it": "Importa gli snapshot dall’archivio. Gli ID già presenti verranno saltati."
+    },
+    "Create a new snapshot from the captured copy of {name}.": {
+        "it": "Crea un nuovo snapshot dalla copia archiviata di {name}."
+    },
+    "Write a ZIP containing the snapshots stored in the catalogue.": {
+        "it": "Crea uno ZIP con gli snapshot salvati nel catalogo."
+    },
+    "Back up the current contents of the local folders for {name}.": {
+        "it": "Crea un backup dei contenuti correnti delle cartelle locali di {name}."
+    },
+    "Back up the stored copy of {name}.": {
+        "it": "Crea un backup della copia archiviata di {name}."
+    },
+    "Use this folder as the catalogue for future operations.": {
+        "it": "Usa questa cartella come catalogo per le prossime operazioni."
+    },
+    "Save future backups here. Existing archives stay in place.": {
+        "it": "Salva qui i prossimi backup. Gli archivi esistenti restano nella cartella attuale."
+    },
+    "Use this folder": {"it": "Usa questa cartella"},
+    "Create": {"it": "Crea"},
     "Catalogue options": {"it": "Opzioni catalogo"},
     "Import snapshot": {"it": "Importa snapshot"},
     "Import catalogue": {"it": "Importa catalogo"},
@@ -147,6 +276,8 @@ _translations: dict[str, dict[str, str]] = {
     "Home": {"it": "Home"},
     "Columns": {"it": "Colonne"},
     "Backup": {"it": "Backup"},
+    "Filter by snapshot": {"it": "Filtra per snapshot"},
+    "All snapshots": {"it": "Tutti gli snapshot"},
     "Create backup": {"it": "Crea backup"},
     "Backup created": {"it": "Backup creato"},
     "The backup has been created successfully.": {"it": "Il backup è stato creato correttamente."},
@@ -342,21 +473,6 @@ _translations: dict[str, dict[str, str]] = {
         "it": "La configurazione è stata modificata con successo."
     },
     "An error occurred: {error}": {"it": "Si è verificato un errore: {error}"},
-    "Replace folders: the snapshot will replace the entire contents of these destinations.": {
-        "it": (
-            "Sostituisci cartelle: lo snapshot sostituirà l’intero contenuto di queste "
-            "destinazioni."
-        )
-    },
-    (
-        "Merge folders: matching files and folders at the top level will be replaced. Other "
-        "contents will be kept."
-    ): {
-        "it": (
-            "Unisci cartelle: i file e le cartelle omonimi al primo livello verranno "
-            "sostituiti. Gli altri contenuti saranno conservati."
-        )
-    },
     "The installation mode changed. Review the confirmation and try again.": {
         "it": "La modalità di installazione è cambiata. Rivedi la conferma e riprova."
     },
@@ -422,12 +538,6 @@ _translations: dict[str, dict[str, str]] = {
             "cartelle sono state ripristinate. {error}"
         )
     },
-    "The following associated folders will be backed up and deleted from this computer.": {
-        "it": (
-            "Verrà creato un backup delle seguenti cartelle associate prima di eliminarle da "
-            "questo computer."
-        )
-    },
     "No associated folders exist on this computer.": {
         "it": "Nessuna cartella associata è presente su questo computer."
     },
@@ -437,19 +547,6 @@ _translations: dict[str, dict[str, str]] = {
     "The associated folders changed. Review the list and try again.": {
         "it": "Le cartelle associate sono cambiate. Controlla l’elenco e riprova."
     },
-    "The snapshot will be updated with the current contents of these local folders.": {
-        "it": "Lo snapshot verrà aggiornato con il contenuto corrente di queste cartelle locali."
-    },
-    (
-        "Updating the marked folders will remove all files or clear the stored copies. Check "
-        "that their volumes are connected."
-    ): {
-        "it": (
-            "Aggiornare le cartelle indicate eliminerà tutti i file o svuoterà le copie "
-            "archiviate. Verifica che i volumi siano collegati."
-        )
-    },
-    "{path} (will empty the stored copy)": {"it": "{path} (svuoterà la copia archiviata)"},
     "Update": {"it": "Aggiorna"},
     "Update anyway": {"it": "Aggiorna comunque"},
     "Update associated folders": {"it": "Aggiorna cartelle associate"},
