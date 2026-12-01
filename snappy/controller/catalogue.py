@@ -321,6 +321,7 @@ class CatalogueController:
             on_result=confirm,
             update_dashboard=False,
             error_msg_title=tr("Installation error"),
+            error_msg_template=tr("Check the installation destinations and try again.\n\n{error}"),
         )
 
     def __edit_snapshot(self, snap: Snapshot):

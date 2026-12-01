@@ -256,6 +256,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             show_result_message=False,
             on_result=None,
             error_msg_title="",
+            error_msg_template="",
         ):
             self.refresh_requests.append(update_dashboard)
             try:
@@ -263,7 +264,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             except Exception as error:
                 if not error_msg_title:
                     raise
-                msgs.append(str(error))
+                msgs.append(
+                    error_msg_template.format(error=error) if error_msg_template else str(error)
+                )
                 return
             if show_result_message:
                 self.result_messages.append(result)
@@ -411,6 +414,20 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     plan = types.SimpleNamespace(
         paths=[confirmed_target], clear_destination=True, snapshot_id=snap.id
     )
+    child_target = confirmed_target / "nested"
+    catalogue.get_installation_plan.side_effect = ValueError(
+        "Install destinations cannot be coincident or nested: "
+        f"{confirmed_target} and {child_target}"
+    )
+    confirmation_count = len(confirmations)
+    ctrl.view.signal_install_requested.emit(snap)
+    assert len(confirmations) == confirmation_count
+    catalogue.install_with_result.assert_not_called()
+    assert "Check the installation destinations" in msgs[-1]
+    assert str(confirmed_target) in msgs[-1]
+    assert str(child_target) in msgs[-1]
+    catalogue.get_installation_plan.reset_mock(side_effect=True)
+
     catalogue.get_installation_plan.return_value = plan
     prior_actions = len(actions)
     ctrl.view.signal_install_requested.emit(snap)

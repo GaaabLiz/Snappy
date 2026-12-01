@@ -486,6 +486,9 @@ _translations: dict[str, dict[str, str]] = {
         "it": "La modalità di installazione è cambiata. Rivedi la conferma e riprova."
     },
     "Install configuration": {"it": "Installa configurazione"},
+    "Check the installation destinations and try again.\n\n{error}": {
+        "it": "Controlla le destinazioni dell’installazione e riprova.\n\n{error}"
+    },
     "Installation error": {"it": "Errore di installazione"},
     "An error occurred during installation: {error}": {
         "it": "Si è verificato un errore durante l'installazione: {error}"
