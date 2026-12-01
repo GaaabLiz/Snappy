@@ -583,6 +583,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         for label, mode in (
             (tr("With captured snapshot folders"), DuplicateMode.CAPTURED),
             (tr("With current local folders"), DuplicateMode.LOCAL),
+            (tr("With current local folders (manual)"), DuplicateMode.LOCAL_MANUAL),
         ):
             action = Action(label)
             action.triggered.connect(

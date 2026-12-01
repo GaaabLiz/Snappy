@@ -6,6 +6,7 @@ from qfluentwidgets import SegmentedWidget
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.domain.custom_fields import CustomField
 from snappy.domain.data import SnappyData, SnapshotFormData
 from snappy.view.catalogue_imp_tab_details import TabDetails
 from snappy.view.catalogue_imp_tab_directories import TabDirectories
@@ -22,6 +23,8 @@ class DialogConfigTabs(QWidget):
         self,
         snappy_data: SnappyData | None,
         payload_data: Snapshot | None = None,
+        *,
+        include_unconfigured_fields: bool = False,
     ):
         """
         Initializes the DialogConfigTabs widget.
@@ -30,6 +33,7 @@ class DialogConfigTabs(QWidget):
             snappy_data (SnappyData | None): The latest dashboard data, when available.
             payload_data (Snapshot | None, optional): An existing snapshot to edit.
                 If None, the dialog acts in creation mode. Defaults to None.
+            include_unconfigured_fields (bool): Expose historical keys as text fields.
         """
         super().__init__()
         self.payload_data: Snapshot | None = payload_data
@@ -40,10 +44,17 @@ class DialogConfigTabs(QWidget):
         self.vBoxLayout = QVBoxLayout(self)
 
         # Creo i tabs
+        custom_fields = app_settings.get(AppSettings.snap_custom_data)
+        if payload_data is not None and include_unconfigured_fields:
+            configured = {field.key for field in custom_fields}
+            custom_fields = (
+                *custom_fields,
+                *(CustomField(key) for key in payload_data.data if key not in configured),
+            )
         self.tab_details = TabDetails(
             self.payload_data,
             app_settings.get(AppSettings.config_tags),
-            app_settings.get(AppSettings.snap_custom_data),
+            custom_fields,
         )
         self.tab_directories = TabDirectories(
             self.payload_data, app_settings.get(AppSettings.starred_dirs)

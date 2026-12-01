@@ -86,9 +86,19 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     class FakeDialogConfig:
         res = True
+        duplicate_seed = None
 
-        def __init__(self, d, e, s, *, catalogue_path):
+        def __init__(self, _data, edit_mode, snapshot, parent=None, *, catalogue_path):
             self.output_data = form_data
+            if snapshot is not None and not edit_mode:
+                FakeDialogConfig.duplicate_seed = snapshot
+                self.output_data = {
+                    **form_data,
+                    "id": snapshot.id,
+                    "name": "Manual copy",
+                    "custom_data": {"visible": "changed"},
+                    "custom_data_remove": ("discard",),
+                }
 
         def exec(self):
             return self.res
@@ -515,6 +525,24 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ]
     assert captured["data"] == snap.data
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DUPLICATED
+
+    snap.data.update({"hidden": "keep", "discard": "remove"})
+    ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.LOCAL_MANUAL)
+    seed = FakeDialogConfig.duplicate_seed
+    assert seed is not None
+    assert seed.id != snap.id
+    assert seed.directories == snap.directories
+    manual = catalogue.create_snapshot.call_args.kwargs
+    assert manual["snap_id"] == seed.id
+    assert manual["name"] == "Manual copy"
+    assert manual["data"] == {"visible": "changed", "hidden": "keep"}
+    assert snap.data["discard"] == "remove"
+
+    FakeDialogConfig.res = False
+    count = catalogue.create_snapshot.call_count
+    ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.LOCAL_MANUAL)
+    assert catalogue.create_snapshot.call_count == count
+    FakeDialogConfig.res = True
 
     # sort
     ctrl.view.signal_sort_requested.emit()

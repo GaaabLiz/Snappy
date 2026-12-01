@@ -60,7 +60,11 @@ class DialogConfig(QDialog):
         self.content_layout.setSpacing(30)
 
         # Create widgets
-        self.__tabs = DialogConfigTabs(self.snappy_data, self.edit_data)
+        self.__tabs = DialogConfigTabs(
+            self.snappy_data,
+            self.edit_data,
+            include_unconfigured_fields=not self.edit_mode and self.edit_data is not None,
+        )
         self.__btn_layout = self.__get_btn_layout()
 
         # Track combined modification state
@@ -84,7 +88,7 @@ class DialogConfig(QDialog):
         :return: A localized string for the dialog title.
         """
         if not self.edit_mode:
-            return tr("Create configuration")
+            return tr("Duplicate configuration") if self.edit_data else tr("Create configuration")
         config_name = self.edit_data.name if self.edit_data else ""
         return tr("Edit a configuration") + (f": {config_name}" if config_name else "")
 
@@ -112,7 +116,7 @@ class DialogConfig(QDialog):
         modifications.
         The button is enabled if there are modifications in either the form OR the directories.
         """
-        enabled = self._form_modified or self._directories_modified
+        enabled = not self.edit_mode or self._form_modified or self._directories_modified
         self.btn_create.setEnabled(enabled)
 
     def __get_btn_layout(self):

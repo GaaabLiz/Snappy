@@ -510,8 +510,9 @@ _translations: dict[str, dict[str, str]] = {
     "Deletion error": {"it": "Errore di eliminazione"},
     "With captured snapshot folders": {"it": "Con cartelle snapshot associate"},
     "With current local folders": {"it": "Con cartelle attuali locali"},
-    "Duplicate {name} using the current local folders.": {
-        "it": "Duplica «{name}» usando le cartelle locali correnti."
+    "With current local folders (manual)": {"it": "Con cartelle attuali locali (manuale)"},
+    "Create “{name}” from the selected local folders.": {
+        "it": "Crea «{name}» dalle cartelle locali selezionate."
     },
     "{name} Copy": {"it": "Copia di {name}"},
     "Duplicate configuration": {"it": "Duplica configurazione"},

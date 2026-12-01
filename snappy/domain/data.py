@@ -10,6 +10,7 @@ from pylizlib.qtfw.domain.sw import SoftwareData
 class DuplicateMode(Enum):
     CAPTURED = auto()
     LOCAL = auto()
+    LOCAL_MANUAL = auto()
 
 
 class SnapshotFormData(TypedDict):

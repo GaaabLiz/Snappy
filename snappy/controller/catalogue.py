@@ -13,7 +13,7 @@ from qfluentwidgets import MessageBox
 
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
-from snappy.domain.data import DuplicateMode, SnappySnapshotData
+from snappy.domain.data import DuplicateMode, SnappySnapshotData, SnapshotFormData
 from snappy.model import catalogue_commands, catalogue_transfer
 from snappy.model.associated_folders import (
     get_associated_folders_to_delete,
@@ -408,15 +408,42 @@ class CatalogueController:
             error_msg_title=tr("Warning"),
         )
 
+    def __edit_duplicate_form(
+        self, snap: Snapshot, draft: SnapshotFormData
+    ) -> SnapshotFormData | None:
+        seed = snap.clone()
+        seed.id = draft["id"]
+        seed.name = draft["name"]
+        dialog = DialogConfig(
+            self.dash_model.cached_data,
+            False,
+            seed,
+            parent=self.view,
+            catalogue_path=self.dash_model.snap_catalogue.path_catalogue,
+        )
+        if not dialog.exec() or dialog.output_data is None:
+            return None
+
+        form = dialog.output_data
+        # Keep the original values and apply explicit changes and enum removals.
+        custom_data = draft["custom_data"] | form["custom_data"]
+        for key in form.get("custom_data_remove", ()):
+            custom_data.pop(key, None)
+        return {**form, "custom_data": custom_data}
+
     def __duplicate_snapshot(self, snap: Snapshot, mode: DuplicateMode):
         catalogue = self.dash_model.snap_catalogue
         title = tr("Duplicate configuration")
         sections = []
         form = None
-        if mode is DuplicateMode.LOCAL:
+        if mode is not DuplicateMode.CAPTURED:
             form = catalogue_commands.local_duplicate_form(catalogue, snap)
+            if mode is DuplicateMode.LOCAL_MANUAL:
+                form = self.__edit_duplicate_form(snap, form)
+                if form is None:
+                    return
             sections.append(ConfirmationSection(tr("Folders to capture"), form["directories"]))
-            description = tr("Duplicate {name} using the current local folders.", name=snap.name)
+            description = tr("Create “{name}” from the selected local folders.", name=form["name"])
         else:
             description = tr(
                 "Create a new snapshot from the captured copy of {name}.", name=snap.name
