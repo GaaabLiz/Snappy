@@ -393,9 +393,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
 
         hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
         for index, column_key in enumerate(get_column_keys()):
-            self.table.setColumnHidden(
-                index, column_key != "name" and column_key in hidden_columns
-            )
+            self.table.setColumnHidden(index, column_key != "name" and column_key in hidden_columns)
 
     def _apply_column_order(self):
         get_column_keys = getattr(self.model.table_model, "column_keys", None)
@@ -731,9 +729,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             percents = [0.20, 0.25]  # Name, Description
             custom_count = max(0, cols - 9)
             percents.extend([0.10] * custom_count)
-            percents.extend(
-                [0.10, 0.18, 0.14, 0.14, 0.14, 0.17, 0.10]
-            )  # Size, dates, Tags, Author
+            percents.extend([0.10, 0.18, 0.14, 0.14, 0.14, 0.17, 0.10])  # Size, dates, Tags, Author
 
             visible_columns = [
                 (index, weight)
