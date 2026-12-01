@@ -96,6 +96,7 @@ class CatalogueController:
             snapshot_data.backups,
         )
         self.model.table_model.update_headers()
+        self.view.set_unreadable_snapshots(snapshot_data.unreadable_snapshots)
         self.view.reload_data()
 
     def __automatic_backup_section(

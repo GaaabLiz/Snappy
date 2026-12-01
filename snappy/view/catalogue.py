@@ -1,19 +1,33 @@
+from html import escape
 from pathlib import Path
 
 from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotSortKey
 from PySide6.QtCore import QMargins, QModelIndex, Qt, Signal
 from PySide6.QtGui import QActionGroup
-from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QWidget
+from PySide6.QtWidgets import (
+    QDialog,
+    QHBoxLayout,
+    QHeaderView,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 from qfluentwidgets import (
     Action,
     BodyLabel,
     CheckableMenu,
     CommandBar,
     FluentIcon,
+    FluentStyleSheet,
+    InfoBar,
+    InfoBarIcon,
     MenuIndicatorType,
+    PushButton,
     RoundMenu,
     SearchLineEdit,
     TableView,
+    TableWidget,
+    TitleLabel,
     TransparentDropDownPushButton,
     setFont,
 )
@@ -22,6 +36,41 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.model.catalogue import CatalogueModel
 from snappy.view.util.frame import SnappyQFrame
+
+
+class UnreadableSnapshotsDialog(QDialog):
+    """Show the catalogue paths that could not be loaded and their errors."""
+
+    def __init__(self, issues: tuple[tuple[Path, str], ...], parent: QWidget):
+        super().__init__(parent)
+        title = tr("Snapshots that could not be loaded")
+        self.setWindowTitle(title)
+        self.resize(800, 420)
+        FluentStyleSheet.DIALOG.apply(self)
+
+        table = TableWidget(self)
+        table.setColumnCount(2)
+        table.setHorizontalHeaderLabels([tr("Snapshot path"), tr("Reason")])
+        table.setRowCount(len(issues))
+        table.setEditTriggers(TableWidget.EditTrigger.NoEditTriggers)
+        table.setTextElideMode(Qt.TextElideMode.ElideNone)
+        table.setWordWrap(True)
+        table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        table.verticalHeader().hide()
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for row, (path, reason) in enumerate(issues):
+            for column, value in enumerate((str(path), reason)):
+                item = QTableWidgetItem(value)
+                item.setToolTip(f"<qt>{escape(value)}</qt>")
+                table.setItem(row, column, item)
+
+        close = PushButton(tr("Close"), self)
+        close.clicked.connect(self.accept)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.addWidget(TitleLabel(title, self))
+        layout.addWidget(table, 1)
+        layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
 
 
 class SnapshotCatalogueUiBuilder:
@@ -86,6 +135,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
 
         # Add UI widgets
         self.__setup_label()
+        self.__setup_load_warning()
         self.__setup_action_bar()
         self.__setup_table()
         self.__setup_footer()
@@ -95,6 +145,30 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         Setup the main title label of the catalogue view.
         """
         self.install_label_title()
+
+    def __setup_load_warning(self):
+        self._unreadable_snapshots: tuple[tuple[Path, str], ...] = ()
+        self.load_warning = InfoBar(
+            InfoBarIcon.ERROR,
+            tr("Catalogue partially loaded"),
+            tr("One or more snapshots could not be loaded."),
+            isClosable=False,
+            duration=-1,
+            parent=self,
+        )
+        self.load_warning.hBoxLayout.setStretchFactor(self.load_warning.textLayout, 1)
+        details = PushButton(tr("View details"), self.load_warning)
+        details.clicked.connect(self._show_load_details)
+        self.load_warning.addWidget(details)
+        self.load_warning.hide()
+        self.master_layout.addWidget(self.load_warning)
+
+    def set_unreadable_snapshots(self, issues: tuple[tuple[Path, str], ...]):
+        self._unreadable_snapshots = issues
+        self.load_warning.setVisible(bool(issues))
+
+    def _show_load_details(self):
+        UnreadableSnapshotsDialog(self._unreadable_snapshots, self).exec()
 
     def __setup_action_bar(self):
         """

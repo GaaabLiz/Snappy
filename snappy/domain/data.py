@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from pylizlib.core.os.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics
@@ -26,6 +27,7 @@ class SnappySnapshotData:
     home_statistics: SnapshotCatalogueStatistics | None = None
     backup_count: int | None = None
     backups: list[SnapshotBackupInfo] | None = None
+    unreadable_snapshots: tuple[tuple[Path, str], ...] = ()
 
 
 # @dataclass
@@ -52,3 +54,4 @@ class SnappyData:
     home_statistics: SnapshotCatalogueStatistics | None = None
     backup_count: int | None = None
     backups: list[SnapshotBackupInfo] | None = None
+    unreadable_snapshots: tuple[tuple[Path, str], ...] = ()

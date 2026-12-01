@@ -177,11 +177,19 @@ def _import_dashboard_module(monkeypatch):
         backup_before_delete = "backup_before_delete"
 
     class FakeSnappySnapshotData:
-        def __init__(self, snapshot_list, home_statistics=None, backup_count=None, backups=None):
+        def __init__(
+            self,
+            snapshot_list,
+            home_statistics=None,
+            backup_count=None,
+            backups=None,
+            unreadable_snapshots=(),
+        ):
             self.snapshot_list = snapshot_list
             self.home_statistics = home_statistics
             self.backup_count = backup_count
             self.backups = backups
+            self.unreadable_snapshots = unreadable_snapshots
 
     class FakeSnappyData:
         def __init__(self, snapshots=None):
@@ -378,11 +386,18 @@ def test_handle_data_updated_distributes_worker_data(monkeypatch):
     controller = dashboard_module.DashboardController()
 
     data = types.SimpleNamespace(
-        snapshots=["s1", "s2", "s3"], home_statistics=object(), backup_count=2, backups=["archive"]
+        snapshots=["s1", "s2", "s3"],
+        home_statistics=object(),
+        backup_count=2,
+        backups=["archive"],
+        unreadable_snapshots=(("/broken", "Invalid JSON"),),
     )
     controller._DashboardController__handle_data_updated(data)
 
     assert controller.cached_data is data
+    assert (
+        controller.catalogue.update_data_calls[0].unreadable_snapshots == data.unreadable_snapshots
+    )
     assert len(controller.catalogue.update_data_calls) == 1
     assert len(controller.home.update_data_calls) == 1
     assert controller.catalogue.update_data_calls[0].snapshot_list == ["s1", "s2", "s3"]
@@ -401,7 +416,11 @@ def test_catalogue_invalidation_clears_previous_views(monkeypatch):
     controller = dashboard_module.DashboardController()
     controller.start()
     data = types.SimpleNamespace(
-        snapshots=["old"], home_statistics=None, backup_count=1, backups=["archive"]
+        snapshots=["old"],
+        home_statistics=None,
+        backup_count=1,
+        backups=["archive"],
+        unreadable_snapshots=(("/broken", "bad JSON"),),
     )
     controller.model.signal_on_updated_data_available.emit(data)
     controller.model.signal_on_catalogue_invalidated.emit()
@@ -420,7 +439,11 @@ def test_backup_path_change_clears_old_rows_even_when_listing_fails(monkeypatch)
     controller = dashboard_module.DashboardController()
     controller.start()
     data = types.SimpleNamespace(
-        snapshots=[], home_statistics=None, backup_count=1, backups=["old archive"]
+        snapshots=[],
+        home_statistics=None,
+        backup_count=1,
+        backups=["old archive"],
+        unreadable_snapshots=(),
     )
     controller.model.signal_on_updated_data_available.emit(data)
     assert controller.backup.backups == ["old archive"]

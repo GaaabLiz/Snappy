@@ -4,13 +4,21 @@ import pytest
 from pylizlib.core.os.snap import SnapshotSortKey
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QDialog, QWidget
-from qfluentwidgets import BodyLabel, StrongBodyLabel, Theme, qconfig, setTheme
+from qfluentwidgets import (
+    BodyLabel,
+    PushButton,
+    StrongBodyLabel,
+    TableWidget,
+    Theme,
+    qconfig,
+    setTheme,
+)
 
-from snappy.view.catalogue import SnapshotCatalogueWidget
+from snappy.view.catalogue import SnapshotCatalogueWidget, UnreadableSnapshotsDialog
 from snappy.view.util.confirmation import ConfirmationSection, OperationConfirmationDialog
 
 
-def test_catalogue_view(qtbot):
+def test_catalogue_view(qtbot, monkeypatch):
     from PySide6.QtGui import QStandardItemModel
 
     class DummyModel:
@@ -24,6 +32,25 @@ def test_catalogue_view(qtbot):
 
     view = SnapshotCatalogueWidget(DummyModel())
     qtbot.addWidget(view)
+
+    assert view.load_warning.isHidden()
+    issues = (
+        (Path("/catalogue/broken"), "Invalid JSON"),
+        (Path("/catalogue/missing"), "Missing JSON"),
+    )
+    view.set_unreadable_snapshots(issues)
+    assert not view.load_warning.isHidden()
+
+    displayed = []
+    monkeypatch.setattr(UnreadableSnapshotsDialog, "exec", lambda dialog: displayed.append(dialog))
+    view.load_warning.findChild(PushButton).click()
+    table = displayed[0].findChild(TableWidget)
+    assert table.rowCount() == 2
+    assert [(table.item(row, 0).text(), table.item(row, 1).text()) for row in range(2)] == [
+        (str(path), reason) for path, reason in issues
+    ]
+    view.set_unreadable_snapshots(())
+    assert view.load_warning.isHidden()
 
     # Sort Type changed
     view._on_sort_type_changed(SnapshotSortKey.NAME)

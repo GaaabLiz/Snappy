@@ -255,6 +255,7 @@ class DashboardModel(QObject):
                 home_statistics=overview.statistics,
                 backup_count=overview.backup_count,
                 backups=overview.backups,
+                unreadable_snapshots=getattr(overview, "unreadable_snapshots", ()),
             )
             self.cached_data = data
             self._catalogue_reload_pending = False

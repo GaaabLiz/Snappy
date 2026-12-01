@@ -120,6 +120,7 @@ class DashboardController:
             home_statistics=data.home_statistics,
             backup_count=data.backup_count,
             backups=data.backups,
+            unreadable_snapshots=data.unreadable_snapshots,
         )
         self.cached_data = data
         self.catalogue.update_data(snap_data)

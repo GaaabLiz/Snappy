@@ -166,6 +166,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         def sort(self):
             self.sort_calls += 1
 
+        def set_unreadable_snapshots(self, issues):
+            self.unreadable_snapshots = issues
+
         def reload_data(self):
             pass
 

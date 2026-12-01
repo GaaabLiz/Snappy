@@ -239,6 +239,14 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Use this folder": {"it": "Usa questa cartella"},
     "Create": {"it": "Crea"},
+    "Catalogue partially loaded": {"it": "Catalogo caricato parzialmente"},
+    "One or more snapshots could not be loaded.": {
+        "it": "Uno o più snapshot non sono stati caricati."
+    },
+    "Snapshots that could not be loaded": {"it": "Snapshot non caricati"},
+    "Snapshot path": {"it": "Percorso dello snapshot"},
+    "Reason": {"it": "Motivo"},
+    "View details": {"it": "Visualizza dettagli"},
     "Catalogue options": {"it": "Opzioni catalogo"},
     "Import snapshot": {"it": "Importa snapshot"},
     "Import catalogue": {"it": "Importa catalogo"},

@@ -117,12 +117,14 @@ def _import_dashboard_model_module(monkeypatch):
             home_statistics=None,
             backup_count=None,
             backups=None,
+            unreadable_snapshots=(),
         ):
             self.snapshots = snapshots
             self.monitored_software = monitored_software
             self.home_statistics = home_statistics
             self.backup_count = backup_count
             self.backups = backups
+            self.unreadable_snapshots = unreadable_snapshots
 
     fake_qtcore = types.ModuleType("PySide6.QtCore")
     fake_qtcore.QObject = FakeQObject
