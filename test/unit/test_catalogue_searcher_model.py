@@ -327,6 +327,32 @@ def test_catalogue_searcher_model(searcher_module):
     model.on_operation_finished(types.SimpleNamespace(id="missing"))
 
 
+def test_expanded_search_only_increases_candidate_limit(searcher_module):
+    from dataclasses import replace
+
+    model = searcher_module.CatalogueSearcherModel(None)
+    snapshot = Snapshot(id="s1", name="S1", desc="")
+    model.set_snapshots([snapshot])
+    assert not model.expand_search()
+    assert model.search("pattern", QueryType.REGEX, SearchTarget.FILE_NAME, ["txt"])
+    (operation,) = model.runner.operations
+    original = operation.tasks[0].params
+    operation.tasks[0].result = SnapshotSearchReport([], file_limit_exceeded=True)
+    outcomes = []
+    model.signal_search_finished.connect(outcomes.append)
+    model.on_runner_finished(types.SimpleNamespace(operations=[operation], cancelled_operations=0))
+    assert outcomes[-1].file_limit_exceeded
+
+    assert model.expand_search()
+    (operation,) = model.runner.operations
+    assert operation.tasks[0].params == replace(original, max_files=20_000)
+    assert operation.tasks[0].snapshot is snapshot
+    assert not model.expand_search()
+    model.on_runner_finished(types.SimpleNamespace(operations=[operation], cancelled_operations=0))
+    model.set_snapshots([])
+    assert not model.expand_search()
+
+
 def test_remove_snapshot_hides_its_matches_and_keeps_other_results(searcher_module):
     model = searcher_module.CatalogueSearcherModel(None)
     first = Snapshot("s1", "First", "")

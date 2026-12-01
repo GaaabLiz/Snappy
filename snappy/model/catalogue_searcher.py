@@ -1,5 +1,7 @@
 """Coordinate snapshot searches and publish results through the Qt models."""
 
+from dataclasses import replace
+
 from loguru import logger
 from pylizlib.core.os.snap import (
     QueryType,
@@ -65,6 +67,7 @@ class CatalogueSearcherModel(QObject):
         self._current_progress = 0
         self._current_eta = "--:--"
         self._search_active = False
+        self._last_params: SnapshotSearchParams | None = None
 
         self.runner.runner_start.connect(self.signal_search_started)
         self.runner.runner_stop.connect(self.signal_search_stopped)
@@ -117,6 +120,7 @@ class CatalogueSearcherModel(QObject):
             logger.info("Ignoring snapshot scope change while search is running.")
             return False
 
+        self._last_params = None
         self.runner.clear()
         self._scheduled_operations.clear()
         self._op_id_to_snap_id.clear()
@@ -146,13 +150,6 @@ class CatalogueSearcherModel(QObject):
         Returns:
             bool: Whether a new search was started.
         """
-        if self._search_active:
-            logger.info("Ignoring search request because a search is already running.")
-            return False
-
-        if self.dash_model and self.dash_model.operation_active:
-            return False
-
         params = SnapshotSearchParams(
             query=text,
             query_type=query_type,
@@ -161,6 +158,23 @@ class CatalogueSearcherModel(QObject):
             max_results=app_settings.get(AppSettings.search_max_results),
             regex_timeout_seconds=app_settings.get(AppSettings.search_regex_timeout),
         )
+        return self._start_search(params)
+
+    def expand_search(self) -> bool:
+        """Repeat the last query in this scope with twice as many candidate files."""
+        params = self._last_params
+        if params is None:
+            return False
+        return self._start_search(replace(params, max_files=params.max_files * 2))
+
+    def _start_search(self, params: SnapshotSearchParams) -> bool:
+        if self._search_active:
+            logger.info("Ignoring search request because a search is already running.")
+            return False
+
+        if self.dash_model and self.dash_model.operation_active:
+            return False
+
         try:
             SnapshotSearcher.validate_query(params)
         except ValueError as error:
@@ -189,6 +203,7 @@ class CatalogueSearcherModel(QObject):
             self.runner.adds(operations)
             self._scheduled_operations = operations
             logger.debug("Starting search operations in model")
+            self._last_params = params
             self.runner.start()
             return True
         except Exception:
@@ -309,6 +324,7 @@ class CatalogueSearcherModel(QObject):
 
     def remove_snapshot(self, row: int):
         """Remove the selected row and its matches from the search views."""
+        self._last_params = None
         self.table_model.remove_snapshot(row)
         snapshots = {snapshot.id: snapshot for snapshot in self.table_model.get_data()}
         groups = []

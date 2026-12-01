@@ -92,6 +92,7 @@ _translations: dict[str, dict[str, str]] = {
     "More matches were found than can be displayed.": {
         "it": "Sono state trovate più corrispondenze di quante ne possano essere mostrate."
     },
+    "Expand search": {"it": "Amplia ricerca"},
     "The file limit was reached. Some files were skipped.": {
         "it": "È stato raggiunto il limite di file. Alcuni file sono stati saltati."
     },

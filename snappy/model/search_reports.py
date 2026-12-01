@@ -16,6 +16,7 @@ class SearchOutcome:
     cancelled: bool = False
     failures: list[tuple[str, str]] = field(default_factory=list)
     limited: list[tuple[str, str]] = field(default_factory=list)
+    file_limit_exceeded: bool = False
 
 
 def operation_search_report(operation: Operation) -> SnapshotSearchReport:
@@ -57,6 +58,7 @@ def collect_search_results(
                 (snapshot_name, tr("More matches were found than can be displayed."))
             )
         if report.file_limit_exceeded:
+            outcome.file_limit_exceeded = True
             outcome.limited.append(
                 (snapshot_name, tr("The file limit was reached. Some files were skipped."))
             )

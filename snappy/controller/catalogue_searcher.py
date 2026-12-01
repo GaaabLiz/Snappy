@@ -1,8 +1,9 @@
 import os
+from collections.abc import Callable
 
 from loguru import logger
 from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from qfluentwidgets import MessageBox
 
@@ -145,8 +146,14 @@ class CatalogueSearcherController:
         search_target = self.view.get_selected_search_target()
         extensions = self.view.get_selected_extensions()
 
+        self._start_search(
+            lambda: self.model.search(search_text, query_type, search_target, extensions),
+            f"query={search_text}",
+        )
+
+    def _start_search(self, start: Callable[[], bool], history_detail: str):
         try:
-            search_started = self.model.search(search_text, query_type, search_target, extensions)
+            search_started = start()
         except InvalidRegexError as error:
             message = tr("Invalid regular expression: {error}", error=str(error))
             MessageBox(tr("Invalid regular expression"), message, self.view).exec()
@@ -164,10 +171,7 @@ class CatalogueSearcherController:
         self.view.set_operation_status(True)
         self.view.action_start.setEnabled(False)
         self.view.action_stop.setEnabled(True)
-        logger.info(
-            f"Started search: text='{search_text}', type={query_type}, target={search_target}"
-        )
-        log_action(ActionCategory.SEARCH, ActionType.SEARCH_STARTED, f"query={search_text}")
+        log_action(ActionCategory.SEARCH, ActionType.SEARCH_STARTED, history_detail)
 
     def _stop_search(self):
         """Stops the search operation in the model and updates the UI state."""
@@ -202,7 +206,21 @@ class CatalogueSearcherController:
             f"failed_snapshots={len(outcome.failures)}, limits_reached={len(outcome.limited)}",
         )
         message = "\n\n".join(f"• {snapshot_name}\n{cause}" for snapshot_name, cause in details)
-        MessageBox(title, message, self.view).exec()
+        warning = MessageBox(title, message, self.view)
+        if not outcome.file_limit_exceeded:
+            warning.exec()
+            return
+        warning.yesButton.setText(tr("Expand search"))
+        warning.cancelButton.setText(tr("Close"))
+        warning.yesButton.setAutoDefault(False)
+        warning.cancelButton.setDefault(True)
+        warning.cancelButton.setFocus()
+        if warning.exec():
+            QTimer.singleShot(
+                0,
+                self.view,
+                lambda: self._start_search(self.model.expand_search, tr("Expand search")),
+            )
 
     def update_snapshots(self, snapshots: list[Snapshot], *, reset_scope: bool = False):
         """Refresh available snapshots, resetting the filter when switching catalogues."""

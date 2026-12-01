@@ -37,12 +37,20 @@ def test_catalogue_searcher_controller(monkeypatch):
     import qfluentwidgets
 
     messages = []
+    buttons = []
+    expansions = []
 
     class FakeMessageBox:
         res = True
 
         def __init__(self, t, d, parent=None):
             messages.append((t, d))
+            self.yesButton = types.SimpleNamespace(
+                setText=lambda text: buttons.append(text), setAutoDefault=lambda *_: None
+            )
+            self.cancelButton = types.SimpleNamespace(
+                setText=lambda *_: None, setDefault=lambda *_: None, setFocus=lambda: None
+            )
 
         def exec(self):
             return self.res
@@ -169,6 +177,10 @@ def test_catalogue_searcher_controller(monkeypatch):
         def search(self, t, q, s, e):
             return True
 
+        def expand_search(self):
+            expansions.append(True)
+            return True
+
         def stop_search(self):
             pass
 
@@ -259,6 +271,26 @@ def test_catalogue_searcher_controller(monkeypatch):
     assert actions[-1][1] == ActionType.SEARCH_STOPPED
     ctrl.model.signal_search_finished.emit(SearchOutcome(limited=[("Snapshot", "More matches")]))
     assert actions[-1][1] == ActionType.SEARCH_PARTIAL
+    assert buttons == []
+    from snappy.controller import catalogue_searcher as controller_module
+
+    queued = []
+    monkeypatch.setattr(
+        controller_module,
+        "QTimer",
+        types.SimpleNamespace(singleShot=lambda _, _view, fn: queued.append(fn)),
+    )
+    limited = SearchOutcome(limited=[("Snapshot", "Files skipped")], file_limit_exceeded=True)
+    FakeMessageBox.res = False
+    ctrl.model.signal_search_finished.emit(limited)
+    assert buttons[-1] == "Expand search"
+    assert queued == []
+    FakeMessageBox.res = True
+    ctrl.model.signal_search_finished.emit(limited)
+    assert actions[-1][1] == ActionType.SEARCH_PARTIAL
+    queued.pop()()
+    assert expansions == [True]
+    assert actions[-1][1] == ActionType.SEARCH_STARTED
     ctrl.model.signal_search_finished.emit(SearchOutcome())
     assert actions[-1][1] == ActionType.SEARCH_COMPLETED
 
