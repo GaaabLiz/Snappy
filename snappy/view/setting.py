@@ -265,8 +265,8 @@ class WidgetSettings(SnappyQFrame):
             title=tr("Enable pre-installation backup"),
             content=tr(
                 (
-                    "Backup local folders (on this PC) contained in the configuration before "
-                    "installing it"
+                    "Back up the contents of existing local destination folders before "
+                    "installing the snapshot"
                 )
             ),
             configItem=setting_backup_before_install,
@@ -279,8 +279,8 @@ class WidgetSettings(SnappyQFrame):
             title=tr("Enable pre-edit backup"),
             content=tr(
                 (
-                    "Backup local folders (on this PC) contained in the configuration before "
-                    "editing them"
+                    "Back up the current snapshot version stored in the catalogue before "
+                    "editing or updating it"
                 )
             ),
             configItem=setting_backup_before_edit,
@@ -292,10 +292,7 @@ class WidgetSettings(SnappyQFrame):
             icon=FluentIcon.SAVE,
             title=tr("Enable pre-deletion backup"),
             content=tr(
-                (
-                    "Backup local folders (on this PC) contained in the configuration before "
-                    "deleting them"
-                )
+                ("Back up the current snapshot version stored in the catalogue before deleting it")
             ),
             configItem=setting_backup_before_delete,
         )

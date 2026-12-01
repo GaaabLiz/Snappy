@@ -907,24 +907,24 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Sei sicuro di voler eliminare questa variabile?"
     },
     "Enable pre-installation backup": {"it": "Abilita backup pre-installazione"},
-    "Backup local folders (on this PC) contained in the configuration before installing it": {
+    "Back up the contents of existing local destination folders before installing the snapshot": {
         "it": (
-            "Esegui il backup delle cartelle locali (presenti su questo pc) contenute nella "
-            "configurazione prima di installarla"
+            "Crea un backup del contenuto delle cartelle locali di destinazione già esistenti "
+            "prima di installare lo snapshot."
         )
     },
     "Enable pre-edit backup": {"it": "Abilita backup pre-modifica"},
-    "Backup local folders (on this PC) contained in the configuration before editing them": {
+    "Back up the current snapshot version stored in the catalogue before editing or updating it": {
         "it": (
-            "Esegui il backup delle cartelle locali (presenti su questo pc) contenute nella "
-            "configurazione prima di modificarle"
+            "Salva una copia della versione dello snapshot archiviata nel catalogo prima "
+            "di modificarlo o aggiornarlo."
         )
     },
     "Enable pre-deletion backup": {"it": "Abilita backup pre-eliminazione"},
-    "Backup local folders (on this PC) contained in the configuration before deleting them": {
+    "Back up the current snapshot version stored in the catalogue before deleting it": {
         "it": (
-            "Esegui il backup delle cartelle locali (presenti su questo pc) contenute nella "
-            "configurazione prima di eliminarle"
+            "Salva una copia della versione dello snapshot archiviata nel catalogo prima "
+            "di eliminarlo."
         )
     },
     "Clear attached folders before installation": {
