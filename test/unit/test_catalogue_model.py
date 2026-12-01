@@ -6,6 +6,8 @@ from pathlib import Path
 from pylizlib.core.os.snap import Snapshot, SnapshotCatalogueStatistics, SnapshotSortKey
 from PySide6.QtCore import Qt
 
+from snappy.domain.custom_fields import CustomField
+
 
 def _import_catalogue_module(monkeypatch):
     # Mock app_settings
@@ -14,7 +16,7 @@ def _import_catalogue_module(monkeypatch):
     class FakeAppSettings:
         def get(self, key):
             if key == "snap_custom_data":
-                return ["Author", "Version"]
+                return (CustomField("Author"), CustomField("Version", "enum", ("one",)))
             return None
 
     class FakeAppSettingsKeys:

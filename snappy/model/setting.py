@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from loguru import logger
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QIODevice, QObject, QSaveFile, Signal
 
 from snappy.application.app import AppSettings, app_settings, snap_settings
 from snappy.application.i18n import tr
+from snappy.domain.custom_fields import CustomField, encode_custom_fields
 from snappy.model import backup_commands
 from snappy.model.history import ActionCategory, ActionType, log_action
 
@@ -48,6 +50,7 @@ class SettingModel(QObject):
     catalogue_path_updated = Signal(str)
     backup_path_updated = Signal(str)
     settings_synchronized = Signal()
+    custom_fields_saved = Signal()
 
     def __init__(self, dash_model, parent=None):
         """
@@ -64,6 +67,25 @@ class SettingModel(QObject):
         AppSettings.backup_before_install.valueChanged.connect(self.sync_snap_settings)
         AppSettings.backup_before_edit.valueChanged.connect(self.sync_snap_settings)
         AppSettings.backup_before_delete.valueChanged.connect(self.sync_snap_settings)
+
+    def save_custom_fields(self, fields: tuple[CustomField, ...]) -> None:
+        """Publish the complete settings document before updating the live profile."""
+        option = AppSettings.snap_custom_data
+        settings = app_settings.toDict()
+        settings[option.group][option.name] = encode_custom_fields(fields)
+        contents = json.dumps(settings, ensure_ascii=False, indent=4).encode("utf-8")
+        app_settings.file.parent.mkdir(parents=True, exist_ok=True)
+        file = QSaveFile(str(app_settings.file))
+        if not file.open(QIODevice.OpenModeFlag.WriteOnly):
+            raise OSError(file.errorString())
+        if file.write(contents) != len(contents):
+            error = file.errorString()
+            file.cancelWriting()
+            raise OSError(error)
+        if not file.commit():
+            raise OSError(file.errorString())
+        app_settings.set(option, fields, save=False)
+        self.custom_fields_saved.emit()
 
     def set_catalogue_path(self, directory: str):
         """Save the catalogue path and refresh once the dashboard is released."""

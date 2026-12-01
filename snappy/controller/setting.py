@@ -9,11 +9,12 @@ from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog
 from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
-from snappy.application.app import RESOURCE_ID_LOGO, app
+from snappy.application.app import RESOURCE_ID_LOGO, AppSettings, app, app_settings
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
 from snappy.model.setting import SettingModel
 from snappy.view.catalogue import AssociatedFoldersDialog
+from snappy.view.custom_fields import CustomFieldsDialog
 from snappy.view.setting import WidgetSettings
 
 if TYPE_CHECKING:
@@ -45,6 +46,7 @@ class SettingController:
         self._restart_pending = False
 
         # Connections: View -> Controller/Model
+        self.view.signal_configure_custom_fields.connect(self.__configure_custom_fields)
         self.view.signal_request_update.connect(self.dash_model.update)
         self.view.signal_ask_catalogue_path.connect(self.__ask_catalogue_path)
         self.view.signal_ask_backup_path.connect(self.__ask_backup_path)
@@ -57,6 +59,14 @@ class SettingController:
         # Connections: Model -> View/Controller
         self.model.catalogue_path_updated.connect(self.__on_catalogue_path_updated)
         self.model.backup_path_updated.connect(self.__on_backup_path_updated)
+
+    def __configure_custom_fields(self):
+        dialog = CustomFieldsDialog(
+            app_settings.get(AppSettings.snap_custom_data),
+            self.model.save_custom_fields,
+            self.view,
+        )
+        dialog.exec()
 
     def __on_catalogue_path_updated(self, directory: str):
         self.view.update_catalogue_path(directory)

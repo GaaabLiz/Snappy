@@ -107,6 +107,7 @@ def _import_dashboard_module(monkeypatch):
     class FakeCatalogueController:
         def __init__(self, _model, _open_search_page):
             self.view = FakePageView("Catalogue")
+            self.view.reload_data = lambda: None
             self.update_data_calls = []
             self.init_count = 0
 
@@ -119,7 +120,9 @@ def _import_dashboard_module(monkeypatch):
     class FakeSettingController:
         def __init__(self, _model):
             self.view = FakePageView("Settings")
-            self.model = types.SimpleNamespace(backup_path_updated=FakeSignal())
+            self.model = types.SimpleNamespace(
+                backup_path_updated=FakeSignal(), custom_fields_saved=FakeSignal()
+            )
 
     class FakeDashboardModel:
         def __init__(self):
@@ -171,10 +174,11 @@ def _import_dashboard_module(monkeypatch):
         backup_before_delete = "backup_before_delete"
 
     class FakeSnappySnapshotData:
-        def __init__(self, snapshot_list, home_statistics=None, backup_count=None):
+        def __init__(self, snapshot_list, home_statistics=None, backup_count=None, backups=None):
             self.snapshot_list = snapshot_list
             self.home_statistics = home_statistics
             self.backup_count = backup_count
+            self.backups = backups
 
     class FakeSnappyData:
         def __init__(self, snapshots=None):

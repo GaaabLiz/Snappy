@@ -24,6 +24,7 @@ from pylizlib.qtfw.domain.setting import QtFwQConfigItem
 from pylizlib.qtfw.model.qconfig import ExecutableValidator, TextListValidator
 from qfluentwidgets import (
     BoolValidator,
+    ConfigSerializer,
     ConfigValidator,
     OptionsConfigItem,
     OptionsValidator,
@@ -31,6 +32,7 @@ from qfluentwidgets import (
     qconfig,
 )
 
+from snappy.domain.custom_fields import decode_custom_fields, encode_custom_fields
 from snappy.project import authors, name, version
 
 # Application object
@@ -52,7 +54,7 @@ DEFAULT_SETTING_STARRED_FILES = []
 DEFAULT_SETTING_STARRED_EXES = []
 DEFAULT_SETTING_STARRED_SERVICES = []
 DEFAULT_SETTING_CONFIGURATION_TAGS = []
-DEFAULT_SETTING_SNAPSHOTS_CUSTOM_DATA = []
+DEFAULT_SETTING_SNAPSHOTS_CUSTOM_DATA = ()
 DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS = [
     "last_modified",
     "last_installed",
@@ -155,6 +157,11 @@ class BackupFolderValidator(NetworkFolderValidator):
         return Path(value).absolute().as_posix()
 
 
+class CustomFieldsSerializer(ConfigSerializer):
+    serialize = staticmethod(encode_custom_fields)
+    deserialize = staticmethod(decode_custom_fields)
+
+
 # DEFINITION OF APPLICATION SETTINGS
 class AppSettings(QConfig):
     """
@@ -208,7 +215,7 @@ class AppSettings(QConfig):
         SETTING_GROUP_CONFIGS,
         "Snapshots custom data",
         DEFAULT_SETTING_SNAPSHOTS_CUSTOM_DATA,
-        TextListValidator(),
+        serializer=CustomFieldsSerializer(),
     )
     catalogue_hidden_columns = QtFwQConfigItem(
         True,

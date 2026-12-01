@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from pylizlib.core.os.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics
 from pylizlib.qtfw.domain.sw import SoftwareData
@@ -13,6 +13,7 @@ class SnapshotFormData(TypedDict):
     desc: str
     tags: list[str]
     custom_data: dict[str, str]
+    custom_data_remove: NotRequired[tuple[str, ...]]
     directories: list[str]
     directories_changed: bool
 

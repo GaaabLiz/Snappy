@@ -172,6 +172,7 @@ def test_setting_controller(monkeypatch, tmp_path):
     class FakeView:
         def __init__(self):
             self.signal_request_update = FakeSignal()
+            self.signal_configure_custom_fields = FakeSignal()
             self.signal_ask_catalogue_path = FakeSignal()
             self.signal_ask_backup_path = FakeSignal()
             self.signal_open_dir_request = FakeSignal()

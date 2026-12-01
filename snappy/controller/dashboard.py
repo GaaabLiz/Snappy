@@ -50,6 +50,7 @@ class DashboardController:
         self.help = HelpController()
         self.catalogue = CatalogueController(self.model, self.__open_search_page)
         self.settings = SettingController(self.model)
+        self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)
         self._operation_views = (
             self.home.view,
             self.catalogue.view,

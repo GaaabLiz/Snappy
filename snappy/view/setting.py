@@ -33,6 +33,7 @@ class WidgetSettings(SnappyQFrame):
     signal_request_update = Signal()
     signal_ask_catalogue_path = Signal()
     signal_open_tags_dialog = Signal()
+    signal_configure_custom_fields = Signal()
     signal_clear_backups_request = Signal()
     signal_ask_backup_path = Signal()
     signal_language_changed = Signal()
@@ -140,21 +141,12 @@ class WidgetSettings(SnappyQFrame):
 
         # custom data snapshots
         setting_custom_data = AppSettings.snap_custom_data
-        self.card_snap_custom_data = MasterListSettingCard(
-            config_item=setting_custom_data,
-            item_type=MasterListSettingCard.Type.TEXT,
-            card_title=tr("Snapshots - Custom data"),
-            card_icon=FluentIcon.QUICK_NOTE,
-            main_btn=PushButton(tr("Add variable"), self),
-            card_content=tr("Add one or more custom variables to assign to snapshots"),
-            parent=cast(QWidget, self if setting_custom_data.enabled else None),
-            dialog_title=tr("Add variable"),
-            dialog_content=tr("Enter the variable name"),
-            dialog_button_yes=tr("Add"),
-            dialog_button_no=tr("Cancel"),
-            dialog_error=tr("The variable cannot be empty or already existing"),
-            deletion_title=tr("Confirm deletion"),
-            deletion_content=tr("Are you sure you want to delete this variable?"),
+        self.card_snap_custom_data = PushSettingCard(
+            tr("Configure"),
+            FluentIcon.QUICK_NOTE,
+            tr("Snapshots - Custom data"),
+            tr("Define custom variables to be used within snapshots"),
+            self,
         )
 
         # Cancellazione cartelle allegate prima dell'installazione
@@ -190,7 +182,9 @@ class WidgetSettings(SnappyQFrame):
             setting_catalogue, self.card_general_catalogue, self.signal_ask_catalogue_path
         )
         grp_manager.add_widget(setting_tags, self.card_fav_tags, None)
-        grp_manager.add_widget(setting_custom_data, self.card_snap_custom_data, None)
+        grp_manager.add_widget(
+            setting_custom_data, self.card_snap_custom_data, self.signal_configure_custom_fields
+        )
         grp_manager.add_widget(
             setting_clear_snap_attached_folders_before_install,
             self.card_clear_snap_attached_folders_before_install,

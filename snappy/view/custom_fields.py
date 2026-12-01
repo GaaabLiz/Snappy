@@ -1,0 +1,243 @@
+"""Editors for the custom fields available in snapshot forms."""
+
+from collections.abc import Callable
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+from qfluentwidgets import (
+    BodyLabel,
+    ComboBox,
+    FluentStyleSheet,
+    LineEdit,
+    ListWidget,
+    PrimaryPushButton,
+    PushButton,
+    TableWidget,
+    TitleLabel,
+)
+
+from snappy.application.i18n import tr
+from snappy.domain.custom_fields import CustomField
+
+
+def _dialog_layout(dialog: QDialog) -> QVBoxLayout:
+    FluentStyleSheet.DIALOG.apply(dialog)
+    layout = QVBoxLayout(dialog)
+    layout.setContentsMargins(24, 24, 24, 24)
+    layout.setSpacing(12)
+    layout.addWidget(TitleLabel(dialog.windowTitle(), dialog))
+    return layout
+
+
+def _dialog_buttons(dialog: QDialog, accept_label: str) -> QHBoxLayout:
+    accept = PrimaryPushButton(accept_label, dialog)
+    accept.setDefault(True)
+    accept.clicked.connect(dialog.accept)
+    cancel = PushButton(tr("Cancel"), dialog)
+    cancel.clicked.connect(dialog.reject)
+
+    buttons = QHBoxLayout()
+    buttons.addStretch()
+    buttons.addWidget(accept)
+    buttons.addWidget(cancel)
+    return buttons
+
+
+class CustomFieldEditor(QDialog):
+    """Edit a single definition and its ordered list of choices."""
+
+    def __init__(
+        self,
+        existing_keys: set[str],
+        field: CustomField | None = None,
+        parent: QWidget | None = None,
+    ):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Edit custom field") if field else tr("Add custom field"))
+        self.setMinimumWidth(460)
+        self._existing_keys = existing_keys
+        self.result_field: CustomField | None = None
+
+        self.key = LineEdit(self)
+        self.key.setText(field.key if field else "")
+        self.key.setReadOnly(field is not None)
+        self.kind = ComboBox(self)
+        self.kind.addItem(tr("Free text"), userData="text")
+        self.kind.addItem(tr("Predefined values"), userData="enum")
+
+        self.options = ListWidget(self)
+        if field:
+            self.options.addItems(field.values)
+        self.option_input = LineEdit(self)
+        self.option_input.setPlaceholderText(tr("New allowed value"))
+        add_option = PushButton(tr("Add"), self)
+        add_option.setAutoDefault(False)
+        add_option.clicked.connect(self._add_option)
+        self.remove_option = PushButton(tr("Remove"), self)
+        self.remove_option.setAutoDefault(False)
+        self.remove_option.setEnabled(False)
+        self.remove_option.clicked.connect(self._remove_option)
+        self.options.currentRowChanged.connect(lambda row: self.remove_option.setEnabled(row >= 0))
+        option_buttons = QHBoxLayout()
+        option_buttons.addWidget(self.option_input, 1)
+        option_buttons.addWidget(add_option)
+        option_buttons.addWidget(self.remove_option)
+        option_editor = QWidget(self)
+        option_layout = QVBoxLayout(option_editor)
+        option_layout.setContentsMargins(0, 0, 0, 0)
+        option_layout.addWidget(BodyLabel(tr("Allowed values"), option_editor))
+        option_layout.addWidget(self.options)
+        option_layout.addLayout(option_buttons)
+
+        self.error = BodyLabel(self)
+        self.error.setTextFormat(Qt.TextFormat.PlainText)
+        self.error.setWordWrap(True)
+        form = QFormLayout()
+        form.addRow(BodyLabel(tr("Key"), self), self.key)
+        form.addRow(BodyLabel(tr("Value type"), self), self.kind)
+        layout = _dialog_layout(self)
+        layout.addLayout(form)
+        layout.addWidget(option_editor, 1)
+        layout.addWidget(self.error)
+        layout.addLayout(_dialog_buttons(self, tr("Apply")))
+
+        if field and field.kind == "enum":
+            self.kind.setCurrentIndex(1)
+        option_editor.setHidden(self.kind.currentData() != "enum")
+        self.kind.currentIndexChanged.connect(
+            lambda: option_editor.setHidden(self.kind.currentData() != "enum")
+        )
+
+    def _values(self) -> tuple[str, ...]:
+        return tuple(self.options.item(index).text() for index in range(self.options.count()))
+
+    def _add_option(self):
+        value = self.option_input.text().strip()
+        if not value or value in self._values():
+            self.error.setText(tr("Allowed values must be non-empty and unique."))
+            return
+        self.options.addItem(value)
+        self.option_input.clear()
+        self.error.clear()
+
+    def _remove_option(self):
+        row = self.options.currentRow()
+        if row >= 0:
+            self.options.takeItem(row)
+
+    def accept(self):
+        key = self.key.text().strip()
+        if not key or key in self._existing_keys:
+            self.error.setText(tr("The field key must be non-empty and unique."))
+            return
+        if self.kind.currentData() == "enum":
+            if self.option_input.text().strip():
+                self.error.setText(tr("Add the pending value before applying the field."))
+                return
+            values = self._values()
+            if not values:
+                self.error.setText(tr("Add at least one allowed value."))
+                return
+            self.result_field = CustomField(key, "enum", values)
+        else:
+            self.result_field = CustomField(key)
+        super().accept()
+
+
+class CustomFieldsDialog(QDialog):
+    """Apply a draft of the field definitions as one settings change."""
+
+    def __init__(
+        self,
+        fields: tuple[CustomField, ...],
+        save: Callable[[tuple[CustomField, ...]], None],
+        parent: QWidget | None = None,
+    ):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Snapshots - Custom data"))
+        self.resize(650, 400)
+        self._fields = list(fields)
+        self._save = save
+
+        add = PushButton(tr("Add"), self)
+        add.setAutoDefault(False)
+        add.clicked.connect(lambda: self._edit_field())
+        self.remove = PushButton(tr("Remove"), self)
+        self.remove.setAutoDefault(False)
+        self.remove.setEnabled(False)
+        self.remove.clicked.connect(self._remove_field)
+        actions = QHBoxLayout()
+        actions.addWidget(add)
+        actions.addWidget(self.remove)
+        actions.addStretch()
+
+        self.table = TableWidget(self)
+        self.table.setColumnCount(3)
+        self.table.setBorderVisible(True)
+        self.table.verticalHeader().hide()
+        self.table.setHorizontalHeaderLabels([tr("Key"), tr("Value type"), tr("Allowed values")])
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.itemSelectionChanged.connect(
+            lambda: self.remove.setEnabled(bool(self.table.selectedItems()))
+        )
+        self.table.cellDoubleClicked.connect(lambda row, _: self._edit_field(row))
+        self._reload()
+
+        self.error = BodyLabel(self)
+        self.error.setTextFormat(Qt.TextFormat.PlainText)
+        self.error.setWordWrap(True)
+        layout = _dialog_layout(self)
+        layout.addLayout(actions)
+        layout.addWidget(self.table, 1)
+        layout.addWidget(self.error)
+        layout.addLayout(_dialog_buttons(self, tr("Save")))
+
+    def _reload(self):
+        self.table.clearSelection()
+        self.table.setRowCount(len(self._fields))
+        for row, field in enumerate(self._fields):
+            values = ", ".join(field.values)
+            kind = tr("Predefined values") if field.kind == "enum" else tr("Free text")
+            for column, value in enumerate((field.key, kind, values)):
+                item = QTableWidgetItem(value)
+                item.setToolTip(value)
+                self.table.setItem(row, column, item)
+
+    def _edit_field(self, row: int | None = None):
+        original = self._fields[row] if row is not None else None
+        existing_keys = {field.key for field in self._fields if field is not original}
+        editor = CustomFieldEditor(existing_keys, original, self)
+        if not editor.exec() or editor.result_field is None:
+            return
+        if row is None:
+            self._fields.append(editor.result_field)
+            row = len(self._fields) - 1
+        else:
+            self._fields[row] = editor.result_field
+        self._reload()
+        self.table.selectRow(row)
+
+    def _remove_field(self):
+        if self.table.selectedItems():
+            del self._fields[self.table.currentRow()]
+            self._reload()
+
+    def accept(self):
+        try:
+            self._save(tuple(self._fields))
+        except OSError as error:
+            self.error.setText(tr("Unable to save custom fields. {error}", error=str(error)))
+            return
+        super().accept()

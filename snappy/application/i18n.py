@@ -109,18 +109,41 @@ _translations: dict[str, dict[str, str]] = {
     "Wait for the current operation to finish before starting another.": {
         "it": "Attendi il completamento dell’operazione in corso prima di avviarne un’altra."
     },
+    "Configure": {"it": "Configura"},
+    "Edit custom field": {"it": "Modifica campo personalizzato"},
+    "Add custom field": {"it": "Aggiungi campo personalizzato"},
+    "Free text": {"it": "Testo libero"},
+    "Predefined values": {"it": "Valori predefiniti"},
+    "New allowed value": {"it": "Nuovo valore consentito"},
+    "Remove": {"it": "Rimuovi"},
+    "Allowed values": {"it": "Valori consentiti"},
+    "Key": {"it": "Chiave"},
+    "Value type": {"it": "Tipo di valore"},
+    "Apply": {"it": "Applica"},
+    "Save": {"it": "Salva"},
+    "Allowed values must be non-empty and unique.": {
+        "it": "I valori consentiti devono essere non vuoti e univoci."
+    },
+    "The field key must be non-empty and unique.": {
+        "it": "La chiave deve essere non vuota e univoca."
+    },
+    "Add the pending value before applying the field.": {
+        "it": "Aggiungi il valore inserito prima di applicare il campo."
+    },
+    "Add at least one allowed value.": {"it": "Aggiungi almeno un valore consentito."},
+    "Unable to save custom fields. {error}": {
+        "it": "Impossibile salvare i campi personalizzati. {error}"
+    },
+    "No value": {"it": "Nessun valore"},
+    "Historical value: {value}": {"it": "Valore storico: {value}"},
     "Home": {"it": "Home"},
     "Columns": {"it": "Colonne"},
     "Backup": {"it": "Backup"},
     "Create backup": {"it": "Crea backup"},
     "Backup created": {"it": "Backup creato"},
-    "The backup has been created successfully.": {
-        "it": "Il backup è stato creato correttamente."
-    },
+    "The backup has been created successfully.": {"it": "Il backup è stato creato correttamente."},
     "Backup error": {"it": "Errore backup"},
-    "The backup folder is not configured.": {
-        "it": "La cartella dei backup non è configurata."
-    },
+    "The backup folder is not configured.": {"it": "La cartella dei backup non è configurata."},
     "View columns": {"it": "Visualizza"},
     "Custom data: {name}": {"it": "Dato personalizzato: {name}"},
     "Last Modified": {"it": "Ultima modifica"},

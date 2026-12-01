@@ -30,6 +30,7 @@ class SnapshotTableModel(QAbstractTableModel):
         self._snapshots: list[Snapshot] = []
         self._headers = []
         self._column_ids: list[str] = []
+        self._custom_keys: list[str] = []
         self._last_backup_by_snapshot_id: dict[str, datetime] = {}
         self.update_headers()
 
@@ -38,7 +39,7 @@ class SnapshotTableModel(QAbstractTableModel):
         Updates the headers based on application settings.
         Dynamically appends any custom snapshot data keys to the header list.
         """
-        snap_custom_data = app_settings.get(AppSettings.snap_custom_data) or []
+        snap_custom_data = [field.key for field in app_settings.get(AppSettings.snap_custom_data)]
         headers = [tr("Name"), tr("Description")]
         headers.extend(snap_custom_data)
         headers.extend(
@@ -69,6 +70,7 @@ class SnapshotTableModel(QAbstractTableModel):
 
         if headers != self._headers or column_ids != self._column_ids:
             self.beginResetModel()
+            self._custom_keys = snap_custom_data
             self._headers = headers
             self._column_ids = column_ids
             self.endResetModel()
@@ -138,8 +140,7 @@ class SnapshotTableModel(QAbstractTableModel):
 
         try:
             snapshot = self._snapshots[index.row()]
-            snap_custom_data_keys = app_settings.get(AppSettings.snap_custom_data)
-            table_data = snapshot.get_for_table_array(snap_custom_data_keys)
+            table_data = snapshot.get_for_table_array(self._custom_keys)
 
             tags = table_data.pop()
             date = table_data.pop()
@@ -238,7 +239,7 @@ class CatalogueModel:
         Args:
             snapshots (list[Snapshot] | None): The snapshots to manage, or None to clear the list.
             statistics (SnapshotCatalogueStatistics | None): Totals for the whole catalogue.
-            backups (list[SnapshotBackupInfo] | None): Backup metadata for snapshots in the catalogue.
+            backups (list[SnapshotBackupInfo] | None): Backup metadata for the catalogue.
         """
         self._statistics = statistics
         self.table_model.set_backups(backups)

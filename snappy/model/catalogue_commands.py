@@ -26,11 +26,12 @@ if TYPE_CHECKING:
     from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
 
 
-class _SnapshotTextChanges(TypedDict, total=False):
-    """Name and description values edited in the form."""
+class _SnapshotFieldChanges(TypedDict, total=False):
+    """Optional field updates collected from the form."""
 
     name: str
     desc: str
+    data_remove: tuple[str, ...]
 
 
 def _log_automatic_backup(snap: Snapshot, backup_path: Path | None, operation: str) -> None:
@@ -59,7 +60,7 @@ def create_snapshot(catalogue: SnapshotCatalogue, form: SnapshotFormData) -> Non
 
 def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: SnapshotFormData) -> None:
     """Send only edited values and let the catalogue verify the original snapshot."""
-    fields: _SnapshotTextChanges = {}
+    fields: _SnapshotFieldChanges = {}
     if form["name"] != original.name:
         fields["name"] = form["name"]
     if form["desc"] != original.desc:
@@ -71,6 +72,8 @@ def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: Snapsh
         if value != original.data.get(key, "")
     }
     directories = form["directories"] if form["directories_changed"] else None
+    if custom_removals := form.get("custom_data_remove"):
+        fields["data_remove"] = custom_removals
     result = catalogue.update_snapshot_with_result(
         original.id,
         **fields,
