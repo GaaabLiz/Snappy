@@ -3,8 +3,13 @@
 from html import escape
 from pathlib import Path
 
-from pylizlib.core.os.snap import SnapshotComparisonReport, SnapshotDiffStatus, SnapshotModifiedFile
-from PySide6.QtCore import Qt
+from pylizlib.core.os.snap import (
+    SnapshotComparisonReport,
+    SnapshotDiffStatus,
+    SnapshotFileComparison,
+    SnapshotModifiedFile,
+)
+from PySide6.QtCore import QModelIndex, Qt, Signal
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -17,6 +22,7 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import (
     BodyLabel,
     FluentStyleSheet,
+    MessageBox,
     PlainTextEdit,
     PrimaryPushButton,
     PushButton,
@@ -26,10 +32,13 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
+from snappy.view.snapshot_file_diff import SnapshotFileDiffDialog
 from snappy.view.util.table import SnappyTableWidget
 
 
 class SnapshotComparisonDialog(QDialog):
+    file_diff_requested = Signal(str, object)
+
     def __init__(self, report: SnapshotComparisonReport, parent: QWidget, *, snapshot_path: Path):
         super().__init__(parent)
         title = tr("Update / Compare")
@@ -58,7 +67,9 @@ class SnapshotComparisonDialog(QDialog):
             layout.addWidget(warning)
 
         layout.addSpacing(12)
-        tabs = SegmentedWidget(self)
+        self._tabs = SegmentedWidget(self)
+        self._modified_files: list[tuple[str, SnapshotModifiedFile]] = []
+        self._diff_loading = False
         pages = QStackedWidget(self)
         pages_by_key = {}
         for key, label in (
@@ -70,14 +81,13 @@ class SnapshotComparisonDialog(QDialog):
             page_layout = QVBoxLayout(page)
             if key == "modified":
                 rows = [
-                    (str(folder.local_path), entry)
-                    for folder in report.associations
-                    for entry in folder.modified
+                    (folder, entry) for folder in report.associations for entry in folder.modified
                 ]
+                self._modified_files = [(folder.folder_id, entry) for folder, entry in rows]
                 table = self._table(
                     [
                         (
-                            folder,
+                            str(folder.local_path),
                             entry.relative_path,
                             f"{entry.snapshot_size_bytes} → {entry.local_size_bytes}",
                         )
@@ -85,15 +95,7 @@ class SnapshotComparisonDialog(QDialog):
                     ],
                     page,
                 )
-                diff = PlainTextEdit(page)
-                diff.setReadOnly(True)
-                diff.setPlaceholderText(tr("Select a modified file to see its differences."))
-                modified = [entry for _, entry in rows]
-                table.currentCellChanged.connect(
-                    lambda row, *_: self._show_diff(diff, modified[row] if row >= 0 else None)
-                )
-                page_layout.addWidget(table, 1)
-                page_layout.addWidget(diff, 1)
+                self._modified_table = table
             else:
                 entries = [
                     (str(folder.local_path), entry.relative_path, str(entry.size_bytes))
@@ -101,14 +103,14 @@ class SnapshotComparisonDialog(QDialog):
                     for entry in (folder.added if key == "added" else folder.removed)
                 ]
                 table = self._table(entries, page)
-                page_layout.addWidget(table)
+            page_layout.addWidget(table)
             pages.addWidget(page)
             pages_by_key[key] = page
-            tabs.addItem(key, f"{label} ({table.rowCount()})")
+            self._tabs.addItem(key, f"{label} ({table.rowCount()})")
 
-        tabs.currentItemChanged.connect(lambda key: pages.setCurrentWidget(pages_by_key[key]))
-        tabs.setCurrentItem("added")
-        layout.addWidget(tabs)
+        self._tabs.currentItemChanged.connect(lambda key: pages.setCurrentWidget(pages_by_key[key]))
+        self._tabs.setCurrentItem("added")
+        layout.addWidget(self._tabs)
         layout.addWidget(pages, 1)
         buttons = QHBoxLayout()
         buttons.addStretch()
@@ -116,12 +118,20 @@ class SnapshotComparisonDialog(QDialog):
         close.clicked.connect(self.reject)
         close.setDefault(True)
         close.setFocus()
-        update = PrimaryPushButton(tr("Update with local"), self)
-        update.setAutoDefault(False)
-        update.clicked.connect(self.accept)
+        self.details_button = PushButton(tr("View file differences"), self)
+        self.details_button.setAutoDefault(False)
+        self.details_button.clicked.connect(self._open_selected_file)
+        self.update_button = PrimaryPushButton(tr("Update with local"), self)
+        self.update_button.setAutoDefault(False)
+        self.update_button.clicked.connect(self.accept)
         buttons.addWidget(close)
-        buttons.addWidget(update)
+        buttons.addWidget(self.details_button)
+        buttons.addWidget(self.update_button)
         layout.addLayout(buttons)
+        self._modified_table.doubleClicked.connect(self._open_file)
+        self._modified_table.itemSelectionChanged.connect(self._refresh_details_button)
+        self._tabs.currentItemChanged.connect(self._refresh_details_button)
+        self._refresh_details_button()
 
     def _comparison_paths(
         self, report: SnapshotComparisonReport, snapshot_path: Path, width: int
@@ -167,16 +177,62 @@ class SnapshotComparisonDialog(QDialog):
                 table.setItem(row, column, item)
         return table
 
-    @staticmethod
-    def _show_diff(widget: PlainTextEdit, entry: SnapshotModifiedFile | None):
-        messages = {
-            SnapshotDiffStatus.BINARY: tr("Text preview unavailable for this file."),
-            SnapshotDiffStatus.TOO_LARGE: tr("The file is too large for a text preview."),
-            SnapshotDiffStatus.BUDGET_EXHAUSTED: tr("The report reached its text preview limit."),
-            SnapshotDiffStatus.ENCODING_ONLY: tr(
-                "The file bytes changed, but the decoded text is the same."
-            ),
-        }
-        widget.setPlainText(
-            (entry.text_diff or messages.get(entry.diff_status, "")) if entry else ""
+    def _refresh_details_button(self):
+        self.details_button.setEnabled(
+            not self._diff_loading
+            and self._tabs.currentRouteKey() == "modified"
+            and self._modified_table.selectionModel().hasSelection()
         )
+
+    def _open_selected_file(self):
+        selected = self._modified_table.selectionModel().selectedRows()
+        if selected:
+            self._open_file(selected[0])
+
+    def _open_file(self, index: QModelIndex):
+        if not self._diff_loading and index.isValid():
+            folder_id, entry = self._modified_files[index.row()]
+            self.file_diff_requested.emit(folder_id, entry)
+
+    def set_file_diff_loading(self, loading: bool):
+        self._diff_loading = loading
+        self.details_button.setText(
+            tr("Loading file differences…") if loading else tr("View file differences")
+        )
+        self.update_button.setEnabled(not loading)
+        self._refresh_details_button()
+
+    def finish_file_diff(self):
+        self.set_file_diff_loading(False)
+
+    def show_file_diff(self, comparison: SnapshotFileComparison):
+        """Present the aligned rows supplied by pylizlib, or the reason they are unavailable."""
+        if not self.isVisible():
+            return
+        if comparison.status == SnapshotDiffStatus.TEXT:
+            SnapshotFileDiffDialog(
+                comparison.relative_path,
+                ((row.snapshot_line, row.changed) for row in comparison.rows),
+                ((row.local_line, row.changed) for row in comparison.rows),
+                self,
+            ).exec()
+        else:
+            self.show_diff_status(comparison.status)
+
+    def show_diff_status(self, status: SnapshotDiffStatus):
+        messages = {
+            SnapshotDiffStatus.BINARY: tr("Viewing differences in binary files is not supported."),
+            SnapshotDiffStatus.TOO_LARGE: tr("The file is too large for a text preview."),
+            SnapshotDiffStatus.ENCODING_ONLY: tr(
+                "The decoded text is the same. Only encoding or line endings differ."
+            ),
+            SnapshotDiffStatus.UNCHANGED: tr("The two file versions now have identical contents."),
+        }
+        message = messages.get(status, tr("Text preview unavailable for this file."))
+        dialog = MessageBox(
+            tr("File differences"),
+            message,
+            self,
+        )
+        dialog.cancelButton.hide()
+        dialog.exec()

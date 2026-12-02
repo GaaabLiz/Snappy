@@ -254,6 +254,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.snap_catalogue = FakeCat()
             self.result_messages = []
             self.refresh_requests = []
+            self.signal_on_update_complete = Mock()
 
         def run_heavy_operation(
             self,
@@ -519,11 +520,31 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     comparison_dialog.return_value.exec.return_value = 0
     monkeypatch.setattr(catalogue_module, "SnapshotComparisonDialog", comparison_dialog)
     ctrl.view.signal_review_local_requested.emit(snap)
-    catalogue.compare_snapshot_with_local.assert_called_once_with(snap.id)
+    catalogue.compare_snapshot_with_local.assert_called_once_with(
+        snap.id, include_text_previews=False
+    )
     comparison_dialog.assert_called_once_with(report, ctrl.view, snapshot_path=Path("/snap/dir"))
     comparison_dialog.return_value.exec.assert_called_once_with()
     catalogue.get_sync_plan.assert_not_called()
     assert ctrl.dash_model.refresh_requests[-1] is False
+
+    entry = types.SimpleNamespace(relative_path="nested/file.txt")
+    file_diff = object()
+    catalogue.compare_snapshot_file_with_local = Mock(return_value=file_diff)
+    review = comparison_dialog.return_value
+
+    def request_file_diff():
+        review.file_diff_requested.connect.call_args.args[0]("folder", entry)
+        return 0
+
+    review.exec.side_effect = request_file_diff
+    ctrl.view.signal_review_local_requested.emit(snap)
+    catalogue.compare_snapshot_with_local.assert_called_with(snap.id, include_text_previews=False)
+    catalogue.compare_snapshot_file_with_local.assert_called_once_with(
+        snap.id, "folder", "nested/file.txt"
+    )
+    review.show_file_diff.assert_called_once_with(file_diff)
+    review.exec.side_effect = None
 
     # __duplicate_snapshot
     ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.CAPTURED)

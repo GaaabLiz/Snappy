@@ -263,16 +263,21 @@ _translations: dict[str, dict[str, str]] = {
     "Local folder": {"it": "Cartella locale"},
     "Relative file path": {"it": "Percorso relativo"},
     "Size (bytes)": {"it": "Dimensione (byte)"},
-    "Select a modified file to see its differences.": {
-        "it": "Seleziona un file modificato per vedere le differenze."
-    },
+    "File differences": {"it": "Differenze del file"},
     "Text preview unavailable for this file.": {"it": "Anteprima testuale non disponibile."},
-    "The file is too large for a text preview.": {"it": "Il file è troppo grande per l’anteprima."},
-    "The report reached its text preview limit.": {
-        "it": "Il resoconto ha raggiunto il limite per le anteprime testuali."
+    "View file differences": {"it": "Visualizza modifiche"},
+    "Loading file differences…": {"it": "Caricamento delle modifiche…"},
+    "Snapshot version": {"it": "Versione dello snapshot"},
+    "Local version": {"it": "Versione locale"},
+    "Viewing differences in binary files is not supported.": {
+        "it": "La visualizzazione delle differenze nei file binari non è supportata."
     },
-    "The file bytes changed, but the decoded text is the same.": {
-        "it": "La codifica del file è cambiata. Il testo è rimasto uguale."
+    "The file is too large for a text preview.": {"it": "Il file è troppo grande per l’anteprima."},
+    "The decoded text is the same. Only encoding or line endings differ.": {
+        "it": "Il testo decodificato è identico. Cambiano solo la codifica o i fine riga."
+    },
+    "The two file versions now have identical contents.": {
+        "it": "Ora le due versioni del file hanno lo stesso contenuto."
     },
     "Catalogue options": {"it": "Opzioni catalogo"},
     "Import snapshot": {"it": "Importa snapshot"},

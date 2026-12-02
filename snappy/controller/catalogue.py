@@ -28,7 +28,7 @@ from snappy.view.snapshot_comparison import SnapshotComparisonDialog
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap import SnapshotComparisonReport
+    from pylizlib.core.os.snap import SnapshotComparisonReport, SnapshotModifiedFile
     from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
 
 
@@ -435,7 +435,7 @@ class CatalogueController:
         catalogue = self.dash_model.snap_catalogue
 
         def compare() -> tuple["SnapshotComparisonReport", Path]:
-            report = catalogue.compare_snapshot_with_local(snap.id)
+            report = catalogue.compare_snapshot_with_local(snap.id, include_text_previews=False)
             snapshot_path = catalogue.get_snap_directory_path(snap)
             if snapshot_path is None:
                 raise FileNotFoundError(tr("This snapshot is no longer in the catalogue."))
@@ -444,7 +444,33 @@ class CatalogueController:
         def show_review(result: tuple["SnapshotComparisonReport", Path]):
             report, snapshot_path = result
             dialog = SnapshotComparisonDialog(report, self.view, snapshot_path=snapshot_path)
-            if dialog.exec():
+
+            def open_file(folder_id: str, entry: "SnapshotModifiedFile"):
+                dialog.set_file_diff_loading(True)
+                started = self.dash_model.run_heavy_operation(
+                    tr("File differences"),
+                    tr("Loading file differences…"),
+                    partial(
+                        catalogue.compare_snapshot_file_with_local,
+                        snap.id,
+                        folder_id,
+                        entry.relative_path,
+                    ),
+                    on_result=dialog.show_file_diff,
+                    update_dashboard=False,
+                    error_msg_title=tr("Comparison error"),
+                )
+                if not started:
+                    dialog.finish_file_diff()
+
+            dialog.file_diff_requested.connect(open_file)
+            completed = self.dash_model.signal_on_update_complete
+            completed.connect(dialog.finish_file_diff)
+            try:
+                update_requested = dialog.exec()
+            finally:
+                completed.disconnect(dialog.finish_file_diff)
+            if update_requested:
                 self.__update_assoc_dirs_from_installed(snap)
 
         self.dash_model.run_heavy_operation(
