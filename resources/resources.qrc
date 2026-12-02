@@ -1,6 +1,5 @@
 <RCC>
     <qresource prefix="/resources">
-        <file>logo1.png</file>
-        <file>logo2.png</file>
+        <file>logo3-256x256.png</file>
     </qresource>
 </RCC>

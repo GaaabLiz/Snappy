@@ -8,7 +8,7 @@
 #define MyAppPublisher "Your Company"
 #define MyAppExe "dist\snappy-windows.exe"
 #define MyAppExeName "snappy-windows.exe"
-#define MyAppIcon "resources\logo2.ico"
+#define MyAppIcon "resources\logo3.ico"
 #define MyAppDefaultDirName "{autopf}\Snappy"
 #define MyAppDefaultGroupName "Snappy"
 #define MyAppOutputDir "Output"
