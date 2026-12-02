@@ -245,7 +245,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             Action(
                 FluentIcon.FOLDER,
                 tr("Open Folder"),
-                triggered=self.signal_open_catalogue_folder_requested.emit,
+                triggered=lambda checked=False: self.signal_open_catalogue_folder_requested.emit(),
             )
         )
         return menu
