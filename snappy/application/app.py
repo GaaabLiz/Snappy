@@ -82,7 +82,7 @@ COPY_STRATEGIES = {
 }
 
 # GESTIONE RISORSE
-RESOURCE_ID_LOGO = ":/resources/logo3-256x256.png"
+RESOURCE_ID_LOGO = ":/resources/logo4-256x256.png"
 
 # GESTIONE LOGS
 logger.remove()

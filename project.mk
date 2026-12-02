@@ -114,8 +114,8 @@ CI_BUILD_WINDOWS ?= 1
 APPS_LIST ?= snappy
 snappy_NAME := snappy
 snappy_MAIN := snappy/main.py
-snappy_ICO := resources/logo3.ico
-snappy_ICNS := resources/logo3.icns
+snappy_ICO := resources/logo4.ico
+snappy_ICNS := resources/logo4.icns
 
 # Set to 1 only for GUI apps; CLI applications should keep a visible console.
 PYINSTALLER_WINDOWED ?= 1
@@ -162,7 +162,7 @@ INNO_APP_PUBLISHER ?= Your Company
 
 # Relative path (from repo root) to the app icon used by SetupIconFile.
 # Must point to a .ico file for Windows installers.
-INNO_APP_ICON ?= resources/logo3.ico
+INNO_APP_ICON ?= resources/logo4.ico
 
 # One-file executable that the installer packages.
 INNO_APP_EXE ?= dist/snappy-windows.exe
