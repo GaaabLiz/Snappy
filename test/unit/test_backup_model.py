@@ -130,18 +130,17 @@ def test_backup_toolbar_filters_and_keeps_new_archives_visible(qtbot, monkeypatc
     view = BackupView(model)
     qtbot.addWidget(view)
     view.set_snapshots(snapshots)
-    assert view.create_backup.count() == 5000
-    assert view.snapshot_filter.count() == 5001
-    assert view.create_backup.maxVisibleItems() == view.snapshot_filter.maxVisibleItems() == 12
+    assert len(view.create_backup.menu().actions()) == 5000
+    assert len(view.filter_button.menu().actions()) == 5001
 
     menus = []
     monkeypatch.setattr(RoundMenu, "exec", lambda menu, _: menus.append(menu))
-    view.create_backup.setCurrentIndex(view.create_backup.findData(snapshots[0]))
+    view.create_backup.menu().actions()[0].trigger()
     qtbot.waitUntil(lambda: bool(menus))
     with qtbot.waitSignal(view.signal_create_requested) as emitted:
         menus[-1].menuActions()[0].trigger()
     assert emitted.args == [snapshots[0], BackupType.ASSOCIATED_DIRECTORIES]
-    assert view.create_backup.currentIndex() == -1
+    assert view.create_backup.isEnabled()
 
     def archive(snapshot_id, filename):
         return SnapshotBackupInfo(
@@ -151,15 +150,15 @@ def test_backup_toolbar_filters_and_keeps_new_archives_visible(qtbot, monkeypatc
     old = archive("0", "old.zip")
     other = archive("1", "other.zip")
     model.set_backups([old, other])
-    view.snapshot_filter.setCurrentIndex(view.snapshot_filter.findData("0"))
+    view._snapshot_filter_actions["0"].trigger()
     assert model.count() == 1
     new = archive("0", "new.zip")
     model.set_backups([new, old, other])
     view.set_snapshots(snapshots)
     assert model.count() == 2
     assert model.get_backup_at(0) == new
-    view.snapshot_filter.setCurrentIndex(view.snapshot_filter.findData("1"))
+    view._snapshot_filter_actions["1"].trigger()
     view.reveal_new_backup("0")
     assert model.get_backup_at(0) == new
-    view.snapshot_filter.setCurrentIndex(0)
+    view._snapshot_filter_actions[None].trigger()
     assert model.count() == 3
