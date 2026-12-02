@@ -10,6 +10,9 @@ from snappy.application.i18n import tr
 from snappy.domain.custom_fields import CustomField
 
 
+FORM_FIELD_WIDTH = 500
+
+
 class TabDetails(QWidget):
     """
     Widget containing the details form for a snapshot configuration.
@@ -70,26 +73,26 @@ class TabDetails(QWidget):
         self.form_id_value = LineEdit()
         self.form_id_value.setText(gen_random_string(snap_settings.snap_id_length))
         self.form_id_value.setReadOnly(True)
-        self.form_id_value.setMaximumWidth(500)
+        self.form_id_value.setFixedWidth(FORM_FIELD_WIDTH)
         self.form_layout.addRow(self.form_id_label, self.form_id_value)
 
         # Name Field
         self.form_name_label = BodyLabel(tr("Name:"), self)
         self.form_name_input = LineEdit()
-        self.form_name_input.setMaximumWidth(500)
+        self.form_name_input.setFixedWidth(FORM_FIELD_WIDTH)
         self.form_layout.addRow(self.form_name_label, self.form_name_input)
 
         # Description Field
         self.form_desc_label = BodyLabel(tr("Description:"), self)
         self.form_desc_input = LineEdit()
-        self.form_desc_input.setMaximumWidth(500)
+        self.form_desc_input.setFixedWidth(FORM_FIELD_WIDTH)
         self.form_layout.addRow(self.form_desc_label, self.form_desc_input)
 
         # Tags Field
         self.form_tags_label = BodyLabel(tr("Tags:"), self)
         self.form_tags_input = MultiSelectionComboBox(self)
         self.form_tags_input.addItems(tags)
-        self.form_tags_input.setMaximumWidth(500)
+        self.form_tags_input.setFixedWidth(FORM_FIELD_WIDTH)
         self.form_tags_input.setPlaceholderText(tr("Add tag..."))
         self.form_layout.addRow(self.form_tags_label, self.form_tags_input)
 
@@ -115,7 +118,7 @@ class TabDetails(QWidget):
                 widget = LineEdit()
                 if self.payload_data:
                     widget.setText(self.payload_data.data.get(field.key, ""))
-            widget.setMaximumWidth(500)
+            widget.setFixedWidth(FORM_FIELD_WIDTH)
             label = BodyLabel(f"{field.key}:", self)
             label.setTextFormat(Qt.TextFormat.PlainText)
             self.form_layout.addRow(label, widget)
