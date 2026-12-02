@@ -46,10 +46,21 @@ def _render_svg(svg_path: Path, size: int) -> bytes:
     if svg_dom is None:
         raise RuntimeError(f"Skia could not parse SVG: {svg_path}")
 
+    source_size = svg_dom.containerSize()
+    source_width = source_size.width()
+    source_height = source_size.height()
+    scale = min(size / source_width, size / source_height)
+    offset_x = (size - source_width * scale) / 2
+    offset_y = (size - source_height * scale) / 2
+
     surface = skia.Surface(size, size)
     with surface as canvas:
         canvas.clear(skia.ColorTRANSPARENT)
         svg_dom.setContainerSize(skia.Size.Make(size, size))
+        # SVGDOM updates its viewport but leaves user-space coordinates unchanged.
+        # Scale the original canvas explicitly so the full logo fits the square output.
+        canvas.translate(offset_x, offset_y)
+        canvas.scale(scale, scale)
         svg_dom.render(canvas)
 
     image = surface.makeImageSnapshot()
