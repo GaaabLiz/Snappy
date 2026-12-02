@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"
+     viewBox="895 98 452 452" role="img" aria-labelledby="title description">
+  <title id="title">Snappy — Cattura</title>
+  <desc id="description">Una S color menta su una cartella verde acqua incorniciata da due angoli blu.</desc>
+  <defs>
+    <linearGradient id="folder-tab" x1="1018" y1="188" x2="1093" y2="285" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#48d9bd"/>
+      <stop offset=".54" stop-color="#2acdb8"/>
+      <stop offset="1" stop-color="#02c4ba"/>
+    </linearGradient>
+    <linearGradient id="tab-rim" x1="971" y1="187" x2="1268" y2="255" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a1fae8"/>
+      <stop offset=".54" stop-color="#6de9d5"/>
+      <stop offset="1" stop-color="#25dacd"/>
+    </linearGradient>
+    <linearGradient id="folder-face" x1="984" y1="471" x2="1248" y2="241" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#005c69"/>
+      <stop offset=".38" stop-color="#027f83"/>
+      <stop offset=".71" stop-color="#04a9a5"/>
+      <stop offset="1" stop-color="#05ddd1"/>
+    </linearGradient>
+    <radialGradient id="face-shade" cx="1109" cy="391" r="127" gradientUnits="userSpaceOnUse"
+                    gradientTransform="translate(0 90) scale(1 .77)">
+      <stop stop-color="#003a4e" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#003a4e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bottom-rim" x1="968" y1="463" x2="1273" y2="457" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#004e5b"/>
+      <stop offset="1" stop-color="#00b5ab"/>
+    </linearGradient>
+    <linearGradient id="letter" x1="1060" y1="273" x2="1187" y2="432" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ebfcf7"/>
+      <stop offset=".53" stop-color="#d0f7ef"/>
+      <stop offset="1" stop-color="#a8e8dd"/>
+    </linearGradient>
+    <linearGradient id="letter-rim" x1="1064" y1="261" x2="1190" y2="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f0fffa"/>
+      <stop offset="1" stop-color="#d0f8f0"/>
+    </linearGradient>
+    <linearGradient id="top-corner" x1="925" y1="148" x2="984" y2="220" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#075fc4"/>
+      <stop offset=".45" stop-color="#0549a9"/>
+      <stop offset="1" stop-color="#003687"/>
+    </linearGradient>
+    <linearGradient id="bottom-corner" x1="1230" y1="420" x2="1309" y2="502" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2696f5"/>
+      <stop offset=".56" stop-color="#147be5"/>
+      <stop offset="1" stop-color="#0964d9"/>
+    </linearGradient>
+  </defs>
+
+  <path fill="url(#top-corner)" d="M920.5 229.5V172C920.5 157.5 932 145.8 947 145.8H1009.5C1016 145.8 1021 150.7 1021 156.8S1016 167.6 1009.5 167.6H955C948.9 167.6 944.2 172.3 944.2 178.5V229.5C944.2 236.2 939.1 241.5 932.4 241.5S920.5 236.2 920.5 229.5Z"/>
+  <path fill="none" stroke="#4293ec" stroke-opacity=".48" stroke-width="1.25" stroke-linecap="round"
+        d="M923.2 167.5C925.5 156.1 935 147.3 947.4 147.3H1009.5C1014 147.3 1017.3 149.4 1019 153"/>
+  <path fill="url(#bottom-corner)" d="M1297.5 413.5C1297.5 406.5 1302.6 401.4 1309.5 401.4S1321.5 406.5 1321.5 413.5V475.6C1321.5 490.2 1310.2 501.3 1295.8 501.3H1234.1C1228 501.3 1223.2 496.8 1223.2 490.6S1228 479.8 1234.1 479.8H1286.4C1292.6 479.8 1297.5 475 1297.5 468.8Z"/>
+  <path fill="none" stroke="#66b6ff" stroke-opacity=".48" stroke-width="1.2" stroke-linecap="round"
+        d="M1299.5 412.8C1299.8 407.2 1303.9 403.2 1309.5 403.2C1315 403.2 1319.1 407.1 1319.7 412.5M1225.5 486.6Q1228.1 481.4 1234.6 481.4H1286.4"/>
+
+  <path fill="url(#folder-tab)" d="M959.5 230C959.5 203.8 978 182.3 1003.7 182.3H1079C1098.8 182.3 1108.1 193.9 1120.2 208.3C1125.7 214.7 1132.3 217.5 1142 217.5H1246.1C1265.6 217.5 1280.5 232 1280.5 251.6V430C1280.5 451.2 1264 468.5 1242 468.5H998C976.7 468.5 959.5 451.3 959.5 430Z"/>
+  <path fill="url(#tab-rim)" d="M959.5 230C959.5 203.8 978 182.3 1003.7 182.3H1079C1098.8 182.3 1108.1 193.9 1120.2 208.3C1125.7 214.7 1132.3 217.5 1142 217.5H1246.1C1265.6 217.5 1280.5 232 1280.5 251.6C1277.2 236.7 1264 225.4 1246.1 225.4H1142C1130 225.4 1122.9 222.5 1115.7 214.5C1103.8 201.2 1095.7 189.4 1079 189.4H1003.7C980.5 189.4 962.2 208.6 959.5 232Z"/>
+  <path fill="url(#folder-face)" d="M959.5 275.5C959.5 252.6 977.8 234.2 1000.6 234.2H1255.1C1269.7 234.2 1280.5 243 1280.5 255.9V430C1280.5 451.2 1264 468.5 1242 468.5H998C976.7 468.5 959.5 451.3 959.5 430Z"/>
+  <ellipse cx="1109" cy="391" rx="127" ry="76" fill="url(#face-shade)"/>
+  <path fill="none" stroke="url(#bottom-rim)" stroke-opacity=".65" stroke-width="1.5" stroke-linecap="round"
+        d="M981 463.8C986 466 992 467.1 998 467.1H1242C1250 467.1 1257.3 465 1263.4 460.8"/>
+
+  <path fill="url(#letter)" stroke="url(#letter-rim)" stroke-width="1.3" stroke-linejoin="round"
+        d="M1208.4 264.2Q1211 264.2 1209.3 266.8L1196.2 289.6C1192.5 296.1 1188 299.2 1180.4 299.2H1113.2C1101.3 299.2 1092 303.7 1091 311.1C1089.9 318.8 1099 321.8 1110.4 325L1155.8 338C1184.8 346.3 1201.5 358.7 1201.5 381.2C1201.5 413 1170.9 431.5 1133.9 431.5H1030.2Q1027.8 431.5 1029 429L1043 405.9C1046.8 399.5 1051.5 396.2 1059.3 396.2H1133.4C1145 396.2 1154.7 392.6 1154.7 385.4C1154.7 378.2 1145.6 375.2 1133.2 371.5L1089.5 358.2C1061.4 349.7 1045.4 338.1 1045.4 316.9C1045.4 286.3 1077.6 264.2 1118.5 264.2Z"/>
+</svg>
