@@ -704,8 +704,8 @@ class SnapshotCatalogueWidget(SnappyQFrame):
                 triggered=lambda: self.signal_review_local_requested.emit(config),
             )
         )
-        menu.addMenu(self._duplicate_menu(config))
         menu.addSeparator()
+        menu.addMenu(self._duplicate_menu(config))
         menu.addMenu(self._get_backup_context_menu(config))
         menu.addMenu(self._get_open_context_menu(config))
         menu.addMenu(self._get_export_context_menu(config))
