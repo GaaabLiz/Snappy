@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1254" height="1254"
+     viewBox="0 0 1254 1254" role="img" aria-labelledby="title description">
+  <title id="title">Snappy — Catalogo</title>
+  <desc id="description">Una S blu su due documenti sovrapposti in una cartella verde acqua.</desc>
+  <defs>
+    <linearGradient id="rear-sheet" x1="272" y1="192" x2="417" y2="766" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4dd6bc"/>
+      <stop offset=".48" stop-color="#09a7a5"/>
+      <stop offset="1" stop-color="#006772"/>
+    </linearGradient>
+    <linearGradient id="rear-edge" x1="387" y1="185" x2="387" y2="420" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8cf0d2"/>
+      <stop offset="1" stop-color="#37d2c3" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pocket-back" x1="920" y1="693" x2="1057" y2="859" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#09a7ae"/>
+      <stop offset="1" stop-color="#006473"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="410" y1="273" x2="804" y2="898" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e7fcf7"/>
+      <stop offset=".47" stop-color="#c5f5ec"/>
+      <stop offset="1" stop-color="#77e6d6"/>
+    </linearGradient>
+    <radialGradient id="paper-light" cx="453" cy="369" r="676" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="paper-edge" x1="509" y1="260" x2="509" y2="448" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fold-shadow" x1="953" y1="434" x2="953" y2="513" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#087e6e" stop-opacity=".28"/>
+      <stop offset=".46" stop-color="#087e6e" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#087e6e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="938" y1="298" x2="937" y2="470" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#42d4b8"/>
+      <stop offset=".72" stop-color="#4ae2c1"/>
+      <stop offset="1" stop-color="#7af6d9"/>
+    </linearGradient>
+    <linearGradient id="letter" x1="566" y1="388" x2="668" y2="797" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#006bc9"/>
+      <stop offset=".55" stop-color="#0354bb"/>
+      <stop offset="1" stop-color="#04368f"/>
+    </linearGradient>
+    <linearGradient id="pocket" x1="390" y1="1079" x2="516" y2="769" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#034d84"/>
+      <stop offset=".52" stop-color="#027c98"/>
+      <stop offset="1" stop-color="#05a9b0"/>
+    </linearGradient>
+    <linearGradient id="pocket-light" x1="539" y1="934" x2="1110" y2="934" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#009e9e" stop-opacity="0"/>
+      <stop offset="1" stop-color="#009e9e" stop-opacity=".48"/>
+    </linearGradient>
+    <linearGradient id="pocket-edge" x1="195" y1="710" x2="963" y2="903" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#18c6c7"/>
+      <stop offset=".54" stop-color="#2aded5"/>
+      <stop offset="1" stop-color="#11b3b8"/>
+    </linearGradient>
+    <path id="paper-outline" d="M430 264H850Q858 264 865 272L1050 455Q1059 464 1059 477V882H300V402C300 326 358 264 430 264Z"/>
+    <path id="pocket-outline" d="M115 811C115 753 158 706 216 706H326C383 706 410 739 445 784C468 813 480 824 522 824H1055C1096 824 1121 848 1121 889V977C1121 1044 1079 1088 1013 1088H232C163 1088 115 1040 115 971Z"/>
+  </defs>
+
+  <path fill="url(#rear-sheet)" d="M179 342C179 256 238 185 308 185H725C788 185 830 224 849 288V782H179Z"/>
+  <path fill="url(#rear-edge)" d="M179 342C179 256 238 185 308 185H725C788 185 830 224 849 288H841C818 233 781 201 724 201H309C237 201 179 270 179 352Z"/>
+  <path fill="url(#pocket-back)" d="M1015 697C1075 697 1121 735 1121 796V935H1015Z"/>
+
+  <use xlink:href="#paper-outline" fill="url(#paper)"/>
+  <use xlink:href="#paper-outline" fill="url(#paper-light)"/>
+  <path fill="url(#paper-edge)" d="M300 402C300 326 358 264 430 264H850V277H432C359 277 308 330 300 402Z"/>
+  <path fill="url(#fold-shadow)" d="M839 379H969L1050 455Q1059 464 1059 477V518H927C871 518 837 487 837 434Z"/>
+  <path fill="url(#fold)" d="M850 264Q858 264 865 272L1050 455Q1056 461 1059 469H915C877 469 850 445 850 408Z"/>
+  <path fill="url(#letter)" d="M810 385Q816 385 813 391L772 473Q770 478 764 477C692 465 621 459 599 483C570 515 634 525 701 541C782 560 835 592 833 655C831 737 757 786 624 785C569 785 507 777 461 764Q455 762 457 757L507 670Q509 666 515 668C572 689 631 700 677 686C702 679 716 661 695 648C674 634 622 626 583 615C511 596 466 574 467 516C468 441 539 391 644 385C700 381 758 384 810 385Z"/>
+
+  <use xlink:href="#pocket-outline" fill="url(#pocket)"/>
+  <use xlink:href="#pocket-outline" fill="url(#pocket-light)"/>
+  <path fill="url(#pocket-edge)" d="M115 811C115 753 158 706 216 706H326C383 706 410 739 445 784C468 813 480 824 522 824H1055C1096 824 1121 848 1121 889C1114 859 1090 840 1055 840H522C476 840 461 825 435 793C402 750 377 722 326 722H216C158 722 120 762 115 815Z"/>
+</svg>
