@@ -234,7 +234,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         import_menu.addActions([self.action_import_snapshot, self.action_import_catalogue])
 
         export_menu = RoundMenu(tr("Export"), menu)
-        export_menu.setIcon(FluentIcon.DOWNLOAD)
+        export_menu.setIcon(FluentIcon.IMAGE_EXPORT)
         export_menu.addAction(
             Action(tr("Export catalogue"), triggered=self.signal_export_catalogue_requested.emit)
         )
