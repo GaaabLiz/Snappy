@@ -5,7 +5,8 @@ from qfluentwidgets.components.widgets.frameless_window import FramelessWindow
 
 from snappy.application.app import RESOURCE_ID_LOGO, app
 from snappy.application.i18n import tr
-
+# Import registers the Qt resources used by the application icons and logos.
+from snappy.application.resources import resources_rc  # noqa: F401
 
 class SplashWindow(FramelessWindow):
     """
