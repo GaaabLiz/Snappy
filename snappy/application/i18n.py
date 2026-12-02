@@ -247,8 +247,13 @@ _translations: dict[str, dict[str, str]] = {
     "Snapshot path": {"it": "Percorso dello snapshot"},
     "Reason": {"it": "Motivo"},
     "View details": {"it": "Visualizza dettagli"},
-    "Compared local folders": {"it": "Cartelle locali confrontate"},
-    "Compare with local folders": {"it": "Confronta con locali"},
+    "Update / Compare": {"it": "Aggiorna / Confronta"},
+    "The changes below show how the local files differ from the stored snapshot.": {
+        "it": "Le modifiche riportate qui sotto mostrano le differenze tra i file locali "
+        "e quelli dello snapshot."
+    },
+    "{path} (local path)": {"it": "{path} (percorso locale)"},
+    "{path} (snapshot path)": {"it": "{path} (percorso dello snapshot)"},
     "Comparing captured and local files…": {"it": "Confronto tra file archiviati e locali…"},
     "Comparison error": {"it": "Errore di confronto"},
     "Some folders could not be compared.": {"it": "Impossibile confrontare alcune cartelle."},

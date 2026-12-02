@@ -28,6 +28,7 @@ from snappy.view.snapshot_comparison import SnapshotComparisonDialog
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
+    from pylizlib.core.os.snap import SnapshotComparisonReport
     from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
 
 
@@ -67,7 +68,7 @@ class CatalogueController:
         self.view.signal_edit_requested.connect(self.__edit_snapshot)
         self.view.signal_delete_requested.connect(self.__delete_snapshot)
         self.view.signal_open_folder_requested.connect(self.__open_snap_directory)
-        self.view.signal_compare_requested.connect(self.__compare_with_local)
+        self.view.signal_review_local_requested.connect(self.__review_local_changes)
         self.view.signal_duplicate_requested.connect(self.__duplicate_snapshot)
         self.view.signal_sort_requested.connect(self.view.sort)
         self.view.signal_search_internal_content_all.connect(self.__open_snapshot_searcher)
@@ -79,9 +80,6 @@ class CatalogueController:
         self.view.signal_manual_backup_requested.connect(self.create_manual_backup)
         self.view.signal_delete_installed_folders_requested.connect(
             self.__delete_snap_installed_dirs
-        )
-        self.view.signal_update_with_local_dirs_requested.connect(
-            self.__update_assoc_dirs_from_installed
         )
         self.view.signal_open_assoc_folder_requested.connect(self.__open_directory)
 
@@ -433,13 +431,27 @@ class CatalogueController:
             custom_data.pop(key, None)
         return {**form, "custom_data": custom_data}
 
-    def __compare_with_local(self, snap: Snapshot):
+    def __review_local_changes(self, snap: Snapshot):
         catalogue = self.dash_model.snap_catalogue
+
+        def compare() -> tuple["SnapshotComparisonReport", Path]:
+            report = catalogue.compare_snapshot_with_local(snap.id)
+            snapshot_path = catalogue.get_snap_directory_path(snap)
+            if snapshot_path is None:
+                raise FileNotFoundError(tr("This snapshot is no longer in the catalogue."))
+            return report, snapshot_path
+
+        def show_review(result: tuple["SnapshotComparisonReport", Path]):
+            report, snapshot_path = result
+            dialog = SnapshotComparisonDialog(report, self.view, snapshot_path=snapshot_path)
+            if dialog.exec():
+                self.__update_assoc_dirs_from_installed(snap)
+
         self.dash_model.run_heavy_operation(
-            tr("Compare with local folders"),
+            tr("Update / Compare"),
             tr("Comparing captured and local files…"),
-            partial(catalogue.compare_snapshot_with_local, snap.id),
-            on_result=lambda report: SnapshotComparisonDialog(report, self.view).exec(),
+            compare,
+            on_result=show_review,
             update_dashboard=False,
             error_msg_title=tr("Comparison error"),
         )

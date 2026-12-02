@@ -162,7 +162,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.signal_delete_requested = FakeSignal()
             self.signal_open_folder_requested = FakeSignal()
             self.signal_duplicate_requested = FakeSignal()
-            self.signal_compare_requested = FakeSignal()
+            self.signal_review_local_requested = FakeSignal()
             self.signal_sort_requested = FakeSignal()
             self.signal_search_internal_content_all = FakeSignal()
             self.signal_search_internal_content_single = FakeSignal()
@@ -170,7 +170,6 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.signal_export_request_assoc_folders = FakeSignal()
             self.signal_manual_backup_requested = FakeSignal()
             self.signal_delete_installed_folders_requested = FakeSignal()
-            self.signal_update_with_local_dirs_requested = FakeSignal()
             self.signal_open_assoc_folder_requested = FakeSignal()
             self.sort_calls = 0
 
@@ -517,11 +516,13 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     report = object()
     catalogue.compare_snapshot_with_local = Mock(return_value=report)
     comparison_dialog = Mock()
+    comparison_dialog.return_value.exec.return_value = 0
     monkeypatch.setattr(catalogue_module, "SnapshotComparisonDialog", comparison_dialog)
-    ctrl.view.signal_compare_requested.emit(snap)
+    ctrl.view.signal_review_local_requested.emit(snap)
     catalogue.compare_snapshot_with_local.assert_called_once_with(snap.id)
-    comparison_dialog.assert_called_once_with(report, ctrl.view)
+    comparison_dialog.assert_called_once_with(report, ctrl.view, snapshot_path=Path("/snap/dir"))
     comparison_dialog.return_value.exec.assert_called_once_with()
+    catalogue.get_sync_plan.assert_not_called()
     assert ctrl.dash_model.refresh_requests[-1] is False
 
     # __duplicate_snapshot
@@ -637,9 +638,11 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert remove_associated_folders.call_count == 1
     list_associated_folders.return_value = folder_paths
 
+    # Update is available from the comparison dialog, with a freshly checked plan.
+    comparison_dialog.return_value.exec.return_value = 1
     # Missing local paths stop the update before the confirmation.
     catalogue.get_sync_plan.side_effect = FileNotFoundError("Original path does not exist")
-    ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
+    ctrl.view.signal_review_local_requested.emit(snap)
     assert "does not exist" in msgs[-1]
     assert len(confirmations) == confirmation_count
     catalogue.sync_with_result.assert_not_called()
@@ -648,7 +651,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue.get_sync_plan.side_effect = None
     catalogue.get_sync_plan.return_value = plan
     FakeMessageBox.res = False
-    ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
+    ctrl.view.signal_review_local_requested.emit(snap)
     _, description, action, sections = confirmations[-1]
     assert "lose all their files" in description
     assert action == "Update anyway"
@@ -657,8 +660,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue.sync_with_result.assert_not_called()
 
     FakeMessageBox.res = True
-    ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
+    ctrl.view.signal_review_local_requested.emit(snap)
     catalogue.sync_with_result.assert_called_once_with("s1", expected_plan=plan)
+    assert catalogue.get_sync_plan.call_count == 3
     assert actions[-1][1] == ActionType.CATALOGUE_ASSOCIATED_FOLDERS_UPDATED
     automatic_backups = {
         (action_type, details)
@@ -687,7 +691,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
     ctrl.view.signal_delete_installed_folders_requested.emit(snap)
     assert remove_associated_folders.call_count == 1
-    ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
+    ctrl.view.signal_review_local_requested.emit(snap)
 
     FakeMessageBox.res = True
     FakeQFileDialog.ret = ""
@@ -714,7 +718,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_export_request_snapshot.emit(snap)
     ctrl.view.signal_export_request_assoc_folders.emit(snap)
     ctrl.view.signal_delete_installed_folders_requested.emit(snap)
-    ctrl.view.signal_update_with_local_dirs_requested.emit(snap)
+    ctrl.view.signal_review_local_requested.emit(snap)
 
     ctrl.search_page_opener = None
     ctrl.view.signal_search_internal_content_all.emit()

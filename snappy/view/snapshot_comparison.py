@@ -1,12 +1,14 @@
 """Display the file comparison report prepared by pylizlib."""
 
 from html import escape
+from pathlib import Path
 
 from pylizlib.core.os.snap import SnapshotComparisonReport, SnapshotDiffStatus, SnapshotModifiedFile
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
-    QHeaderView,
+    QHBoxLayout,
+    QSizePolicy,
     QStackedWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -16,19 +18,21 @@ from qfluentwidgets import (
     BodyLabel,
     FluentStyleSheet,
     PlainTextEdit,
+    PrimaryPushButton,
     PushButton,
     SegmentedWidget,
-    TableWidget,
+    SingleDirectionScrollArea,
     TitleLabel,
 )
 
 from snappy.application.i18n import tr
+from snappy.view.util.table import SnappyTableWidget
 
 
 class SnapshotComparisonDialog(QDialog):
-    def __init__(self, report: SnapshotComparisonReport, parent: QWidget):
+    def __init__(self, report: SnapshotComparisonReport, parent: QWidget, *, snapshot_path: Path):
         super().__init__(parent)
-        title = tr("Compare with local folders")
+        title = tr("Update / Compare")
         self.setWindowTitle(title)
         self.resize(900, 600)
         FluentStyleSheet.DIALOG.apply(self)
@@ -38,17 +42,9 @@ class SnapshotComparisonDialog(QDialog):
         name = TitleLabel(report.snapshot_name, self)
         name.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(name)
-        compared_paths = dict.fromkeys(
-            str(folder.local_path) for folder in report.associations if not folder.error
-        )
-        if compared_paths:
-            subtitle = BodyLabel(
-                tr("Compared local folders") + "\n" + "\n".join(compared_paths), self
-            )
-            subtitle.setTextFormat(Qt.TextFormat.PlainText)
-            subtitle.setWordWrap(True)
-            subtitle.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            layout.addWidget(subtitle)
+        margins = layout.contentsMargins()
+        summary_width = self.width() - margins.left() - margins.right()
+        layout.addWidget(self._comparison_paths(report, snapshot_path, summary_width))
         errors = [
             f"{folder.local_path}\n{folder.error}" for folder in report.associations if folder.error
         ]
@@ -114,22 +110,55 @@ class SnapshotComparisonDialog(QDialog):
         tabs.setCurrentItem("added")
         layout.addWidget(tabs)
         layout.addWidget(pages, 1)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
         close = PushButton(tr("Close"), self)
-        close.clicked.connect(self.accept)
-        layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
+        close.clicked.connect(self.reject)
+        close.setDefault(True)
+        close.setFocus()
+        update = PrimaryPushButton(tr("Update with local"), self)
+        update.setAutoDefault(False)
+        update.clicked.connect(self.accept)
+        buttons.addWidget(close)
+        buttons.addWidget(update)
+        layout.addLayout(buttons)
+
+    def _comparison_paths(
+        self, report: SnapshotComparisonReport, snapshot_path: Path, width: int
+    ) -> QWidget:
+        description = tr(
+            "The changes below show how the local files differ from the stored snapshot."
+        )
+        local_paths = dict.fromkeys(folder.local_path for folder in report.associations)
+        lines = [
+            description,
+            "",
+            *(tr("{path} (local path)", path=path) for path in local_paths),
+            tr("{path} (snapshot path)", path=snapshot_path),
+        ]
+
+        summary = SingleDirectionScrollArea(self)
+        summary.setWidgetResizable(True)
+        summary.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        body = BodyLabel("\n".join(lines), summary)
+        body.setTextFormat(Qt.TextFormat.PlainText)
+        body.setWordWrap(True)
+        body.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        body.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        body.setContentsMargins(0, 0, 14, 0)
+        summary.setWidget(body)
+        summary.enableTransparentBackground()
+        summary.setFixedHeight(min(126, body.heightForWidth(width)))
+        return summary
 
     @staticmethod
-    def _table(rows: list[tuple[str, str, str]], parent: QWidget) -> TableWidget:
-        table = TableWidget(parent)
+    def _table(rows: list[tuple[str, str, str]], parent: QWidget) -> SnappyTableWidget:
+        table = SnappyTableWidget(parent, column_weights=(0.40, 0.44, 0.16))
         table.setColumnCount(3)
         table.setHorizontalHeaderLabels(
             [tr("Local folder"), tr("Relative file path"), tr("Size (bytes)")]
         )
-        table.setEditTriggers(TableWidget.EditTrigger.NoEditTriggers)
-        table.setSelectionMode(TableWidget.SelectionMode.SingleSelection)
-        table.verticalHeader().hide()
-        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         table.setRowCount(len(rows))
         for row, values in enumerate(rows):
             for column, value in enumerate(values):
