@@ -1,11 +1,12 @@
 from pylizlib.core.os.snap import BackupType, Snapshot
 from PySide6.QtCore import QMargins, QPoint, Qt, QTimer, Signal
-from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QWidget
-from qfluentwidgets import Action, BodyLabel, ComboBox, FluentIcon, RoundMenu, TableView, setFont
+from PySide6.QtWidgets import QHBoxLayout, QWidget
+from qfluentwidgets import Action, BodyLabel, ComboBox, FluentIcon, RoundMenu, setFont
 
 from snappy.application.i18n import tr
 from snappy.model.backup import BackupModel
 from snappy.view.util.frame import SnappyQFrame
+from snappy.view.util.table import SnappyTableView
 
 
 class BackupView(SnappyQFrame):
@@ -133,23 +134,11 @@ class BackupView(SnappyQFrame):
         Initializes and configures the backup table view.
         Sets up styling, selection behavior, column resizing, and context menu policy.
         """
-        self.table = TableView(self)
+        self.table = SnappyTableView(self, column_weights=(0.40, 0.20, 0.20, 0.20))
         self.table.setModel(self.model.table_model)
-
-        self.table.setBorderVisible(True)
-        self.table.setBorderRadius(8)
-        self.table.setWordWrap(False)
-        self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        self.table.setSelectionBehavior(TableView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(TableView.SelectionMode.SingleSelection)
 
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._show_context_menu)
-
-        self.column_percents = [0.40, 0.20, 0.20, 0.20]
-        self._distribuisci_colonne_perc()
-        setattr(self.table, "resizeEvent", self._table_resize_event)
 
         self.master_layout.addWidget(self.table)
 
@@ -219,31 +208,10 @@ class BackupView(SnappyQFrame):
         global_pos = self.table.viewport().mapToGlobal(pos)
         menu.exec(global_pos)
 
-    def _distribuisci_colonne_perc(self):
-        """
-        Distributes the table column widths based on the predefined percentage values
-        and the current total width of the table viewport.
-        """
-        total_width = self.table.viewport().width()
-        if total_width > 0:
-            for idx, perc in enumerate(self.column_percents):
-                width = int(total_width * perc)
-                self.table.setColumnWidth(idx, width)
-
-    def _table_resize_event(self, event):
-        """
-        Handles the table resize event to adjust the column widths dynamically.
-
-        Args:
-            event (QResizeEvent): The resize event object.
-        """
-        self._distribuisci_colonne_perc()
-        super(type(self.table), self.table).resizeEvent(event)
-
     def reload_data(self):
         """
         Reloads and updates the view data, primarily updating the footer label
         with the current total backup count and adjusting column sizes.
         """
         self.footer_label.setText(tr("Total backups: {count}", count=self.model.count()))
-        self._distribuisci_colonne_perc()
+        self.table.fit_columns()

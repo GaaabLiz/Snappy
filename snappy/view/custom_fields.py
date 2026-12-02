@@ -4,11 +4,9 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QAbstractItemView,
     QDialog,
     QFormLayout,
     QHBoxLayout,
-    QHeaderView,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -21,12 +19,12 @@ from qfluentwidgets import (
     ListWidget,
     PrimaryPushButton,
     PushButton,
-    TableWidget,
     TitleLabel,
 )
 
 from snappy.application.i18n import tr
 from snappy.domain.custom_fields import CustomField
+from snappy.view.util.table import SnappyTableWidget
 
 
 def _dialog_layout(dialog: QDialog) -> QVBoxLayout:
@@ -180,15 +178,9 @@ class CustomFieldsDialog(QDialog):
         actions.addWidget(self.remove)
         actions.addStretch()
 
-        self.table = TableWidget(self)
+        self.table = SnappyTableWidget(self, column_weights=(1, 1, 1))
         self.table.setColumnCount(3)
-        self.table.setBorderVisible(True)
-        self.table.verticalHeader().hide()
         self.table.setHorizontalHeaderLabels([tr("Key"), tr("Value type"), tr("Allowed values")])
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.itemSelectionChanged.connect(
             lambda: self.remove.setEnabled(bool(self.table.selectedItems()))
         )

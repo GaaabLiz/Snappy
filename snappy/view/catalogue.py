@@ -25,8 +25,6 @@ from qfluentwidgets import (
     PushButton,
     RoundMenu,
     SearchLineEdit,
-    TableView,
-    TableWidget,
     TitleLabel,
     TransparentDropDownPushButton,
     setFont,
@@ -37,6 +35,7 @@ from snappy.application.i18n import tr
 from snappy.domain.data import DuplicateMode
 from snappy.model.catalogue import CatalogueModel
 from snappy.view.util.frame import SnappyQFrame
+from snappy.view.util.table import SnappyTableView, SnappyTableWidget
 
 
 class UnreadableSnapshotsDialog(QDialog):
@@ -49,16 +48,13 @@ class UnreadableSnapshotsDialog(QDialog):
         self.resize(800, 420)
         FluentStyleSheet.DIALOG.apply(self)
 
-        table = TableWidget(self)
+        table = SnappyTableWidget(self, column_weights=(1, 1))
         table.setColumnCount(2)
         table.setHorizontalHeaderLabels([tr("Snapshot path"), tr("Reason")])
         table.setRowCount(len(issues))
-        table.setEditTriggers(TableWidget.EditTrigger.NoEditTriggers)
         table.setTextElideMode(Qt.TextElideMode.ElideNone)
         table.setWordWrap(True)
         table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        table.verticalHeader().hide()
-        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         for row, (path, reason) in enumerate(issues):
             for column, value in enumerate((str(path), reason)):
                 item = QTableWidgetItem(value)
@@ -397,7 +393,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         self._apply_column_order()
         self.__populate_column_menu(self.column_menu)
         self._apply_column_visibility()
-        self._distribuisci_colonne_perc()
+        self._fit_columns()
 
     def _apply_column_visibility(self):
         get_column_keys = getattr(self.model.table_model, "column_keys", None)
@@ -467,7 +463,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             self.table.setColumnHidden(section, not visible)
         else:
             self._apply_column_visibility()
-        self._distribuisci_colonne_perc()
+        self._fit_columns()
 
     def _on_sort_type_changed(self, sort_key: SnapshotSortKey):
         """
@@ -492,32 +488,20 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         Configure the main table view for displaying snapshots.
         Sets up styling, selection behavior, and connects context menu signals.
         """
-        self.table = TableView(self)
+        self.table = SnappyTableView(self)
         self.table.setModel(self.model.table_model)
         self._apply_column_visibility()
 
-        # Abilita bordi e angoli arrotondati come nel TableWidget originale
-        self.table.setBorderVisible(True)
-        self.table.setBorderRadius(8)
-
-        self.table.setWordWrap(False)
-        self.table.verticalHeader().hide()
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        header.setSectionsMovable(True)
-        header.setFirstSectionMovable(True)
         self._apply_column_order()
         header.sectionMoved.connect(self._on_column_sections_moved)
-        self.table.setSelectionBehavior(TableView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(TableView.SelectionMode.SingleSelection)
 
         self.table.doubleClicked.connect(self._on_table_item_double_clicked)
         self.table.selectionModel().selectionChanged.connect(self._on_item_selection_changed)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._show_context_menu)
 
-        self._distribuisci_colonne_perc()
-        setattr(self.table, "resizeEvent", self._table_resize_event)
+        self._fit_columns()
 
         self.master_layout.addWidget(self.table)
 
@@ -749,36 +733,12 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         has_selection = self.table.selectionModel().hasSelection()
         self.action_edit.setEnabled(has_selection)
 
-    def _distribuisci_colonne_perc(self):
-        """
-        Distribute the table column widths proportionally based on the viewport width.
-        """
-        total_width = self.table.viewport().width()
+    def _fit_columns(self):
         cols = self.model.table_model.columnCount()
-        if total_width > 0 and cols > 0:
-            percents = [0.20, 0.25]  # Name, Description
-            custom_count = max(0, cols - 9)
-            percents.extend([0.10] * custom_count)
-            percents.extend([0.10, 0.18, 0.14, 0.14, 0.14, 0.17, 0.10])  # Size, dates, Tags, Author
-
-            visible_columns = [
-                (index, weight)
-                for index, weight in enumerate(percents[:cols])
-                if not self.table.isColumnHidden(index)
-            ]
-            total_weight = sum(weight for _, weight in visible_columns)
-            if total_weight:
-                for index, weight in visible_columns:
-                    self.table.setColumnWidth(index, int(total_width * weight / total_weight))
-
-    def _table_resize_event(self, event):
-        """
-        Handle resize events on the table to update column widths.
-
-        :param event: The QResizeEvent.
-        """
-        self._distribuisci_colonne_perc()
-        super(type(self.table), self.table).resizeEvent(event)
+        custom_count = max(0, cols - 9)
+        self.table.set_column_weights(
+            [0.20, 0.25, *([0.10] * custom_count), 0.10, 0.18, 0.14, 0.14, 0.14, 0.17, 0.10]
+        )
 
     def sort(self, method: SnapshotSortKey, reverse: bool = False):
         """

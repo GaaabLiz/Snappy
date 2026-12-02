@@ -1,10 +1,11 @@
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHeaderView, QVBoxLayout
-from qfluentwidgets import BodyLabel, TableView
+from PySide6.QtWidgets import QVBoxLayout
+from qfluentwidgets import BodyLabel
 
 from snappy.application.i18n import tr
 from snappy.model.history import ActionHistoryTableModel
 from snappy.view.util.frame import SnappyQFrame
+from snappy.view.util.table import SnappyTableView
 
 
 class ActionHistoryView(SnappyQFrame):
@@ -38,24 +39,8 @@ class ActionHistoryView(SnappyQFrame):
         self.install_label_title()
 
         self.empty_label = BodyLabel(tr("No actions recorded yet."), self)
-        self.table = TableView(self)
+        self.table = SnappyTableView(self, column_weights=(0.18, 0.20, 0.22, 0.40))
         self.table.setModel(self.model)
-        self.table.verticalHeader().hide()
-        self.table.setWordWrap(False)
-
-        # Fai in modo che la tabella occupi tutto lo spazio orizzontale
-        # e che l'intestazione non appaia tagliata ai lati.
-        self.table.horizontalHeader().setSectionResizeMode(
-            0, QHeaderView.ResizeMode.ResizeToContents
-        )
-        self.table.horizontalHeader().setSectionResizeMode(
-            1, QHeaderView.ResizeMode.ResizeToContents
-        )
-        self.table.horizontalHeader().setSectionResizeMode(
-            2, QHeaderView.ResizeMode.ResizeToContents
-        )
-        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        self.table.horizontalHeader().setStretchLastSection(True)
 
         container_layout = QVBoxLayout()
         container_layout.setContentsMargins(0, 0, 0, 0)

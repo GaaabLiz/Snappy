@@ -16,7 +16,6 @@ from qfluentwidgets import (
     ProgressBar,
     RoundMenu,
     SubtitleLabel,
-    TableView,
     TransparentDropDownPushButton,
     TreeView,
 )
@@ -24,6 +23,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.model.search_results import RESULT_FILE_PATH_ROLE
 from snappy.view.util.frame import SnappyQFrame
+from snappy.view.util.table import SnappyTableView
 
 
 class CatalogueSearcherView(SnappyQFrame):
@@ -150,16 +150,11 @@ class CatalogueSearcherView(SnappyQFrame):
         self.status_card.hide()
 
         # Results table (Snapshot Table)
-        self.results_table = TableView(self)
-        self.results_table.verticalHeader().hide()
+        self.results_table = SnappyTableView(
+            self, column_weights=(0.25, 0.25, 0.15, 0.1625, 0.1875)
+        )
         self.results_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.results_table.customContextMenuRequested.connect(self._show_context_menu)
-        self.results_table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Interactive
-        )
-        self.column_percents = [0.25, 0.25, 0.15, 0.1625, 0.1875]
-        self._distribuisci_colonne_perc()
-        setattr(self.results_table, "resizeEvent", self._table_resize_event)
         self.results_table.doubleClicked.connect(self._on_results_table_double_clicked)
 
         # Tree view (Results List)
@@ -493,21 +488,7 @@ class CatalogueSearcherView(SnappyQFrame):
             model (QAbstractItemModel): The table model to set.
         """
         self.results_table.setModel(model)
-        self._distribuisci_colonne_perc()
-
-    def _distribuisci_colonne_perc(self):
-        """Distributes column widths in the results table based on percentages."""
-        total_width = self.results_table.viewport().width()
-        if total_width == 0:
-            return
-        for idx, perc in enumerate(self.column_percents):
-            width = int(total_width * perc)
-            self.results_table.setColumnWidth(idx, width)
-
-    def _table_resize_event(self, event):
-        """Handles the resize event for the results table to redistribute columns."""
-        self._distribuisci_colonne_perc()
-        super(type(self.results_table), self.results_table).resizeEvent(event)
+        self.results_table.fit_columns()
 
     def update_snapshot_menu(self, snapshots, selected_snapshot_ids: set[str] | None = None):
         """
