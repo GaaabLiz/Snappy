@@ -128,6 +128,9 @@ class CatalogueSearcherView(SnappyQFrame):
         action_group = QActionGroup(self)
         action_group.setExclusive(False)
 
+        self.action_ext_any = Action(tr("Any extension"), self, checkable=True)
+        self.action_ext_any.triggered.connect(self._on_any_extension_triggered)
+
         self.action_ext_txt = Action(".txt", self, checkable=True)
         self.action_ext_log = Action(".log", self, checkable=True)
         self.action_ext_ini = Action(".ini", self, checkable=True)
@@ -141,23 +144,35 @@ class CatalogueSearcherView(SnappyQFrame):
         self.action_ext_json.setChecked(True)
         self.action_ext_xml.setChecked(True)
 
-        # Add actions to the group
-        action_group.addAction(self.action_ext_txt)
-        action_group.addAction(self.action_ext_log)
-        action_group.addAction(self.action_ext_ini)
-        action_group.addAction(self.action_ext_json)
-        action_group.addAction(self.action_ext_xml)
+        self._extension_actions = [
+            self.action_ext_txt,
+            self.action_ext_log,
+            self.action_ext_ini,
+            self.action_ext_json,
+            self.action_ext_xml,
+        ]
 
-        menu.addActions(
-            [
-                self.action_ext_txt,
-                self.action_ext_log,
-                self.action_ext_ini,
-                self.action_ext_json,
-                self.action_ext_xml,
-            ]
-        )
+        action_group.addAction(self.action_ext_any)
+        menu.addAction(self.action_ext_any)
+        menu.addSeparator()
+        for action in self._extension_actions:
+            action_group.addAction(action)
+            action.triggered.connect(self._on_specific_extension_triggered)
+            menu.addAction(action)
         return menu
+
+    def _on_any_extension_triggered(self, checked: bool) -> None:
+        for action in self._extension_actions:
+            action.setChecked(not checked)
+        self.action_ext_any.setEnabled(checked)
+
+    def _on_specific_extension_triggered(self, _checked: bool) -> None:
+        if any(action.isChecked() for action in self._extension_actions):
+            self.action_ext_any.setChecked(False)
+            self.action_ext_any.setEnabled(False)
+        else:
+            self.action_ext_any.setChecked(True)
+            self.action_ext_any.setEnabled(True)
 
     def __create_target_menu(self):
         """
@@ -242,6 +257,9 @@ class CatalogueSearcherView(SnappyQFrame):
         Returns:
             list[str]: A list of selected extension strings (e.g., ['.txt', '.log']).
         """
+        if self.action_ext_any.isChecked():
+            return []
+
         extensions = []
         if self.action_ext_txt.isChecked():
             extensions.append(".txt")

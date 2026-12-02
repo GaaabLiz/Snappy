@@ -637,6 +637,7 @@ _translations: dict[str, dict[str, str]] = {
     "Target": {"it": "Target"},
     "Type": {"it": "Tipo"},
     "Extensions": {"it": "Estensioni"},
+    "Any extension": {"it": "Qualsiasi"},
     "Enter the text to search...": {"it": "Inserisci il testo da cercare..."},
     "Waiting...": {"it": "In attesa..."},
     "Remove from search": {"it": "Rimuovi dalla ricerca"},
