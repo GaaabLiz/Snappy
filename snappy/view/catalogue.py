@@ -564,12 +564,16 @@ class SnapshotCatalogueWidget(SnappyQFrame):
     def _duplicate_menu(self, snapshot: Snapshot) -> RoundMenu:
         menu = RoundMenu(tr("Duplicate"), self)
         menu.setIcon(FluentIcon.DICTIONARY_ADD)
-        for label, mode in (
-            (tr("With captured snapshot folders"), DuplicateMode.CAPTURED),
-            (tr("With current local folders"), DuplicateMode.LOCAL),
-            (tr("With current local folders (manual)"), DuplicateMode.LOCAL_MANUAL),
+        for icon, label, mode in (
+            (FluentIcon.COPY, tr("With captured snapshot folders"), DuplicateMode.CAPTURED),
+            (FluentIcon.FOLDER, tr("With current local folders"), DuplicateMode.LOCAL),
+            (
+                FluentIcon.EDIT,
+                tr("With current local folders (manual)"),
+                DuplicateMode.LOCAL_MANUAL,
+            ),
         ):
-            action = Action(label)
+            action = Action(icon, label)
             action.triggered.connect(
                 lambda checked=False, selected=mode: self.signal_duplicate_requested.emit(
                     snapshot, selected
@@ -706,6 +710,8 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         menu.addMenu(self._get_open_context_menu(config))
         menu.addMenu(self._get_export_context_menu(config))
         menu.addMenu(self._get_delete_context_menu(config))
+        menu.view.setMinimumWidth(menu.view.width() + 24)
+        menu.adjustSize()
         global_pos = self.table.viewport().mapToGlobal(pos)
         menu.exec(global_pos)
 
