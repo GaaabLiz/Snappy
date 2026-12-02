@@ -1,7 +1,18 @@
 from pylizlib.core.os.snap import BackupType, Snapshot
 from PySide6.QtCore import QMargins, QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QHBoxLayout, QWidget
-from qfluentwidgets import Action, BodyLabel, ComboBox, FluentIcon, RoundMenu, setFont
+from qfluentwidgets import (
+    Action,
+    BodyLabel,
+    CheckableMenu,
+    CommandBar,
+    FluentIcon,
+    MenuIndicatorType,
+    RoundMenu,
+    TransparentDropDownPushButton,
+    setFont,
+)
 
 from snappy.application.i18n import tr
 from snappy.model.backup import BackupModel
@@ -50,20 +61,25 @@ class BackupView(SnappyQFrame):
         self.set_snapshots([])
 
     def __setup_toolbar(self):
-        self.create_backup = ComboBox(self)
-        self.create_backup.setPlaceholderText(tr("Create backup"))
-        self.create_backup.setMaxVisibleItems(12)
-        self.create_backup.currentIndexChanged.connect(self._select_backup_snapshot)
-        self.snapshot_filter = ComboBox(self)
-        self.snapshot_filter.setMaxVisibleItems(12)
-        self.snapshot_filter.currentIndexChanged.connect(self._filter_backups)
+        self.create_backup = TransparentDropDownPushButton(
+            tr("Create backup"), self, FluentIcon.SAVE
+        )
+        self.filter_button = TransparentDropDownPushButton(tr("Filter"), self, FluentIcon.FILTER)
+        self.create_backup.setFixedHeight(34)
+        self.filter_button.setFixedHeight(34)
 
-        toolbar = QHBoxLayout()
+        toolbar = CommandBar(self)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         toolbar.addWidget(self.create_backup)
-        toolbar.addWidget(BodyLabel(tr("Filter by snapshot"), self))
-        toolbar.addWidget(self.snapshot_filter)
-        toolbar.addStretch()
-        self.master_layout.addLayout(toolbar)
+        toolbar.addWidget(self.filter_button)
+        toolbar.setMinimumWidth(toolbar.suitableWidth())
+
+        row = QHBoxLayout()
+        row.addWidget(toolbar)
+        row.addStretch(1)
+        container = QWidget(self)
+        container.setLayout(row)
+        self.master_layout.addWidget(container)
 
     def set_snapshots(self, snapshots: list[Snapshot]):
         selected = self.model.snapshot_filter
@@ -72,31 +88,55 @@ class BackupView(SnappyQFrame):
         for snapshot_id in sorted(self.model.backup_snapshot_ids()):
             names.setdefault(snapshot_id, snapshot_id)
 
-        for combo in (self.create_backup, self.snapshot_filter):
-            previous = combo.blockSignals(True)
-            combo.clear()
-            if combo is self.create_backup:
-                for snapshot in snapshots:
-                    combo.addItem(names[snapshot.id], userData=snapshot)
-                combo.setCurrentIndex(-1)
-                combo.setEnabled(bool(snapshots))
-            else:
-                combo.addItem(tr("All snapshots"), userData=None)
-                for snapshot_id, label in names.items():
-                    combo.addItem(label, userData=snapshot_id)
-                combo.setCurrentIndex(max(0, combo.findData(selected)))
-            combo.blockSignals(previous)
         if selected not in names:
             self.model.filter_by_snapshot(None)
+            selected = None
 
-    def _select_backup_snapshot(self, index: int):
-        if index < 0:
-            return
-        snapshot = self.create_backup.itemData(index)
+        create_menu = RoundMenu(parent=self)
+        for snapshot in snapshots:
+            create_menu.addAction(
+                Action(
+                    names[snapshot.id],
+                    create_menu,
+                    triggered=lambda checked=False, item=snapshot: self._select_backup_snapshot(
+                        item
+                    ),
+                )
+            )
+        self._replace_button_menu(self.create_backup, create_menu)
+        self.create_backup.setEnabled(bool(snapshots))
+
+        filter_menu = CheckableMenu(parent=self, indicatorType=MenuIndicatorType.RADIO)
+        filter_group = QActionGroup(filter_menu)
+        filter_group.setExclusive(True)
+        self._snapshot_filter_actions = {}
+        filter_options = [(None, tr("All snapshots")), *names.items()]
+        for snapshot_id, label in filter_options:
+            action = Action(
+                label,
+                filter_menu,
+                checkable=True,
+                checked=snapshot_id == selected,
+            )
+            filter_group.addAction(action)
+            filter_menu.addAction(action)
+            action.triggered.connect(
+                lambda checked=False, item=snapshot_id: self._filter_backups(item)
+            )
+            self._snapshot_filter_actions[snapshot_id] = action
+        self._replace_button_menu(self.filter_button, filter_menu)
+
+    @staticmethod
+    def _replace_button_menu(button, menu):
+        previous_menu = button.menu()
+        button.setMenu(menu)
+        if previous_menu is not None:
+            previous_menu.deleteLater()
+
+    def _select_backup_snapshot(self, snapshot: Snapshot):
         QTimer.singleShot(0, lambda: self._show_backup_types(snapshot))
 
     def _show_backup_types(self, snapshot: Snapshot):
-        self.create_backup.setCurrentIndex(-1)
         menu = RoundMenu(parent=self.create_backup)
         menu.addActions(
             [
@@ -122,12 +162,14 @@ class BackupView(SnappyQFrame):
     def reveal_new_backup(self, snapshot_id: str):
         """Keep the new archive visible if a different snapshot was selected."""
         if self.model.snapshot_filter not in (None, snapshot_id):
-            self.snapshot_filter.setCurrentIndex(max(0, self.snapshot_filter.findData(snapshot_id)))
+            self._filter_backups(snapshot_id)
 
-    def _filter_backups(self, index: int):
-        if index >= 0:
-            self.model.filter_by_snapshot(self.snapshot_filter.itemData(index))
-            self.reload_data()
+    def _filter_backups(self, snapshot_id: str | None):
+        self.model.filter_by_snapshot(snapshot_id)
+        action = self._snapshot_filter_actions.get(snapshot_id)
+        if action is not None:
+            action.setChecked(True)
+        self.reload_data()
 
     def __setup_table(self):
         """
