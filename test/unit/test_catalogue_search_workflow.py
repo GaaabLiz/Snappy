@@ -14,6 +14,7 @@ from PySide6.QtCore import QThread
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.model.catalogue_searcher import CatalogueSearcherModel
+from snappy.model.search_results import SearchResultsTreeModel
 
 
 @pytest.fixture
@@ -69,21 +70,21 @@ def test_search_keeps_results_when_other_snapshots_hit_limits_or_fail(
     assert outcome.limited == [("Shared", tr("More matches were found than can be displayed."))]
     assert len(outcome.failures) == 1 and outcome.failures[0][0] == "Unavailable"
     assert "missing" in outcome.failures[0][1]
-    tree = model.tree_model_manager.model
+    run = model.history.runs[0]
+    assert run.matches == 2 and run.progress == 100
+    assert run.duration is not None
+    groups = model.history.load_results(run)
+    preview = SearchResultsTreeModel()
+    preview.populate_from_results(groups, include_empty=True)
+    tree = preview.model
     assert [tree.item(i).text() for i in range(tree.rowCount())] == [
         "Shared [first] (1)",
         "Shared [second] (1)",
+        "Unavailable (0)",
     ]
-    matches = model.get_results_for_snapshot("first")
-    assert len(matches) == 1 and matches[0].line_number == 1
-    matches.clear()
-    assert len(model.get_results_for_snapshot("first")) == 1
-
-    model.remove_snapshot(0)
-    assert tree.rowCount() == 1 and tree.item(0).text() == "Shared (1)"
+    assert groups[0][1][0].line_number == 1
     assert model.set_snapshots([second])
-    assert tree.rowCount() == 0
-    assert model.get_results_for_snapshot("second") == []
+    assert model.history.runs[0] is run
 
 
 def test_search_releases_dashboard_after_cancelled_catalogue_wait(qtbot, search_workspace):
@@ -93,8 +94,6 @@ def test_search_releases_dashboard_after_cancelled_catalogue_wait(qtbot, search_
     model = CatalogueSearcherModel(catalogue, dashboard)
     assert model.set_snapshots([snapshot])
     entered, release = Event(), Event()
-    messages = []
-    model.signal_status_card_update.connect(lambda message, *_: messages.append(message))
 
     def hold_catalogue():
         with catalogue_access(catalogue.path_catalogue):
@@ -106,7 +105,9 @@ def test_search_releases_dashboard_after_cancelled_catalogue_wait(qtbot, search_
         try:
             assert entered.wait(5)
             assert model.search("needle", QueryType.TEXT, SearchTarget.FILE_CONTENT, [])
-            qtbot.waitUntil(lambda: tr("Waiting for the catalogue...") in messages)
+            qtbot.waitUntil(
+                lambda: model.history.active.detail == tr("Waiting for the catalogue...")
+            )
             with qtbot.waitSignal(model.signal_search_finished, timeout=5000) as finished:
                 model.stop_search()
                 assert model.is_search_active and dashboard.operation_active

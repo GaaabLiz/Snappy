@@ -89,10 +89,7 @@ def test_catalogue_searcher_controller(monkeypatch):
         def __init__(self, parent=None):
             self.action_start = FakeAction()
             self.action_stop = FakeAction()
-            self.signal_delete_requested = FakeSignal()
-            self.signal_file_double_clicked = FakeSignal()
-            self.signal_tree_open_parent_folder = FakeSignal()
-            self.signal_snapshot_double_clicked = FakeSignal()
+            self.signal_search_run_opened = FakeSignal()
             self.signal_snapshot_filter_changed = FakeSignal()
             self.search_bar = FakeBar()
 
@@ -124,21 +121,19 @@ def test_catalogue_searcher_controller(monkeypatch):
         def update_snapshot_menu(self, *args):
             pass
 
-    class FakeResultsDialog:
-        def __init__(self, n, v):
-            class FakeTree:
-                def setModel(self, m):
-                    pass
+    windows = []
 
-            self.tree_view = FakeTree()
+    class FakeResultsWindow:
+        def __init__(self, query, parent, results):
+            self.query = query
             self.signal_file_double_clicked = FakeSignal()
             self.signal_tree_open_parent_folder = FakeSignal()
 
-        def exec(self):
-            pass
+        def show(self):
+            windows.append(self)
 
     view_mod.CatalogueSearcherView = FakeView
-    view_mod.SnapshotResultsDialog = FakeResultsDialog
+    view_mod.SearchResultsWindow = FakeResultsWindow
     monkeypatch.setitem(sys.modules, "snappy.view.catalogue_searcher", view_mod)
 
     from snappy.model.catalogue_searcher import InvalidRegexError, SearchOutcome
@@ -147,20 +142,6 @@ def test_catalogue_searcher_controller(monkeypatch):
     model_mod.InvalidRegexError = InvalidRegexError
     model_mod.SearchOutcome = SearchOutcome
 
-    class FakeTM:
-        def remove_snapshot(self, row):
-            pass
-
-        def get_data(self):
-            return []
-
-    class FakeTreeMan:
-        def __init__(self):
-            self.model = None
-
-        def populate_from_results(self, r):
-            pass
-
     class FakeCat:
         def get_all(self):
             return []
@@ -168,10 +149,8 @@ def test_catalogue_searcher_controller(monkeypatch):
     class FakeModel:
         def __init__(self, cat, dash_model=None):
             self.is_search_active = False
-            self.table_model = FakeTM()
-            self.tree_model_manager = FakeTreeMan()
+            self.history = types.SimpleNamespace(runs=[], load_results=lambda _: [])
             self.signal_search_finished = FakeSignal()
-            self.signal_status_card_update = FakeSignal()
             self.catalogue = FakeCat()
 
         def search(self, t, q, s, e):
@@ -184,15 +163,11 @@ def test_catalogue_searcher_controller(monkeypatch):
         def stop_search(self):
             pass
 
-        def remove_snapshot(self, row):
-            self.table_model.remove_snapshot(row)
-
         def set_snapshots(self, snapshots):
             self.visible = snapshots
             return True
 
     model_mod.CatalogueSearcherModel = FakeModel
-    model_mod.SearchResultsTreeModel = FakeTreeMan
     monkeypatch.setitem(sys.modules, "snappy.model.catalogue_searcher", model_mod)
 
     sys.modules.pop("snappy.controller.catalogue_searcher", None)
@@ -203,14 +178,10 @@ def test_catalogue_searcher_controller(monkeypatch):
     # open
     ctrl.open()
 
-    # delete
-    from snappy.model.history import ActionType
-
-    ctrl.view.signal_delete_requested.emit(1)
-    assert actions[-1][1] == ActionType.SEARCH_SNAPSHOT_REMOVED
-
     # Mock OS path
     import os
+
+    from snappy.model.history import ActionType
 
     old_isfile = os.path.isfile
     old_isdir = os.path.isdir
@@ -220,12 +191,12 @@ def test_catalogue_searcher_controller(monkeypatch):
     os.path.exists = lambda p: "exist" in p if isinstance(p, str) else old_exists(p)
 
     # file click
-    ctrl.view.signal_file_double_clicked.emit("a_file.txt")
+    ctrl._on_file_double_clicked("a_file.txt")
     assert opened[-1].endswith("a_file.txt')")
-    ctrl.view.signal_file_double_clicked.emit("a_dir/")  # prints
+    ctrl._on_file_double_clicked("a_dir/")  # prints
 
     # tree parent folder
-    ctrl.view.signal_tree_open_parent_folder.emit("a_exist/file.txt")
+    ctrl._on_tree_open_parent_folder("a_exist/file.txt")
     assert opened[-1].endswith("a_exist')")
 
     # search missing
@@ -307,47 +278,14 @@ def test_catalogue_searcher_controller(monkeypatch):
     ctrl.view.signal_snapshot_filter_changed.emit([])
     assert ctrl.model.visible == [second]
 
-    # snapshot double click
-    class FakeSnap:
-        id = "some_id"
-        name = "some_name"
-
-    class FakeTMData:
-        def get_data(self):
-            return [FakeSnap()]
-
-    ctrl.model.table_model = FakeTMData()
-
-    class FakeResultsDialog:
-        def __init__(self, n, v):
-            class FakeTree:
-                def setModel(self, m):
-                    pass
-
-            self.tree_view = FakeTree()
-            self.signal_file_double_clicked = FakeSignal()
-            self.signal_tree_open_parent_folder = FakeSignal()
-
-        def exec(self):
-            pass
-
-    view_mod.SnapshotResultsDialog = FakeResultsDialog
-
-    class FakeTreeModelManager:
-        def __init__(self):
-            self.model = None
-
-        def populate_from_results(self, r):
-            pass
-
-    model_mod.SearchResultsTreeModel = FakeTreeModelManager
-
-    def fake_get_results(i):
-        return []
-
-    ctrl.model.get_results_for_snapshot = fake_get_results
-
-    ctrl.view.signal_snapshot_double_clicked.emit(0)
+    ctrl.model.history.runs = [
+        types.SimpleNamespace(can_open=False, query="running"),
+        types.SimpleNamespace(can_open=True, query="finished"),
+    ]
+    ctrl.view.signal_search_run_opened.emit(0)
+    assert not windows
+    ctrl.view.signal_search_run_opened.emit(1)
+    assert len(windows) == 1 and windows[0].query == "finished"
 
     os.path.isfile = old_isfile
     os.path.isdir = old_isdir

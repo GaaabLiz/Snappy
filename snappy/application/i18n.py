@@ -918,6 +918,16 @@ _translations: dict[str, dict[str, str]] = {
     "No error details available.": {"it": "Nessun dettaglio dell’errore disponibile."},
     "Unknown snapshot": {"it": "Snapshot sconosciuto"},
     "Snapshot name": {"it": "Nome snapshot"},
+    "Date and time": {"it": "Data e ora"},
+    "Search text": {"it": "Testo cercato"},
+    "Matches": {"it": "Corrispondenze"},
+    "Duration": {"it": "Durata"},
+    "In progress": {"it": "In corso"},
+    "Completed": {"it": "Completata"},
+    "Search results": {"it": "Risultati della ricerca"},
+    "Could not load saved search results: {error}": {
+        "it": "Impossibile caricare i risultati salvati: {error}"
+    },
     "Status": {"it": "Stato"},
     "Values found": {"it": "Valori trovati"},
     "Progress": {"it": "Progresso"},

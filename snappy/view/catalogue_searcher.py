@@ -1,51 +1,35 @@
 from pylizlib.core.os.snap import QueryType, SearchTarget
 from PySide6.QtCore import QAbstractItemModel, QModelIndex, Qt, Signal
-from PySide6.QtGui import QActionGroup
-from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtGui import QActionGroup, QColor, QPalette
+from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     BodyLabel,
-    CaptionLabel,
-    CardWidget,
     CheckableMenu,
     CommandBar,
     FluentIcon,
     FluentStyleSheet,
     LineEdit,
-    MessageBoxBase,
-    ProgressBar,
+    PushButton,
     RoundMenu,
     SubtitleLabel,
     TransparentDropDownPushButton,
     TreeView,
+    isDarkTheme,
+    qconfig,
 )
 
 from snappy.application.i18n import tr
-from snappy.model.search_results import RESULT_FILE_PATH_ROLE
+from snappy.model.search_results import RESULT_FILE_PATH_ROLE, SearchResultsTreeModel
 from snappy.view.util.frame import SnappyQFrame
 from snappy.view.util.table import SnappyTableView
 
 
 class CatalogueSearcherView(SnappyQFrame):
-    """
-    A dialog window for searching within the snapshot catalogue.
+    """Search controls and the local history of search runs."""
 
-    This view provides UI elements for initiating a search, filtering by various
-    parameters (target, query type, extensions), and viewing the results in both
-    a summary table and a detailed tree view.
-
-    Signals:
-        signal_delete_requested(int): Emitted when a user requests to remove a
-                                      snapshot from the search list (row index).
-        signal_file_double_clicked(str): Emitted when a user double-clicks a file
-                                         in the results tree (file path).
-    """
-
-    signal_delete_requested = Signal(int)
-    signal_file_double_clicked = Signal(str)
-    signal_tree_open_parent_folder = Signal(str)
-    signal_snapshot_double_clicked = Signal(int)
-    signal_snapshot_filter_changed = Signal(object)  # passing snapshot id or None for all
+    signal_search_run_opened = Signal(int)
+    signal_snapshot_filter_changed = Signal(object)
 
     def __init__(self, parent=None):
         """
@@ -98,9 +82,6 @@ class CatalogueSearcherView(SnappyQFrame):
         self.snapshot_menu.addSeparator()
         self.snapshot_button.setMenu(self.snapshot_menu)
 
-        self.view_button = TransparentDropDownPushButton(tr("View"), self, FluentIcon.VIEW)
-        self.view_button.setMenu(self.__create_view_menu())
-
         self.command_bar.addAction(self.action_start)
         self.command_bar.addAction(self.action_stop)
         self.command_bar.addSeparator()
@@ -108,8 +89,6 @@ class CatalogueSearcherView(SnappyQFrame):
         self.command_bar.addWidget(self.query_type_button)
         self.command_bar.addWidget(self.extensions_button)
         self.command_bar.addWidget(self.snapshot_button)
-        self.command_bar.addSeparator()
-        self.command_bar.addWidget(self.view_button)
 
         # Search bar
         self.search_widget = QWidget(self)
@@ -119,174 +98,22 @@ class CatalogueSearcherView(SnappyQFrame):
         self.search_bar.setPlaceholderText(tr("Enter the text to search..."))
         self.search_layout.addWidget(self.search_bar)
 
-        # Status Card (initially hidden)
-        self.status_card = CardWidget(self)
-        status_layout = QVBoxLayout(self.status_card)
-
-        self.status_card_label = BodyLabel(tr("Waiting..."), self.status_card)
-        status_layout.addWidget(self.status_card_label)
-
-        # Progress bar
-        self.status_card_progress_bar = ProgressBar(self.status_card)
-        status_layout.addWidget(self.status_card_progress_bar)
-
-        # Percentage and ETA labels in a new QHBoxLayout below the progress bar
-        progress_info_layout = QHBoxLayout()
-        self.status_card_percentage_label = CaptionLabel("0%", self.status_card)
-        self.status_card_eta_label = CaptionLabel("ETA: --", self.status_card)
-
-        self.status_card_percentage_label.setAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
-        self.status_card_eta_label.setAlignment(
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-        )
-
-        progress_info_layout.addWidget(self.status_card_percentage_label)
-        progress_info_layout.addStretch(1)
-        progress_info_layout.addWidget(self.status_card_eta_label)
-        status_layout.addLayout(progress_info_layout)
-
-        self.status_card.hide()
-
-        # Results table (Snapshot Table)
         self.results_table = SnappyTableView(
-            self, column_weights=(0.25, 0.25, 0.15, 0.1625, 0.1875)
+            self, column_weights=(0.17, 0.26, 0.24, 0.11, 0.11, 0.11)
         )
-        self.results_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.results_table.customContextMenuRequested.connect(self._show_context_menu)
-        self.results_table.doubleClicked.connect(self._on_results_table_double_clicked)
-
-        # Tree view (Results List)
-        self.tree_view = TreeView(self)
-        self.tree_view.doubleClicked.connect(self._on_tree_view_double_clicked)
-        self.tree_view.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.tree_view.header().setStretchLastSection(False)
-        self.tree_view.setIndentation(20)
-        self.tree_view.header().hide()
-        self.tree_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.tree_view.customContextMenuRequested.connect(self._show_tree_context_menu)
-        FluentStyleSheet.TREE_VIEW.apply(self.tree_view)
-
-        # Section X (Stacked Widget for swapping views)
-        self.view_stack = QStackedWidget(self)
-        self.view_stack.addWidget(self.results_table)
-        self.view_stack.addWidget(self.tree_view)
-
-        # Add widgets to main layout
+        self.results_table.doubleClicked.connect(
+            lambda index: self.signal_search_run_opened.emit(index.row())
+        )
         self.main_layout.addWidget(self.command_bar)
         self.main_layout.addWidget(self.search_widget)
-        self.main_layout.addWidget(self.status_card)
-        self.main_layout.addSpacing(10)
-        self.main_layout.addWidget(self.view_stack)
+        self.main_layout.addWidget(self.results_table, 1)
+        self.search_bar.returnPressed.connect(self.action_start.trigger)
 
         # Apply Fluent Design stylesheet
         FluentStyleSheet.DIALOG.apply(content_widget)
 
         # Set initial placeholder
         self._update_search_bar_placeholder()
-
-    def _on_results_table_double_clicked(self, index):
-        """
-        Handles the double-click event on the results table.
-        Emits signal_snapshot_double_clicked with the row index.
-
-        Args:
-            index (QModelIndex): The model index of the clicked item.
-        """
-        if index.isValid():
-            self.signal_snapshot_double_clicked.emit(index.row())
-
-    def _on_tree_view_double_clicked(self, index: QModelIndex):
-        """
-        Handles the double-click event on the results tree view.
-        Emits signal_file_double_clicked if a file item is double-clicked.
-
-        Args:
-            index (QModelIndex): The model index of the clicked item.
-        """
-        file_path = index.data(RESULT_FILE_PATH_ROLE)
-        if file_path:
-            self.signal_file_double_clicked.emit(file_path)
-
-    def _show_tree_context_menu(self, pos):
-        """
-        Shows a context menu for items in the results tree.
-
-        Args:
-            pos (QPoint): The position where the context menu was requested.
-        """
-        index = self.tree_view.indexAt(pos)
-        if not index.isValid():
-            return
-
-        file_path = index.data(RESULT_FILE_PATH_ROLE)
-        if file_path:
-            menu = RoundMenu(parent=self)
-
-            action_open_folder = Action(FluentIcon.FOLDER, tr("Open parent folder"))
-            action_open_folder.triggered.connect(
-                lambda: self.signal_tree_open_parent_folder.emit(file_path)
-            )
-            menu.addAction(action_open_folder)
-
-            action_open_file = Action(FluentIcon.DOCUMENT, tr("Open file"))
-            action_open_file.triggered.connect(
-                lambda: self.signal_file_double_clicked.emit(file_path)
-            )
-            menu.addAction(action_open_file)
-
-            menu.exec(self.tree_view.viewport().mapToGlobal(pos))
-
-    def _show_context_menu(self, pos):
-        """
-        Shows a context menu for items in the results table.
-
-        Args:
-            pos (QPoint): The position where the context menu was requested.
-        """
-        index = self.results_table.indexAt(pos)
-        if not index.isValid():
-            return
-
-        menu = RoundMenu(parent=self)
-        delete_action = Action(FluentIcon.DELETE, tr("Remove from search"))
-        delete_action.triggered.connect(lambda: self.signal_delete_requested.emit(index.row()))
-        menu.addAction(delete_action)
-        menu.exec(self.results_table.viewport().mapToGlobal(pos))
-
-    def __create_view_menu(self):
-        """
-        Creates the checkable menu for selecting the view (Snapshot Table vs Results List).
-
-        Returns:
-            CheckableMenu: The configured menu for the view button.
-        """
-        menu = CheckableMenu(parent=self)
-        action_group = QActionGroup(self)
-        action_group.setExclusive(True)
-
-        self.action_view_snapshot = Action(tr("Snapshot Table"), self, checkable=True)
-        self.action_view_results = Action(tr("Results List"), self, checkable=True)
-
-        self.action_view_snapshot.setChecked(True)
-
-        self.action_view_snapshot.triggered.connect(self._on_view_changed)
-        self.action_view_results.triggered.connect(self._on_view_changed)
-
-        action_group.addAction(self.action_view_snapshot)
-        action_group.addAction(self.action_view_results)
-
-        menu.addAction(self.action_view_snapshot)
-        menu.addAction(self.action_view_results)
-        return menu
-
-    def _on_view_changed(self):
-        """Handles switching between the Snapshot Table and Results List views."""
-        if self.action_view_snapshot.isChecked():
-            self.view_stack.setCurrentWidget(self.results_table)
-        else:
-            self.view_stack.setCurrentWidget(self.tree_view)
 
     def __create_extensions_menu(self):
         """
@@ -456,7 +283,6 @@ class CatalogueSearcherView(SnappyQFrame):
         """Sets the UI state based on whether a search operation is active."""
         is_enabled = not active
         self.search_bar.setEnabled(is_enabled)
-        self.results_table.setEnabled(is_enabled)
         for button in (
             self.extensions_button,
             self.target_button,
@@ -467,18 +293,6 @@ class CatalogueSearcherView(SnappyQFrame):
             menu = button.menu()
             if menu:
                 menu.setEnabled(is_enabled)
-
-        if active:
-            self.status_card.show()
-        else:
-            self.status_card.hide()
-
-    def update_status_card(self, text: str, value: int, eta: str = "--"):
-        """Updates the status card with text, progress, and ETA."""
-        self.status_card_label.setText(text)
-        self.status_card_progress_bar.setValue(value)
-        self.status_card_percentage_label.setText(f"{value}%")
-        self.status_card_eta_label.setText(f"ETA: {eta}")
 
     def setModel(self, model: QAbstractItemModel):
         """
@@ -583,44 +397,61 @@ class CatalogueSearcherView(SnappyQFrame):
         self.signal_snapshot_filter_changed.emit(selected_ids)
 
 
-class SnapshotResultsDialog(MessageBoxBase):
-    """
-    A dialog that displays search results for a specific snapshot.
-    """
+class SearchResultsWindow(QWidget):
+    """Independent window showing the saved results of a search."""
 
     signal_file_double_clicked = Signal(str)
     signal_tree_open_parent_folder = Signal(str)
 
-    def __init__(self, snapshot_name: str, parent=None):
-        """
-        Initializes the SnapshotResultsDialog.
+    def __init__(self, query: str, parent: QWidget, results: SearchResultsTreeModel):
+        super().__init__(parent, Qt.WindowType.Window)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setWindowTitle(tr("Search results"))
+        self.resize(950, 650)
+        self.setAutoFillBackground(True)
+        self._apply_background()
+        qconfig.themeChanged.connect(self._apply_background)
 
-        Args:
-            snapshot_name (str): The name of the snapshot being inspected, used in the title.
-            parent (QWidget, optional): The parent widget. Defaults to None.
-        """
-        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 18)
+        title = SubtitleLabel(query, self)
+        title.setTextFormat(Qt.TextFormat.PlainText)
+        title.setWordWrap(True)
+        layout.addWidget(title)
 
-        self.title_label = SubtitleLabel(
-            tr("Results for: {snapshot}", snapshot=snapshot_name), self
-        )
-        self.viewLayout.addWidget(self.title_label)
-
+        self._results = results
         self.tree_view = TreeView(self)
-        self.tree_view.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.tree_view.header().setStretchLastSection(False)
-        self.tree_view.setIndentation(20)
-        self.tree_view.header().hide()
-
+        self.tree_view.setModel(results.model)
+        layout.setSpacing(12)
+        layout.addWidget(BodyLabel(results.model.horizontalHeaderItem(0).text(), self))
+        self.tree_view.setHeaderHidden(True)
+        self.tree_view.header().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.tree_view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.tree_view.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.tree_view.setUniformRowHeights(True)
+        self.tree_view.setIndentation(22)
+        self.tree_view.setBorderVisible(True)
+        self.tree_view.setBorderRadius(8)
         self.tree_view.doubleClicked.connect(self._on_tree_view_double_clicked)
         self.tree_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree_view.customContextMenuRequested.connect(self._show_tree_context_menu)
+        for row in range(results.model.rowCount()):
+            snapshot_index = results.model.index(row, 0)
+            self.tree_view.expand(snapshot_index)
+            if results.model.rowCount(snapshot_index) == 1:
+                self.tree_view.expand(results.model.index(0, 0, snapshot_index))
+        layout.addWidget(self.tree_view, 1)
 
-        self.viewLayout.addWidget(self.tree_view)
+        close = PushButton(tr("Close"), self)
+        close.clicked.connect(self.close)
+        layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
 
-        self.widget.setMinimumSize(800, 600)
-        self.yesButton.hide()  # We can hide the yes/no if we want, or keep "Close"
-        self.cancelButton.setText(tr("Close"))
+    def _apply_background(self):
+        palette = self.palette()
+        palette.setColor(
+            QPalette.ColorRole.Window, QColor("#272727" if isDarkTheme() else "#f9f9f9")
+        )
+        self.setPalette(palette)
 
     def _on_tree_view_double_clicked(self, index: QModelIndex):
         """

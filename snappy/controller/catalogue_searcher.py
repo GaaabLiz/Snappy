@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from collections.abc import Callable
 
 from loguru import logger
@@ -12,10 +13,10 @@ from snappy.model.catalogue_searcher import (
     CatalogueSearcherModel,
     InvalidRegexError,
     SearchOutcome,
-    SearchResultsTreeModel,
 )
 from snappy.model.history import ActionCategory, ActionType, log_action
-from snappy.view.catalogue_searcher import CatalogueSearcherView, SnapshotResultsDialog
+from snappy.model.search_results import SearchResultsTreeModel
+from snappy.view.catalogue_searcher import CatalogueSearcherView, SearchResultsWindow
 
 
 class CatalogueSearcherController:
@@ -40,22 +41,12 @@ class CatalogueSearcherController:
         self._snapshots: list[Snapshot] = []
         self._selected_ids: set[str] | None = None
 
-        # Connect view and model
-        self.view.setModel(self.model.table_model)
-        self.view.tree_view.setModel(self.model.tree_model_manager.model)
-
-        # Connect signals
+        self.view.setModel(self.model.history)
         self.model.signal_search_finished.connect(self._on_search_finished)
         self.view.action_start.triggered.connect(self._perform_search)
         self.view.action_stop.triggered.connect(self._stop_search)
-        self.view.signal_delete_requested.connect(self._on_delete_requested)
-        self.view.signal_file_double_clicked.connect(self._on_file_double_clicked)
-        self.view.signal_tree_open_parent_folder.connect(self._on_tree_open_parent_folder)
-        self.view.signal_snapshot_double_clicked.connect(self._on_snapshot_double_clicked)
+        self.view.signal_search_run_opened.connect(self._open_search_results)
         self.view.signal_snapshot_filter_changed.connect(self._on_snapshot_filter_changed)
-
-        # Connect the status card update signal directly to the view's slot
-        self.model.signal_status_card_update.connect(self.view.update_status_card)
 
     def _on_snapshot_filter_changed(self, snap_ids: list[str]):
         """Apply the dropdown selection to the cached catalogue."""
@@ -64,22 +55,6 @@ class CatalogueSearcherController:
             return
         self._selected_ids = set(snap_ids) if snap_ids else None
         self._apply_scope()
-
-    def _on_delete_requested(self, row: int):
-        """
-        Handles the request to delete a snapshot from the search table.
-
-        Args:
-            row (int): The row index of the snapshot to remove.
-        """
-        if self.model.is_search_active:
-            return
-
-        logger.debug(f"Removing row {row} from search results")
-        self.model.remove_snapshot(row)
-        self._selected_ids = {snapshot.id for snapshot in self.model.table_model.get_data()}
-        self.view.update_snapshot_menu(self._snapshots, self._selected_ids)
-        log_action(ActionCategory.SEARCH, ActionType.SEARCH_SNAPSHOT_REMOVED, f"row={row}")
 
     def _on_file_double_clicked(self, file_path: str):
         """
@@ -107,25 +82,24 @@ class CatalogueSearcherController:
         if os.path.exists(parent_dir):
             QDesktopServices.openUrl(QUrl.fromLocalFile(parent_dir))
 
-    def _on_snapshot_double_clicked(self, row: int):
-        """
-        Handles the double-click event on the snapshot table.
-        Opens a dialog with search results specifically for the clicked snapshot.
-        """
-        snapshot = self.model.table_model.get_data()[row]
-        results = self.model.get_results_for_snapshot(snapshot.id)
+    def _open_search_results(self, row: int):
+        run = self.model.history.runs[row]
+        if not run.can_open:
+            return
 
-        dialog = SnapshotResultsDialog(snapshot.name, self.view)
+        try:
+            groups = self.model.history.load_results(run)
+        except (OSError, sqlite3.Error, ValueError) as error:
+            message = tr("Could not load saved search results: {error}", error=str(error))
+            MessageBox(tr("Search error"), message, self.view).exec()
+            return
 
-        tree_model_manager = SearchResultsTreeModel()
-        tree_model_manager.populate_from_results([(snapshot, results)])
-
-        dialog.tree_view.setModel(tree_model_manager.model)
-
-        dialog.signal_file_double_clicked.connect(self._on_file_double_clicked)
-        dialog.signal_tree_open_parent_folder.connect(self._on_tree_open_parent_folder)
-
-        dialog.exec()
+        results = SearchResultsTreeModel()
+        results.populate_from_results(groups, include_empty=True)
+        window = SearchResultsWindow(run.query, self.view, results)
+        window.signal_file_double_clicked.connect(self._on_file_double_clicked)
+        window.signal_tree_open_parent_folder.connect(self._on_tree_open_parent_folder)
+        window.show()
 
     def _perform_search(self):
         """
