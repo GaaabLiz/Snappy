@@ -4,6 +4,7 @@ from functools import partial
 from pathlib import Path
 from typing import TypedDict, cast
 
+from PySide6.QtGui import QColor
 from loguru import logger
 from loguru_logging_intercept import setup_loguru_logging_intercept
 from pylizlib.core.app.pylizapp import PylizApp
@@ -66,6 +67,7 @@ DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_EDIT = False
 DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_DELETE = True
 DEFAULT_SETTING_CLEAR_SNAP_ATTACHED_FOLDERS_BEFORE_INSTALL = True
 DEFAULT_SETTING_LANGUAGE = "en"
+DEFAULT_SETTING_THEME_COLOR = "#2acdb8"
 EXIT_CODE_RESTART = 1000
 
 # DEFINIZIONE DEI GRUPPI DI IMPOSTAZIONI
@@ -321,6 +323,10 @@ class AppSettings(QConfig):
 
 
 # CARICAMENTO IMPOSTAZIONI
+# Use the logo accent when Settings.json has no valid ThemeColor value.
+qconfig.themeColor.defaultValue = QColor(DEFAULT_SETTING_THEME_COLOR)
+qconfig.themeColor.validator.default = QColor(DEFAULT_SETTING_THEME_COLOR)
+qconfig.themeColor.value = QColor(DEFAULT_SETTING_THEME_COLOR)
 app_settings = AppSettings()
 qconfig.load(PATH_JSON_SETTING_FILE, app_settings)
 

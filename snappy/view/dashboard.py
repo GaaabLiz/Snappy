@@ -1,10 +1,7 @@
-import sys
-
 from PySide6.QtCore import Qt, Signal, Slot
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import FluentWindow, Theme, qconfig, setTheme, setThemeColor
-from qframelesswindow.utils import getSystemAccentColor
 
 from snappy.application.app import RESOURCE_ID_LOGO, app
 
@@ -34,8 +31,7 @@ class DashboardView(FluentWindow):
         self.resize(1100, 700)
         self.setWindowIcon(QIcon(RESOURCE_ID_LOGO))
         self.setWindowTitle(app.name)
-        if sys.platform in ["win32", "darwin"]:
-            setThemeColor(getSystemAccentColor(), save=False)
+        setThemeColor(qconfig.get(qconfig.themeColor), save=False)
 
     @Slot(object)
     def _apply_theme(self, theme: Theme):
