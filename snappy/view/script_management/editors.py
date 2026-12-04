@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QFormLayout, QHBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel,
-    ComboBox,
+    FluentIcon,
     LineEdit,
     ListWidget,
     MessageBoxBase,
@@ -20,6 +20,7 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import Command, Shell, Variable
+from snappy.view.script_management.cards import CardChoices, CardOption
 
 
 class ScriptDialog(MessageBoxBase):
@@ -90,9 +91,14 @@ class CommandEditor(ScriptDialog):
         super().__init__(tr("Shell command"), parent)
         self.command_id = command.id if command is not None else uuid4().hex
         self.name = LineEdit(self)
-        self.shell = ComboBox(self)
-        self.shell.addItem("sh / Bash", userData=Shell.POSIX)
-        self.shell.addItem("PowerShell", userData=Shell.POWERSHELL)
+        self.shell = CardChoices(
+            (
+                CardOption(Shell.POSIX, "sh / Bash", FluentIcon.COMMAND_PROMPT),
+                CardOption(Shell.POWERSHELL, "PowerShell", FluentIcon.COMMAND_PROMPT),
+            ),
+            self,
+        )
+        self.shell.select(Shell.POSIX)
         self.executable = LineEdit(self)
         self.text = PlainTextEdit(self)
         self.text.setFixedHeight(110)
@@ -103,7 +109,7 @@ class CommandEditor(ScriptDialog):
         self.timeout.setValue(60)
         if command is not None:
             self.name.setText(command.name)
-            self.shell.setCurrentIndex(0 if command.shell is Shell.POSIX else 1)
+            self.shell.select(command.shell)
             self.executable.setText(command.executable)
             self.text.setPlainText(command.text)
             self.variables.setText(", ".join(command.variables))
@@ -131,7 +137,7 @@ class CommandEditor(ScriptDialog):
         return Command(
             self.command_id,
             self.name.text().strip(),
-            Shell(self.shell.currentData()),
+            Shell(self.shell.value()),
             self.executable.text().strip(),
             self.text.toPlainText(),
             tuple(name.strip() for name in self.variables.text().split(",") if name.strip()),

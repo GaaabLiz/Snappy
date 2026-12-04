@@ -1004,6 +1004,50 @@ _translations: dict[str, dict[str, str]] = {
     "Script": {"it": "Script"},
     "Script completed": {"it": "Script completato"},
     "Script failed": {"it": "Script fallito"},
+    "Launch": {"it": "Avvio"},
+    "Review": {"it": "Riepilogo"},
+    "Select": {"it": "Seleziona"},
+    "Filter options…": {"it": "Filtra opzioni…"},
+    "Add command": {"it": "Aggiungi comando"},
+    "Script details": {"it": "Dettagli dello script"},
+    "Name the script and choose what it can do.": {
+        "it": "Assegna un nome allo script e scegli che cosa deve fare."
+    },
+    "e.g. Configure local paths": {"it": "Es. Configura i percorsi locali"},
+    "Enable this script": {"it": "Attiva questo script"},
+    "Use an action built into Snappy.": {"it": "Usa un’azione integrata in Snappy."},
+    "Run an ordered sequence of shell commands.": {
+        "it": "Esegui una sequenza ordinata di comandi shell."
+    },
+    "When should it run?": {"it": "Quando deve partire?"},
+    "Choose how Snappy starts this script.": {"it": "Scegli come Snappy avvierà questo script."},
+    "Start it from the Scripts page.": {"it": "Avvialo dalla pagina Script."},
+    "Start it after a selected operation succeeds.": {
+        "it": "Avvialo quando l’operazione scelta riesce."
+    },
+    "Configure the action": {"it": "Configura l’azione"},
+    "Choose the target and provide the action details.": {
+        "it": "Scegli il bersaglio e imposta i dettagli dell’azione."
+    },
+    "Select snapshot": {"it": "Seleziona snapshot"},
+    "Choose a snapshot": {"it": "Scegli uno snapshot"},
+    "Select associated folder": {"it": "Seleziona cartella associata"},
+    "Choose an associated folder": {"it": "Scegli una cartella associata"},
+    "Back up the captured copy in the catalogue.": {"it": "Salva la copia catturata nel catalogo."},
+    "Back up the current files on this computer.": {
+        "it": "Salva i file attualmente presenti su questo computer."
+    },
+    "Review your script": {"it": "Controlla lo script"},
+    "Check the settings before saving.": {"it": "Verifica le impostazioni prima di salvare."},
+    "Command sequence": {"it": "Sequenza di comandi"},
+    "Add commands in the order they should run.": {
+        "it": "Aggiungi i comandi nell’ordine in cui devono essere eseguiti."
+    },
+    "{name} (unavailable)": {"it": "{name} (non disponibile)"},
+    "Set the target and what this script will do.": {
+        "it": "Scegli su cosa deve intervenire lo script."
+    },
+    "Remove the matching text": {"it": "Rimuovi il testo trovato"},
     "Script type": {"it": "Tipo di script"},
     "Script variable": {"it": "Variabile dello script"},
     "Scripts": {"it": "Script"},

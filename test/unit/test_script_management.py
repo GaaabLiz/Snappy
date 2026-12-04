@@ -6,7 +6,8 @@ from shutil import which
 from tempfile import TemporaryDirectory
 
 import pytest
-from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
+from pylizlib.core.os.snap import SnapDirAssociation, Snapshot, SnapshotCatalogue, SnapshotSettings
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
 from snappy.application import i18n
@@ -26,6 +27,7 @@ from snappy.model.script_management.domain import (
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore
 from snappy.view.script_management.page import ScriptsPage
+from snappy.view.script_management.selection import ReferenceDialog
 from snappy.view.script_management.wizard import ScriptWizard
 
 
@@ -188,13 +190,81 @@ def test_fluent_wizard_and_page(qtbot, tmp_path):
     wizard = ScriptWizard(ScriptConfiguration(commands=(command,)), tmp_path, [], parent)
     wizard.show()
     wizard.name.setText("Manual script")
-    wizard.kind.setCurrentIndex(1)
-    assert not wizard.mode.items[1].isEnabled
+    qtbot.mouseClick(wizard.kind.cards["shell"], Qt.MouseButton.LeftButton)
+    assert wizard.kind.value() == "shell"
+    assert not wizard.mode.cards["automatic"].isEnabled()
     wizard.yesButton.click()
     wizard.yesButton.click()
-    wizard.sequence._add()
+    wizard.sequence.ids.append(command.id)
+    wizard.sequence.reload()
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 3
     wizard.yesButton.click()
     assert wizard.result_config is not None
     assert wizard.result_config.scripts[0].action == RunCommands(("one",))
+
+
+def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_path):
+    parent = QWidget()
+    parent.resize(750, 650)
+    qtbot.addWidget(parent)
+    parent.show()
+    snapshot = Snapshot("demo", "Example", "")
+    snapshot.directories = [
+        SnapDirAssociation(0, str(tmp_path / "first"), "folder-a"),
+        SnapDirAssociation(1, str(tmp_path / "second"), "folder-b"),
+    ]
+    catalogue_path = tmp_path / "Catalogue"
+    wizard = ScriptWizard(ScriptConfiguration(), catalogue_path, [snapshot], parent)
+    wizard.show()
+    wizard.yesButton.click()
+    assert wizard.stack.currentIndex() == 0
+    assert wizard.error.isVisible()
+
+    wizard.name.setText("Replace configuration")
+    wizard.yesButton.click()
+    qtbot.mouseClick(wizard.mode.cards["automatic"], Qt.MouseButton.LeftButton)
+    assert wizard.mode.value() == "automatic"
+    assert wizard.trigger_settings.isVisible()
+    wizard.yesButton.click()
+    wizard.target_snapshot.select(snapshot.id)
+    assert wizard.folder.value is None
+    wizard.folder.select("folder-b")
+    wizard.relative.setText("settings.ini")
+    wizard.find_text.setPlainText("old")
+    wizard.replacement.setPlainText("new")
+    wizard.yesButton.click()
+    assert wizard.stack.currentIndex() == 3
+    wizard.back.click()
+    assert wizard.stack.currentIndex() == 2 and wizard.folder.value == "folder-b"
+    wizard.yesButton.click()
+    wizard.yesButton.click()
+
+    script = wizard.result_config.scripts[0]
+    assert script.trigger == Trigger.SNAPSHOT_INSTALLED
+    assert script.snapshot_id == snapshot.id
+    assert script.action == ReplaceText("settings.ini", "old", "new", "folder-b")
+
+    editor = ScriptWizard(wizard.result_config, catalogue_path, [snapshot], parent, script)
+    assert editor.name.text() == script.name
+    assert editor.mode.value() == "automatic"
+    assert editor.target_snapshot.value == snapshot.id
+    assert editor.folder.value == "folder-b"
+
+
+def test_wizard_reference_picker_filters_and_selects_by_stable_id(qtbot):
+    parent = QWidget()
+    parent.resize(720, 600)
+    qtbot.addWidget(parent)
+    parent.show()
+    dialog = ReferenceDialog(
+        "Select snapshot", [("one", "Development"), ("two", "Production")], parent
+    )
+    dialog.show()
+    dialog.search.setText("missing")
+    assert not dialog.yesButton.isEnabled()
+    dialog.search.setText("prod")
+    assert dialog.filtered.rowCount() == 1
+    assert dialog.yesButton.isEnabled()
+    assert dialog.validate()
+    assert dialog.selected == "two"
