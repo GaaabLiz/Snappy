@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from pylizlib.core.os.snap import Snapshot
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel,
@@ -174,6 +175,7 @@ class ScriptWizard(ScriptDialog):
         self._build_action_pages()
 
         self.summary = BodyLabel("", self)
+        self.summary.setTextFormat(Qt.TextFormat.PlainText)
         self.summary.setWordWrap(True)
         self._page().addRow(self.summary)
 

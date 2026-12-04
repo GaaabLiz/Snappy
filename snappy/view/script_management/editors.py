@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from uuid import uuid4
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QFormLayout, QHBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel,
@@ -29,6 +30,7 @@ class ScriptDialog(MessageBoxBase):
         self.yesButton.setText(tr("Save"))
         self.cancelButton.setText(tr("Cancel"))
         self.error = BodyLabel("", self)
+        self.error.setTextFormat(Qt.TextFormat.PlainText)
         self.error.setWordWrap(True)
         self.error.hide()
         self.viewLayout.addWidget(self.error)
