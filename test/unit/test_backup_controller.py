@@ -170,6 +170,15 @@ def test_backup_controller(monkeypatch):
     dash = FakeDash(cat)
     ctrl = backup_module.BackupController(dash, lambda *_: None)
 
+    events = []
+
+    def perform(catalogue, event, operation):
+        result = operation()
+        events.append(event)
+        return result
+
+    ctrl.scripts = types.SimpleNamespace(perform=perform)
+
     # update_data
     ctrl.update_data([])
     assert ctrl.model.backups == []
@@ -214,6 +223,9 @@ def test_backup_controller(monkeypatch):
     assert options["update_dashboard"] is True
     assert cat.delete_calls == [b1.path]
     assert actions[-1][1] == hist_mod.ActionType.BACKUP_DELETED
+    assert len(events) == 1
+    assert events[0].trigger.value == "backup_deleted"
+    assert events[0].archive == b1.path
     assert dash.refreshes == 2
 
     ctrl.view.signal_recover_requested.emit(b1)
