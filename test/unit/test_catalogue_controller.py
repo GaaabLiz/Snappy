@@ -314,6 +314,14 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     search_page_calls = []
     ctrl = catalogue_module.CatalogueController(FakeDash(), lambda s: search_page_calls.append(s))
+    events = []
+
+    def perform(catalogue, event, operation):
+        result = operation()
+        events.append(event)
+        return result
+
+    ctrl.scripts = types.SimpleNamespace(perform=perform)
     ctrl.init()
     catalogue = ctrl.dash_model.snap_catalogue
     folder_paths = [tmp_path / "local folder", tmp_path / "other folder"]
@@ -347,6 +355,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert confirmations[-1][3][0].title == "Folders to capture"
     assert confirmations[-1][3][0].entries == ["/source/one"]
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_CREATED
+    assert (events[-1].trigger.value, events[-1].snapshot_id) == ("snapshot_created", "d1")
 
     # ZIP import goes through the corresponding library entry points.
     ctrl.view.signal_import_requested.emit(True)
@@ -405,6 +414,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         expected_snapshot=snap,
     )
     assert actions[-1][1:] == (ActionType.CATALOGUE_SNAPSHOT_UPDATED, "Edited")
+    assert (events[-1].trigger.value, events[-1].snapshot_id) == ("snapshot_edited", "s1")
 
     retained_form = dict(form_data)
     form_data.update(name=snap.name, custom_data={"visible": "old", "unset": ""})
@@ -474,6 +484,8 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         "snapshot=Snap1; before=install; archive=install.zip",
     )
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_INSTALLED
+    assert events[-1].trigger.value == "snapshot_installed"
+    assert events[-1].associations == (("folder", confirmed_target),)
 
     FakeMessageBox.res = False
     plan.clear_destination = False
@@ -494,6 +506,17 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_delete_requested.emit(snap)
     catalogue.delete_with_result.assert_called_once_with(snap, require_unchanged=True)
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DELETED
+    assert (events[-1].trigger.value, events[-1].snapshot_id) == ("snapshot_deleted", "s1")
+
+    archive = Path("/backups/manual.zip")
+    worker = Mock(return_value=archive)
+    monkeypatch.setattr(catalogue_module.catalogue_commands, "create_manual_backup", worker)
+    after_backup = Mock()
+    from pylizlib.core.os.snap import BackupType
+
+    ctrl.create_manual_backup(snap, BackupType.SNAPSHOT_DIRECTORY, after_backup)
+    assert (events[-1].trigger.value, events[-1].snapshot_id) == ("backup_created", "s1")
+    after_backup.assert_called_once_with(archive)
 
     # __open_snap_directory (exists mock)
     old_exists = Path.exists
