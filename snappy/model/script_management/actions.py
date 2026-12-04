@@ -9,6 +9,7 @@ from tempfile import NamedTemporaryFile
 from time import monotonic
 
 from pylizlib.core.os.filesystem.atomic import AtomicFile
+from pylizlib.core.os.paths.identity import same_filesystem_entry
 from pylizlib.core.os.paths.safety import assert_no_link_components
 from pylizlib.core.os.snap import BackupType, SnapshotCatalogue
 from PySide6.QtCore import QProcess, QProcessEnvironment
@@ -44,7 +45,11 @@ def replace_text(
 
     assert_no_link_components(path)
     resolved = path.resolve(strict=True)
-    if any(resolved.is_relative_to(root.resolve()) for root in protected):
+    if any(
+        same_filesystem_entry(ancestor, root)
+        for root in protected
+        for ancestor in (resolved, *resolved.parents)
+    ):
         raise ValueError(tr("Choose a file outside the catalogue and backup directories."))
     parent = path.parent.stat()
     initial = path.lstat()
@@ -86,6 +91,7 @@ def replace_text(
         ):
             raise ValueError(tr("The target file changed while the script was running."))
         shutil.copystat(path, temporary, follow_symlinks=False)
+        os.utime(temporary, None)
         temporary.replace(path)
     finally:
         if temporary is not None:
