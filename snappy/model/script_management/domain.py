@@ -1,0 +1,116 @@
+"""Configuration and event types for Snappy scripts."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+
+class Trigger(StrEnum):
+    SNAPSHOT_INSTALLED = "snapshot_installed"
+    SNAPSHOT_CREATED = "snapshot_created"
+    SNAPSHOT_EDITED = "snapshot_edited"
+    SNAPSHOT_DELETED = "snapshot_deleted"
+    BACKUP_CREATED = "backup_created"
+    BACKUP_DELETED = "backup_deleted"
+
+
+LIVE_SNAPSHOT_TRIGGERS = frozenset(
+    {
+        Trigger.SNAPSHOT_INSTALLED,
+        Trigger.SNAPSHOT_CREATED,
+        Trigger.SNAPSHOT_EDITED,
+        Trigger.BACKUP_CREATED,
+    }
+)
+
+
+@dataclass(frozen=True)
+class ScriptEvent:
+    trigger: Trigger
+    catalogue_path: Path
+    snapshot_id: str | None = None
+    snapshot_name: str | None = None
+    associations: tuple[tuple[str, Path], ...] = ()
+    archive: Path | None = None
+
+
+class Shell(StrEnum):
+    POSIX = "sh"
+    POWERSHELL = "powershell"
+
+
+@dataclass(frozen=True)
+class Variable:
+    key: str
+    value: str
+
+
+@dataclass(frozen=True)
+class Command:
+    id: str
+    name: str
+    shell: Shell
+    executable: str
+    text: str
+    variables: tuple[str, ...] = ()
+    timeout_seconds: int = 60
+
+
+@dataclass(frozen=True)
+class ReplaceText:
+    path: str
+    find: str
+    replacement: str
+    folder_id: str = ""
+
+
+@dataclass(frozen=True)
+class CreateBackup:
+    snapshot_id: str = ""
+    local: bool = False
+
+
+@dataclass(frozen=True)
+class RunCommands:
+    command_ids: tuple[str, ...]
+    working_directory: str = ""
+
+
+ScriptAction = ReplaceText | CreateBackup | RunCommands
+
+
+@dataclass(frozen=True)
+class Script:
+    id: str
+    name: str
+    action: ScriptAction
+    trigger: Trigger | None = None
+    enabled: bool = True
+    catalogue_path: str = ""
+    snapshot_id: str = ""
+
+    def matches(self, event: ScriptEvent) -> bool:
+        return bool(
+            self.enabled
+            and self.trigger == event.trigger
+            and (not self.catalogue_path or Path(self.catalogue_path) == event.catalogue_path)
+            and (not self.snapshot_id or self.snapshot_id == event.snapshot_id)
+        )
+
+
+@dataclass(frozen=True)
+class ScriptConfiguration:
+    variables: tuple[Variable, ...] = ()
+    commands: tuple[Command, ...] = ()
+    scripts: tuple[Script, ...] = ()
+
+
+@dataclass(frozen=True)
+class RunRecord:
+    date: str
+    script_name: str
+    trigger: Trigger | None
+    duration: float
+    success: bool
+    code: int | None = None
+    reason: str = ""

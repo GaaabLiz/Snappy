@@ -1,0 +1,214 @@
+"""Persist local script definitions and keep an execution history."""
+
+import json
+import re
+import sqlite3
+from contextlib import closing
+from dataclasses import asdict
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from tempfile import NamedTemporaryFile
+
+from PySide6.QtCore import QLockFile
+
+from snappy.application.i18n import tr
+from snappy.model.script_management.domain import (
+    LIVE_SNAPSHOT_TRIGGERS,
+    Command,
+    CreateBackup,
+    ReplaceText,
+    RunCommands,
+    RunRecord,
+    Script,
+    ScriptConfiguration,
+    Shell,
+    Trigger,
+    Variable,
+)
+
+_ACTION_TYPES = {
+    "replace_text": ReplaceText,
+    "create_backup": CreateBackup,
+    "run_commands": RunCommands,
+}
+
+
+def relative_file_path(path: str) -> PurePosixPath:
+    relative = PurePosixPath(path)
+    if (
+        relative.as_posix() != path
+        or path == "."
+        or relative.is_absolute()
+        or ".." in relative.parts
+        or "\\" in path
+        or ":" in path
+        or "\x00" in path
+    ):
+        raise ValueError(tr("Enter a relative path inside the associated folder."))
+    return relative
+
+
+def _unique(values: list[str]) -> bool:
+    return all(values) and len(values) == len(set(values))
+
+
+def validate_configuration(config: ScriptConfiguration) -> None:
+    variable_keys = [item.key for item in config.variables]
+    command_ids = [item.id for item in config.commands]
+    if not _unique(variable_keys) or not _unique(command_ids):
+        raise ValueError(tr("Variables and commands must have unique identifiers."))
+    if not _unique([item.id for item in config.scripts]):
+        raise ValueError(tr("Scripts must have unique identifiers."))
+    for variable in config.variables:
+        if not re.fullmatch(r"[A-Z_][A-Z_0-9]*", variable.key) or "\x00" in variable.value:
+            raise ValueError(
+                tr("Use uppercase letters, digits and underscores for variable names.")
+            )
+    for command in config.commands:
+        executable = Path(command.executable)
+        if (
+            not command.name.strip()
+            or not command.text.strip()
+            or not (executable.is_absolute() or PureWindowsPath(executable).is_absolute())
+            or command.timeout_seconds < 1
+        ):
+            raise ValueError(tr("Enter a command, an absolute shell path and a positive timeout."))
+        if set(command.variables) - set(variable_keys):
+            raise ValueError(tr("A command uses a variable that does not exist."))
+    for script in config.scripts:
+        if not script.name.strip():
+            raise ValueError(tr("Enter a script name."))
+        action = script.action
+        if isinstance(action, RunCommands):
+            if script.trigger is not None:
+                raise ValueError(tr("Shell scripts can only run manually."))
+            if not action.command_ids or set(action.command_ids) - set(command_ids):
+                raise ValueError(tr("Select at least one existing command."))
+            if action.working_directory and not Path(action.working_directory).is_absolute():
+                raise ValueError(tr("Enter an absolute working directory."))
+        elif isinstance(action, ReplaceText):
+            if not action.find or not action.path or "\x00" in action.find + action.replacement:
+                raise ValueError(tr("Enter a file and text to find."))
+            if script.trigger is not None:
+                if (
+                    script.trigger != Trigger.SNAPSHOT_INSTALLED
+                    or not script.catalogue_path
+                    or not script.snapshot_id
+                    or not action.folder_id
+                ):
+                    raise ValueError(tr("Choose an installation snapshot and associated folder."))
+                relative_file_path(action.path)
+            elif not Path(action.path).is_absolute():
+                raise ValueError(tr("Enter an absolute file path."))
+        elif not action.snapshot_id and script.trigger not in LIVE_SNAPSHOT_TRIGGERS:
+            raise ValueError(tr("Choose a snapshot to back up."))
+
+
+class ScriptStore:
+    """Keep local settings atomic and prevent stale editors from overwriting changes."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.config_path = path / "scripts.json"
+
+    def load(self) -> ScriptConfiguration:
+        try:
+            data = json.loads(self.config_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return ScriptConfiguration()
+        if data.get("version") != 1:
+            raise ValueError(tr("Unsupported script configuration version."))
+        scripts = []
+        for record in data["scripts"]:
+            action = record.pop("action")
+            action_type = _ACTION_TYPES[action.pop("type")]
+            if action_type is RunCommands:
+                action["command_ids"] = tuple(action["command_ids"])
+            record["trigger"] = Trigger(record["trigger"]) if record["trigger"] else None
+            scripts.append(Script(**record, action=action_type(**action)))
+        config = ScriptConfiguration(
+            tuple(Variable(**record) for record in data["variables"]),
+            tuple(
+                Command(
+                    **{
+                        **record,
+                        "shell": Shell(record["shell"]),
+                        "variables": tuple(record["variables"]),
+                    }
+                )
+                for record in data["commands"]
+            ),
+            tuple(scripts),
+        )
+        validate_configuration(config)
+        return config
+
+    def save(self, config: ScriptConfiguration, *, expected: ScriptConfiguration) -> None:
+        validate_configuration(config)
+        self.path.mkdir(parents=True, exist_ok=True)
+        lock = QLockFile(str(self.path / "scripts.lock"))
+        if not lock.tryLock(0):
+            raise ValueError(tr("The script configuration is being saved by another instance."))
+        temporary = None
+        try:
+            if self.load() != expected:
+                raise ValueError(tr("The script configuration changed. Reload it and try again."))
+            data = asdict(config)
+            action_names = {model: key for key, model in _ACTION_TYPES.items()}
+            for record, script in zip(data["scripts"], config.scripts, strict=True):
+                record["action"]["type"] = action_names[type(script.action)]
+            with NamedTemporaryFile(
+                dir=self.path, mode="w", encoding="utf-8", delete=False
+            ) as file:
+                temporary = Path(file.name)
+                json.dump({"version": 1, **data}, file, ensure_ascii=False, indent=2)
+                file.write("\n")
+            temporary.replace(self.config_path)
+        finally:
+            lock.unlock()
+            if temporary:
+                temporary.unlink(missing_ok=True)
+
+    def _history(self) -> sqlite3.Connection:
+        self.path.mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(self.path / "history.db")
+        try:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS runs (date TEXT, script_name TEXT, trigger TEXT, "
+                "duration REAL, success INTEGER, code INTEGER, reason TEXT)"
+            )
+        except sqlite3.Error:
+            db.close()
+            raise
+        return db
+
+    def record(self, run: RunRecord) -> None:
+        with closing(self._history()) as db, db:
+            db.execute(
+                "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    run.date,
+                    run.script_name,
+                    run.trigger,
+                    run.duration,
+                    run.success,
+                    run.code,
+                    run.reason,
+                ),
+            )
+
+    def history(self) -> list[RunRecord]:
+        with closing(self._history()) as db:
+            return [
+                RunRecord(
+                    date,
+                    name,
+                    Trigger(trigger) if trigger else None,
+                    duration,
+                    bool(ok),
+                    code,
+                    reason,
+                )
+                for date, name, trigger, duration, ok, code, reason in db.execute(
+                    "SELECT * FROM runs ORDER BY rowid DESC"
+                )
+            ]
