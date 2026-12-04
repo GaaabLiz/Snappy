@@ -3,7 +3,7 @@
 import os
 import shutil
 import stat
-from codecs import BOM_UTF8
+from codecs import BOM_UTF8, getincrementaldecoder
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import monotonic
@@ -31,7 +31,9 @@ class CommandError(RuntimeError):
         self.code = code
 
 
-def replace_text(action: ReplaceText, event: ScriptEvent | None) -> None:
+def replace_text(
+    action: ReplaceText, event: ScriptEvent | None, *, protected: tuple[Path, ...] = ()
+) -> None:
     if event is None:
         path = Path(action.path)
     else:
@@ -41,6 +43,9 @@ def replace_text(action: ReplaceText, event: ScriptEvent | None) -> None:
         path = root.joinpath(*relative_file_path(action.path).parts)
 
     assert_no_link_components(path)
+    resolved = path.resolve(strict=True)
+    if any(resolved.is_relative_to(root.resolve()) for root in protected):
+        raise ValueError(tr("Choose a file outside the catalogue and backup directories."))
     parent = path.parent.stat()
     initial = path.lstat()
     if not stat.S_ISREG(initial.st_mode):
@@ -128,19 +133,18 @@ class ShellRunner:
             raise CommandError(tr("Could not start the configured shell."))
 
         # Wait in short intervals to forward output and enforce the per-command timeout.
-        import codecs
-
-        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        process.closeWriteChannel()
+        decoder = getincrementaldecoder("utf-8")(errors="replace")
         deadline = monotonic() + command.timeout_seconds
         try:
             while process.state() != QProcess.ProcessState.NotRunning:
                 if monotonic() >= deadline:
                     raise CommandError(tr("The command exceeded its timeout."))
                 process.waitForReadyRead(100)
-                chunk = decoder.decode(bytes(process.readAll()))
+                chunk = decoder.decode(process.readAll().data())
                 if chunk:
                     output(chunk)
-            tail = decoder.decode(bytes(process.readAll()), final=True)
+            tail = decoder.decode(process.readAll().data(), final=True)
             if tail:
                 output(tail)
             code = process.exitCode()

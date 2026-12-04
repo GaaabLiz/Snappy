@@ -19,13 +19,14 @@ from snappy.model.script_management.domain import (
     RunCommands,
     RunRecord,
     Script,
+    ScriptAction,
     ScriptConfiguration,
     Shell,
     Trigger,
     Variable,
 )
 
-_ACTION_TYPES = {
+_ACTION_TYPES: dict[str, type[ScriptAction]] = {
     "replace_text": ReplaceText,
     "create_backup": CreateBackup,
     "run_commands": RunCommands,
@@ -129,11 +130,13 @@ class ScriptStore:
             tuple(Variable(**record) for record in data["variables"]),
             tuple(
                 Command(
-                    **{
-                        **record,
-                        "shell": Shell(record["shell"]),
-                        "variables": tuple(record["variables"]),
-                    }
+                    record["id"],
+                    record["name"],
+                    Shell(record["shell"]),
+                    record["executable"],
+                    record["text"],
+                    tuple(record["variables"]),
+                    record["timeout_seconds"],
                 )
                 for record in data["commands"]
             ),
