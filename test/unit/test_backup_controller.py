@@ -66,6 +66,8 @@ def test_backup_controller(monkeypatch):
 
     # Fake catalogue
     class FakeCat:
+        path_catalogue = Path("/catalogue")
+
         def __init__(self):
             self.settings = types.SimpleNamespace(backup_path=Path("/a/b"))
             self.restore_calls = []
