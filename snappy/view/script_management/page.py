@@ -55,6 +55,7 @@ class ScriptsPage(SnappyQFrame):
         self.master_layout.addWidget(bar)
         self.master_layout.addWidget(self.table, 1)
         self.output_label = BodyLabel("", self)
+        self.output_label.setTextFormat(Qt.TextFormat.PlainText)
         self.output = PlainTextEdit(self)
         self.output.setReadOnly(True)
         self.output.document().setMaximumBlockCount(500)
