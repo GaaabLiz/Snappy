@@ -242,6 +242,18 @@ def test_scripts_page_groups_cards_and_routes_actions_by_id(qtbot, tmp_path):
     assert not page.cards["custom"].run_button.isEnabled()
     page.set_running(False)
     assert page.cards["custom"].run_button.isEnabled()
+
+    card = page.cards["auto"]
+    assert card.details.isHidden()
+    card.expand_button.click()
+    assert card.expand_button.isChecked() and not card.details.isHidden()
+    assert page.cards["custom"].details.isHidden()
+    card.expand_button.click()
+    assert card.details.isHidden() and not card.expand_button.isChecked()
+    card.expand_button.click()
+    page.update_scripts(ScriptConfiguration(scripts=(automatic,)), tmp_path, [])
+    assert not page.cards["auto"].details.isHidden()
+
     page.update_scripts(ScriptConfiguration(), tmp_path, [])
     assert not page.cards
     assert page.automatic.empty.isVisible() and page.custom.empty.isVisible()

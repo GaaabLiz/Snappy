@@ -94,6 +94,7 @@ class ScriptsPage(SnappyQFrame):
         catalogue_path: Path,
         snapshots: Sequence[Snapshot],
     ):
+        expanded = {key for key, card in self.cards.items() if card.expand_button.isChecked()}
         self.automatic.clear()
         self.custom.clear()
         self.cards.clear()
@@ -112,6 +113,7 @@ class ScriptsPage(SnappyQFrame):
             card.run_requested.connect(self.run_requested)
             card.edit_requested.connect(self.edit_requested)
             card.remove_requested.connect(self.remove_requested)
+            card.expand_button.setChecked(script.id in expanded)
             card.set_running(self._running)
             section.add_card(card)
 
