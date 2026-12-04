@@ -1,59 +1,28 @@
 """Show a script's settings and actions in a Fluent card."""
 
 from collections.abc import Mapping
-from html import escape
 from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
+    BodyLabel,
     CaptionLabel,
     FluentIcon,
+    HorizontalSeparator,
     IconWidget,
     InfoBadge,
     SimpleCardWidget,
     StrongBodyLabel,
     TransparentToolButton,
-    isDarkTheme,
-    setFont,
 )
+from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
 
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import CreateBackup, ReplaceText, Script
 from snappy.view.script_management.wizard import TRIGGER_NAMES, action_name
-
-
-class _TileValue(QWidget):
-    def __init__(self, value: str, parent: QWidget):
-        super().__init__(parent)
-        self.value = value
-        self.setAccessibleName(value)
-        setFont(self, 13, QFont.Weight.DemiBold)
-        self.setFixedHeight(self.fontMetrics().height() + 2)
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-
-    def paintEvent(self, e):
-        painter = QPainter(self)
-        painter.setPen(QColor("#f5f5f5" if isDarkTheme() else "#202020"))
-        text = self.fontMetrics().elidedText(self.value, Qt.TextElideMode.ElideMiddle, self.width())
-        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignVCenter, text)
-        painter.end()
-
-
-class _DetailTile(SimpleCardWidget):
-    def __init__(self, label: str, value: str, parent: QWidget):
-        super().__init__(parent)
-        self.setBorderRadius(6)
-        self.setToolTip(f"<qt>{escape(label)}<br>{escape(value)}</qt>")
-        row = QVBoxLayout(self)
-        row.setContentsMargins(9, 5, 9, 5)
-        row.setSpacing(2)
-        caption = CaptionLabel(label, self)
-        caption.setTextColor(QColor("#5c5c5c"), QColor("#c8c8c8"))
-        row.addWidget(caption)
-        row.addWidget(_TileValue(value, self))
 
 
 class ScriptCard(SimpleCardWidget):
@@ -95,7 +64,8 @@ class ScriptCard(SimpleCardWidget):
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setWordWrap(True)
         identity.addWidget(self.title)
-        identity.addWidget(CaptionLabel(action_name(script), self))
+        mode = tr(TRIGGER_NAMES[script.trigger]) if script.trigger else tr("Manually")
+        identity.addWidget(CaptionLabel(mode, self))
         row.addLayout(identity, 1)
 
         badge = (
@@ -112,35 +82,46 @@ class ScriptCard(SimpleCardWidget):
         )
         for button in (self.run_button, self.edit_button, self.remove_button):
             row.addWidget(button)
+        self.expand_button = ExpandButton(self)
+        # Bind the arrow rotation to the checked state, including programmatic changes.
+        self.expand_button.clicked.disconnect()
+        self.expand_button.setCheckable(True)
+        self.expand_button.toggled.connect(self._show_details)
+        row.addWidget(self.expand_button)
         layout.addLayout(row)
 
-        self._grid = QGridLayout()
-        self._grid.setSpacing(6)
-        mode = tr(TRIGGER_NAMES[script.trigger]) if script.trigger else tr("Manually")
-        details = [(tr("Launch"), mode), *self._details(commands, snapshots)]
-        self._tiles = [_DetailTile(label, value, self) for label, value in details]
-        self._columns = 0
-        self._reflow = QTimer(self)
-        self._reflow.setSingleShot(True)
-        self._reflow.timeout.connect(self._layout_tiles)
-        layout.addLayout(self._grid)
-        self._layout_tiles()
+        self.details = QWidget(self)
+        vertical = QVBoxLayout(self.details)
+        vertical.setContentsMargins(0, 0, 0, 1)
+        vertical.setSpacing(9)
+        vertical.addWidget(HorizontalSeparator(self.details))
+        grid = QGridLayout()
+        grid.setContentsMargins(8, 0, 8, 2)
+        grid.setHorizontalSpacing(18)
+        grid.setVerticalSpacing(7)
+        grid.setColumnStretch(1, 1)
+        fields = [(tr("Action"), action_name(script)), *self._details(commands, snapshots)]
+        for index, (label, text) in enumerate(fields):
+            heading = StrongBodyLabel(label, self.details)
+            heading.setTextColor(QColor("#5c5c5c"), QColor("#c8c8c8"))
+            value = BodyLabel(text, self.details)
+            value.setTextFormat(Qt.TextFormat.PlainText)
+            value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            value.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            value.setWordWrap(True)
+            grid.addWidget(heading, index, 0, Qt.AlignmentFlag.AlignTop)
+            grid.addWidget(value, index, 1)
+        vertical.addLayout(grid)
+        layout.addWidget(self.details)
+        self._show_details(False)
         self.set_running(False)
 
-    def _layout_tiles(self):
-        count = len(self._tiles)
-        columns = min(count, 2 if self.width() < 610 else 4)
-        if columns == self._columns:
-            return
-        self._columns = columns
-        for column in range(count):
-            self._grid.setColumnStretch(column, int(column < columns))
-        for index, tile in enumerate(self._tiles):
-            self._grid.addWidget(tile, index // columns, index % columns)
-
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        self._reflow.start(0)
+    def _show_details(self, expanded: bool):
+        self.details.setVisible(expanded)
+        self.expand_button.setExpand(expanded)
+        hint = tr("Hide script details") if expanded else tr("Show script details")
+        self.expand_button.setToolTip(hint)
+        self.expand_button.setAccessibleName(f"{hint} · {self.script.name}")
 
     def _action_icon(self) -> FluentIcon:
         if isinstance(self.script.action, ReplaceText):
@@ -172,9 +153,7 @@ class ScriptCard(SimpleCardWidget):
         else:
             # Show command names, without exposing the shell text or variable values.
             names = [commands.get(key, key) for key in action.command_ids]
-            sequence = " → ".join(names[:4])
-            if len(names) > 4:
-                sequence += " " + tr("and {count} more", count=len(names) - 4)
+            sequence = " → ".join(names)
             details.extend(
                 (
                     (tr("Command sequence"), sequence),
