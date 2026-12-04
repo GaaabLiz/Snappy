@@ -43,17 +43,19 @@ class ScriptsController(QObject):
         self.service = ScriptService(self.store)
         self.config = ScriptConfiguration()
         self._running_manual = False
+        self._display_context = None
 
         self.view.create_action.triggered.connect(lambda: self._edit_script(None))
-        self.view.edit.triggered.connect(self._edit_selected)
-        self.view.remove.triggered.connect(self._remove)
-        self.view.run.triggered.connect(self._run)
+        self.view.edit_requested.connect(self._edit_script)
+        self.view.remove_requested.connect(self._remove)
+        self.view.run_requested.connect(self._run)
         self.view.variables.triggered.connect(self._manage_variables)
         self.view.commands.triggered.connect(self._manage_commands)
         self.view.history.triggered.connect(self._show_history)
         self.view.triggers.triggered.connect(self._show_triggers)
-        self.view.table.itemSelectionChanged.connect(self._update_actions)
-        self.view.table.itemDoubleClicked.connect(self._edit_selected)
+        self.view.shown.connect(self._reload)
+        self.dashboard.signal_on_updated_data_available.connect(self._render)
+        self.dashboard.signal_on_catalogue_invalidated.connect(self._render)
 
         self.service.output.connect(self.view.append_output)
         self.service.warning.connect(self._warn)
@@ -75,14 +77,18 @@ class ScriptsController(QObject):
         except _CONFIG_ERRORS as error:
             self._warn(tr("Could not load scripts: {error}", error=str(error)))
             return False
-        if config != self.config or self.view.table.rowCount() == 0:
-            row = self.view.table.currentRow()
-            self.config = config
-            self.view.update_scripts(config.scripts)
-            if 0 <= row < len(config.scripts):
-                self.view.table.selectRow(row)
-        self._update_actions()
+        self.config = config
+        self._render()
         return True
+
+    def _render(self):
+        cached = self.dashboard.get_cached_data()
+        catalogue_path = self.dashboard.snap_catalogue.path_catalogue
+        snapshots = tuple(cached.snapshots) if cached is not None else ()
+        context = (self.config, catalogue_path, snapshots)
+        if context != self._display_context:
+            self._display_context = context
+            self.view.update_scripts(self.config, catalogue_path, snapshots)
 
     def _save(self, config: ScriptConfiguration) -> None:
         try:
@@ -91,31 +97,13 @@ class ScriptsController(QObject):
             self._warn(tr("Could not save scripts: {error}", error=str(error)))
         self._reload()
 
-    def _selected(self) -> Script | None:
-        row = self.view.table.currentRow()
-        if 0 <= row < len(self.config.scripts):
-            return self.config.scripts[row]
-        return None
-
-    def _update_actions(self):
-        script = self._selected()
-        self.view.edit.setEnabled(script is not None)
-        self.view.remove.setEnabled(script is not None)
-        self.view.run.setEnabled(
-            script is not None
-            and script.enabled
-            and script.trigger is None
-            and not self._running_manual
-        )
-
-    def _edit_selected(self):
-        if (script := self._selected()) is not None:
-            self._edit_script(script.id)
+    def _find_script(self, script_id: str) -> Script | None:
+        return next((item for item in self.config.scripts if item.id == script_id), None)
 
     def _edit_script(self, script_id: str | None):
         if not self._reload():
             return
-        script = next((item for item in self.config.scripts if item.id == script_id), None)
+        script = self._find_script(script_id) if script_id is not None else None
         if script_id and script is None:
             return
         catalogue_path = self.dashboard.snap_catalogue.path_catalogue
@@ -128,19 +116,16 @@ class ScriptsController(QObject):
         if dialog.exec() and dialog.result_config is not None:
             self._save(dialog.result_config)
 
-    def _remove(self):
-        selected = self._selected()
-        if selected is None or not self._reload():
+    def _remove(self, script_id: str):
+        if not self._reload() or (script := self._find_script(script_id)) is None:
             return
-        remaining = tuple(script for script in self.config.scripts if script.id != selected.id)
-        if len(remaining) == len(self.config.scripts):
-            return
+        remaining = tuple(item for item in self.config.scripts if item.id != script_id)
         if confirm_operation(
             self.view.window(),
             tr("Remove script"),
             tr("Remove this script from Snappy?"),
             tr("Remove"),
-            [ConfirmationSection(tr("Script"), [selected.name])],
+            [ConfirmationSection(tr("Script"), [script.name])],
         ):
             self._save(replace(self.config, scripts=remaining))
 
@@ -205,11 +190,10 @@ class ScriptsController(QObject):
         if dialog.exec():
             self._save(replace(self.config, commands=tuple(dialog.items)))
 
-    def _run(self):
-        selected = self._selected()
-        if selected is None or not self._reload():
+    def _run(self, script_id: str):
+        if self._running_manual or not self._reload():
             return
-        script = next((item for item in self.config.scripts if item.id == selected.id), None)
+        script = self._find_script(script_id)
         if script is None or script.trigger is not None or not script.enabled:
             return
         catalogue = self.dashboard.snap_catalogue
@@ -253,7 +237,7 @@ class ScriptsController(QObject):
             return
         self._running_manual = True
         self.view.begin_output(script.name)
-        self._update_actions()
+        self.view.set_running(self._running_manual)
         started = self.dashboard.run_heavy_operation(
             tr("Run script"),
             script.name,
@@ -265,13 +249,13 @@ class ScriptsController(QObject):
             self.view.finish_output(
                 RunRecord("", script.name, None, 0, False, reason=tr("The script could not start."))
             )
-            self._update_actions()
+            self.view.set_running(self._running_manual)
 
     def _finish_output(self, run: RunRecord):
         if run.trigger is None and self._running_manual:
             self._running_manual = False
             self.view.finish_output(run)
-            self._update_actions()
+            self.view.set_running(self._running_manual)
             if not run.success:
                 self._warn(run.reason)
 
