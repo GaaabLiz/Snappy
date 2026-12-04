@@ -55,7 +55,7 @@ class ScriptService(QObject):
         """Run the primary operation, followed by its matching built-in actions."""
         try:
             config = self.store.load()
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             logger.exception("Could not load script configuration")
             self.warning.emit(
                 tr("The operation will run without scripts. Check the script configuration.")
@@ -95,6 +95,8 @@ class ScriptService(QObject):
         reason = ""
         code = None
         try:
+            if not script.enabled:
+                raise ValueError(tr("This script is disabled."))
             if script.trigger is None and event is not None:
                 raise ValueError(tr("This script is configured for manual execution."))
             if script.trigger is not None and (event is None or not script.matches(event)):
@@ -103,7 +105,10 @@ class ScriptService(QObject):
                 raise ValueError(tr("This script is configured for a different catalogue."))
             action = script.action
             if isinstance(action, ReplaceText):
-                replace_text(action, event)
+                roots = (catalogue.path_catalogue, catalogue.settings.backup_path)
+                replace_text(
+                    action, event, protected=tuple(path for path in roots if path is not None)
+                )
             elif isinstance(action, CreateBackup):
                 create_backup(catalogue, action, event)
             else:
