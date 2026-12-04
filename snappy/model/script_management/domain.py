@@ -32,6 +32,7 @@ class ScriptEvent:
     snapshot_name: str | None = None
     associations: tuple[tuple[str, Path], ...] = ()
     archive: Path | None = None
+    successful: bool = True
 
 
 class Shell(StrEnum):
@@ -92,6 +93,7 @@ class Script:
     def matches(self, event: ScriptEvent) -> bool:
         return bool(
             self.enabled
+            and event.successful
             and self.trigger == event.trigger
             and (not self.catalogue_path or Path(self.catalogue_path) == event.catalogue_path)
             and (not self.snapshot_id or self.snapshot_id == event.snapshot_id)
