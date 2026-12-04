@@ -175,17 +175,11 @@ def test_shell_output_variables_exit_and_timeout(tmp_path):
         )
 
 
-def test_fluent_wizard_and_page(qtbot, tmp_path):
+def test_fluent_wizard(qtbot, tmp_path):
     parent = QWidget()
     parent.resize(900, 750)
     qtbot.addWidget(parent)
     parent.show()
-    script = Script("backup", "Archive", CreateBackup("snapshot"))
-    page = ScriptsPage()
-    qtbot.addWidget(page)
-    page.update_scripts([script])
-    assert page.table.item(0, 0).text() == "Archive"
-
     command = Command("one", "Print", Shell.POSIX, str(tmp_path / "sh"), "echo hi")
     wizard = ScriptWizard(ScriptConfiguration(commands=(command,)), tmp_path, [], parent)
     wizard.show()
@@ -202,6 +196,55 @@ def test_fluent_wizard_and_page(qtbot, tmp_path):
     wizard.yesButton.click()
     assert wizard.result_config is not None
     assert wizard.result_config.scripts[0].action == RunCommands(("one",))
+
+
+def test_scripts_page_groups_cards_and_routes_actions_by_id(qtbot, tmp_path):
+    page = ScriptsPage()
+    page.resize(900, 650)
+    qtbot.addWidget(page)
+    page.show()
+
+    command = Command("one", "Prepare environment", Shell.POSIX, str(tmp_path / "sh"), "echo hi")
+    automatic = Script("auto", "Archive", CreateBackup(), Trigger.SNAPSHOT_INSTALLED)
+    custom = Script("custom", "Prepare local project", RunCommands(("one",)))
+    manual = Script("manual", "Archive", CreateBackup("demo"), enabled=False)
+    page.update_scripts(
+        ScriptConfiguration(commands=(command,), scripts=(custom, automatic, manual)),
+        tmp_path,
+        [Snapshot("demo", "Example snapshot", "")],
+    )
+
+    assert page.bar.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+    assert [button.text() for button in page.bar.commandButtons] == [
+        "Create script",
+        "Manage variables",
+        "Manage commands",
+    ]
+    assert page.automatic.card_layout.count() == 1
+    assert page.custom.card_layout.count() == 2
+    assert page.automatic.card_layout.itemAt(0).widget() is page.cards["auto"]
+    assert page.custom.card_layout.itemAt(0).widget() is page.cards["custom"]
+    assert page.cards["auto"].title.text() == page.cards["manual"].title.text() == "Archive"
+    assert not page.cards["auto"].run_button.isEnabled()
+    assert not page.cards["manual"].run_button.isEnabled()
+
+    with qtbot.waitSignal(page.run_requested) as run:
+        page.cards["custom"].run_button.click()
+    assert run.args == ["custom"]
+    with qtbot.waitSignal(page.edit_requested) as edit:
+        page.cards["auto"].edit_button.click()
+    assert edit.args == ["auto"]
+    with qtbot.waitSignal(page.remove_requested) as remove:
+        page.cards["manual"].remove_button.click()
+    assert remove.args == ["manual"]
+
+    page.set_running(True)
+    assert not page.cards["custom"].run_button.isEnabled()
+    page.set_running(False)
+    assert page.cards["custom"].run_button.isEnabled()
+    page.update_scripts(ScriptConfiguration(), tmp_path, [])
+    assert not page.cards
+    assert page.automatic.empty.isVisible() and page.custom.empty.isVisible()
 
 
 def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_path):
