@@ -9,6 +9,7 @@ import pytest
 from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
 from PySide6.QtWidgets import QWidget
 
+from snappy.application import i18n
 from snappy.model.script_management.actions import CommandError, ShellRunner, replace_text
 from snappy.model.script_management.domain import (
     Command,
@@ -26,6 +27,11 @@ from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore
 from snappy.view.script_management.page import ScriptsPage
 from snappy.view.script_management.wizard import ScriptWizard
+
+
+@pytest.fixture(autouse=True)
+def english_messages(monkeypatch):
+    monkeypatch.setattr(i18n, "_current_language", "en")
 
 
 def test_script_storage_preserves_references_and_rejects_stale_edits(tmp_path):
