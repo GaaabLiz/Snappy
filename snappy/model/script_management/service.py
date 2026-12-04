@@ -112,6 +112,8 @@ class ScriptService(QObject):
             elif isinstance(action, CreateBackup):
                 create_backup(catalogue, action, event)
             else:
+                if event is not None:
+                    raise ValueError(tr("Shell scripts can only run manually."))
                 commands = {command.id: command for command in config.commands}
                 variables = {variable.key: variable.value for variable in config.variables}
                 directory = (
