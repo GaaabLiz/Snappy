@@ -5,9 +5,9 @@ from html import escape
 from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
     CaptionLabel,
     FluentIcon,
@@ -16,11 +16,44 @@ from qfluentwidgets import (
     SimpleCardWidget,
     StrongBodyLabel,
     TransparentToolButton,
+    isDarkTheme,
+    setFont,
 )
 
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import CreateBackup, ReplaceText, Script
 from snappy.view.script_management.wizard import TRIGGER_NAMES, action_name
+
+
+class _TileValue(QWidget):
+    def __init__(self, value: str, parent: QWidget):
+        super().__init__(parent)
+        self.value = value
+        self.setAccessibleName(value)
+        setFont(self, 13, QFont.Weight.DemiBold)
+        self.setFixedHeight(self.fontMetrics().height() + 2)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+
+    def paintEvent(self, e):
+        painter = QPainter(self)
+        painter.setPen(QColor("#f5f5f5" if isDarkTheme() else "#202020"))
+        text = self.fontMetrics().elidedText(self.value, Qt.TextElideMode.ElideMiddle, self.width())
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignVCenter, text)
+        painter.end()
+
+
+class _DetailTile(SimpleCardWidget):
+    def __init__(self, label: str, value: str, parent: QWidget):
+        super().__init__(parent)
+        self.setBorderRadius(6)
+        self.setToolTip(f"<qt>{escape(label)}<br>{escape(value)}</qt>")
+        row = QVBoxLayout(self)
+        row.setContentsMargins(9, 5, 9, 5)
+        row.setSpacing(2)
+        caption = CaptionLabel(label, self)
+        caption.setTextColor(QColor("#5c5c5c"), QColor("#c8c8c8"))
+        row.addWidget(caption)
+        row.addWidget(_TileValue(value, self))
 
 
 class ScriptCard(SimpleCardWidget):
@@ -39,66 +72,82 @@ class ScriptCard(SimpleCardWidget):
         self.script = script
         self.setBorderRadius(8)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(16, 14, 14, 14)
-        row.setSpacing(14)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 9, 12, 10)
+        layout.setSpacing(8)
+        row = QHBoxLayout()
+        row.setSpacing(9)
 
-        icon = IconWidget(self._action_icon(), self)
-        icon.setFixedSize(21, 21)
-        row.addWidget(icon, alignment=Qt.AlignmentFlag.AlignTop)
+        icon_tile = SimpleCardWidget(self)
+        icon_tile.setBorderRadius(6)
+        icon_tile.setFixedSize(34, 34)
+        icon_layout = QHBoxLayout(icon_tile)
+        icon_layout.setContentsMargins(0, 0, 0, 0)
+        icon = IconWidget(self._action_icon(), icon_tile)
+        icon.setFixedSize(19, 19)
+        icon_layout.addWidget(icon, alignment=Qt.AlignmentFlag.AlignCenter)
+        row.addWidget(icon_tile)
 
-        content = QVBoxLayout()
-        content.setSpacing(5)
-        content.setAlignment(Qt.AlignmentFlag.AlignTop)
+        identity = QVBoxLayout()
+        identity.setSpacing(1)
         self.title = StrongBodyLabel(script.name, self)
         self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setWordWrap(True)
-        mode = tr(TRIGGER_NAMES[script.trigger]) if script.trigger else tr("Manually")
-        content.addWidget(self.title)
-        content.addWidget(self._caption(f"{action_name(script)}  ·  {mode}"))
-        for label, value in self._details(commands, snapshots):
-            content.addWidget(self._caption(f"{label}  ·  {value}"))
-        row.addLayout(content, 1)
+        identity.addWidget(self.title)
+        identity.addWidget(CaptionLabel(action_name(script), self))
+        row.addLayout(identity, 1)
 
-        controls = QVBoxLayout()
-        controls.setSpacing(6)
         badge = (
             InfoBadge.success(tr("Enabled"), parent=self)
             if script.enabled
             else InfoBadge.info(tr("Disabled"), parent=self)
         )
-        badge.setContentsMargins(8, 3, 8, 3)
-        controls.addWidget(badge, alignment=Qt.AlignmentFlag.AlignRight)
-        buttons = QHBoxLayout()
-        buttons.setSpacing(3)
+        badge.setContentsMargins(7, 2, 7, 2)
+        row.addWidget(badge)
         self.run_button = self._button(FluentIcon.PLAY, tr("Run script"), self.run_requested)
         self.edit_button = self._button(FluentIcon.EDIT, tr("Edit script"), self.edit_requested)
         self.remove_button = self._button(
             FluentIcon.DELETE, tr("Remove script"), self.remove_requested
         )
         for button in (self.run_button, self.edit_button, self.remove_button):
-            buttons.addWidget(button)
-        controls.addLayout(buttons)
-        controls.addStretch()
-        row.addLayout(controls)
+            row.addWidget(button)
+        layout.addLayout(row)
+
+        self._grid = QGridLayout()
+        self._grid.setSpacing(6)
+        mode = tr(TRIGGER_NAMES[script.trigger]) if script.trigger else tr("Manually")
+        details = [(tr("Launch"), mode), *self._details(commands, snapshots)]
+        self._tiles = [_DetailTile(label, value, self) for label, value in details]
+        self._columns = 0
+        self._reflow = QTimer(self)
+        self._reflow.setSingleShot(True)
+        self._reflow.timeout.connect(self._layout_tiles)
+        layout.addLayout(self._grid)
+        self._layout_tiles()
         self.set_running(False)
+
+    def _layout_tiles(self):
+        count = len(self._tiles)
+        columns = min(count, 2 if self.width() < 610 else 4)
+        if columns == self._columns:
+            return
+        self._columns = columns
+        for column in range(count):
+            self._grid.setColumnStretch(column, int(column < columns))
+        for index, tile in enumerate(self._tiles):
+            self._grid.addWidget(tile, index // columns, index % columns)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._reflow.start(0)
 
     def _action_icon(self) -> FluentIcon:
         if isinstance(self.script.action, ReplaceText):
-            return FluentIcon.EDIT
+            return FluentIcon.FONT
         if isinstance(self.script.action, CreateBackup):
-            return FluentIcon.SAVE
-        return FluentIcon.COMMAND_PROMPT
-
-    def _caption(self, text: str) -> CaptionLabel:
-        label = CaptionLabel(text, self)
-        label.setTextFormat(Qt.TextFormat.PlainText)
-        label.setTextColor(QColor("#5c5c5c"), QColor("#c8c8c8"))
-        label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        label.setWordWrap(True)
-        label.setToolTip(f"<qt>{escape(text)}</qt>")
-        return label
+            return FluentIcon.ZIP_FOLDER
+        return FluentIcon.CODE
 
     def _details(
         self, commands: Mapping[str, str], snapshots: Mapping[str, Snapshot]
@@ -145,7 +194,7 @@ class ScriptCard(SimpleCardWidget):
 
     def _button(self, icon: FluentIcon, title: str, signal) -> TransparentToolButton:
         button = TransparentToolButton(icon, self)
-        button.setFixedSize(32, 32)
+        button.setFixedSize(28, 28)
         button.setAccessibleName(f"{title} · {self.script.name}")
         button.setToolTip(title)
         button.clicked.connect(lambda: signal.emit(self.script.id))
