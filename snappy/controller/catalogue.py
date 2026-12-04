@@ -22,6 +22,8 @@ from snappy.model.associated_folders import (
 from snappy.model.catalogue import CatalogueModel
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.model.script_management.domain import ScriptEvent, Trigger
+from snappy.model.script_management.service import ScriptService, with_script_event
 from snappy.view.catalogue import SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig
 from snappy.view.snapshot_comparison import SnapshotComparisonDialog
@@ -50,6 +52,7 @@ class CatalogueController:
                 search page, optionally scoped to a specific snapshot.
         """
         self.dash_model = dash_model
+        self.scripts: ScriptService | None = None
         self.model = CatalogueModel()
         self.view = SnapshotCatalogueWidget(self.model)
         self.search_page_opener = search_page_opener
@@ -179,7 +182,7 @@ class CatalogueController:
                 button = tr("Save")
 
                 def action():
-                    catalogue_commands.edit_snapshot(self.dash_model.snap_catalogue, snap, form)
+                    catalogue_commands.edit_snapshot(catalogue, snap, form)
 
                 success_title = tr("Configuration modified")
                 success_message = tr("The configuration has been modified successfully.")
@@ -197,7 +200,7 @@ class CatalogueController:
                 button = tr("Create")
 
                 def action():
-                    catalogue_commands.create_snapshot(self.dash_model.snap_catalogue, form)
+                    catalogue_commands.create_snapshot(catalogue, form)
 
                 success_title = tr("Configuration created")
                 success_message = tr("The configuration has been created successfully.")
@@ -208,7 +211,17 @@ class CatalogueController:
             self.dash_model.run_heavy_operation(
                 op_name,
                 op_desc,
-                action,
+                with_script_event(
+                    self.scripts,
+                    catalogue,
+                    ScriptEvent(
+                        Trigger.SNAPSHOT_EDITED if edit_mode else Trigger.SNAPSHOT_CREATED,
+                        catalogue.path_catalogue,
+                        snap.id if edit_mode and snap else form["id"],
+                        form["name"],
+                    ),
+                    action,
+                ),
                 success_msg_title=success_title,
                 success_msg=success_message,
                 update_dashboard=True,
@@ -308,7 +321,18 @@ class CatalogueController:
             self.dash_model.run_heavy_operation(
                 tr("Install configuration"),
                 tr("Installing configuration"),
-                partial(catalogue_commands.install_snapshot, catalogue, snap, confirmed),
+                with_script_event(
+                    self.scripts,
+                    catalogue,
+                    ScriptEvent(
+                        Trigger.SNAPSHOT_INSTALLED,
+                        catalogue.path_catalogue,
+                        snap.id,
+                        snap.name,
+                        confirmed.associations,
+                    ),
+                    partial(catalogue_commands.install_snapshot, catalogue, snap, confirmed),
+                ),
                 success_msg_title=tr("Configuration installed"),
                 success_msg=tr("The configuration has been installed successfully."),
                 error_msg_title=tr("Installation error"),
@@ -379,7 +403,14 @@ class CatalogueController:
             self.dash_model.run_heavy_operation(
                 tr("Delete configuration"),
                 tr("Deleting configuration"),
-                lambda: catalogue_commands.delete_snapshot(self.dash_model.snap_catalogue, snap),
+                with_script_event(
+                    self.scripts,
+                    catalogue,
+                    ScriptEvent(
+                        Trigger.SNAPSHOT_DELETED, catalogue.path_catalogue, snap.id, snap.name
+                    ),
+                    partial(catalogue_commands.delete_snapshot, catalogue, snap),
+                ),
                 success_msg_title=tr("Configuration deleted"),
                 success_msg=tr("The configuration has been deleted successfully."),
                 update_dashboard=True,
@@ -632,12 +663,17 @@ class CatalogueController:
         self.dash_model.run_heavy_operation(
             tr("Create backup"),
             tr("Creating backup..."),
-            partial(
-                catalogue_commands.create_manual_backup,
-                self.dash_model.snap_catalogue,
-                snap,
-                backup_type,
-                expected_backup_path=backup_path,
+            with_script_event(
+                self.scripts,
+                catalogue,
+                ScriptEvent(Trigger.BACKUP_CREATED, catalogue.path_catalogue, snap.id, snap.name),
+                partial(
+                    catalogue_commands.create_manual_backup,
+                    catalogue,
+                    snap,
+                    backup_type,
+                    expected_backup_path=backup_path,
+                ),
             ),
             on_result=on_created,
             success_msg_title=tr("Backup created"),

@@ -16,6 +16,8 @@ from snappy.model import backup_commands
 from snappy.model.backup import BackupModel
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.model.script_management.domain import ScriptEvent, Trigger
+from snappy.model.script_management.service import ScriptService, with_script_event
 from snappy.view.backup import BackupView
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
@@ -39,6 +41,7 @@ class BackupController(QObject):
         """
         super().__init__()
         self.dash_model = dash_model
+        self.scripts: ScriptService | None = None
         self.snap_catalogue = dash_model.snap_catalogue
         self.model = BackupModel()
         self.view = BackupView(self.model)
@@ -178,7 +181,17 @@ class BackupController(QObject):
         self.dash_model.run_heavy_operation(
             tr("Delete backup"),
             tr("Deleting backup"),
-            lambda: backup_commands.delete_backup(self.snap_catalogue, backup),
+            with_script_event(
+                self.scripts,
+                self.snap_catalogue,
+                ScriptEvent(
+                    Trigger.BACKUP_DELETED,
+                    self.snap_catalogue.path_catalogue,
+                    backup.snapshot_id,
+                    archive=backup.path,
+                ),
+                partial(backup_commands.delete_backup, self.snap_catalogue, backup),
+            ),
             success_msg_title=tr("Backup deleted"),
             success_msg=tr("The backup has been deleted successfully."),
             error_msg_title=tr("Error"),
