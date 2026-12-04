@@ -70,6 +70,7 @@ class ScriptsPage(SnappyQFrame):
         self.output_card.hide()
         self.master_layout.addWidget(self.output_card)
 
+        self.master_layout.addSpacing(10)
         self.install_scroll_on(self.master_layout)
         sections = self.get_scroll_layout()
         sections.setContentsMargins(0, 0, 12, 12)

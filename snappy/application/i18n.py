@@ -1017,6 +1017,9 @@ _translations: dict[str, dict[str, str]] = {
     "Select": {"it": "Seleziona"},
     "Filter options…": {"it": "Filtra opzioni…"},
     "Add command": {"it": "Aggiungi comando"},
+    "Choose what the script will do.": {"it": "Scegli cosa deve fare lo script."},
+    "Choose an action": {"it": "Scegli un’azione"},
+    "Setup": {"it": "Configurazione"},
     "Script details": {"it": "Dettagli dello script"},
     "Name the script and choose what it can do.": {
         "it": "Assegna un nome allo script e scegli che cosa deve fare."

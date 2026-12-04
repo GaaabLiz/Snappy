@@ -20,7 +20,6 @@ from qfluentwidgets import (
     CaptionLabel,
     CheckBox,
     FluentIcon,
-    HorizontalSeparator,
     LineEdit,
     MessageBoxBase,
     PlainTextEdit,
@@ -66,7 +65,8 @@ _TRIGGER_ICONS = {
     Trigger.BACKUP_DELETED: FluentIcon.REMOVE,
 }
 
-_STEPS = ("Script", "Launch", "Action", "Review")
+_STEPS = ("Script", "Launch", "Action", "Setup", "Review")
+_SETUP_STEP = _STEPS.index("Setup")
 
 
 def action_name(script: Script) -> str:
@@ -80,8 +80,12 @@ def action_name(script: Script) -> str:
 def _field(layout: QVBoxLayout, label: str, widget: QWidget):
     heading = StrongBodyLabel(label, widget.parentWidget())
     heading.setBuddy(widget)
-    layout.addWidget(heading)
-    layout.addWidget(widget)
+    group = QVBoxLayout()
+    group.setContentsMargins(0, 5, 0, 5)
+    group.setSpacing(6)
+    group.addWidget(heading)
+    group.addWidget(widget)
+    layout.addLayout(group)
 
 
 def _paragraph(text: str, parent: QWidget) -> CaptionLabel:
@@ -125,7 +129,8 @@ class ScriptWizard(MessageBoxBase):
         self.viewLayout.addWidget(self.stack, 1)
         self._build_identity()
         self._build_launch()
-        self._build_action(config)
+        self._build_action()
+        self._build_setup(config)
         self._build_review()
 
         self.error = _paragraph("", self)
@@ -142,10 +147,6 @@ class ScriptWizard(MessageBoxBase):
         self.kind.select("internal")
         self.mode.select("manual")
         self.trigger.select(Trigger.SNAPSHOT_INSTALLED)
-        self.backup_type.select("captured")
-        self.trigger.select(Trigger.SNAPSHOT_INSTALLED)
-        self.mode.select("manual")
-        self.kind.select("internal")
         self.backup_type.select("captured")
         if script is not None:
             self._load_script(script)
@@ -204,7 +205,6 @@ class ScriptWizard(MessageBoxBase):
         self.name = LineEdit(page)
         self.name.setPlaceholderText(tr("e.g. Configure local paths"))
         _field(body, tr("Name"), self.name)
-        body.addSpacing(4)
         self.kind = CardChoices(
             (
                 CardOption(
@@ -223,9 +223,6 @@ class ScriptWizard(MessageBoxBase):
             page,
         )
         _field(body, tr("Script type"), self.kind)
-        self.enabled = CheckBox(tr("Enable this script"), page)
-        self.enabled.setChecked(True)
-        body.addWidget(self.enabled)
 
     def _build_launch(self):
         page, body = self._page(
@@ -246,13 +243,17 @@ class ScriptWizard(MessageBoxBase):
             page,
             columns=2,
         )
-        body.addWidget(self.mode)
+        _field(body, tr("Run"), self.mode)
         self.shell_note = _paragraph(tr("Shell scripts can only run manually."), page)
         body.addWidget(self.shell_note)
         self.trigger_settings = QWidget(page)
         settings = QVBoxLayout(self.trigger_settings)
         settings.setContentsMargins(0, 5, 0, 0)
         settings.setSpacing(9)
+        self.enabled = CheckBox(tr("Enable this script"), self.trigger_settings)
+        self.enabled.setChecked(True)
+        settings.addWidget(self.enabled)
+        settings.addSpacing(5)
         self.trigger = CardChoices(
             (CardOption(key, tr(name), _TRIGGER_ICONS[key]) for key, name in TRIGGER_NAMES.items()),
             self.trigger_settings,
@@ -270,10 +271,8 @@ class ScriptWizard(MessageBoxBase):
         settings.addWidget(self.scope)
         body.addWidget(self.trigger_settings)
 
-    def _build_action(self, config: ScriptConfiguration):
-        page, body = self._page(
-            tr("Configure the action"), tr("Set the target and what this script will do.")
-        )
+    def _build_action(self):
+        page, body = self._page(tr("Choose an action"), tr("Choose what the script will do."))
         self.action = CardChoices(
             (
                 CardOption("replace", tr("Replace text in a file"), FluentIcon.EDIT),
@@ -283,7 +282,16 @@ class ScriptWizard(MessageBoxBase):
             columns=2,
         )
         body.addWidget(self.action)
-        body.addWidget(HorizontalSeparator(page))
+        self.shell_action = CardChoices(
+            (CardOption("shell", tr("Shell commands"), FluentIcon.COMMAND_PROMPT),), page
+        )
+        self.shell_action.select("shell")
+        body.addWidget(self.shell_action)
+
+    def _build_setup(self, config: ScriptConfiguration):
+        page, body = self._page(
+            tr("Configure the action"), tr("Set the target and what this script will do.")
+        )
         self.text_panel = self._build_text_panel(page)
         self.backup_panel = self._build_backup_panel(page)
         self.command_panel = QWidget(page)
@@ -430,6 +438,7 @@ class ScriptWizard(MessageBoxBase):
         selected = self.action.value()
         triggered = self._current_trigger() is not None
         self.action.setVisible(not shell)
+        self.shell_action.setVisible(shell)
         self.text_panel.setVisible(not shell and selected == "replace")
         self.backup_panel.setVisible(not shell and selected == "backup")
         self.command_panel.setVisible(shell)
@@ -470,7 +479,7 @@ class ScriptWizard(MessageBoxBase):
 
     def _load_script(self, script: Script):
         self.name.setText(script.name)
-        self.enabled.setChecked(script.enabled)
+        self.enabled.setChecked(script.enabled if script.trigger is not None else True)
         self.kind.select("shell" if isinstance(script.action, RunCommands) else "internal")
         if script.trigger is not None:
             self.mode.select("automatic")
@@ -530,7 +539,7 @@ class ScriptWizard(MessageBoxBase):
             self.name.text().strip(),
             action,
             trigger,
-            self.enabled.isChecked(),
+            trigger is None or self.enabled.isChecked(),
             str(self.catalogue_path) if scoped else "",
             snapshot_id,
         )
@@ -559,7 +568,7 @@ class ScriptWizard(MessageBoxBase):
             self.error.show()
             self.name.setFocus()
             return False
-        if step < 2:
+        if step < _SETUP_STEP:
             self._show_step(step + 1)
             return False
         try:
@@ -574,9 +583,9 @@ class ScriptWizard(MessageBoxBase):
             self.error.setText(str(error))
             self.error.show()
             return False
-        if step == 2:
+        if step == _SETUP_STEP:
             self._render_review(script)
-            self._show_step(3)
+            self._show_step(step + 1)
             return False
         self.result_config = candidate
         return True
@@ -591,8 +600,9 @@ class ScriptWizard(MessageBoxBase):
             (tr("Name"), script.name),
             (tr("Run"), mode),
             (tr("Action"), action_name(script)),
-            (tr("Status"), tr("Enabled") if script.enabled else tr("Disabled")),
         ]
+        if script.trigger is not None:
+            rows.append((tr("Status"), tr("Enabled") if script.enabled else tr("Disabled")))
         if script.catalogue_path:
             rows.append((tr("Catalogue"), script.catalogue_path))
         action = script.action

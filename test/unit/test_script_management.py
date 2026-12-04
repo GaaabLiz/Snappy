@@ -187,14 +187,21 @@ def test_fluent_wizard(qtbot, tmp_path):
     qtbot.mouseClick(wizard.kind.cards["shell"], Qt.MouseButton.LeftButton)
     assert wizard.kind.value() == "shell"
     assert not wizard.mode.cards["automatic"].isEnabled()
+    assert not wizard.enabled.isVisible()
     wizard.yesButton.click()
+    assert not wizard.enabled.isVisible()
     wizard.yesButton.click()
+    assert wizard.stack.currentIndex() == 2
+    assert wizard.shell_action.isVisible() and not wizard.command_panel.isVisible()
+    wizard.yesButton.click()
+    assert wizard.command_panel.isVisible() and not wizard.shell_action.isVisible()
     wizard.sequence.ids.append(command.id)
     wizard.sequence.reload()
     wizard.yesButton.click()
-    assert wizard.stack.currentIndex() == 3
+    assert wizard.stack.currentIndex() == 4
     wizard.yesButton.click()
     assert wizard.result_config is not None
+    assert wizard.result_config.scripts[0].enabled
     assert wizard.result_config.scripts[0].action == RunCommands(("one",))
 
 
@@ -280,8 +287,19 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     wizard.yesButton.click()
     qtbot.mouseClick(wizard.mode.cards["automatic"], Qt.MouseButton.LeftButton)
     assert wizard.mode.value() == "automatic"
-    assert wizard.trigger_settings.isVisible()
+    assert wizard.trigger_settings.isVisible() and wizard.enabled.isVisible()
+    wizard.enabled.setChecked(False)
     wizard.yesButton.click()
+    assert wizard.stack.currentIndex() == 2
+    assert wizard.action.isVisible() and not wizard.text_panel.isVisible()
+    wizard.action.select("backup")
+    assert not wizard.backup_panel.isVisible()
+    wizard.yesButton.click()
+    assert wizard.backup_panel.isVisible() and not wizard.action.isVisible()
+    wizard.back.click()
+    wizard.action.select("replace")
+    wizard.yesButton.click()
+    assert wizard.text_panel.isVisible()
     wizard.target_snapshot.select(snapshot.id)
     assert wizard.folder.value is None
     wizard.folder.select("folder-b")
@@ -289,14 +307,15 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     wizard.find_text.setPlainText("old")
     wizard.replacement.setPlainText("new")
     wizard.yesButton.click()
-    assert wizard.stack.currentIndex() == 3
+    assert wizard.stack.currentIndex() == 4
     wizard.back.click()
-    assert wizard.stack.currentIndex() == 2 and wizard.folder.value == "folder-b"
+    assert wizard.stack.currentIndex() == 3 and wizard.folder.value == "folder-b"
     wizard.yesButton.click()
     wizard.yesButton.click()
 
     script = wizard.result_config.scripts[0]
     assert script.trigger == Trigger.SNAPSHOT_INSTALLED
+    assert not script.enabled
     assert script.snapshot_id == snapshot.id
     assert script.action == ReplaceText("settings.ini", "old", "new", "folder-b")
 
