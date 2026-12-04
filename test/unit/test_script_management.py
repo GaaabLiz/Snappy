@@ -128,6 +128,25 @@ def test_installation_dispatch_uses_confirmed_association_and_reports_secondary_
         assert len(store.history()) == 2
 
 
+def test_backup_created_by_a_script_does_not_dispatch_another_event():
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".scripts-test-", dir=project) as tmp:
+        root = Path(tmp)
+        backup_path = root / "backups"
+        catalogue = SnapshotCatalogue(root / "catalogue", SnapshotSettings(backup_path=backup_path))
+        snapshot = catalogue.create_snapshot(snap_id="demo", name="Example", directory_paths=[])
+        script = Script("archive", "Archive snapshot", CreateBackup(), Trigger.BACKUP_CREATED)
+        store = ScriptStore(root / "Scripts")
+        store.save(ScriptConfiguration(scripts=(script,)), expected=store.load())
+        service = ScriptService(store)
+        event = ScriptEvent(Trigger.BACKUP_CREATED, catalogue.path_catalogue, snapshot.id)
+
+        manual_archive = backup_path / "existing.zip"
+        assert service.perform(catalogue, event, lambda: manual_archive) == manual_archive
+        assert len(list(backup_path.glob("*.zip"))) == 1
+        assert [run.success for run in store.history()] == [True]
+
+
 @pytest.mark.skipif(which("sh") is None, reason="POSIX shell is unavailable")
 def test_shell_output_variables_exit_and_timeout(tmp_path):
     shell = ShellRunner()
