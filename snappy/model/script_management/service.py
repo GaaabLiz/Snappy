@@ -129,3 +129,14 @@ class ScriptService(QObject):
             self.warning.emit(tr("The script ran, but its history could not be saved."))
         self.finished.emit(run)
         return run
+
+
+def with_script_event(
+    service: ScriptService | None,
+    catalogue: SnapshotCatalogue,
+    event: ScriptEvent,
+    operation: Callable[[], Result],
+) -> Callable[[], Result]:
+    if service is None:
+        return operation
+    return lambda: service.perform(catalogue, event, operation)
