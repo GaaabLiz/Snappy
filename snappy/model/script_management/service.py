@@ -1,0 +1,131 @@
+"""Match script events, execute actions, and report script outcomes independently."""
+
+from collections.abc import Callable
+from contextlib import nullcontext
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+from time import monotonic
+from typing import TypeVar
+
+from loguru import logger
+from pylizlib.core.os.snap import SnapshotCatalogue
+from pylizlib.core.os.snap.storage.coordination import catalogue_access
+from PySide6.QtCore import QObject, Signal
+
+from snappy.application.i18n import tr
+from snappy.model.script_management.actions import (
+    CommandError,
+    ShellRunner,
+    create_backup,
+    replace_text,
+)
+from snappy.model.script_management.domain import (
+    CreateBackup,
+    ReplaceText,
+    RunRecord,
+    Script,
+    ScriptConfiguration,
+    ScriptEvent,
+    Trigger,
+)
+from snappy.model.script_management.storage import ScriptStore
+
+Result = TypeVar("Result")
+
+
+class ScriptService(QObject):
+    """Run explicit actions and report them to Snappy on the GUI thread."""
+
+    output = Signal(str)
+    finished = Signal(object)
+    warning = Signal(str)
+
+    def __init__(self, store: ScriptStore):
+        super().__init__()
+        self.store = store
+        self.shell = ShellRunner()
+
+    def perform(
+        self,
+        catalogue: SnapshotCatalogue,
+        event: ScriptEvent,
+        operation: Callable[[], Result],
+    ) -> Result:
+        """Run the primary operation, followed by its matching built-in actions."""
+        try:
+            config = self.store.load()
+        except (OSError, ValueError, KeyError, TypeError):
+            logger.exception("Could not load script configuration")
+            self.warning.emit(
+                tr("The operation will run without scripts. Check the script configuration.")
+            )
+            return operation()
+
+        scripts = tuple(script for script in config.scripts if script.matches(event))
+        coordinated = scripts and event.trigger is Trigger.SNAPSHOT_INSTALLED
+        with catalogue_access(catalogue.path_catalogue) if coordinated else nullcontext():
+            result = operation()
+            if event.trigger is Trigger.BACKUP_CREATED and isinstance(result, Path):
+                event = replace(event, archive=result)
+            failed = [
+                run.script_name
+                for script in scripts
+                if not (run := self.run(catalogue, config, script, event)).success
+            ]
+        if failed:
+            self.warning.emit(
+                tr(
+                    "The operation succeeded, but these scripts failed: {names}",
+                    names=", ".join(failed),
+                )
+            )
+        return result
+
+    def run(
+        self,
+        catalogue: SnapshotCatalogue,
+        config: ScriptConfiguration,
+        script: Script,
+        event: ScriptEvent | None = None,
+    ) -> RunRecord:
+        """Execute one script using the already selected config and trigger parameters."""
+        started = monotonic()
+        date = datetime.now().astimezone().isoformat(timespec="seconds")
+        reason = ""
+        code = None
+        try:
+            if script.trigger is None and event is not None:
+                raise ValueError(tr("This script is configured for manual execution."))
+            if script.trigger is not None and (event is None or not script.matches(event)):
+                raise ValueError(tr("This script requires its configured trigger."))
+            if script.catalogue_path and Path(script.catalogue_path) != catalogue.path_catalogue:
+                raise ValueError(tr("This script is configured for a different catalogue."))
+            action = script.action
+            if isinstance(action, ReplaceText):
+                replace_text(action, event)
+            elif isinstance(action, CreateBackup):
+                create_backup(catalogue, action, event)
+            else:
+                commands = {command.id: command for command in config.commands}
+                variables = {variable.key: variable.value for variable in config.variables}
+                directory = (
+                    Path(action.working_directory) if action.working_directory else self.store.path
+                )
+                self.store.path.mkdir(parents=True, exist_ok=True)
+                for command_id in action.command_ids:
+                    self.shell.run(commands[command_id], variables, directory, self.output.emit)
+        except CommandError as error:
+            reason, code = str(error), error.code
+        except Exception as error:
+            reason = str(error) or type(error).__name__
+        run = RunRecord(
+            date, script.name, script.trigger, monotonic() - started, not reason, code, reason
+        )
+        try:
+            self.store.record(run)
+        except Exception:
+            logger.exception("Could not save script history")
+            self.warning.emit(tr("The script ran, but its history could not be saved."))
+        self.finished.emit(run)
+        return run
