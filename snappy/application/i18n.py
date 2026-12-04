@@ -930,6 +930,182 @@ _translations: dict[str, dict[str, str]] = {
     "Could not load saved search results: {error}": {
         "it": "Impossibile caricare i risultati salvati: {error}"
     },
+    "A command uses a variable that does not exist.": {
+        "it": "Un comando usa una variabile inesistente."
+    },
+    "Any snapshot": {"it": "Qualsiasi snapshot"},
+    "Associated folder": {"it": "Cartella associata"},
+    "Back": {"it": "Indietro"},
+    "Backup source": {"it": "Origine del backup"},
+    "Browse…": {"it": "Sfoglia…"},
+    "Catalogue, outcome, snapshot ID and name": {"it": "Catalogo, esito, ID e nome dello snapshot"},
+    "Choose a file outside the catalogue and backup directories.": {
+        "it": "Scegli un file esterno alle cartelle del catalogo e dei backup."
+    },
+    "Choose a snapshot to back up.": {"it": "Scegli uno snapshot di cui creare il backup."},
+    "Choose an installation snapshot and associated folder.": {
+        "it": "Scegli lo snapshot da installare e una cartella associata."
+    },
+    "Command": {"it": "Comando"},
+    "Commands still used by: {names}": {"it": "Comandi ancora usati da: {names}"},
+    "Could not load script history: {error}": {
+        "it": "Impossibile caricare lo storico degli script: {error}"
+    },
+    "Could not load scripts: {error}": {"it": "Impossibile caricare gli script: {error}"},
+    "Could not save scripts: {error}": {"it": "Impossibile salvare gli script: {error}"},
+    "Could not start the configured shell.": {"it": "Impossibile avviare la shell configurata."},
+    "Create script": {"it": "Crea script"},
+    "Create snapshot backup": {"it": "Crea backup dello snapshot"},
+    "Current catalogue only": {"it": "Solo catalogo corrente"},
+    "Custom script": {"it": "Script personalizzato"},
+    "Disabled": {"it": "Disattivato"},
+    "Edit script": {"it": "Modifica script"},
+    "Enabled": {"it": "Attivo"},
+    "Enter a command, an absolute shell path and a positive timeout.": {
+        "it": "Inserisci un comando, il percorso assoluto della shell e un timeout positivo."
+    },
+    "Enter a file and text to find.": {"it": "Inserisci un file e il testo da cercare."},
+    "Enter a relative path inside the associated folder.": {
+        "it": "Inserisci un percorso relativo dentro la cartella associata."
+    },
+    "Enter a script name.": {"it": "Inserisci un nome per lo script."},
+    "Enter an absolute file path.": {"it": "Inserisci il percorso assoluto del file."},
+    "Enter an absolute working directory.": {
+        "it": "Inserisci il percorso assoluto della cartella di lavoro."
+    },
+    "Execution history": {"it": "Storico esecuzioni"},
+    "Exit code": {"it": "Codice di uscita"},
+    "Internal script": {"it": "Script interno"},
+    "Local file": {"it": "File locale"},
+    "Manage commands": {"it": "Gestione comandi"},
+    "Manage local scripts, commands and triggers.": {
+        "it": "Gestisci script locali, comandi e trigger."
+    },
+    "Manage variables": {"it": "Gestione variabili"},
+    "Manually": {"it": "Manualmente"},
+    "Move down": {"it": "Sposta giù"},
+    "Move up": {"it": "Sposta su"},
+    "New command": {"it": "Nuovo comando"},
+    "Next": {"it": "Avanti"},
+    "Not configured": {"it": "Non configurato"},
+    "On trigger": {"it": "Su trigger"},
+    "Open this script's catalogue before editing it.": {
+        "it": "Apri il catalogo di questo script prima di modificarlo."
+    },
+    "Parameters": {"it": "Parametri"},
+    "Relative file": {"it": "Percorso relativo del file"},
+    "Remove script": {"it": "Rimuovi script"},
+    "Remove this script from Snappy?": {"it": "Rimuovere questo script da Snappy?"},
+    "Replace text in a file": {"it": "Sostituisci testo in un file"},
+    "Replacement": {"it": "Testo sostitutivo"},
+    "Run": {"it": "Esegui"},
+    "Run script": {"it": "Esegui script"},
+    "Running “{name}”…": {"it": "Esecuzione di “{name}”…"},
+    "Script": {"it": "Script"},
+    "Script completed": {"it": "Script completato"},
+    "Script failed": {"it": "Script fallito"},
+    "Script type": {"it": "Tipo di script"},
+    "Script variable": {"it": "Variabile dello script"},
+    "Scripts": {"it": "Script"},
+    "Scripts must have unique identifiers.": {
+        "it": "Gli script devono avere identificativi univoci."
+    },
+    "Select a file": {"it": "Seleziona un file"},
+    "Select a folder": {"it": "Seleziona una cartella"},
+    "Select at least one existing command.": {"it": "Seleziona almeno un comando esistente."},
+    (
+        "Separate names with commas. For example, use ${SNAPPY_VAR_NAME} in Bash "
+        "or $env:SNAPPY_VAR_NAME in PowerShell."
+    ): {
+        "it": (
+            "Separa i nomi con virgole. Usa ad esempio ${SNAPPY_VAR_NAME} in Bash "
+            "o $env:SNAPPY_VAR_NAME in PowerShell."
+        )
+    },
+    "Shell command": {"it": "Comando di shell"},
+    "Shell commands": {"it": "Comandi di shell"},
+    "Shell executable": {"it": "Eseguibile della shell"},
+    "Shell family": {"it": "Tipo di shell"},
+    "Shell scripts can only run manually.": {
+        "it": "Gli script di shell si possono eseguire solo manualmente."
+    },
+    "Snappy Scripts folder": {"it": "Cartella Script di Snappy"},
+    "Snapshot filter": {"it": "Filtro snapshot"},
+    "Snapshot from the trigger": {"it": "Snapshot fornito dal trigger"},
+    "Text to find": {"it": "Testo da cercare"},
+    "The command exceeded its timeout.": {"it": "Il comando ha superato il tempo massimo."},
+    "The event did not provide a snapshot to back up.": {
+        "it": "Il trigger non ha fornito uno snapshot di cui creare il backup."
+    },
+    "The operation succeeded, but these scripts failed: {names}": {
+        "it": "Operazione riuscita. Script falliti: {names}"
+    },
+    "The operation will run without scripts. Check the script configuration.": {
+        "it": "L’operazione proseguirà senza script. Controlla la configurazione degli script."
+    },
+    "The script configuration changed. Reload it and try again.": {
+        "it": "La configurazione degli script è cambiata. Ricaricala e riprova."
+    },
+    "The script configuration is being saved by another instance.": {
+        "it": "Un’altra istanza sta salvando la configurazione degli script."
+    },
+    "The script could not start.": {"it": "Impossibile avviare lo script."},
+    "The script ran, but its history could not be saved.": {
+        "it": "Lo script è stato eseguito. Impossibile salvare lo storico."
+    },
+    "The script requires a UTF-8 text file.": {"it": "Lo script richiede un file di testo UTF-8."},
+    "The script target must be an existing regular file.": {
+        "it": "Il bersaglio dello script deve essere un file regolare esistente."
+    },
+    "The selected association is missing from this installation.": {
+        "it": "La cartella associata selezionata manca da questa installazione."
+    },
+    "The shell command failed.": {"it": "Il comando di shell è fallito."},
+    "The snapshot or backup folder is unavailable.": {
+        "it": "Lo snapshot o la cartella dei backup non è disponibile."
+    },
+    "The target file changed while the script was running.": {
+        "it": "Il file è cambiato durante l’esecuzione dello script."
+    },
+    "The text to replace must appear exactly once.": {
+        "it": "Il testo da sostituire deve comparire esattamente una volta."
+    },
+    "This script is configured for a different catalogue.": {
+        "it": "Questo script è configurato per un altro catalogo."
+    },
+    "This script is configured for manual execution.": {
+        "it": "Questo script è configurato per l’esecuzione manuale."
+    },
+    "This script is disabled.": {"it": "Questo script è disattivato."},
+    "This script requires its configured trigger.": {
+        "it": "Questo script richiede il trigger configurato."
+    },
+    "Timeout (seconds)": {"it": "Timeout (secondi)"},
+    "Trigger": {"it": "Trigger"},
+    "Trigger list": {"it": "Elenco dei trigger"},
+    "Unsupported script configuration version.": {
+        "it": "Versione della configurazione degli script non supportata."
+    },
+    "Use uppercase letters, digits and underscores for variable names.": {
+        "it": "Usa lettere maiuscole, cifre e trattini bassi nei nomi delle variabili."
+    },
+    "Value": {"it": "Valore"},
+    "Variables and commands must have unique identifiers.": {
+        "it": "Variabili e comandi devono avere identificativi univoci."
+    },
+    "Variables still used by: {names}": {"it": "Variabili ancora usate da: {names}"},
+    "Variables to pass": {"it": "Variabili da passare"},
+    "Working directory": {"it": "Cartella di lavoro"},
+    "You are about to run “{name}”.": {"it": "Stai per eseguire “{name}”."},
+    "{common}, archive path": {"it": "{common}, percorso dell’archivio"},
+    "{common}, confirmed associated folders": {"it": "{common}, cartelle associate confermate"},
+    "{seconds:.2f} s": {"it": "{seconds:.2f} s"},
+    "Snapshot installed": {"it": "Snapshot installato"},
+    "Snapshot created": {"it": "Snapshot creato"},
+    "Snapshot modified": {"it": "Snapshot modificato"},
+    "Snapshot deleted": {"it": "Snapshot eliminato"},
+    "Manual backup created": {"it": "Backup manuale creato"},
+    "Manual backup deleted": {"it": "Backup manuale eliminato"},
     "Status": {"it": "Stato"},
     "Values found": {"it": "Valori trovati"},
     "Progress": {"it": "Progresso"},

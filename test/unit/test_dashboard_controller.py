@@ -120,6 +120,11 @@ def _import_dashboard_module(monkeypatch):
         def create_manual_backup(self, *_):
             pass
 
+    class FakeScriptsController:
+        def __init__(self, _model, _view):
+            self.view = FakePageView("Scripts")
+            self.service = object()
+
     class FakeSettingController:
         def __init__(self, _model):
             self.view = FakePageView("Settings")
@@ -159,6 +164,7 @@ def _import_dashboard_module(monkeypatch):
         HELP = "HELP"
         SETTING = "SETTING"
         SAVE = "SAVE"
+        COMMAND_PROMPT = "COMMAND_PROMPT"
 
     class FakeNavigationItemPosition:
         TOP = "TOP"
@@ -265,6 +271,7 @@ def _import_dashboard_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "loguru", fake_logger_module)
 
     for module_name, cls_name, cls in [
+        ("snappy.controller.scripts", "ScriptsController", FakeScriptsController),
         ("snappy.controller.history", "ActionHistoryController", FakeActionHistoryController),
         (
             "snappy.controller.catalogue_searcher",
@@ -293,7 +300,7 @@ def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
     dashboard_module, actions = _import_dashboard_module(monkeypatch)
     controller = dashboard_module.DashboardController()
 
-    assert len(controller.view.added_sub_interfaces) == 7
+    assert len(controller.view.added_sub_interfaces) == 8
 
     controller.start()
 
