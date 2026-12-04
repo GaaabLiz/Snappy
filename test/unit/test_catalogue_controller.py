@@ -424,7 +424,10 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     confirmed_target = tmp_path / "install target"
     snap.directories = [SnapDirAssociation(0, str(confirmed_target), "folder")]
     plan = types.SimpleNamespace(
-        paths=[confirmed_target], clear_destination=True, snapshot_id=snap.id
+        paths=[confirmed_target],
+        clear_destination=True,
+        snapshot_id=snap.id,
+        associations=(("folder", confirmed_target),),
     )
     child_target = confirmed_target / "nested"
     catalogue.get_installation_plan.side_effect = ValueError(
