@@ -12,6 +12,7 @@ from snappy.controller.catalogue_searcher import CatalogueSearcherController
 from snappy.controller.help import HelpController
 from snappy.controller.history import ActionHistoryController
 from snappy.controller.home import HomeController
+from snappy.controller.scripts import ScriptsController
 from snappy.controller.setting import SettingController
 from snappy.domain.data import SnappyData, SnappySnapshotData
 from snappy.model.dashboard import DashboardModel
@@ -49,6 +50,9 @@ class DashboardController:
         self.help = HelpController()
         self.catalogue = CatalogueController(self.model, self.__open_search_page)
         self.backup = BackupController(self.model, self.catalogue.create_manual_backup)
+        self.scripts = ScriptsController(self.model, self.view)
+        self.catalogue.scripts = self.scripts.service
+        self.backup.scripts = self.scripts.service
         self.settings = SettingController(self.model)
         self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)
         self._operation_views = (
@@ -86,6 +90,12 @@ class DashboardController:
             self.backup.view,
             FluentIcon.SAVE,
             self.backup.view.window_name,
+            NavigationItemPosition.TOP,
+        )
+        self.view.addSubInterface(
+            self.scripts.view,
+            FluentIcon.COMMAND_PROMPT,
+            self.scripts.view.window_name,
             NavigationItemPosition.TOP,
         )
         self.view.addSubInterface(
