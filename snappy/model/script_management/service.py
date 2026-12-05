@@ -64,10 +64,21 @@ class ScriptService(QObject):
         candidates = tuple(script for script in config.scripts if script.matches_target(event))
         if not candidates:
             return operation()
-        needs_tags = any(script.snapshot_tags for script in candidates)
         duplicating = event.trigger == Trigger.SNAPSHOT_DUPLICATED
         runs: list[RunRecord] = []
         with catalogue_access(catalogue.path_catalogue):
+            try:
+                config = self.store.load()
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                logger.exception("Could not reload script configuration")
+                self.warning.emit(
+                    tr("The operation will run without scripts. Check the script configuration.")
+                )
+                return operation()
+            candidates = tuple(script for script in config.scripts if script.matches_target(event))
+            if not candidates:
+                return operation()
+            needs_tags = any(script.snapshot_tags for script in candidates)
             deleting_snapshot = event.trigger == Trigger.SNAPSHOT_DELETED
             deleting_backup = event.trigger == Trigger.BACKUP_DELETED
             missing_backup_snapshot = False
