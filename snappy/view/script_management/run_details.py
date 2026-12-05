@@ -4,7 +4,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QDateTime, QLocale, QRect, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QDateTime, QLocale, QRect, Qt, QThreadPool, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFontDatabase, QPainter, QPalette, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -119,6 +119,7 @@ class _Console(QPlainTextEdit):
 
 class RunDetails(QDialog):
     export_finished = Signal(str)
+    preview_read = Signal(int, int, str)
 
     def __init__(
         self,
@@ -144,9 +145,14 @@ class RunDetails(QDialog):
         self.separate_commands = False
         self.legacy_output = ""
         self._preview_key = None
+        self._preview_generation = 0
+        self._preview_offset = 0
+        self._preview_pending = False
+        self._preview_decoder = _ShellOutputDecoder()
         self.preview_timer = QTimer(self)
         self.preview_timer.setInterval(300)
         self.preview_timer.timeout.connect(self._refresh_console)
+        self.preview_read.connect(self._append_preview)
         if live and logs_root is not None:
             self.preview_timer.start()
 
@@ -441,33 +447,60 @@ class RunDetails(QDialog):
         stream = self.stream_selector.currentData() or "stdout"
         root = self.logs_root
         self.logs = log_paths(root, self.log_id) if root is not None else {}
-        self.export.setEnabled(
-            bool(self.logs) and all(path.is_file() for path in self.logs.values())
-        )
+        self.export.setEnabled(bool(self.logs))
         logs = (
             log_paths(root, self.log_id, index)
-            if root is not None and entry is not None and getattr(self, "separate_commands", False)
+            if root is not None and entry is not None and self.separate_commands
             else self.logs
         )
         path = logs.get(stream)
-        if path is not None and path.is_file():
+        live = self.preview_timer.isActive()
+        encoding = entry[3] if entry else ""
+        key = (path, stream, encoding, live)
+        if key != self._preview_key:
+            self._preview_key = key
+            self._preview_generation += 1
+            self._preview_offset = 0
+            self.output_size = 0
+            self._preview_decoder = _ShellOutputDecoder(encoding)
+            fallback = self.legacy_output if path is None and stream == "stdout" else ""
+            self.console.setPlainText(fallback)
+        if path is None or self._preview_pending or self._preview_offset >= 1_000_000:
+            return
+
+        self._preview_pending = True
+        generation = self._preview_generation
+        offset = self._preview_offset
+        decoder = self._preview_decoder
+        chunk_size = min(16 * 1024, 1_000_000 - offset)
+
+        def read():
             try:
-                info = path.stat()
-                key = (path, info.st_size, info.st_mtime_ns, entry)
-                if self._preview_key == key:
-                    return
                 with path.open("rb") as source:
-                    raw = source.read(1_000_000)
-                decoder = _ShellOutputDecoder(entry[3] if entry else "")
-                self.console.setPlainText(decoder.decode(raw, final=True))
-                self._preview_key = key
-                if self.preview_timer.isActive():
-                    self.console.moveCursor(QTextCursor.MoveOperation.End)
-                return
+                    source.seek(offset)
+                    raw = source.read(chunk_size)
+                text = decoder.decode(raw, final=not live and len(raw) < chunk_size)
+                size = len(raw)
             except (OSError, UnicodeError, LookupError):
-                pass
-        self._preview_key = None
-        self.console.setPlainText(self.legacy_output if not logs and stream == "stdout" else "")
+                size, text = 0, ""
+            try:
+                self.preview_read.emit(generation, size, text)
+            except RuntimeError:
+                pass  # The monitor may have been closed while the read was pending.
+
+        QThreadPool.globalInstance().start(read)
+
+    @Slot(int, int, str)
+    def _append_preview(self, generation: int, size: int, text: str):
+        self._preview_pending = False
+        if generation != self._preview_generation:
+            self._refresh_console()
+            return
+        self._preview_offset += size
+        if text:
+            self.append_output(text)
+        if not self.preview_timer.isActive() and size == 16 * 1024:
+            self._refresh_console()
 
     def _show_sequence(self):
         while (item := self.sequence.takeAt(0)) is not None:

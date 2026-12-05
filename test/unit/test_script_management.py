@@ -171,7 +171,7 @@ def test_backup_created_by_a_script_does_not_dispatch_another_event():
 
 
 @pytest.mark.skipif(which("sh") is None, reason="POSIX shell is unavailable")
-def test_shell_output_variables_exit_and_timeout(tmp_path):
+def test_shell_output_variables_exit_and_timeout(qapp, tmp_path):
     shell = ShellRunner()
     command = Command(
         "one",
@@ -719,11 +719,11 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     assert window.isVisible()
     assert window.metrics[1].text() == "7"
     assert [entry[2] for entry in latest.command_runs] == ["completed", "failed", "cancelled"]
-    assert window.console.toPlainText() == "first"
+    qtbot.waitUntil(lambda: window.console.toPlainText() == "first")
     window.command_selector.setCurrentIndex(1)
-    assert window.console.toPlainText() == "hello"
+    qtbot.waitUntil(lambda: window.console.toPlainText() == "hello")
     window.stream_selector.setCurrentIndex(1)
-    assert window.console.toPlainText() == "diagnostic"
+    qtbot.waitUntil(lambda: window.console.toPlainText() == "diagnostic")
     window.stream_selector.setCurrentIndex(2)
     assert window.console.toPlainText() == ""
     window.command_selector.setCurrentIndex(2)
@@ -951,7 +951,7 @@ def test_replacement_validates_every_target_before_publishing(tmp_path):
 
 
 @pytest.mark.skipif(which("sh") is None, reason="POSIX shell is unavailable")
-def test_shell_timeout_stops_processes_started_by_the_command(tmp_path):
+def test_shell_timeout_stops_processes_started_by_the_command(qapp, tmp_path):
     from time import sleep
 
     root = tmp_path.resolve()
@@ -1044,7 +1044,7 @@ def test_command_highlighting_handles_unfinished_arguments():
 
 
 @pytest.mark.skipif(which("sh") is None, reason="POSIX shell is unavailable")
-def test_cli_exposes_only_selected_snappy_variables(tmp_path, monkeypatch):
+def test_cli_exposes_only_selected_snappy_variables(qapp, tmp_path, monkeypatch):
     monkeypatch.setenv("SNAPPY_VAR_OMITTED", "inherited")
     monkeypatch.setenv("SNAPPY_VAR_PASSED", "old")
     output = []
@@ -1623,9 +1623,11 @@ def test_execution_history_filters_and_opens_original_row(qtbot, monkeypatch):
 def test_cli_card_monitors_and_stops_an_active_execution(
     qtbot, monkeypatch, tmp_path, quit_requested
 ):
+    from threading import get_ident
+    from time import monotonic
     from types import SimpleNamespace
 
-    from PySide6.QtCore import QObject, Qt, Signal
+    from PySide6.QtCore import QObject, Qt, QTimer, Signal
     from PySide6.QtWidgets import QWidget
 
     from snappy.controller import scripts
@@ -1659,6 +1661,14 @@ def test_cli_card_monitors_and_stops_an_active_execution(
     parent = QWidget()
     qtbot.addWidget(parent)
     controller = scripts.ScriptsController(Dashboard(), parent)
+    cli_threads = []
+    run_command = controller.service.shell.run
+
+    def track_thread(*args, **kwargs):
+        cli_threads.append(get_ident())
+        return run_command(*args, **kwargs)
+
+    monkeypatch.setattr(controller.service.shell, "run", track_thread)
     qtbot.addWidget(controller.view)
     controller.view.resize(850, 500)
     controller.view.show()
@@ -1668,6 +1678,19 @@ def test_cli_card_monitors_and_stops_an_active_execution(
     assert not card.expand_button.isChecked() and card.run_button.isHidden()
     assert card.stop_button.isVisible() and card.monitor_button.isVisible()
     assert controller._live_output is None
+    qtbot.waitUntil(lambda: bool(cli_threads))
+    assert cli_threads[0] != get_ident()
+
+    # The first command is silent after its initial output and still running.
+    ticks = []
+    heartbeat = QTimer(parent)
+    heartbeat.setInterval(20)
+    heartbeat.timeout.connect(lambda: ticks.append(monotonic()))
+    heartbeat.start()
+    qtbot.waitUntil(lambda: len(ticks) >= 8, timeout=1000)
+    heartbeat.stop()
+    assert ticks[-1] - ticks[0] < 0.6
+    assert controller.cli_running
 
     qtbot.mouseClick(card.monitor_button, Qt.MouseButton.LeftButton)
     monitor = controller._live_output
@@ -1676,15 +1699,15 @@ def test_cli_card_monitors_and_stops_an_active_execution(
     assert controller._live_output is None
     qtbot.mouseClick(card.monitor_button, Qt.MouseButton.LeftButton)
     monitor = controller._live_output
-    assert monitor.console.toPlainText() == "ready"
-    with qtbot.waitSignal(controller.service.finished, timeout=6000) as completed:
+    qtbot.waitUntil(lambda: monitor.console.toPlainText() == "ready", timeout=3500)
+    with qtbot.waitSignal(controller.cli_finished, timeout=6000):
         if quit_requested:
             controller._stop_cli_on_quit()
-            assert controller._cli_pool.activeThreadCount() == 0
+            assert controller._cli_runner.thread_pool.activeThreadCount() == 0
         else:
             card.stop_button.click()
         assert controller._active_run.stop_requested.is_set()
-    result = completed.args[0]
+    result = store.history()[0]
     assert result.cancelled
     assert [entry[2] for entry in result.command_runs] == ["cancelled", "cancelled"]
     assert store.history_summaries()[0][1].cancelled

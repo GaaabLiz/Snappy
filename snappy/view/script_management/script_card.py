@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 from pylizlib.core.os.snap import Snapshot
 from PySide6.QtCore import QElapsedTimer, QPoint, QRectF, QSignalBlocker, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QRegion
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
@@ -65,8 +65,12 @@ class ScriptCard(SimpleCardWidget):
         self._running_here = False
         self._border_clock = QElapsedTimer()
         self._border_timer = QTimer(self)
-        self._border_timer.setInterval(33)
-        self._border_timer.timeout.connect(self.update)
+        self._border_timer.setInterval(16)
+        self._border_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._border_timer.timeout.connect(self._update_border)
+        self._border_bounds = QRectF()
+        self._border_path = QPainterPath()
+        self._border_length = 0.0
         self.setBorderRadius(8)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         layout = QVBoxLayout(self)
@@ -305,15 +309,23 @@ class ScriptCard(SimpleCardWidget):
             hint = tr("Run script")
         self.run_button.setToolTip(hint)
 
+    def _update_border(self):
+        bounds = self.rect()
+        self.update(QRegion(bounds).subtracted(QRegion(bounds.adjusted(10, 10, -10, -10))))
+
     def paintEvent(self, e):
         super().paintEvent(e)
         if not self._running_here:
             return
 
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(self.rect()).adjusted(2, 2, -2, -2), 7, 7)
-        path = path.toReversed()
-        length = path.length()
+        bounds = QRectF(self.rect()).adjusted(2, 2, -2, -2)
+        if bounds != self._border_bounds:
+            path = QPainterPath()
+            path.addRoundedRect(bounds, 7, 7)
+            self._border_bounds = bounds
+            self._border_path = path.toReversed()
+            self._border_length = self._border_path.length()
+        length = self._border_length
         if length <= 0:
             return
         painter = QPainter(self)
@@ -324,4 +336,4 @@ class ScriptCard(SimpleCardWidget):
         pen.setDashPattern([length * 0.22 / width, length * 0.78 / width])
         pen.setDashOffset(-length * (self._border_clock.elapsed() % 2200) / (2200 * width))
         painter.setPen(pen)
-        painter.drawPath(path)
+        painter.drawPath(self._border_path)
