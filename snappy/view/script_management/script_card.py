@@ -33,6 +33,14 @@ from snappy.model.script_management.domain import (
 from snappy.view.script_management.wizard import TRIGGER_NAMES, action_name
 
 
+def script_icon(action) -> FluentIcon:
+    if isinstance(action, ReplaceText) or action == "Replace text in a file":
+        return FluentIcon.FONT
+    if isinstance(action, CreateBackup) or action == "Create snapshot backup":
+        return FluentIcon.ZIP_FOLDER
+    return FluentIcon.CODE
+
+
 class ScriptCard(SimpleCardWidget):
     run_requested = Signal(str)
     enabled_requested = Signal(str, bool)
@@ -63,7 +71,7 @@ class ScriptCard(SimpleCardWidget):
         icon_tile.setFixedSize(34, 34)
         icon_layout = QHBoxLayout(icon_tile)
         icon_layout.setContentsMargins(0, 0, 0, 0)
-        icon = IconWidget(self._action_icon(), icon_tile)
+        icon = IconWidget(script_icon(self.script.action), icon_tile)
         icon.setFixedSize(19, 19)
         icon_layout.addWidget(icon, alignment=Qt.AlignmentFlag.AlignCenter)
         row.addWidget(icon_tile)
@@ -163,13 +171,6 @@ class ScriptCard(SimpleCardWidget):
         hint = tr("Hide script details") if expanded else tr("Show script details")
         self.expand_button.setToolTip(hint)
         self.expand_button.setAccessibleName(f"{hint} · {self.script.name}")
-
-    def _action_icon(self) -> FluentIcon:
-        if isinstance(self.script.action, ReplaceText):
-            return FluentIcon.FONT
-        if isinstance(self.script.action, CreateBackup):
-            return FluentIcon.ZIP_FOLDER
-        return FluentIcon.CODE
 
     def _details(
         self, commands: Mapping[str, str], snapshots: Mapping[str, Snapshot]

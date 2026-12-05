@@ -693,7 +693,9 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     command = Command(
         "one", "Print", Shell.POSIX, executable, "printf 'hello'; printf 'diagnostic' >&2; exit 7"
     )
-    script = Script("test", "CLI", RunCommands((command.id,)))
+    first = Command("first", "First", Shell.POSIX, executable, "printf 'first'")
+    skipped = Command("last", "Last", Shell.POSIX, executable, "printf 'must not run'")
+    script = Script("test", "CLI", RunCommands((first.id, command.id, skipped.id)))
     service = ScriptService(store)
     parent = QWidget()
     qtbot.addWidget(parent)
@@ -702,7 +704,7 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     service.output.connect(window.append_output)
     run = service.run(
         SnapshotCatalogue(root / "catalogue"),
-        ScriptConfiguration(commands=(command,), scripts=(script,)),
+        ScriptConfiguration(commands=(first, command, skipped), scripts=(script,)),
         script,
     )
 
@@ -716,16 +718,27 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     window.show_result(latest)
     assert window.isVisible()
     assert window.metrics[1].text() == "7"
+    assert [entry[2] for entry in latest.command_runs] == ["completed", "failed", "cancelled"]
+    assert window.console.toPlainText() == "first"
+    window.command_selector.setCurrentIndex(1)
+    assert window.console.toPlainText() == "hello"
+    window.stream_selector.setCurrentIndex(1)
+    assert window.console.toPlainText() == "diagnostic"
+    window.stream_selector.setCurrentIndex(2)
+    assert window.console.toPlainText() == ""
+    window.command_selector.setCurrentIndex(2)
+    window.stream_selector.setCurrentIndex(0)
+    assert window.console.toPlainText() == ""
     assert window.export.isEnabled()
     logs = log_paths(root / "Logs", latest.log_id)
-    assert logs["stdout"].read_bytes() == b"hello"
+    assert logs["stdout"].read_bytes() == b"firsthello"
     assert logs["stderr"].read_bytes() == b"diagnostic"
     assert logs["stdin"].read_bytes() == b""
     archive = root / "logs.zip"
     export_logs(logs, archive, None)
     with ZipFile(archive) as exported:
         assert set(exported.namelist()) == {"stdin.log", "stdout.log", "stderr.log"}
-        assert exported.read("stdout.log") == b"hello"
+        assert exported.read("stdout.log") == b"firsthello"
         assert exported.read("stderr.log") == b"diagnostic"
     single_log = root / "error.log"
     export_logs(logs, single_log, "stderr")
