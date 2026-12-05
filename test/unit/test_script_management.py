@@ -874,22 +874,24 @@ def test_replacement_preserves_save_during_metadata_copy(tmp_path, monkeypatch):
     assert target.read_text() == "external save"
 
 
-def test_replacement_preserves_both_files_when_destination_reappears(tmp_path, monkeypatch):
+def test_replacement_keeps_destination_and_original_if_interrupted_at_publication(
+    tmp_path, monkeypatch
+):
     from snappy.model.script_management import actions
 
     target = tmp_path.resolve() / "settings.txt"
     target.write_text("old")
-    rename = actions.rename_and_sync
+    exchange = actions.exchange_file
 
-    def create_before_publish(source, destination, **kwargs):
-        if not target.exists():
-            target.write_text("external save")
-        rename(source, destination, **kwargs)
+    def stop_after_exchange(path, pending, previous):
+        assert path.read_text() == "old"
+        exchange(path, pending, previous)
+        raise SystemExit(47)
 
-    monkeypatch.setattr(actions, "rename_and_sync", create_before_publish)
-    with pytest.raises(ValueError, match="The previous file was preserved"):
+    monkeypatch.setattr(actions, "exchange_file", stop_after_exchange)
+    with pytest.raises(SystemExit):
         replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
-    assert target.read_text() == "external save"
+    assert target.read_text() == "new"
     backups = list(target.parent.glob(".snappy-replacement-*/settings.txt"))
     assert [backup.read_text() for backup in backups] == ["old"]
 

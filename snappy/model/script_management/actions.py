@@ -8,7 +8,7 @@ import shutil
 import signal
 import stat
 import subprocess
-from contextlib import ExitStack, suppress
+from contextlib import ExitStack
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -17,7 +17,7 @@ from time import monotonic
 
 from pylizlib.core.data.text.encoding import EncodingDetector
 from pylizlib.core.os.filesystem.atomic import AtomicFile
-from pylizlib.core.os.filesystem.durability import rename_and_sync
+from pylizlib.core.os.filesystem.durability import rename_and_sync, sync_directory
 from pylizlib.core.os.paths.identity import same_filesystem_entry
 from pylizlib.core.os.paths.safety import assert_no_link_components
 from pylizlib.core.os.snap import BackupType, SnapshotCatalogue
@@ -34,6 +34,7 @@ from snappy.model.script_management.domain import (
     Shell,
     Trigger,
 )
+from snappy.model.script_management.file_publication import exchange_file
 from snappy.model.script_management.replacement import updated_text
 from snappy.model.script_management.storage import relative_file_path
 
@@ -206,53 +207,44 @@ def _require_current_file(path: Path, initial: os.stat_result, parent: os.stat_r
 def _publish_file(
     path: Path, temporary: Path, initial: os.stat_result, parent: os.stat_result, digest: bytes
 ) -> None:
-    _require_current_file(path, initial, parent)
-    changed = tr("The target file changed while the script was running.")
-
-    # Move the entry aside before publishing. The final move must never overwrite
-    # a file that another process creates while the original is being checked.
     recovery = Path(mkdtemp(prefix=".snappy-replacement-", dir=path.parent))
-    displaced = recovery / path.name
-    installed = False
+    previous = recovery / path.name
+    pending = temporary if os.name == "nt" else previous
+    staged = temporary.stat()
     try:
-        rename_and_sync(path, displaced, exclusive=True)
-        captured = displaced.lstat()
+        if pending != temporary:
+            rename_and_sync(temporary, pending, exclusive=True)
+        _require_current_file(path, initial, parent)
+        exchange_file(path, pending, previous)
+        sync_directory(path.parent)
+        sync_directory(recovery)
+
+        captured = previous.lstat()
         if (
             not os.path.samestat(initial, captured)
             or captured.st_mtime_ns != initial.st_mtime_ns
-            or sha256(AtomicFile.read_bytes(displaced)).digest() != digest
+            or sha256(AtomicFile.read_bytes(previous)).digest() != digest
         ):
-            raise ValueError(changed)
-        assert_no_link_components(path.parent)
-        if not os.path.samestat(parent, path.parent.stat()):
-            raise ValueError(changed)
-        rename_and_sync(temporary, path, exclusive=True)
-        installed = True
-
-        # A writer may have retained an open handle to the displaced version.
-        after = displaced.stat()
-        if (
-            after.st_mtime_ns != captured.st_mtime_ns
-            or after.st_size != captured.st_size
-            or after.st_ctime_ns != captured.st_ctime_ns
-        ):
-            raise ValueError(changed)
-        displaced.unlink()
+            raise ValueError(tr("The target file changed while the script was running."))
+        previous.unlink()
     except (OSError, ValueError) as error:
-        if displaced.exists() or displaced.is_symlink():
-            if not installed:
-                with suppress(OSError, ValueError):
-                    assert_no_link_components(path.parent)
-                    if os.path.samestat(parent, path.parent.stat()):
-                        rename_and_sync(displaced, path, exclusive=True)
-            if displaced.exists() or displaced.is_symlink():
-                preserved = tr("The previous file was preserved at {path}.", path=str(displaced))
+        if previous.exists() or previous.is_symlink():
+            if os.path.samestat(staged, previous.lstat()):
+                previous.unlink()
+            else:
+                if not path.exists() and not path.is_symlink():
+                    try:
+                        rename_and_sync(previous, path, exclusive=True)
+                    except OSError:
+                        pass
+                    else:
+                        raise error
+                preserved = tr("The previous file was preserved at {path}.", path=str(previous))
                 raise ValueError(f"{error}\n{preserved}") from error
         raise
     finally:
-        if not displaced.exists() and not displaced.is_symlink():
-            with suppress(FileNotFoundError):
-                recovery.rmdir()
+        if not previous.exists() and not previous.is_symlink():
+            recovery.rmdir()
 
 
 def _decode_text(contents: bytes) -> tuple[str, str, bytes]:
@@ -367,10 +359,10 @@ class ShellRunner:
                     self._stop_tree(pid)
                     raise CommandError(tr("The command exceeded its timeout."))
                 process.waitForReadyRead(100)
-                chunk = decoder.decode(process.readAll().data())
+                chunk = decoder.decode(bytes(process.readAll().data()))
                 if chunk:
                     output(chunk)
-            tail = decoder.decode(process.readAll().data(), final=True)
+            tail = decoder.decode(bytes(process.readAll().data()), final=True)
             if tail:
                 output(tail)
             code = process.exitCode()
