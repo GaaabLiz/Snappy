@@ -977,3 +977,28 @@ def test_duplicate_trigger_matches_source_and_receives_new_snapshot(tmp_path, mo
     assert observed[0].snapshot_id != original.id
     assert observed[0].snapshot_name == "Source Copy"
     assert observed[0].source_snapshot_id == original.id
+
+
+def test_command_highlighting_handles_unfinished_arguments():
+    from snappy.view.script_management.command_input import _argument_spans
+
+    unfinished = "x" * 8000 + '"'
+    assert list(_argument_spans(unfinished)) == [(0, len(unfinished))]
+    assert list(_argument_spans('echo "😀 text"')) == [(0, 4), (5, 9)]
+
+
+@pytest.mark.skipif(which("sh") is None, reason="POSIX shell is unavailable")
+def test_cli_exposes_only_selected_snappy_variables(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNAPPY_VAR_OMITTED", "inherited")
+    monkeypatch.setenv("SNAPPY_VAR_PASSED", "old")
+    output = []
+    command = Command(
+        "one",
+        "Environment",
+        Shell.POSIX,
+        str(which("sh")),
+        'printf "%s/%s" "$SNAPPY_VAR_PASSED" "${SNAPPY_VAR_OMITTED-unset}"',
+        ("PASSED",),
+    )
+    ShellRunner().run(command, {"PASSED": "configured"}, tmp_path, output.append)
+    assert "".join(output) == "configured/unset"
