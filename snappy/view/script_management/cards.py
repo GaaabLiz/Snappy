@@ -3,10 +3,11 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QGraphicsOpacityEffect,
     QGridLayout,
     QHBoxLayout,
     QSizePolicy,
@@ -70,6 +71,20 @@ class ChoiceCard(CardWidget):
         row.addWidget(self.radio)
         self.clicked.connect(self._select)
         self.radio.toggled.connect(self.update)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.EnabledChange:
+            enabled = self.isEnabled()
+            self.setCursor(
+                Qt.CursorShape.PointingHandCursor if enabled else Qt.CursorShape.ArrowCursor
+            )
+            if enabled:
+                self.setGraphicsEffect(None)
+            else:
+                effect = QGraphicsOpacityEffect(self)
+                effect.setOpacity(0.45)
+                self.setGraphicsEffect(effect)
 
     def _select(self):
         self.radio.setFocus(Qt.FocusReason.MouseFocusReason)
