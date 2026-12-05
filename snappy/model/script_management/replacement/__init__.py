@@ -1,6 +1,7 @@
 """Validate and apply replacement rules independently of file I/O."""
 
 import re
+from io import StringIO
 from pathlib import Path
 from time import monotonic
 
@@ -36,17 +37,22 @@ class RegexReplacer:
         if not rule.pattern:
             raise ValueError(tr("Enter a regular expression."))
         try:
-            # Use the same time-bounded engine as execution.
-            regex.sub(rule.pattern, rule.replacement, "", count=1, timeout=_REGEX_TIMEOUT_SECONDS)
-        except TimeoutError as error:
-            raise ValueError(tr("The replacement regular expression timed out.")) from error
-        except (regex.error, IndexError, OverflowError, RecursionError) as error:
+            pattern = re.compile(rule.pattern)
+            names = {index: name for name, index in pattern.groupindex.items()}
+            # Validate references with the same group layout without running the user pattern.
+            groups = "".join(
+                f"(?P<{names[index]}>)" if index in names else "()"
+                for index in range(1, pattern.groups + 1)
+            )
+            re.compile(groups).sub(rule.replacement, "", count=1)
+        except (re.error, IndexError, OverflowError, RecursionError) as error:
             raise ValueError(tr("Invalid regular expression: {error}", error=str(error))) from error
 
     @staticmethod
     def replace(text: str, rule: RegexReplacement) -> str:
         try:
-            parts = []
+            output = StringIO()
+            found = False
             end = 0
             size = len(text)
             deadline = monotonic() + _REGEX_TIMEOUT_SECONDS
@@ -56,7 +62,9 @@ class RegexReplacer:
                 replacement = match.expand(rule.replacement)
                 size += len(replacement) - (match.end() - match.start())
                 require_replacement_size(size)
-                parts.extend((text[end : match.start()], replacement))
+                found = True
+                output.write(text[end : match.start()])
+                output.write(replacement)
                 end = match.end()
                 if rule.first_only:
                     break
@@ -64,10 +72,10 @@ class RegexReplacer:
             raise ValueError(tr("The replacement regular expression timed out.")) from error
         except (regex.error, IndexError, OverflowError) as error:
             raise ValueError(tr("Invalid regular expression: {error}", error=str(error))) from error
-        if not parts:
+        if not found:
             raise _NoRegexMatch(tr("The regular expression found no matches."))
-        parts.append(text[end:])
-        return "".join(parts)
+        output.write(text[end:])
+        return output.getvalue()
 
 
 def validate_replacement(action: ReplaceText) -> None:
