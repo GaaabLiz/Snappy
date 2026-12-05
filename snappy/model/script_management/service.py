@@ -283,6 +283,7 @@ class ScriptService(QObject):
             target=target,
             output_truncated=output_truncated,
             recovery_paths=tuple(map(str, recovery_paths)),
+            script_id=script.id,
         )
         if record:
             self._record_run(run)

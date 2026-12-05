@@ -128,6 +128,63 @@ def validate_configuration(config: ScriptConfiguration) -> None:
             raise ValueError(tr("Choose a snapshot to back up."))
 
 
+def decode_configuration(data: dict) -> ScriptConfiguration:
+    version = data.get("version")
+    if version not in (1, 2):
+        raise ValueError(tr("Unsupported script configuration version."))
+    scripts = []
+    for record in data["scripts"]:
+        action = record.pop("action")
+        action_type = _ACTION_TYPES[action.pop("type")]
+        if action_type is RunCommands:
+            action["command_ids"] = tuple(action["command_ids"])
+        elif action_type is ReplaceText:
+            if version == 1:
+                action["rule"] = LiteralReplacement(action.pop("find"), action.pop("replacement"))
+            else:
+                rule = action["rule"]
+                action["rule"] = _REPLACEMENT_TYPES[rule.pop("type")](**rule)
+            if "location" in action:
+                action["location"] = ReplaceLocation(action["location"])
+            elif action.get("folder_id"):
+                # Older scripts use the destination confirmed by installation.
+                action["location"] = ReplaceLocation.TRIGGER
+        record["trigger"] = Trigger(record["trigger"]) if record["trigger"] else None
+        for field in ("snapshot_ids", "snapshot_tags"):
+            record[field] = tuple(record.get(field, ()))
+        scripts.append(Script(**record, action=action_type(**action)))
+    config = ScriptConfiguration(
+        tuple(Variable(**record) for record in data["variables"]),
+        tuple(
+            Command(
+                record["id"],
+                record["name"],
+                Shell(record["shell"]),
+                record["executable"],
+                record["text"],
+                tuple(record["variables"]),
+                record["timeout_seconds"],
+                record.get("output_encoding", ""),
+            )
+            for record in data["commands"]
+        ),
+        tuple(scripts),
+    )
+    validate_configuration(config)
+    return config
+
+
+def encode_configuration(config: ScriptConfiguration) -> dict:
+    data = asdict(config)
+    action_names = {model: key for key, model in _ACTION_TYPES.items()}
+    rule_names = {model: key for key, model in _REPLACEMENT_TYPES.items()}
+    for record, script in zip(data["scripts"], config.scripts, strict=True):
+        record["action"]["type"] = action_names[type(script.action)]
+        if isinstance(script.action, ReplaceText):
+            record["action"]["rule"]["type"] = rule_names[type(script.action.rule)]
+    return {"version": 2, **data}
+
+
 class ScriptStore:
     """Keep local settings atomic and prevent stale editors from overwriting changes."""
 
@@ -140,51 +197,7 @@ class ScriptStore:
             data = json.loads(self.config_path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return ScriptConfiguration()
-        version = data.get("version")
-        if version not in (1, 2):
-            raise ValueError(tr("Unsupported script configuration version."))
-        scripts = []
-        for record in data["scripts"]:
-            action = record.pop("action")
-            action_type = _ACTION_TYPES[action.pop("type")]
-            if action_type is RunCommands:
-                action["command_ids"] = tuple(action["command_ids"])
-            elif action_type is ReplaceText:
-                if version == 1:
-                    action["rule"] = LiteralReplacement(
-                        action.pop("find"), action.pop("replacement")
-                    )
-                else:
-                    rule = action["rule"]
-                    action["rule"] = _REPLACEMENT_TYPES[rule.pop("type")](**rule)
-                if "location" in action:
-                    action["location"] = ReplaceLocation(action["location"])
-                elif action.get("folder_id"):
-                    # Older scripts use the destination confirmed by installation.
-                    action["location"] = ReplaceLocation.TRIGGER
-            record["trigger"] = Trigger(record["trigger"]) if record["trigger"] else None
-            for field in ("snapshot_ids", "snapshot_tags"):
-                record[field] = tuple(record.get(field, ()))
-            scripts.append(Script(**record, action=action_type(**action)))
-        config = ScriptConfiguration(
-            tuple(Variable(**record) for record in data["variables"]),
-            tuple(
-                Command(
-                    record["id"],
-                    record["name"],
-                    Shell(record["shell"]),
-                    record["executable"],
-                    record["text"],
-                    tuple(record["variables"]),
-                    record["timeout_seconds"],
-                    record.get("output_encoding", ""),
-                )
-                for record in data["commands"]
-            ),
-            tuple(scripts),
-        )
-        validate_configuration(config)
-        return config
+        return decode_configuration(data)
 
     def save(self, config: ScriptConfiguration, *, expected: ScriptConfiguration) -> None:
         validate_configuration(config)
@@ -196,18 +209,11 @@ class ScriptStore:
         try:
             if self.load() != expected:
                 raise ValueError(tr("The script configuration changed. Reload it and try again."))
-            data = asdict(config)
-            action_names = {model: key for key, model in _ACTION_TYPES.items()}
-            rule_names = {model: key for key, model in _REPLACEMENT_TYPES.items()}
-            for record, script in zip(data["scripts"], config.scripts, strict=True):
-                record["action"]["type"] = action_names[type(script.action)]
-                if isinstance(script.action, ReplaceText):
-                    record["action"]["rule"]["type"] = rule_names[type(script.action.rule)]
             with NamedTemporaryFile(
                 dir=self.path, mode="w", encoding="utf-8", delete=False
             ) as file:
                 temporary = Path(file.name)
-                json.dump({"version": 2, **data}, file, ensure_ascii=False, indent=2)
+                json.dump(encode_configuration(config), file, ensure_ascii=False, indent=2)
                 file.write("\n")
             temporary.replace(self.config_path)
         finally:
@@ -265,6 +271,7 @@ class ScriptStore:
                     run.reason,
                     json.dumps(
                         {
+                            "script_id": run.script_id,
                             "output": run.output,
                             "action": run.action,
                             "catalogue": run.catalogue,
@@ -311,6 +318,7 @@ class ScriptStore:
             target=data.get("target", ""),
             output_truncated=data.get("output_truncated", False),
             recovery_paths=tuple(data.get("recovery_paths", ())),
+            script_id=data.get("script_id", ""),
         )
 
     def history_summaries(self) -> list[tuple[int, RunRecord]]:
@@ -318,11 +326,17 @@ class ScriptStore:
         if db is None:
             return []
         with closing(db):
+            has_details = any(row[1] == "details" for row in db.execute("PRAGMA table_info(runs)"))
+            script_id = (
+                "CASE WHEN json_valid(details) THEN json_extract(details, '$.script_id') END"
+                if has_details
+                else "NULL"
+            )
             return [
-                (row[0], self._decode_run(row[1:]))
+                (row[0], self._decode_run(row[1:8], json.dumps({"script_id": row[8] or ""})))
                 for row in db.execute(
-                    "SELECT rowid, date, script_name, trigger, duration, success, code, reason "
-                    "FROM runs ORDER BY rowid DESC"
+                    "SELECT rowid, date, script_name, trigger, duration, success, code, reason, "
+                    f"{script_id} FROM runs ORDER BY rowid DESC"
                 )
             ]
 
