@@ -1061,6 +1061,9 @@ _translations: dict[str, dict[str, str]] = {
     "The command timed out and its process tree could not be stopped.": {
         "it": "Il comando ha superato il timeout e non è stato possibile fermare tutti i processi."
     },
+    "The script history must be a regular file.": {
+        "it": "Lo storico degli script deve essere un file regolare."
+    },
     "Checking target files…": {"it": "Controllo dei file di destinazione…"},
     "Files already updated: {paths}": {"it": "File già aggiornati: {paths}"},
     "The previous file was preserved at {path}.": {
