@@ -67,9 +67,16 @@ class ScriptService(QObject):
         needs_tags = any(script.snapshot_tags for script in candidates)
         duplicating = event.trigger == Trigger.SNAPSHOT_DUPLICATED
         with catalogue_access(catalogue.path_catalogue):
-            deleting = event.trigger == Trigger.SNAPSHOT_DELETED
-            if needs_tags and deleting:
-                event = self._with_snapshot_tags(catalogue, event)
+            deleting_snapshot = event.trigger == Trigger.SNAPSHOT_DELETED
+            deleting_backup = event.trigger == Trigger.BACKUP_DELETED
+            missing_backup_snapshot = False
+            if needs_tags and (deleting_snapshot or deleting_backup):
+                tags = self._snapshot_tags(catalogue, event)
+                if tags is not None:
+                    event = replace(event, tags=tags)
+                elif deleting_backup:
+                    missing_backup_snapshot = True
+                    event = replace(event, tags=())
             captured_duplicate = duplicating and event.snapshot_id == event.source_snapshot_id
             previous_ids = self._catalogue_ids(catalogue) if captured_duplicate else None
             result = operation()
@@ -90,8 +97,10 @@ class ScriptService(QObject):
                     snapshot_name=duplicate.name,
                     tags=tuple(duplicate.tags),
                 )
-            elif needs_tags and not deleting:
-                event = self._with_snapshot_tags(catalogue, event)
+            elif needs_tags and not (deleting_snapshot or deleting_backup):
+                tags = self._snapshot_tags(catalogue, event)
+                if tags is not None:
+                    event = replace(event, tags=tags)
             if event.trigger == Trigger.BACKUP_CREATED and isinstance(result, Path):
                 event = replace(event, archive=result)
             failed = [
@@ -100,6 +109,13 @@ class ScriptService(QObject):
                 if script.matches(event)
                 if not (run := self.run(catalogue, config, script, event)).success
             ]
+        if missing_backup_snapshot:
+            self.warning.emit(
+                tr(
+                    "The backup was deleted. Scripts filtered by tags were skipped because the "
+                    "snapshot is unavailable in the catalogue."
+                )
+            )
         if failed:
             self.warning.emit(
                 tr(
@@ -134,15 +150,15 @@ class ScriptService(QObject):
         return created[0] if len(created) == 1 else None
 
     @staticmethod
-    def _with_snapshot_tags(catalogue: SnapshotCatalogue, event: ScriptEvent) -> ScriptEvent:
+    def _snapshot_tags(catalogue: SnapshotCatalogue, event: ScriptEvent) -> tuple[str, ...] | None:
         if not event.snapshot_id:
-            return event
+            return None
         try:
             snapshot = catalogue.get_by_id(event.snapshot_id)
         except (OSError, ValueError):
             logger.exception("Could not read snapshot tags for scripts")
-            return event
-        return replace(event, tags=tuple(snapshot.tags or ())) if snapshot else event
+            return None
+        return tuple(snapshot.tags) if snapshot else None
 
     def run(
         self,

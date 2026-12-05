@@ -1143,3 +1143,25 @@ def test_post_update_script_runs_before_other_catalogue_writers(tmp_path, monkey
     event = ScriptEvent(Trigger.LOCAL_FOLDERS_UPDATED, catalogue.path_catalogue, snapshot.id)
     ScriptService(store).perform(catalogue, event, update)
     assert observed == ["Updated"]
+
+
+def test_backup_deletion_warns_if_catalogue_tags_are_unavailable(tmp_path):
+    root = tmp_path.resolve()
+    catalogue = SnapshotCatalogue(root / "catalogue")
+    store = ScriptStore(root / "Scripts")
+    tagged = Script(
+        "tagged",
+        "Tagged",
+        CreateBackup("other"),
+        Trigger.BACKUP_DELETED,
+        snapshot_tags=("production",),
+    )
+    store.save(ScriptConfiguration(scripts=(tagged,)), expected=store.load())
+    service = ScriptService(store)
+    warnings = []
+    service.warning.connect(warnings.append)
+    event = ScriptEvent(Trigger.BACKUP_DELETED, catalogue.path_catalogue, "missing")
+    assert service.perform(catalogue, event, lambda: "deleted") == "deleted"
+    assert not store.history()
+    assert len(warnings) == 1
+    assert "snapshot is unavailable in the catalogue" in warnings[0]
