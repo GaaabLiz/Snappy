@@ -1343,7 +1343,10 @@ def test_trigger_history_write_does_not_hold_catalogue_lock(tmp_path, monkeypatc
     assert target.read_text() == "new"
 
 
-def test_replacement_restores_directory_created_during_publication(tmp_path, monkeypatch):
+@pytest.mark.parametrize("flush_fails", [False, True])
+def test_replacement_restores_directory_created_during_publication(
+    tmp_path, monkeypatch, flush_fails
+):
     import os
 
     from snappy.model.script_management import actions
@@ -1358,11 +1361,22 @@ def test_replacement_restores_directory_created_during_publication(tmp_path, mon
         path.mkdir()
         (path / "local.txt").write_text("local data")
         original_exchange(path, pending, previous)
+        if flush_fails:
+
+            def failed_sync(_path):
+                raise OSError("directory flush failed")
+
+            monkeypatch.setattr(actions, "sync_directory", failed_sync)
 
     if os.name == "nt":
         pytest.skip("This test exercises POSIX exchange of different entry types.")
     monkeypatch.setattr(actions, "exchange_file", replace_with_directory)
-    with pytest.raises(ValueError, match="The target file changed"):
+    error = (
+        (OSError, "directory flush failed")
+        if flush_fails
+        else (ValueError, "The target file changed")
+    )
+    with pytest.raises(error[0], match=error[1]):
         replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
     assert (target / "local.txt").read_text() == "local data"
     assert not list(target.parent.glob(".snappy-replacement-*"))
@@ -1605,7 +1619,10 @@ def test_execution_history_filters_and_opens_original_row(qtbot, monkeypatch):
     assert opened == [1]
 
 
-def test_cli_card_monitors_and_stops_an_active_execution(qtbot, monkeypatch, tmp_path):
+@pytest.mark.parametrize("quit_requested", [False, True])
+def test_cli_card_monitors_and_stops_an_active_execution(
+    qtbot, monkeypatch, tmp_path, quit_requested
+):
     from types import SimpleNamespace
 
     from PySide6.QtCore import QObject, Qt, Signal
@@ -1661,7 +1678,11 @@ def test_cli_card_monitors_and_stops_an_active_execution(qtbot, monkeypatch, tmp
     monitor = controller._live_output
     assert monitor.console.toPlainText() == "ready"
     with qtbot.waitSignal(controller.service.finished, timeout=6000) as completed:
-        card.stop_button.click()
+        if quit_requested:
+            controller._stop_cli_on_quit()
+            assert controller._cli_pool.activeThreadCount() == 0
+        else:
+            card.stop_button.click()
         assert controller._active_run.stop_requested.is_set()
     result = completed.args[0]
     assert result.cancelled
