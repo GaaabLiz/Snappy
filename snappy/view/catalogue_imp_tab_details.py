@@ -9,7 +9,6 @@ from snappy.application.app import snap_settings
 from snappy.application.i18n import tr
 from snappy.domain.custom_fields import CustomField
 
-
 FORM_FIELD_WIDTH = 500
 
 

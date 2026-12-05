@@ -25,6 +25,7 @@ from pylizlib.qtfw.model.qconfig import ExecutableValidator, TextListValidator
 from PySide6.QtGui import QColor
 from qfluentwidgets import (
     BoolValidator,
+    ColorValidator,
     ConfigSerializer,
     ConfigValidator,
     OptionsConfigItem,
@@ -331,7 +332,7 @@ class AppSettings(QConfig):
 # CARICAMENTO IMPOSTAZIONI
 # Use the logo accent when Settings.json has no valid ThemeColor value.
 qconfig.themeColor.defaultValue = QColor(DEFAULT_SETTING_THEME_COLOR)
-qconfig.themeColor.validator.default = QColor(DEFAULT_SETTING_THEME_COLOR)
+cast(ColorValidator, qconfig.themeColor.validator).default = QColor(DEFAULT_SETTING_THEME_COLOR)
 qconfig.themeColor.value = QColor(DEFAULT_SETTING_THEME_COLOR)
 app_settings = AppSettings()
 qconfig.load(PATH_JSON_SETTING_FILE, app_settings)

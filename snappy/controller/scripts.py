@@ -524,7 +524,8 @@ class ScriptsController(QObject):
         script = self._find_script(script_id)
         if script is None:
             return
-        unique_name = sum(item.name == script.name for item in self.config.scripts) == 1
+        script_name = script.name
+        unique_name = sum(item.name == script_name for item in self.config.scripts) == 1
 
         def read():
             summaries = self.store.history_summaries()
@@ -534,7 +535,7 @@ class ScriptsController(QObject):
                     (
                         row
                         for row, run in summaries
-                        if not run.script_id and run.script_name == script.name
+                        if not run.script_id and run.script_name == script_name
                     ),
                     None,
                 )
