@@ -575,6 +575,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     # __duplicate_snapshot
     ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.CAPTURED)
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DUPLICATED
+    assert events[-1].trigger == catalogue_module.Trigger.SNAPSHOT_DUPLICATED
 
     ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.LOCAL)
     captured = catalogue.create_snapshot.call_args.kwargs
@@ -709,6 +710,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     FakeMessageBox.res = True
     ctrl.view.signal_review_local_requested.emit(snap)
     catalogue.sync_with_result.assert_called_once_with("s1", expected_plan=plan)
+    assert events[-1].trigger == catalogue_module.Trigger.LOCAL_FOLDERS_UPDATED
     assert catalogue.get_sync_plan.call_count == 3
     assert actions[-1][1] == ActionType.CATALOGUE_ASSOCIATED_FOLDERS_UPDATED
     automatic_backups = {

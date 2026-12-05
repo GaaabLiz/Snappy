@@ -945,3 +945,35 @@ def test_history_reads_summaries_without_loading_output(tmp_path):
         [(run_id, summary)] = store.history_summaries()
         assert summary.script_name == "CLI" and summary.output == ""
         assert store.history_details(run_id) == run
+
+
+def test_duplicate_trigger_matches_source_and_receives_new_snapshot(tmp_path, monkeypatch):
+    from snappy.model.script_management import service as script_service
+
+    root = tmp_path.resolve()
+    catalogue = SnapshotCatalogue(root / "catalogue")
+    original = catalogue.create_snapshot(snap_id="source", name="Source", directory_paths=[])
+    store = ScriptStore(root / "Scripts")
+    script = Script(
+        "duplicate",
+        "Backup copy",
+        CreateBackup(),
+        Trigger.SNAPSHOT_DUPLICATED,
+        snapshot_ids=(original.id,),
+    )
+    store.save(ScriptConfiguration(scripts=(script,)), expected=store.load())
+    observed = []
+    monkeypatch.setattr(
+        script_service, "create_backup", lambda _, _action, event: observed.append(event)
+    )
+    event = ScriptEvent(
+        Trigger.SNAPSHOT_DUPLICATED,
+        catalogue.path_catalogue,
+        original.id,
+        source_snapshot_id=original.id,
+    )
+    ScriptService(store).perform(catalogue, event, lambda: catalogue.duplicate_by_id(original.id))
+    assert len(observed) == 1
+    assert observed[0].snapshot_id != original.id
+    assert observed[0].snapshot_name == "Source Copy"
+    assert observed[0].source_snapshot_id == original.id

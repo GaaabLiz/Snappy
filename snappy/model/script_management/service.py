@@ -9,7 +9,7 @@ from time import monotonic
 from typing import TypeVar
 
 from loguru import logger
-from pylizlib.core.os.snap import SnapshotCatalogue
+from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
 from pylizlib.core.os.snap.storage.coordination import catalogue_access
 from PySide6.QtCore import QObject, Signal
 
@@ -63,16 +63,38 @@ class ScriptService(QObject):
             return operation()
 
         candidates = tuple(script for script in config.scripts if script.matches_target(event))
+        if not candidates:
+            return operation()
         needs_tags = any(script.snapshot_tags for script in candidates)
-        coordinated = needs_tags or (candidates and event.trigger is Trigger.SNAPSHOT_INSTALLED)
+        duplicating = event.trigger == Trigger.SNAPSHOT_DUPLICATED
+        coordinated = needs_tags or duplicating or event.trigger == Trigger.SNAPSHOT_INSTALLED
         with catalogue_access(catalogue.path_catalogue) if coordinated else nullcontext():
-            deleting = event.trigger is Trigger.SNAPSHOT_DELETED
+            deleting = event.trigger == Trigger.SNAPSHOT_DELETED
             if needs_tags and deleting:
                 event = self._with_snapshot_tags(catalogue, event)
+            captured_duplicate = duplicating and event.snapshot_id == event.source_snapshot_id
+            previous_ids = self._catalogue_ids(catalogue) if captured_duplicate else None
             result = operation()
-            if needs_tags and not deleting:
+            if duplicating:
+                duplicate = (
+                    result
+                    if isinstance(result, Snapshot)
+                    else self._find_duplicate(catalogue, previous_ids)
+                )
+                if duplicate is None:
+                    self.warning.emit(
+                        tr("The snapshot was duplicated, but scripts could not identify the copy.")
+                    )
+                    return result
+                event = replace(
+                    event,
+                    snapshot_id=duplicate.id,
+                    snapshot_name=duplicate.name,
+                    tags=tuple(duplicate.tags),
+                )
+            elif needs_tags and not deleting:
                 event = self._with_snapshot_tags(catalogue, event)
-            if event.trigger is Trigger.BACKUP_CREATED and isinstance(result, Path):
+            if event.trigger == Trigger.BACKUP_CREATED and isinstance(result, Path):
                 event = replace(event, archive=result)
             failed = [
                 run.script_name
@@ -88,6 +110,30 @@ class ScriptService(QObject):
                 )
             )
         return result
+
+    @staticmethod
+    def _catalogue_ids(catalogue: SnapshotCatalogue) -> set[str] | None:
+        try:
+            return {snapshot.id for snapshot in catalogue.get_all()}
+        except (OSError, ValueError):
+            logger.exception("Could not read the catalogue before duplicating a snapshot")
+            return None
+
+    @staticmethod
+    def _find_duplicate(
+        catalogue: SnapshotCatalogue, previous_ids: set[str] | None
+    ) -> Snapshot | None:
+        # The library's captured duplication API does not return the new snapshot.
+        if previous_ids is None:
+            return None
+        try:
+            created = [
+                snapshot for snapshot in catalogue.get_all() if snapshot.id not in previous_ids
+            ]
+        except (OSError, ValueError):
+            logger.exception("Could not identify the duplicated snapshot")
+            return None
+        return created[0] if len(created) == 1 else None
 
     @staticmethod
     def _with_snapshot_tags(catalogue: SnapshotCatalogue, event: ScriptEvent) -> ScriptEvent:

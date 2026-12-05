@@ -1064,6 +1064,11 @@ _translations: dict[str, dict[str, str]] = {
     "The script history must be a regular file.": {
         "it": "Lo storico degli script deve essere un file regolare."
     },
+    "Snapshot duplicated": {"it": "Snapshot duplicato"},
+    "Local folders updated": {"it": "Cartelle locali aggiornate"},
+    "The snapshot was duplicated, but scripts could not identify the copy.": {
+        "it": "Lo snapshot è stato duplicato, ma gli script non hanno potuto identificare la copia."
+    },
     "Checking target files…": {"it": "Controllo dei file di destinazione…"},
     "Files already updated: {paths}": {"it": "File già aggiornati: {paths}"},
     "The previous file was preserved at {path}.": {

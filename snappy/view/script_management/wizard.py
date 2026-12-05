@@ -53,6 +53,8 @@ TRIGGER_NAMES = {
     Trigger.SNAPSHOT_CREATED: "Snapshot created",
     Trigger.SNAPSHOT_EDITED: "Snapshot modified",
     Trigger.SNAPSHOT_DELETED: "Snapshot deleted",
+    Trigger.SNAPSHOT_DUPLICATED: "Snapshot duplicated",
+    Trigger.LOCAL_FOLDERS_UPDATED: "Local folders updated",
     Trigger.BACKUP_CREATED: "Manual backup created",
     Trigger.BACKUP_DELETED: "Manual backup deleted",
 }
@@ -62,6 +64,8 @@ _TRIGGER_ICONS = {
     Trigger.SNAPSHOT_CREATED: FluentIcon.ADD,
     Trigger.SNAPSHOT_EDITED: FluentIcon.EDIT,
     Trigger.SNAPSHOT_DELETED: FluentIcon.DELETE,
+    Trigger.SNAPSHOT_DUPLICATED: FluentIcon.COPY,
+    Trigger.LOCAL_FOLDERS_UPDATED: FluentIcon.SYNC,
     Trigger.BACKUP_CREATED: FluentIcon.SAVE,
     Trigger.BACKUP_DELETED: FluentIcon.REMOVE,
 }

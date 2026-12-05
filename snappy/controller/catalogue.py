@@ -538,7 +538,18 @@ class CatalogueController:
         self.dash_model.run_heavy_operation(
             title,
             tr("Duplicating configuration"),
-            partial(catalogue_commands.duplicate_snapshot, catalogue, snap, local_form=form),
+            with_script_event(
+                self.scripts,
+                catalogue,
+                ScriptEvent(
+                    Trigger.SNAPSHOT_DUPLICATED,
+                    catalogue.path_catalogue,
+                    form["id"] if form else snap.id,
+                    form["name"] if form else snap.name,
+                    source_snapshot_id=snap.id,
+                ),
+                partial(catalogue_commands.duplicate_snapshot, catalogue, snap, local_form=form),
+            ),
             success_msg_title=tr("Configuration duplicated"),
             success_msg=tr("The configuration has been duplicated successfully."),
             error_msg_title=tr("Duplication error"),
@@ -819,7 +830,14 @@ class CatalogueController:
             self.dash_model.run_heavy_operation(
                 tr("Update associated folders"),
                 tr("Updating folders"),
-                partial(catalogue_commands.sync_snapshot, catalogue, snap, plan),
+                with_script_event(
+                    self.scripts,
+                    catalogue,
+                    ScriptEvent(
+                        Trigger.LOCAL_FOLDERS_UPDATED, catalogue.path_catalogue, snap.id, snap.name
+                    ),
+                    partial(catalogue_commands.sync_snapshot, catalogue, snap, plan),
+                ),
                 error_msg_title=tr("Update error"),
             )
 
