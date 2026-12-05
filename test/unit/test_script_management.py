@@ -1419,3 +1419,91 @@ def test_unbacked_replacement_preserves_script_recovery(operation):
                 catalogue.install(snapshot)
         assert previous.read_text() == "only previous copy"
         assert target.read_text() == "current"
+
+
+def test_replacement_plan_rejects_a_different_file_at_same_path(tmp_path):
+    from snappy.model.script_management.actions import plan_replacement
+
+    root = tmp_path.resolve()
+    target = root / "settings.txt"
+    target.write_text("old original")
+    action = ReplaceText(str(target), LiteralReplacement("old", "new"))
+    plan = plan_replacement(action, SnapshotCatalogue(root / "catalogue"))
+    other = root / "other.txt"
+    other.write_text("old replacement")
+    other.replace(target)
+    with pytest.raises(ValueError, match="The target file changed"):
+        replace_text(action, None, confirmed_targets=plan)
+    assert target.read_text() == "old replacement"
+
+
+def test_replacement_preserves_group_on_posix(tmp_path):
+    import os
+
+    if os.name != "posix":
+        pytest.skip("This test exercises POSIX ownership.")
+    target = tmp_path.resolve() / "settings.txt"
+    target.write_text("old")
+    original_group = target.stat().st_gid
+    alternate = next((group for group in os.getgroups() if group != original_group), None)
+    if alternate is None:
+        pytest.skip("The test account has no supplementary group.")
+    os.chown(target, -1, alternate)
+    target.chmod(0o640)
+    replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
+    assert target.stat().st_gid == alternate
+    assert target.stat().st_mode & 0o777 == 0o640
+
+
+@pytest.mark.parametrize("operation", ["merge", "verified_removal"])
+def test_removal_and_merge_preserve_local_recovery_data(operation):
+    import os
+    from tempfile import TemporaryDirectory
+    from zipfile import ZipFile
+
+    from pylizlib.core.os.snap.operation import SnapshotOperationPhase, run_snapshot_operation
+
+    if operation == "verified_removal" and os.name != "posix":
+        pytest.skip("This test keeps a POSIX editor handle open through the directory rename.")
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".scripts-test-", dir=project) as tmp:
+        root = Path(tmp)
+        local = root / "files"
+        recovery = local / ".snappy-replacement-example"
+        recovery.mkdir(parents=True)
+        target = recovery / "settings.txt"
+        target.write_text("captured")
+        settings = SnapshotSettings(backup_path=root / "backups")
+        catalogue = SnapshotCatalogue(root / "catalogue", settings)
+        snapshot = catalogue.create_snapshot(
+            snap_id="example", name="Example", directory_paths=[local]
+        )
+        settings.local_source_excluded_directory_prefixes = (".snappy-replacement-",)
+        target.write_text("current")
+        if operation == "merge":
+            with pytest.raises(ValueError, match="recovery directory"):
+                catalogue.install(snapshot, clear_destination=False)
+            assert target.read_text() == "current"
+            return
+
+        with target.open("r+") as editor:
+
+            def save_after_verification(update):
+                if update.phase == SnapshotOperationPhase.FINALIZING:
+                    editor.seek(0)
+                    editor.write("late write")
+                    editor.truncate()
+                    editor.flush()
+
+            archive = run_snapshot_operation(
+                lambda: catalogue.remove_associated_paths(
+                    snapshot.id, expected_paths=[local], verify_backup=True
+                ),
+                on_update=save_after_verification,
+            )
+        assert not local.exists()
+        (retained,) = root.glob(".pyliz-removal-recovery-*")
+        assert (retained / recovery.name / target.name).read_text() == "late write"
+        with ZipFile(archive) as backup:
+            member = next(name for name in backup.namelist() if name.endswith("/settings.txt"))
+            assert backup.read(member) == b"current"
