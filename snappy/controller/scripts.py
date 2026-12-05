@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
 from sqlite3 import Error as DatabaseError
 
 from pylizlib.core.os.snap import SnapshotCatalogue
@@ -15,7 +14,7 @@ from shiboken6 import isValid
 from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
-from snappy.model.script_management.actions import replacement_paths
+from snappy.model.script_management.actions import ReplacementTarget, plan_replacement
 from snappy.model.script_management.domain import (
     Command,
     CreateBackup,
@@ -239,9 +238,9 @@ class ScriptsController(QObject):
             self.dashboard.run_heavy_operation(
                 tr("Run script"),
                 tr("Checking target files…"),
-                partial(replacement_paths, script.action, None, catalogue),
+                partial(plan_replacement, script.action, catalogue),
                 update_dashboard=False,
-                on_result=lambda paths: self._confirm_run(script, config, catalogue, paths),
+                on_result=lambda targets: self._confirm_run(script, config, catalogue, targets),
             )
             return
         self._confirm_run(script, config, catalogue)
@@ -251,7 +250,7 @@ class ScriptsController(QObject):
         script: Script,
         config: ScriptConfiguration,
         catalogue: SnapshotCatalogue,
-        confirmed_paths: tuple[Path, ...] | None = None,
+        confirmed_targets: tuple[ReplacementTarget, ...] | None = None,
     ):
         action = script.action
         if isinstance(action, RunCommands):
@@ -268,8 +267,8 @@ class ScriptsController(QObject):
                 ),
             ]
         elif isinstance(action, ReplaceText):
-            assert confirmed_paths is not None
-            sections = [ConfirmationSection(tr("Files"), confirmed_paths)]
+            assert confirmed_targets is not None
+            sections = [ConfirmationSection(tr("Files"), [target.path for target in confirmed_targets])]
         elif isinstance(action, CreateBackup):
             sections = [
                 ConfirmationSection(tr("Snapshot"), [action.snapshot_id]),
@@ -295,7 +294,7 @@ class ScriptsController(QObject):
         self._running_manual = True
         self.view.set_running(self._running_manual)
         execute = partial(
-            self.service.run, catalogue, config, script, confirmed_paths=confirmed_paths
+            self.service.run, catalogue, config, script, confirmed_targets=confirmed_targets
         )
         if isinstance(action, RunCommands):
             if app_settings.get(AppSettings.script_live_output):
