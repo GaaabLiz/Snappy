@@ -5,14 +5,16 @@ from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QDateTime, QLocale, QRect, Qt, QThreadPool, Signal
-from PySide6.QtGui import QFontDatabase, QPainter, QPalette, QTextCursor
+from PySide6.QtGui import QColor, QFontDatabase, QPainter, QPalette, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QPlainTextEdit,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -25,15 +27,14 @@ from qfluentwidgets import (
     IconWidget,
     InfoBadge,
     InfoBarIcon,
-    PlainTextEdit,
     PushButton,
     RoundMenu,
-    SimpleCardWidget,
-    SingleDirectionScrollArea,
     StrongBodyLabel,
     SubtitleLabel,
     TitleLabel,
     TransparentToolButton,
+    isDarkTheme,
+    qconfig,
 )
 
 from snappy.application.i18n import tr
@@ -47,6 +48,23 @@ def _label(widget, text, parent):
     label = widget(text, parent)
     label.setTextFormat(Qt.TextFormat.PlainText)
     return label
+
+
+class _Surface(QFrame):
+    """A passive panel. Its appearance is independent of pointer state."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setObjectName("executionSurface")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+
+
+def _fill(widget: QWidget, color: str) -> None:
+    palette = widget.palette()
+    widget.setBackgroundRole(QPalette.ColorRole.Window)
+    palette.setColor(QPalette.ColorRole.Window, QColor(color))
+    widget.setPalette(palette)
+    widget.setAutoFillBackground(True)
 
 
 class _LineNumbers(QWidget):
@@ -74,7 +92,7 @@ class _LineNumbers(QWidget):
             block = block.next()
 
 
-class _Console(PlainTextEdit):
+class _Console(QPlainTextEdit):
     def __init__(self, parent):
         super().__init__(parent)
         self.numbers = _LineNumbers(self)
@@ -104,6 +122,7 @@ class RunDetails(QDialog):
     ):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setObjectName("executionDialog")
         self.setWindowTitle(tr("Script execution details"))
         self.setMinimumSize(520, 400)
         self.resize(820, 780)
@@ -113,19 +132,21 @@ class RunDetails(QDialog):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 12)
-        scroll = SingleDirectionScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.enableTransparentBackground()
-        root.addWidget(scroll, 1)
-        page = QWidget(scroll)
-        page.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        scroll.setWidget(page)
+        self.scroll = QScrollArea(self)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        root.addWidget(self.scroll, 1)
+        self.page = page = QWidget()
+        self.page.setObjectName("executionPage")
+        self.scroll.viewport().setObjectName("executionViewport")
+        self.scroll.setWidget(page)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(22, 18, 22, 12)
         layout.setSpacing(18)
 
         header = QHBoxLayout()
-        icon_tile = SimpleCardWidget(page)
+        icon_tile = _Surface(page)
         icon_tile.setFixedSize(48, 48)
         tile = QHBoxLayout(icon_tile)
         icon = IconWidget(FluentIcon.COMMAND_PROMPT, icon_tile)
@@ -142,8 +163,7 @@ class RunDetails(QDialog):
         self.header = header
         layout.addLayout(header)
 
-        metrics = SimpleCardWidget(page)
-        metrics.setBorderRadius(12)
+        metrics = _Surface(page)
         metric_row = QHBoxLayout(metrics)
         metric_row.setContentsMargins(14, 12, 14, 12)
         self.metrics = []
@@ -168,8 +188,7 @@ class RunDetails(QDialog):
         self.line_count = CaptionLabel("", page)
         output_header.addWidget(self.line_count)
         layout.addLayout(output_header)
-        panel = SimpleCardWidget(page)
-        panel.setBorderRadius(12)
+        panel = _Surface(page)
         console_layout = QVBoxLayout(panel)
         console_layout.setContentsMargins(12, 8, 12, 8)
         toolbar = QHBoxLayout()
@@ -204,7 +223,7 @@ class RunDetails(QDialog):
         additional = QVBoxLayout(self.additional)
         additional.setContentsMargins(0, 0, 0, 0)
         additional.addWidget(SubtitleLabel(tr("Additional details"), page))
-        details = SimpleCardWidget(page)
+        details = _Surface(page)
         self.fields = QGridLayout(details)
         self.fields.setContentsMargins(14, 12, 14, 12)
         self.fields.setHorizontalSpacing(18)
@@ -231,6 +250,59 @@ class RunDetails(QDialog):
         root.addLayout(buttons)
         self.export_finished.connect(self._report_export)
         self._update_line_count()
+        qconfig.themeChanged.connect(self._apply_theme)
+        self._apply_theme()
+
+    def _apply_theme(self):
+        if isDarkTheme():
+            page, surface, border, console, text, muted = (
+                "#1c1c1e",
+                "#252527",
+                "#3b3b40",
+                "#141416",
+                "#f4f4f5",
+                "#a4a4ab",
+            )
+        else:
+            page, surface, border, console, text, muted = (
+                "#f7f7f8",
+                "#ffffff",
+                "#d9d9df",
+                "#f2f2f5",
+                "#202026",
+                "#595963",
+            )
+        for widget in (self, self.scroll.viewport(), self.page):
+            _fill(widget, page)
+            widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setStyleSheet(
+            "#executionDialog, #executionPage, #executionViewport {"
+            f"background-color: {page};"
+            "}"
+            "QFrame#executionSurface {"
+            f"background-color: {surface}; border: 1px solid {border}; border-radius: 12px;"
+            "}"
+        )
+        self.scroll.verticalScrollBar().setStyleSheet(
+            f"QScrollBar:vertical {{ background: {page}; width: 10px; margin: 3px 1px; }}"
+            f"QScrollBar::handle:vertical {{ background: {muted}; border-radius: 3px; "
+            "min-height: 28px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+            "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }"
+        )
+        self.console.setStyleSheet(
+            "QPlainTextEdit {"
+            f"background-color: {console}; color: {text}; border: 1px solid {border};"
+            "border-radius: 6px;"
+            "}"
+        )
+        palette = self.console.palette()
+        palette.setColor(QPalette.ColorRole.Base, QColor(console))
+        palette.setColor(QPalette.ColorRole.Text, QColor(text))
+        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(muted))
+        self.console.setPalette(palette)
+        _fill(self.console.viewport(), console)
+        _fill(self.console.numbers, console)
 
     def _set_wrap(self, enabled: bool):
         mode = (
@@ -288,9 +360,17 @@ class RunDetails(QDialog):
         )
 
     def _show_sequence(self, run: RunRecord):
+        while self.sequence.count():
+            item = self.sequence.takeAt(0)
+            if (widget := item.widget()) is not None:
+                widget.hide()
+                widget.deleteLater()
+        self.commands.setVisible(bool(run.commands))
         if not run.commands:
             return
-        heading = QHBoxLayout()
+        heading_widget = QWidget(self.commands)
+        heading = QHBoxLayout(heading_widget)
+        heading.setContentsMargins(0, 0, 0, 0)
         heading.addWidget(SubtitleLabel(tr("Command sequence"), self.commands))
         heading.addStretch()
         completed = len(run.commands) if run.success else len(run.commands) - 1
@@ -304,11 +384,10 @@ class RunDetails(QDialog):
                 self.commands,
             )
         )
-        self.sequence.addLayout(heading)
+        self.sequence.addWidget(heading_widget)
         for index, command in enumerate(run.commands):
             name, _, executable = command.partition(" · ")
-            card = SimpleCardWidget(self.commands)
-            card.setBorderRadius(12)
+            card = _Surface(self.commands)
             row = QHBoxLayout(card)
             text = QVBoxLayout()
             text.addWidget(_label(StrongBodyLabel, name, card))
@@ -322,6 +401,10 @@ class RunDetails(QDialog):
         self.commands.show()
 
     def _show_details(self, run: RunRecord):
+        while self.fields.count():
+            widget = self.fields.takeAt(0).widget()
+            widget.hide()
+            widget.deleteLater()
         try:
             timezone = run.timezone or datetime.fromisoformat(run.date).tzname()
         except ValueError:
