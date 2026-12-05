@@ -1,132 +1,39 @@
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QWidget
-from qfluentwidgets import (
-    AdaptiveFlowLayout,
-    BodyLabel,
-    CaptionLabel,
-    FluentIcon,
-    FluentStyleSheet,
-    IconWidget,
-    PrimaryPushButton,
-    SimpleCardWidget,
-    SingleDirectionScrollArea,
-    StrongBodyLabel,
-)
+from pylizlib.qtfw.ui import HelpDetailsDialog, HelpTopicCard
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QWidget
+from qfluentwidgets import AdaptiveFlowLayout, FluentIcon
 
 from snappy.application.i18n import tr
-from snappy.view.util.frame import SnappyQFrame
+from snappy.view.common.frame import SnappyQFrame
 
 
-class HelpGuideCard(SimpleCardWidget):
-    """
-    Card widget representing a single help topic or guide.
-    Clicking the card emits a signal to open detailed help.
-    """
-
-    signal_clicked = Signal(str)
+class HelpGuideCard(HelpTopicCard):
+    """Keep Snappy's card name and identifier while reusing the shared layout."""
 
     def __init__(
-        self, card_id: str, icon: FluentIcon, title: str, subtitle: str, content: str, parent=None
+        self,
+        card_id: str,
+        icon: FluentIcon,
+        title: str,
+        subtitle: str,
+        content: str,
+        parent: QWidget | None = None,
     ):
-        """
-        Initialize the help guide card.
-
-        :param card_id: Unique identifier for the help topic.
-        :param icon: FluentIcon to display on the card.
-        :param title: Main title of the card.
-        :param subtitle: Subtitle providing brief context.
-        :param content: Summary text of the help topic.
-        :param parent: Parent widget.
-        """
-        super().__init__(parent)
+        super().__init__(card_id, icon, title, subtitle, content, parent)
         self.card_id = card_id
-        self.setMinimumHeight(220)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-        root_layout = QVBoxLayout(self)
-        root_layout.setContentsMargins(18, 16, 18, 16)
-        root_layout.setSpacing(8)
-
-        icon_widget = IconWidget(icon, self)
-        icon_widget.setFixedSize(20, 20)
-
-        title_label = StrongBodyLabel(title, self)
-        subtitle_label = CaptionLabel(subtitle, self)
-        subtitle_label.setWordWrap(True)
-        subtitle_label.setTextColor("#707070", "#b0b0b0")
-
-        content_label = BodyLabel(content, self)
-        content_label.setWordWrap(True)
-
-        root_layout.addWidget(icon_widget)
-        root_layout.addWidget(title_label)
-        root_layout.addWidget(subtitle_label)
-        root_layout.addWidget(content_label)
-        root_layout.addStretch(1)
-
-    def mousePressEvent(self, e: QMouseEvent):
-        """
-        Handle mouse press events on the card to emit the clicked signal.
-
-        :param e: The mouse event object.
-        """
-        if e.button() == Qt.MouseButton.LeftButton:
-            self.signal_clicked.emit(self.card_id)
-        super().mousePressEvent(e)
 
 
-class HelpDetailDialog(QDialog):
-    """
-    Dialog window for displaying detailed help information for a specific topic.
-    """
+class HelpDetailDialog(HelpDetailsDialog):
+    """Use Snappy translations for the shared help details dialog."""
 
-    def __init__(self, title: str, subtitle: str, details: str, parent=None):
-        """
-        Initialize the detailed help dialog.
-
-        :param title: The title of the help topic.
-        :param subtitle: The subtitle of the help topic.
-        :param details: The full detailed text of the help guide.
-        :param parent: Parent widget.
-        """
-        super().__init__(parent)
-        self.setWindowTitle(title)
-        self.resize(860, 620)
-
-        root_layout = QVBoxLayout(self)
-        root_layout.setContentsMargins(18, 18, 18, 18)
-        root_layout.setSpacing(12)
-
-        title_label = StrongBodyLabel(title, self)
-        subtitle_label = CaptionLabel(subtitle, self)
-        subtitle_label.setWordWrap(True)
-        subtitle_label.setTextColor("#606060", "#c5c5c5")
-
-        scroll = SingleDirectionScrollArea(orient=Qt.Orientation.Vertical, parent=self)
-        scroll.setWidgetResizable(True)
-
-        content_widget = QWidget(scroll)
-        content_layout = QVBoxLayout(content_widget)
-        content_layout.setContentsMargins(6, 6, 6, 6)
-
-        details_label = BodyLabel(details, content_widget)
-        details_label.setWordWrap(True)
-        content_layout.addWidget(details_label)
-        content_layout.addStretch(1)
-
-        scroll.setWidget(content_widget)
-        scroll.enableTransparentBackground()
-
-        btn_close = PrimaryPushButton(tr("Close"), self)
-        btn_close.clicked.connect(self.accept)
-
-        root_layout.addWidget(title_label)
-        root_layout.addWidget(subtitle_label)
-        root_layout.addWidget(scroll, 1)
-        root_layout.addWidget(btn_close)
-
-        FluentStyleSheet.DIALOG.apply(self)
+    def __init__(
+        self,
+        title: str,
+        subtitle: str,
+        details: str,
+        parent: QWidget | None = None,
+    ):
+        super().__init__(title, subtitle, details, parent, translate=tr)
 
 
 class HelpView(SnappyQFrame):
