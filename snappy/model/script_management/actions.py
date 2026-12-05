@@ -35,7 +35,11 @@ from snappy.model.script_management.domain import (
     Trigger,
 )
 from snappy.model.script_management.file_publication import exchange_file
-from snappy.model.script_management.replacement import updated_text
+from snappy.model.script_management.replacement import (
+    MAX_REPLACEMENT_SIZE,
+    require_replacement_size,
+    updated_text,
+)
 from snappy.model.script_management.storage import relative_file_path
 
 
@@ -173,9 +177,11 @@ def _prepare_file(
     with os.fdopen(AtomicFile.open_file(path, flags), "rb") as source:
         if not os.path.samestat(initial, os.fstat(source.fileno())):
             raise ValueError(tr("The target file changed while the script was running."))
-        original = source.read()
+        original = source.read(MAX_REPLACEMENT_SIZE + 1)
+    require_replacement_size(len(original))
     text, encoding, bom = _decode_text(original)
     updated = updated_text(text, action)
+    require_replacement_size(len(updated))
     if "\x00" in updated:
         raise ValueError(tr("The replacement contains a NUL character."))
     if updated == text:
@@ -185,6 +191,7 @@ def _prepare_file(
     except UnicodeEncodeError as error:
         raise ValueError(tr("The replacement cannot be written in the file's encoding.")) from error
 
+    require_replacement_size(len(contents))
     with NamedTemporaryFile(dir=path.parent, delete=False) as file:
         temporary = Path(file.name)
         cleanup.callback(temporary.unlink, missing_ok=True)
@@ -207,6 +214,12 @@ def _require_current_file(path: Path, initial: os.stat_result, parent: os.stat_r
         != (current.st_size, current.st_mtime_ns, current.st_ctime_ns)
     ):
         raise ValueError(changed)
+
+
+def _bounded_digest(path: Path) -> bytes:
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(AtomicFile.open_file(path, flags), "rb") as source:
+        return sha256(source.read(MAX_REPLACEMENT_SIZE + 1)).digest()
 
 
 def _publish_file(
@@ -241,7 +254,8 @@ def _publish_file(
         if (
             not os.path.samestat(initial, captured)
             or captured.st_mtime_ns != initial.st_mtime_ns
-            or sha256(AtomicFile.read_bytes(previous)).digest() != digest
+            or captured.st_size != initial.st_size
+            or _bounded_digest(previous) != digest
         ):
             raise ValueError(tr("The target file changed while the script was running."))
         # Open handles in other applications still address this inode after the exchange.

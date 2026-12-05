@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from time import monotonic
 
 import regex
 
@@ -17,6 +18,12 @@ from snappy.model.script_management.replacement.ini_file import IniFileReplacer
 from snappy.model.script_management.replacement.json_file import JsonFileReplacer
 
 _REGEX_TIMEOUT_SECONDS = 2
+MAX_REPLACEMENT_SIZE = 8 * 1024 * 1024
+
+
+def require_replacement_size(size: int) -> None:
+    if size > MAX_REPLACEMENT_SIZE:
+        raise ValueError(tr("Text replacements are limited to 8 MiB per file."))
 
 
 class _NoRegexMatch(ValueError):
@@ -39,20 +46,28 @@ class RegexReplacer:
     @staticmethod
     def replace(text: str, rule: RegexReplacement) -> str:
         try:
-            result, count = regex.subn(
-                rule.pattern,
-                rule.replacement,
-                text,
-                count=1 if rule.first_only else 0,
-                timeout=_REGEX_TIMEOUT_SECONDS,
-            )
+            parts = []
+            end = 0
+            size = len(text)
+            deadline = monotonic() + _REGEX_TIMEOUT_SECONDS
+            for match in regex.finditer(rule.pattern, text, timeout=_REGEX_TIMEOUT_SECONDS):
+                if monotonic() > deadline:
+                    raise TimeoutError
+                replacement = match.expand(rule.replacement)
+                size += len(replacement) - (match.end() - match.start())
+                require_replacement_size(size)
+                parts.extend((text[end : match.start()], replacement))
+                end = match.end()
+                if rule.first_only:
+                    break
         except TimeoutError as error:
             raise ValueError(tr("The replacement regular expression timed out.")) from error
         except (regex.error, IndexError, OverflowError) as error:
             raise ValueError(tr("Invalid regular expression: {error}", error=str(error))) from error
-        if not count:
+        if not parts:
             raise _NoRegexMatch(tr("The regular expression found no matches."))
-        return result
+        parts.append(text[end:])
+        return "".join(parts)
 
 
 def validate_replacement(action: ReplaceText) -> None:
@@ -78,6 +93,7 @@ def _require_extension(path: str, suffix: str) -> None:
 
 
 def updated_text(text: str, action: ReplaceText) -> str:
+    require_replacement_size(len(text))
     validate_replacement(action)
     rule = action.rule
     if isinstance(rule, IniReplacement):
