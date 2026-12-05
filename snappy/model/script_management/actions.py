@@ -5,12 +5,14 @@ import os
 import platform
 import shutil
 import stat
+from hashlib import sha256
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, mkdtemp
 from time import monotonic
 
 from pylizlib.core.data.text.encoding import EncodingDetector
 from pylizlib.core.os.filesystem.atomic import AtomicFile
+from pylizlib.core.os.filesystem.durability import rename_and_sync
 from pylizlib.core.os.paths.identity import same_filesystem_entry
 from pylizlib.core.os.paths.safety import assert_no_link_components
 from pylizlib.core.os.snap import BackupType, SnapshotCatalogue
@@ -135,21 +137,72 @@ def _replace_file(path: Path, action: ReplaceText, protected: tuple[Path, ...]) 
             file.write(contents)
             file.flush()
             os.fsync(file.fileno())
-        assert_no_link_components(path)
-        current = path.lstat()
-        if (
-            not os.path.samestat(parent, path.parent.stat())
-            or not os.path.samestat(initial, current)
-            or (initial.st_size, initial.st_mtime_ns, initial.st_ctime_ns)
-            != (current.st_size, current.st_mtime_ns, current.st_ctime_ns)
-        ):
-            raise ValueError(tr("The target file changed while the script was running."))
         shutil.copystat(path, temporary, follow_symlinks=False)
         os.utime(temporary, None)
-        temporary.replace(path)
+        _publish_file(path, temporary, initial, parent, sha256(original).digest())
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
+
+
+def _publish_file(
+    path: Path, temporary: Path, initial: os.stat_result, parent: os.stat_result, digest: bytes
+) -> None:
+    assert_no_link_components(path)
+    current = path.lstat()
+    changed = tr("The target file changed while the script was running.")
+    if (
+        not os.path.samestat(parent, path.parent.stat())
+        or not os.path.samestat(initial, current)
+        or (initial.st_size, initial.st_mtime_ns, initial.st_ctime_ns)
+        != (current.st_size, current.st_mtime_ns, current.st_ctime_ns)
+    ):
+        raise ValueError(changed)
+
+    # Move the entry aside before publishing. The final move must never overwrite
+    # a file that another process creates while the original is being checked.
+    recovery = Path(mkdtemp(prefix=".snappy-replacement-", dir=path.parent))
+    displaced = recovery / path.name
+    installed = False
+    try:
+        path.rename(displaced)
+        captured = displaced.lstat()
+        if (
+            not os.path.samestat(initial, captured)
+            or captured.st_mtime_ns != initial.st_mtime_ns
+            or sha256(AtomicFile.read_bytes(displaced)).digest() != digest
+        ):
+            raise ValueError(changed)
+        assert_no_link_components(path.parent)
+        if not os.path.samestat(parent, path.parent.stat()):
+            raise ValueError(changed)
+        rename_and_sync(temporary, path, exclusive=True)
+        installed = True
+
+        # A writer may have retained an open handle to the displaced version.
+        after = displaced.stat()
+        if (
+            after.st_mtime_ns != captured.st_mtime_ns
+            or after.st_size != captured.st_size
+            or after.st_ctime_ns != captured.st_ctime_ns
+        ):
+            raise ValueError(changed)
+        displaced.unlink()
+    except (OSError, ValueError):
+        if displaced.exists() or displaced.is_symlink():
+            if not installed and os.path.samestat(parent, path.parent.stat()):
+                try:
+                    rename_and_sync(displaced, path, exclusive=True)
+                except OSError:
+                    pass
+            if displaced.exists() or displaced.is_symlink():
+                raise ValueError(
+                    tr("The previous file was preserved at {path}.", path=str(displaced))
+                ) from None
+        raise
+    finally:
+        if not displaced.exists() and not displaced.is_symlink():
+            recovery.rmdir()
 
 
 def _decode_text(contents: bytes) -> tuple[str, str, bytes]:

@@ -1058,6 +1058,9 @@ _translations: dict[str, dict[str, str]] = {
     "Select all": {"it": "Seleziona tutto"},
     "Create variable": {"it": "Crea variabile"},
     "Snappy variables": {"it": "Variabili Snappy"},
+    "The previous file was preserved at {path}.": {
+        "it": "La versione precedente è stata conservata in {path}."
+    },
     "Current catalogue only": {"it": "Solo catalogo corrente"},
     "Custom script": {"it": "Script personalizzato"},
     "Disabled": {"it": "Disattivato"},

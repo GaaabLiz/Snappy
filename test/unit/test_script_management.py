@@ -835,3 +835,40 @@ def test_command_editor_creates_and_passes_a_global_variable(qtbot, monkeypatch,
     editor.variables.create_button.click()
     assert store.load().variables == (Variable("NEW_VAR", "value"),)
     assert editor.variables.selected == ["NEW_VAR"]
+
+
+def test_replacement_preserves_save_during_metadata_copy(tmp_path, monkeypatch):
+    from snappy.model.script_management import actions
+
+    target = tmp_path.resolve() / "settings.txt"
+    target.write_text("old")
+    original_copystat = actions.shutil.copystat
+
+    def save_then_copy(*args, **kwargs):
+        target.write_text("external save")
+        return original_copystat(*args, **kwargs)
+
+    monkeypatch.setattr(actions.shutil, "copystat", save_then_copy)
+    with pytest.raises(ValueError, match="The target file changed"):
+        replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
+    assert target.read_text() == "external save"
+
+
+def test_replacement_preserves_both_files_when_destination_reappears(tmp_path, monkeypatch):
+    from snappy.model.script_management import actions
+
+    target = tmp_path.resolve() / "settings.txt"
+    target.write_text("old")
+    rename = actions.rename_and_sync
+
+    def create_before_publish(source, destination, **kwargs):
+        if not target.exists():
+            target.write_text("external save")
+        rename(source, destination, **kwargs)
+
+    monkeypatch.setattr(actions, "rename_and_sync", create_before_publish)
+    with pytest.raises(ValueError, match="The previous file was preserved"):
+        replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
+    assert target.read_text() == "external save"
+    backups = list(target.parent.glob(".snappy-replacement-*/settings.txt"))
+    assert [backup.read_text() for backup in backups] == ["old"]
