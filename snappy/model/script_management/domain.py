@@ -187,3 +187,4 @@ class RunRecord:
     target: str = ""
     output_truncated: bool = False
     recovery_paths: tuple[str, ...] = ()
+    script_id: str = ""
