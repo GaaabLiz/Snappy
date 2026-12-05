@@ -13,17 +13,25 @@ STREAMS = ("stdin", "stdout", "stderr")
 def capture_logs(root: Path):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     directory = Path(mkdtemp(prefix="run-", dir=root))
-    with ExitStack() as stack:
-        streams = {
-            name: stack.enter_context((directory / f"{name}.log").open("xb")) for name in STREAMS
-        }
+    with capture_streams(directory) as streams:
         yield directory.name, streams
 
 
-def log_paths(root: Path, identifier: str) -> dict[str, Path]:
+@contextmanager
+def capture_streams(directory: Path):
+    with ExitStack() as stack:
+        yield {
+            name: stack.enter_context((directory / f"{name}.log").open("xb", buffering=0))
+            for name in STREAMS
+        }
+
+
+def log_paths(root: Path, identifier: str, command_index: int | None = None) -> dict[str, Path]:
     if not identifier.startswith("run-") or not identifier[4:].replace("_", "").isalnum():
         return {}
     directory = root / identifier
+    if command_index is not None:
+        directory = directory / str(command_index)
     return {name: directory / f"{name}.log" for name in STREAMS}
 
 
