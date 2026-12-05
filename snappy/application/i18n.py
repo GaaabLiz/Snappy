@@ -1082,6 +1082,9 @@ _translations: dict[str, dict[str, str]] = {
             "perché lo snapshot non è disponibile nel catalogo."
         )
     },
+    "Choose a file outside Snappy’s managed directories.": {
+        "it": "Scegli un file esterno alle cartelle gestite da Snappy."
+    },
     "Recovery copies": {"it": "Copie di recupero"},
     "Files already updated: {paths}": {"it": "File già aggiornati: {paths}"},
     "Output encoding": {"it": "Codifica dell’output"},

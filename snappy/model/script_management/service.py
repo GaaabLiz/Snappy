@@ -40,9 +40,10 @@ class ScriptService(QObject):
     finished = Signal(object)
     warning = Signal(str)
 
-    def __init__(self, store: ScriptStore):
+    def __init__(self, store: ScriptStore, *, application_path: Path | None = None):
         super().__init__()
         self.store = store
+        self.application_path = application_path
         self.shell = ShellRunner()
 
     def perform(
@@ -224,7 +225,13 @@ class ScriptService(QObject):
                 raise ValueError(tr("This script is configured for a different catalogue."))
             if isinstance(action, ReplaceText):
                 target = action.path
-                roots = (catalogue.path_catalogue, catalogue.settings.backup_path)
+                roots = (
+                    catalogue.path_catalogue,
+                    catalogue.settings.backup_path,
+                    self.application_path,
+                    self.store.config_path,
+                    self.store.path / "history.db",
+                )
                 paths = replace_text(
                     action,
                     event,
