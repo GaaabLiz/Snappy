@@ -50,7 +50,7 @@ def create_snapshot(
     form: SnapshotFormData,
     *,
     action_type: ActionType = ActionType.CATALOGUE_SNAPSHOT_CREATED,
-) -> None:
+) -> Snapshot:
     """Capture the selected folders and record the name of the saved snapshot."""
     snapshot = catalogue.create_snapshot(
         snap_id=form["id"],
@@ -62,6 +62,7 @@ def create_snapshot(
         data=form["custom_data"],
     )
     log_action(ActionCategory.CATALOGUE, action_type, snapshot.name)
+    return snapshot
 
 
 def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: SnapshotFormData) -> None:
@@ -160,14 +161,16 @@ def local_duplicate_form(catalogue: SnapshotCatalogue, snap: Snapshot) -> Snapsh
 
 def duplicate_snapshot(
     catalogue: SnapshotCatalogue, snap: Snapshot, *, local_form: SnapshotFormData | None = None
-) -> None:
+) -> Snapshot | None:
     """Duplicate the selected catalogue entry and record the source name."""
     if local_form is not None:
-        create_snapshot(catalogue, local_form, action_type=ActionType.CATALOGUE_SNAPSHOT_DUPLICATED)
-        return
+        return create_snapshot(
+            catalogue, local_form, action_type=ActionType.CATALOGUE_SNAPSHOT_DUPLICATED
+        )
     catalogue.duplicate_by_id(snap.id)
     logger.info(f"Configuration duplication {snap.name} completed.")
     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_DUPLICATED, snap.name)
+    return None
 
 
 def install_snapshot(

@@ -10,6 +10,8 @@ class Trigger(StrEnum):
     SNAPSHOT_CREATED = "snapshot_created"
     SNAPSHOT_EDITED = "snapshot_edited"
     SNAPSHOT_DELETED = "snapshot_deleted"
+    SNAPSHOT_DUPLICATED = "snapshot_duplicated"
+    LOCAL_FOLDERS_UPDATED = "local_folders_updated"
     BACKUP_CREATED = "backup_created"
     BACKUP_DELETED = "backup_deleted"
 
@@ -19,6 +21,8 @@ LIVE_SNAPSHOT_TRIGGERS = frozenset(
         Trigger.SNAPSHOT_INSTALLED,
         Trigger.SNAPSHOT_CREATED,
         Trigger.SNAPSHOT_EDITED,
+        Trigger.SNAPSHOT_DUPLICATED,
+        Trigger.LOCAL_FOLDERS_UPDATED,
         Trigger.BACKUP_CREATED,
     }
 )
@@ -34,6 +38,7 @@ class ScriptEvent:
     archive: Path | None = None
     successful: bool = True
     tags: tuple[str, ...] = ()
+    source_snapshot_id: str | None = None
 
 
 class Shell(StrEnum):
@@ -137,13 +142,14 @@ class Script:
         )
 
     def matches_target(self, event: ScriptEvent) -> bool:
+        snapshot_id = event.source_snapshot_id or event.snapshot_id
         return (
             self.enabled
             and event.successful
             and self.trigger == event.trigger
             and (not self.catalogue_path or Path(self.catalogue_path) == event.catalogue_path)
-            and (not self.snapshot_id or self.snapshot_id == event.snapshot_id)
-            and (not self.snapshot_ids or event.snapshot_id in self.snapshot_ids)
+            and (not self.snapshot_id or self.snapshot_id == snapshot_id)
+            and (not self.snapshot_ids or snapshot_id in self.snapshot_ids)
         )
 
 
