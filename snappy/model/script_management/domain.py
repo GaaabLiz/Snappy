@@ -87,11 +87,19 @@ class JsonReplacement:
 ReplacementRule = LiteralReplacement | RegexReplacement | IniReplacement | JsonReplacement
 
 
+class ReplaceLocation(StrEnum):
+    LOCAL = "local"
+    TRIGGER = "trigger"
+    SNAPSHOT = "snapshot"
+
+
 @dataclass(frozen=True)
 class ReplaceText:
     path: str
     rule: ReplacementRule
     folder_id: str = ""
+    location: ReplaceLocation = ReplaceLocation.LOCAL
+    snapshot_id: str = ""
 
 
 @dataclass(frozen=True)

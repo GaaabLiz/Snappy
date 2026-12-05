@@ -1,7 +1,6 @@
 """Show a script's settings and actions in a Fluent card."""
 
 from collections.abc import Mapping
-from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
@@ -22,7 +21,13 @@ from qfluentwidgets import (
 from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import CreateBackup, ReplaceText, RunCommands, Script
+from snappy.model.script_management.domain import (
+    CreateBackup,
+    ReplaceLocation,
+    ReplaceText,
+    RunCommands,
+    Script,
+)
 from snappy.view.script_management.wizard import TRIGGER_NAMES, action_name
 
 
@@ -158,13 +163,32 @@ class ScriptCard(SimpleCardWidget):
         snapshot = snapshots.get(script.snapshot_id)
         details = []
         if isinstance(action, ReplaceText):
-            path = action.path
-            if script.trigger and snapshot is not None:
-                for folder in snapshot.directories:
-                    if folder.folder_id == action.folder_id:
-                        path = str(Path(folder.original_path) / path)
-                        break
-            details.append((tr("File"), path))
+            if action.location == ReplaceLocation.TRIGGER:
+                details.append((tr("Where to apply changes"), tr("Snapshot from the trigger")))
+            elif action.location == ReplaceLocation.SNAPSHOT:
+                target = snapshots.get(action.snapshot_id)
+                details.append((tr("Snapshot"), target.name if target else action.snapshot_id))
+            if action.location != ReplaceLocation.LOCAL:
+                target = snapshots.get(action.snapshot_id or script.snapshot_id)
+                folder = (
+                    next(
+                        (
+                            item.original_path
+                            for item in target.directories
+                            if item.folder_id == action.folder_id
+                        ),
+                        None,
+                    )
+                    if target and action.folder_id
+                    else None
+                )
+                details.append(
+                    (
+                        tr("Associated folders"),
+                        str(folder) if folder else action.folder_id or tr("All associated folders"),
+                    )
+                )
+            details.append((tr("File"), action.path))
         elif isinstance(action, CreateBackup):
             target = snapshots.get(action.snapshot_id)
             name = target.name if target else action.snapshot_id or tr("Snapshot from the trigger")

@@ -20,6 +20,7 @@ from snappy.model.script_management.domain import (
     JsonReplacement,
     LiteralReplacement,
     RegexReplacement,
+    ReplaceLocation,
     ReplaceText,
     RunCommands,
     Script,
@@ -94,7 +95,9 @@ def test_installation_dispatch_uses_confirmed_association_and_reports_secondary_
         script = Script(
             "change",
             "Change second folder",
-            ReplaceText("config.ini", LiteralReplacement("old", "new"), folder_b),
+            ReplaceText(
+                "config.ini", LiteralReplacement("old", "new"), folder_b, ReplaceLocation.TRIGGER
+            ),
             Trigger.SNAPSHOT_INSTALLED,
             catalogue_path=str(catalogue.path_catalogue),
             snapshot_id=snapshot.id,
@@ -103,7 +106,9 @@ def test_installation_dispatch_uses_confirmed_association_and_reports_secondary_
             script,
             id="bad",
             name="Missing file",
-            action=ReplaceText("missing", LiteralReplacement("old", "new"), folder_b),
+            action=ReplaceText(
+                "missing", LiteralReplacement("old", "new"), folder_b, ReplaceLocation.TRIGGER
+            ),
         )
         store.save(ScriptConfiguration(scripts=(script, bad)), expected=store.load())
         service = ScriptService(store)
@@ -325,7 +330,9 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     wizard.action.select("replace")
     wizard.yesButton.click()
     assert wizard.text_panel.isVisible()
+    wizard.location.select(ReplaceLocation.SNAPSHOT)
     wizard.target_snapshot.select(snapshot.id)
+    wizard.folder_scope.select("one")
     assert wizard.folder.value is None
     wizard.folder.select("folder-b")
     wizard.relative.setText("settings.ini")
@@ -340,9 +347,13 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     script = wizard.result_config.scripts[0]
     assert script.trigger == Trigger.SNAPSHOT_INSTALLED
     assert not script.enabled
-    assert script.snapshot_id == snapshot.id
+    assert not script.snapshot_id
     assert script.action == ReplaceText(
-        "settings.ini", LiteralReplacement("old", "new"), "folder-b"
+        "settings.ini",
+        LiteralReplacement("old", "new"),
+        "folder-b",
+        ReplaceLocation.SNAPSHOT,
+        snapshot.id,
     )
 
     editor = ScriptWizard(wizard.result_config, catalogue_path, [snapshot], parent, script)
@@ -586,3 +597,54 @@ def test_snapshot_picker_keeps_checks_when_filtering(qtbot):
     )
     assert dialog.validate()
     assert dialog.checked == ("one", "two")
+
+
+def test_replacement_targets_are_independent_of_the_trigger(tmp_path):
+    root = tmp_path.resolve()
+    first, second, missing = (root / name for name in ("first", "second", "missing"))
+    for folder in (first, second, missing):
+        folder.mkdir()
+    for folder in (first, second):
+        (folder / "test.ini").write_text("old")
+    rule = LiteralReplacement("old", "new")
+    event = ScriptEvent(
+        Trigger.SNAPSHOT_INSTALLED,
+        root / "catalogue",
+        "installed",
+        associations=(("first", first), ("second", second), ("missing", missing)),
+    )
+    replace_text(ReplaceText("test.ini", rule, location=ReplaceLocation.TRIGGER), event)
+    assert [(folder / "test.ini").read_text() for folder in (first, second)] == ["new", "new"]
+    assert not (missing / "test.ini").exists()
+
+    (first / "test.ini").write_text("old")
+    replace_text(ReplaceText(str(first / "test.ini"), rule), event)
+    assert (first / "test.ini").read_text() == "new"
+
+
+def test_replacement_specific_snapshot_can_target_one_folder(tmp_path):
+    root = tmp_path.resolve()
+    catalogue = SnapshotCatalogue(root / "catalogue")
+    first, second = (root / name for name in ("first", "second"))
+    for folder in (first, second):
+        folder.mkdir()
+        (folder / "test.ini").write_text("old")
+    snapshot = catalogue.create_snapshot(
+        snap_id="target", name="Target", directory_paths=[first, second]
+    )
+    folder_id = next(
+        item.folder_id for item in snapshot.directories if Path(item.original_path) == second
+    )
+    action = ReplaceText(
+        "test.ini",
+        LiteralReplacement("old", "new"),
+        folder_id,
+        ReplaceLocation.SNAPSHOT,
+        snapshot.id,
+    )
+    with pytest.raises(ValueError, match="The target files changed"):
+        replace_text(action, None, catalogue=catalogue, confirmed_paths=(first / "test.ini",))
+
+    replace_text(action, None, catalogue=catalogue, confirmed_paths=(second / "test.ini",))
+    assert (first / "test.ini").read_text() == "old"
+    assert (second / "test.ini").read_text() == "new"

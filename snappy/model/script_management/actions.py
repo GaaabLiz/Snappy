@@ -2,6 +2,7 @@
 
 import codecs
 import os
+import platform
 import shutil
 import stat
 from pathlib import Path
@@ -20,9 +21,11 @@ from snappy.model.catalogue_commands import create_manual_backup
 from snappy.model.script_management.domain import (
     Command,
     CreateBackup,
+    ReplaceLocation,
     ReplaceText,
     ScriptEvent,
     Shell,
+    Trigger,
 )
 from snappy.model.script_management.replacement import updated_text
 from snappy.model.script_management.storage import relative_file_path
@@ -35,16 +38,66 @@ class CommandError(RuntimeError):
 
 
 def replace_text(
-    action: ReplaceText, event: ScriptEvent | None, *, protected: tuple[Path, ...] = ()
+    action: ReplaceText,
+    event: ScriptEvent | None,
+    *,
+    catalogue: SnapshotCatalogue | None = None,
+    protected: tuple[Path, ...] = (),
+    confirmed_paths: tuple[Path, ...] | None = None,
 ) -> None:
-    if event is None:
-        path = Path(action.path)
-    else:
-        root = dict(event.associations).get(action.folder_id)
-        if root is None:
-            raise ValueError(tr("The selected association is missing from this installation."))
-        path = root.joinpath(*relative_file_path(action.path).parts)
+    paths = replacement_paths(action, event, catalogue)
+    if confirmed_paths is not None and set(paths) != set(confirmed_paths):
+        raise ValueError(tr("The target files changed. Review the confirmation and try again."))
+    for path in paths:
+        try:
+            _replace_file(path, action, protected)
+        except (OSError, ValueError) as error:
+            if len(paths) == 1:
+                raise
+            raise ValueError(f"{path}\n{error}") from error
 
+
+def replacement_paths(
+    action: ReplaceText, event: ScriptEvent | None, catalogue: SnapshotCatalogue | None
+) -> tuple[Path, ...]:
+    if action.location == ReplaceLocation.LOCAL:
+        return (Path(action.path),)
+    if action.location == ReplaceLocation.TRIGGER:
+        associations = event.associations if event else ()
+    elif (
+        event
+        and event.trigger == Trigger.SNAPSHOT_INSTALLED
+        and event.snapshot_id == action.snapshot_id
+    ):
+        associations = event.associations
+    else:
+        snapshot = catalogue.get_by_id(action.snapshot_id) if catalogue else None
+        if snapshot is None or snapshot.os_created != platform.system():
+            raise ValueError(tr("The target snapshot is unavailable on this system."))
+        associations = tuple(
+            (folder.folder_id, Path(folder.original_path)) for folder in snapshot.directories
+        )
+    relative = relative_file_path(action.path)
+    paths = tuple(
+        dict.fromkeys(
+            root.joinpath(*relative.parts)
+            for key, root in associations
+            if not action.folder_id or key == action.folder_id
+        )
+    )
+    if not paths:
+        raise ValueError(tr("The selected associated folder is unavailable."))
+    if action.folder_id:
+        return paths
+    existing = tuple(path for path in paths if path.exists() or path.is_symlink())
+    if not existing:
+        raise ValueError(tr("The relative file was not found in any associated folder."))
+    return existing
+
+
+def _replace_file(path: Path, action: ReplaceText, protected: tuple[Path, ...]) -> None:
+    if not path.is_absolute():
+        raise ValueError(tr("Enter an absolute file path."))
     assert_no_link_components(path)
     resolved = path.resolve(strict=True)
     if any(

@@ -12,6 +12,7 @@ from qfluentwidgets import InfoBarIcon
 from snappy.application.app import PATH_SCRIPTS
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
+from snappy.model.script_management.actions import replacement_paths
 from snappy.model.script_management.domain import (
     Command,
     CreateBackup,
@@ -208,6 +209,7 @@ class ScriptsController(QObject):
             return
         catalogue = self.dashboard.snap_catalogue
         action = script.action
+        confirmed_paths = None
         if isinstance(action, RunCommands):
             commands = {command.id: command for command in self.config.commands}
             sections = [
@@ -222,7 +224,12 @@ class ScriptsController(QObject):
                 ),
             ]
         elif isinstance(action, ReplaceText):
-            sections = [ConfirmationSection(tr("Local file"), [action.path])]
+            try:
+                confirmed_paths = replacement_paths(action, None, catalogue)
+            except (OSError, ValueError) as error:
+                self._error(str(error))
+                return
+            sections = [ConfirmationSection(tr("Files"), confirmed_paths)]
         elif isinstance(action, CreateBackup):
             sections = [
                 ConfirmationSection(tr("Snapshot"), [action.snapshot_id]),
@@ -250,7 +257,9 @@ class ScriptsController(QObject):
         started = self.dashboard.run_heavy_operation(
             tr("Run script"),
             script.name,
-            partial(self.service.run, catalogue, self.config, script),
+            partial(
+                self.service.run, catalogue, self.config, script, confirmed_paths=confirmed_paths
+            ),
             update_dashboard=isinstance(action, CreateBackup),
         )
         if not started:
