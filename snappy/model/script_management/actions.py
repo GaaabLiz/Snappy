@@ -228,6 +228,17 @@ def _publish_file(
 
         captured = previous.lstat()
         if (
+            os.name != "nt"
+            and not stat.S_ISREG(captured.st_mode)
+            and os.path.samestat(staged, path.lstat())
+        ):
+            # A directory or link raced the final check. Return it to its original name.
+            exchange_file(path, pending, previous)
+            published = False
+            sync_directory(path.parent)
+            sync_directory(recovery)
+            raise ValueError(tr("The target file changed while the script was running."))
+        if (
             not os.path.samestat(initial, captured)
             or captured.st_mtime_ns != initial.st_mtime_ns
             or sha256(AtomicFile.read_bytes(previous)).digest() != digest
