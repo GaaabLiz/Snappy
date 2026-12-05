@@ -24,7 +24,7 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.domain.custom_fields import CustomField
-from snappy.view.util.table import SnappyTableWidget
+from snappy.view.common.table import SnappyTableWidget
 
 
 def _dialog_layout(dialog: QDialog) -> QVBoxLayout:
