@@ -1307,3 +1307,69 @@ def test_trigger_history_write_does_not_hold_catalogue_lock(tmp_path, monkeypatc
     )
     assert observed == [(True, snapshot.id)]
     assert target.read_text() == "new"
+
+
+def test_replacement_restores_directory_created_during_publication(tmp_path, monkeypatch):
+    import os
+
+    from snappy.model.script_management import actions
+
+    target = tmp_path.resolve() / "settings.txt"
+    target.write_text("old")
+    original_exchange = actions.exchange_file
+
+    def replace_with_directory(path, pending, previous):
+        monkeypatch.setattr(actions, "exchange_file", original_exchange)
+        path.rename(path.with_suffix(".old"))
+        path.mkdir()
+        (path / "local.txt").write_text("local data")
+        original_exchange(path, pending, previous)
+
+    if os.name == "nt":
+        pytest.skip("This test exercises POSIX exchange of different entry types.")
+    monkeypatch.setattr(actions, "exchange_file", replace_with_directory)
+    with pytest.raises(ValueError, match="The target file changed"):
+        replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
+    assert (target / "local.txt").read_text() == "local data"
+    assert not list(target.parent.glob(".snappy-replacement-*"))
+
+
+def test_replacement_rejects_output_over_the_limit(tmp_path, monkeypatch):
+    from snappy.model.script_management import actions, replacement
+
+    monkeypatch.setattr(replacement, "MAX_REPLACEMENT_SIZE", 32)
+    monkeypatch.setattr(actions, "MAX_REPLACEMENT_SIZE", 32)
+    target = tmp_path.resolve() / "settings.txt"
+    target.write_text("x" * 16)
+    action = ReplaceText(str(target), RegexReplacement("x", "abc", first_only=False))
+    with pytest.raises(ValueError, match="limited"):
+        replace_text(action, None)
+    assert target.read_text() == "x" * 16
+
+
+def test_trigger_uses_configuration_saved_while_waiting_for_catalogue(tmp_path, monkeypatch):
+    from contextlib import contextmanager
+
+    from snappy.model.script_management import service
+
+    root = tmp_path.resolve()
+    catalogue = SnapshotCatalogue(root / "catalogue")
+    target = root / "file.txt"
+    target.write_text("old")
+    store = ScriptStore(root / "Scripts")
+    action = ReplaceText(str(target), LiteralReplacement("old", "new"))
+    config = ScriptConfiguration(scripts=(Script("a", "Replace", action, Trigger.SNAPSHOT_EDITED),))
+    store.save(config, expected=store.load())
+    original_access = service.catalogue_access
+
+    @contextmanager
+    def wait_for_access(path):
+        store.save(ScriptConfiguration(), expected=config)
+        with original_access(path):
+            yield
+
+    monkeypatch.setattr(service, "catalogue_access", wait_for_access)
+    worker = ScriptService(store)
+    event = ScriptEvent(Trigger.SNAPSHOT_EDITED, catalogue.path_catalogue, "example")
+    assert worker.perform(catalogue, event, lambda: "finished") == "finished"
+    assert target.read_text() == "old"
