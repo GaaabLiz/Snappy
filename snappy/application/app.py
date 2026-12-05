@@ -377,7 +377,7 @@ class _SnapshotPreferences(TypedDict):
 
 
 snap_settings = SnapshotSettings(
-    local_source_excluded_directory_prefixes=(".snappy-replacement-",),
+    local_source_excluded_directory_prefixes=(".snappy-replacement-", ".pyliz-removal-recovery-"),
     backup_path=Path(app_settings.get(AppSettings.backup_path)),
     backup_pre_install=app_settings.get(AppSettings.backup_before_install),
     backup_pre_delete=app_settings.get(AppSettings.backup_before_delete),
