@@ -8,7 +8,7 @@ from qfluentwidgets import CaptionLabel, FluentIcon, ListWidget, PushButton, Str
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import ScriptConfiguration
 from snappy.model.script_management.storage import validate_configuration
-from snappy.view.script_management.editors import CommandEditor
+from snappy.view.script_management.command_editor import CommandEditor
 from snappy.view.script_management.selection import ReferenceDialog
 
 
