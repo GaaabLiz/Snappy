@@ -203,6 +203,9 @@ class ShellRunner:
         process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         process.setWorkingDirectory(str(directory))
         environment = QProcessEnvironment.systemEnvironment()
+        for name in environment.keys():
+            if name.upper().startswith("SNAPPY_VAR_"):
+                environment.remove(name)
         for key in command.variables:
             environment.insert(f"SNAPPY_VAR_{key}", variables[key])
         process.setProcessEnvironment(environment)

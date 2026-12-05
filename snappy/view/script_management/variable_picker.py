@@ -31,7 +31,14 @@ class VariablePicker(ScriptDialog):
 
         passed_keys = set(passed)
         snappy = [(f"SNAPPY_VAR_{key}", key in passed_keys) for key in available]
-        system = sorted(QProcessEnvironment.systemEnvironment().keys(), key=str.casefold)
+        system = sorted(
+            (
+                key
+                for key in QProcessEnvironment.systemEnvironment().keys()
+                if not key.upper().startswith("SNAPPY_VAR_")
+            ),
+            key=str.casefold,
+        )
         self._add_tab("snappy", tr("Snappy variables"), snappy)
         self._add_tab("system", tr("System environment"), [(key, None) for key in system])
         self.tabs.setCurrentItem("snappy")
