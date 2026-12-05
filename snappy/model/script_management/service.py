@@ -1,7 +1,6 @@
 """Match script events, execute actions, and report script outcomes independently."""
 
 from collections.abc import Callable
-from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -67,8 +66,7 @@ class ScriptService(QObject):
             return operation()
         needs_tags = any(script.snapshot_tags for script in candidates)
         duplicating = event.trigger == Trigger.SNAPSHOT_DUPLICATED
-        coordinated = needs_tags or duplicating or event.trigger == Trigger.SNAPSHOT_INSTALLED
-        with catalogue_access(catalogue.path_catalogue) if coordinated else nullcontext():
+        with catalogue_access(catalogue.path_catalogue):
             deleting = event.trigger == Trigger.SNAPSHOT_DELETED
             if needs_tags and deleting:
                 event = self._with_snapshot_tags(catalogue, event)
