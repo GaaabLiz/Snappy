@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 
+from pylizlib.qtfw.ui import CardChoices, CardOption
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import CheckBox, FluentIcon, LineEdit, PlainTextEdit
 
@@ -13,7 +14,6 @@ from snappy.model.script_management.domain import (
     RegexReplacement,
     ReplacementRule,
 )
-from snappy.view.script_management.cards import CardChoices, CardOption
 from snappy.view.script_management.editors import field, paragraph
 
 
