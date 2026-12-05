@@ -19,6 +19,10 @@ from snappy.model.script_management.replacement.json_file import JsonFileReplace
 _REGEX_TIMEOUT_SECONDS = 2
 
 
+class _NoRegexMatch(ValueError):
+    pass
+
+
 class RegexReplacer:
     @staticmethod
     def validate(rule: RegexReplacement) -> None:
@@ -45,7 +49,7 @@ class RegexReplacer:
         except (regex.error, IndexError, OverflowError) as error:
             raise ValueError(tr("Invalid regular expression: {error}", error=str(error))) from error
         if not count:
-            raise ValueError(tr("The regular expression found no matches."))
+            raise _NoRegexMatch(tr("The regular expression found no matches."))
         return result
 
 
@@ -79,11 +83,17 @@ def updated_text(text: str, action: ReplaceText) -> str:
     if isinstance(rule, JsonReplacement):
         return JsonFileReplacer().replace(text, rule)
 
-    # Work in LF for text rules, but retain a file's uniform CRLF line endings.
+    # Match the original line endings first. Older scripts using line anchors
+    # can still match the normalized view if needed.
     crlf = "\r\n" in text and "\n" not in text.replace("\r\n", "")
     source = text.replace("\r\n", "\n") if crlf else text
     if isinstance(rule, RegexReplacement):
-        updated = RegexReplacer.replace(source, rule)
+        try:
+            return RegexReplacer.replace(text, rule)
+        except _NoRegexMatch:
+            if not crlf:
+                raise
+            updated = RegexReplacer.replace(source, rule)
     else:
         search = rule.find.replace("\r\n", "\n")
         replacement = rule.replacement.replace("\r\n", "\n")
