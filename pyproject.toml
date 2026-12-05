@@ -12,6 +12,7 @@ dependencies = [
     "pylizlib>=1.0.19",
     "pyside6>=6.11.0",
     "pyside6-fluent-widgets[full]>=1.11.2",
+    "regex",
 ]
 
 [build-system]

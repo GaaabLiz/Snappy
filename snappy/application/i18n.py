@@ -1109,7 +1109,65 @@ _translations: dict[str, dict[str, str]] = {
     "The script ran, but its history could not be saved.": {
         "it": "Lo script è stato eseguito. Impossibile salvare lo storico."
     },
-    "The script requires a UTF-8 text file.": {"it": "Lo script richiede un file di testo UTF-8."},
+    "Simple replacement": {"it": "Sostituzione semplice"},
+    "Regular expression": {"it": "Espressione regolare"},
+    "Custom formatter": {"it": "Formatter personalizzato"},
+    "Replacement mode": {"it": "Modalità di sostituzione"},
+    "Search pattern": {"it": "Espressione da cercare"},
+    "Replacement template": {"it": "Modello di sostituzione"},
+    "Replace the first match only": {"it": "Sostituisci solo la prima occorrenza"},
+    "Use \\1 or \\g<name> to reuse captured text. Uncheck to replace all matches.": {
+        "it": "Riusa i gruppi con \\1 o \\g<name>. Togli la spunta per sostituirli tutti."
+    },
+    "Occurrences": {"it": "Occorrenze"},
+    "First match": {"it": "Prima occorrenza"},
+    "All matches": {"it": "Tutte le occorrenze"},
+    "File format": {"it": "Formato del file"},
+    "INI section": {"it": "Sezione INI"},
+    "Replacement value": {"it": "Nuovo valore"},
+    "JSON value": {"it": "Valore JSON"},
+    'Use a root-level key and a JSON value, such as "text", 42 or true.': {
+        "it": 'Chiave al livello principale e valore JSON, ad esempio "testo", 42 o true.'
+    },
+    "Choose a file for the replacement.": {
+        "it": "Scegli il file su cui applicare la sostituzione."
+    },
+    "Choose a {extension} file.": {"it": "Scegli un file {extension}."},
+    "Enter a regular expression.": {"it": "Inserisci un’espressione regolare."},
+    "The regular expression found no matches.": {
+        "it": "L’espressione regolare non ha trovato corrispondenze."
+    },
+    "The replacement regular expression timed out.": {
+        "it": "La sostituzione con l’espressione regolare ha superato il tempo massimo."
+    },
+    "The script requires a text file.": {"it": "Seleziona un file di testo."},
+    "The file could not be decoded as text.": {"it": "Impossibile leggere il file come testo."},
+    "The replacement cannot be written in the file's encoding.": {
+        "it": "La codifica del file non supporta i caratteri della sostituzione."
+    },
+    "The replacement contains a NUL character.": {
+        "it": "La sostituzione contiene un carattere NUL."
+    },
+    "Could not read the INI file: {error}": {"it": "Impossibile leggere il file INI. {error}"},
+    "Enter an INI section and key.": {"it": "Inserisci la sezione e la chiave INI."},
+    "INI replacements must be single-line text.": {
+        "it": "I campi per la sostituzione INI devono contenere testo su una sola riga."
+    },
+    "The INI section or key does not exist.": {"it": "La sezione o la chiave INI non esiste."},
+    "The INI key is inherited or cannot be updated in place.": {
+        "it": "La chiave INI è ereditata o non può essere aggiornata nella sezione indicata."
+    },
+    "Could not read the JSON file: {error}": {"it": "Impossibile leggere il file JSON. {error}"},
+    "Enter a JSON key.": {"it": "Inserisci una chiave JSON."},
+    "Enter a valid JSON value.": {"it": "Inserisci un valore JSON valido."},
+    "The JSON file must contain an object at the root.": {
+        "it": "Il file JSON deve contenere un oggetto al livello principale."
+    },
+    "The JSON key does not exist: {name}": {
+        "it": "La chiave JSON «{name}» non esiste al livello principale."
+    },
+    "JSON values must be finite.": {"it": "I valori numerici JSON devono essere finiti."},
+    "JSON contains a duplicate key.": {"it": "Il JSON contiene una chiave duplicata."},
     "The script target must be an existing regular file.": {
         "it": "Il bersaglio dello script deve essere un file regolare esistente."
     },

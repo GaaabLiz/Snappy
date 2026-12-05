@@ -15,6 +15,11 @@ from snappy.model.script_management.domain import (
     LIVE_SNAPSHOT_TRIGGERS,
     Command,
     CreateBackup,
+    IniReplacement,
+    JsonReplacement,
+    LiteralReplacement,
+    RegexReplacement,
+    ReplacementRule,
     ReplaceText,
     RunCommands,
     RunRecord,
@@ -25,11 +30,20 @@ from snappy.model.script_management.domain import (
     Trigger,
     Variable,
 )
+from snappy.model.script_management.replacement import validate_replacement
 
 _ACTION_TYPES: dict[str, type[ScriptAction]] = {
     "replace_text": ReplaceText,
     "create_backup": CreateBackup,
     "run_commands": RunCommands,
+}
+
+
+_REPLACEMENT_TYPES: dict[str, type[ReplacementRule]] = {
+    "literal": LiteralReplacement,
+    "regex": RegexReplacement,
+    "ini": IniReplacement,
+    "json": JsonReplacement,
 }
 
 
@@ -87,8 +101,9 @@ def validate_configuration(config: ScriptConfiguration) -> None:
             if action.working_directory and not Path(action.working_directory).is_absolute():
                 raise ValueError(tr("Enter an absolute working directory."))
         elif isinstance(action, ReplaceText):
-            if not action.find or not action.path or "\x00" in action.find + action.replacement:
-                raise ValueError(tr("Enter a file and text to find."))
+            if not action.path:
+                raise ValueError(tr("Choose a file for the replacement."))
+            validate_replacement(action)
             if script.trigger is not None:
                 if (
                     script.trigger != Trigger.SNAPSHOT_INSTALLED
@@ -116,7 +131,8 @@ class ScriptStore:
             data = json.loads(self.config_path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return ScriptConfiguration()
-        if data.get("version") != 1:
+        version = data.get("version")
+        if version not in (1, 2):
             raise ValueError(tr("Unsupported script configuration version."))
         scripts = []
         for record in data["scripts"]:
@@ -124,6 +140,14 @@ class ScriptStore:
             action_type = _ACTION_TYPES[action.pop("type")]
             if action_type is RunCommands:
                 action["command_ids"] = tuple(action["command_ids"])
+            elif action_type is ReplaceText:
+                if version == 1:
+                    action["rule"] = LiteralReplacement(
+                        action.pop("find"), action.pop("replacement")
+                    )
+                else:
+                    rule = action["rule"]
+                    action["rule"] = _REPLACEMENT_TYPES[rule.pop("type")](**rule)
             record["trigger"] = Trigger(record["trigger"]) if record["trigger"] else None
             scripts.append(Script(**record, action=action_type(**action)))
         config = ScriptConfiguration(
@@ -157,13 +181,16 @@ class ScriptStore:
                 raise ValueError(tr("The script configuration changed. Reload it and try again."))
             data = asdict(config)
             action_names = {model: key for key, model in _ACTION_TYPES.items()}
+            rule_names = {model: key for key, model in _REPLACEMENT_TYPES.items()}
             for record, script in zip(data["scripts"], config.scripts, strict=True):
                 record["action"]["type"] = action_names[type(script.action)]
+                if isinstance(script.action, ReplaceText):
+                    record["action"]["rule"]["type"] = rule_names[type(script.action.rule)]
             with NamedTemporaryFile(
                 dir=self.path, mode="w", encoding="utf-8", delete=False
             ) as file:
                 temporary = Path(file.name)
-                json.dump({"version": 1, **data}, file, ensure_ascii=False, indent=2)
+                json.dump({"version": 2, **data}, file, ensure_ascii=False, indent=2)
                 file.write("\n")
             temporary.replace(self.config_path)
         finally:

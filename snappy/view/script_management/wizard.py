@@ -17,12 +17,10 @@ from PySide6.QtWidgets import (
 )
 from qfluentwidgets import (
     BodyLabel,
-    CaptionLabel,
     CheckBox,
     FluentIcon,
     LineEdit,
     MessageBoxBase,
-    PlainTextEdit,
     ProgressBar,
     PushButton,
     SimpleCardWidget,
@@ -44,7 +42,8 @@ from snappy.model.script_management.domain import (
 from snappy.model.script_management.storage import validate_configuration
 from snappy.view.script_management.cards import CardChoices, CardOption
 from snappy.view.script_management.command_sequence import CommandSequence
-from snappy.view.script_management.editors import path_picker
+from snappy.view.script_management.editors import field, paragraph, path_picker
+from snappy.view.script_management.replacement_editor import ReplacementEditor, replacement_details
 from snappy.view.script_management.selection import ReferencePicker
 
 TRIGGER_NAMES = {
@@ -75,24 +74,6 @@ def action_name(script: Script) -> str:
     if isinstance(script.action, CreateBackup):
         return tr("Create snapshot backup")
     return tr("Shell commands")
-
-
-def _field(layout: QVBoxLayout, label: str, widget: QWidget):
-    heading = StrongBodyLabel(label, widget.parentWidget())
-    heading.setBuddy(widget)
-    group = QVBoxLayout()
-    group.setContentsMargins(0, 5, 0, 5)
-    group.setSpacing(6)
-    group.addWidget(heading)
-    group.addWidget(widget)
-    layout.addLayout(group)
-
-
-def _paragraph(text: str, parent: QWidget) -> CaptionLabel:
-    label = CaptionLabel(text, parent)
-    label.setTextFormat(Qt.TextFormat.PlainText)
-    label.setWordWrap(True)
-    return label
 
 
 class ScriptWizard(MessageBoxBase):
@@ -133,7 +114,7 @@ class ScriptWizard(MessageBoxBase):
         self._build_setup(config)
         self._build_review()
 
-        self.error = _paragraph("", self)
+        self.error = paragraph("", self)
         self.error.setTextColor(QColor("#9c201b"), QColor("#ffaaa3"))
         self.error.hide()
         self.viewLayout.addWidget(self.error)
@@ -191,7 +172,7 @@ class ScriptWizard(MessageBoxBase):
         body.setSpacing(9)
         body.setAlignment(Qt.AlignmentFlag.AlignTop)
         body.addWidget(SubtitleLabel(title, page))
-        body.addWidget(_paragraph(description, page))
+        body.addWidget(paragraph(description, page))
         body.addSpacing(6)
         scroll.setWidget(page)
         scroll.enableTransparentBackground()
@@ -204,7 +185,7 @@ class ScriptWizard(MessageBoxBase):
         )
         self.name = LineEdit(page)
         self.name.setPlaceholderText(tr("e.g. Configure local paths"))
-        _field(body, tr("Name"), self.name)
+        field(body, tr("Name"), self.name)
         self.kind = CardChoices(
             (
                 CardOption(
@@ -222,7 +203,7 @@ class ScriptWizard(MessageBoxBase):
             ),
             page,
         )
-        _field(body, tr("Script type"), self.kind)
+        field(body, tr("Script type"), self.kind)
 
     def _build_launch(self):
         page, body = self._page(
@@ -243,8 +224,8 @@ class ScriptWizard(MessageBoxBase):
             page,
             columns=2,
         )
-        _field(body, tr("Run"), self.mode)
-        self.shell_note = _paragraph(tr("Shell scripts can only run manually."), page)
+        field(body, tr("Run"), self.mode)
+        self.shell_note = paragraph(tr("Shell scripts can only run manually."), page)
         body.addWidget(self.shell_note)
         self.trigger_settings = QWidget(page)
         settings = QVBoxLayout(self.trigger_settings)
@@ -259,7 +240,7 @@ class ScriptWizard(MessageBoxBase):
             self.trigger_settings,
             columns=2,
         )
-        _field(settings, tr("Trigger"), self.trigger)
+        field(settings, tr("Trigger"), self.trigger)
         self.snapshot_filter = ReferencePicker(
             tr("Snapshot filter"), tr("Any snapshot"), self, self.trigger_settings
         )
@@ -267,7 +248,7 @@ class ScriptWizard(MessageBoxBase):
         self.snapshot_filter.select("")
         self.scope = CheckBox(tr("Current catalogue only"), self.trigger_settings)
         self.scope.setChecked(True)
-        _field(settings, tr("Snapshot filter"), self.snapshot_filter)
+        field(settings, tr("Snapshot filter"), self.snapshot_filter)
         settings.addWidget(self.scope)
         body.addWidget(self.trigger_settings)
 
@@ -301,7 +282,7 @@ class ScriptWizard(MessageBoxBase):
         commands.addWidget(self.sequence)
         self.directory = LineEdit(self.command_panel)
         self.directory.setPlaceholderText(tr("Snappy Scripts folder"))
-        _field(
+        field(
             commands,
             tr("Working directory"),
             path_picker(self.directory, self.command_panel, directory=True),
@@ -317,7 +298,7 @@ class ScriptWizard(MessageBoxBase):
         local = QVBoxLayout(self.local_target)
         local.setContentsMargins(0, 0, 0, 0)
         self.file = LineEdit(self.local_target)
-        _field(local, tr("Local file"), path_picker(self.file, self.local_target))
+        field(local, tr("Local file"), path_picker(self.file, self.local_target))
 
         self.trigger_target = QWidget(panel)
         automatic = QVBoxLayout(self.trigger_target)
@@ -342,28 +323,15 @@ class ScriptWizard(MessageBoxBase):
             (tr("Associated folder"), self.folder),
         ):
             column = QVBoxLayout()
-            _field(column, label, picker)
+            field(column, label, picker)
             references.addLayout(column, 1)
         automatic.addLayout(references)
-        _field(automatic, tr("Relative file"), self.relative)
+        field(automatic, tr("Relative file"), self.relative)
 
         layout.addWidget(self.local_target)
         layout.addWidget(self.trigger_target)
-        self.find_text = PlainTextEdit(panel)
-        self.replacement = PlainTextEdit(panel)
-        text_columns = QHBoxLayout()
-        text_columns.setSpacing(12)
-        for label, editor in (
-            (tr("Text to find"), self.find_text),
-            (tr("Replacement"), self.replacement),
-        ):
-            editor.setFixedHeight(120)
-            column = QVBoxLayout()
-            _field(column, label, editor)
-            column.addStretch()
-            text_columns.addLayout(column, 1)
-        layout.addLayout(text_columns)
-        layout.addWidget(_paragraph(tr("The text to replace must appear exactly once."), panel))
+        self.replacement_editor = ReplacementEditor(panel)
+        layout.addWidget(self.replacement_editor)
         return panel
 
     def _build_backup_panel(self, parent: QWidget):
@@ -373,7 +341,7 @@ class ScriptWizard(MessageBoxBase):
         self.backup_snapshot = ReferencePicker(
             tr("Select snapshot"), tr("Choose a snapshot"), self, panel
         )
-        _field(layout, tr("Snapshot"), self.backup_snapshot)
+        field(layout, tr("Snapshot"), self.backup_snapshot)
         self.backup_type = CardChoices(
             (
                 CardOption(
@@ -391,7 +359,7 @@ class ScriptWizard(MessageBoxBase):
             ),
             panel,
         )
-        _field(layout, tr("Backup source"), self.backup_type)
+        field(layout, tr("Backup source"), self.backup_type)
         return panel
 
     def _build_review(self):
@@ -492,8 +460,7 @@ class ScriptWizard(MessageBoxBase):
         action = script.action
         if isinstance(action, ReplaceText):
             self.action.select("replace")
-            self.find_text.setPlainText(action.find)
-            self.replacement.setPlainText(action.replacement)
+            self.replacement_editor.load(action.rule)
             if script.trigger is None:
                 self.file.setText(action.path)
             else:
@@ -524,8 +491,7 @@ class ScriptWizard(MessageBoxBase):
                     raise ValueError(tr("Choose an installation snapshot and associated folder."))
             action = ReplaceText(
                 self.relative.text().strip() if trigger else self.file.text().strip(),
-                self.find_text.toPlainText(),
-                self.replacement.toPlainText(),
+                self.replacement_editor.rule(),
                 (self.folder.value or "") if trigger else "",
             )
         else:
@@ -611,13 +577,8 @@ class ScriptWizard(MessageBoxBase):
             if script.trigger:
                 rows.append((tr("Snapshot"), self.target_snapshot.label()))
             target = str(Path(self.folder.label()) / action.path) if script.trigger else action.path
-            rows.extend(
-                (
-                    (tr("File"), target),
-                    (tr("Text to find"), action.find),
-                    (tr("Replacement"), action.replacement or tr("Remove the matching text")),
-                )
-            )
+            rows.append((tr("File"), target))
+            rows.extend(replacement_details(action.rule))
         elif isinstance(action, CreateBackup):
             rows.extend(
                 (

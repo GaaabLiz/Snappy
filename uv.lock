@@ -4496,6 +4496,7 @@ dependencies = [
     { name = "pylizlib" },
     { name = "pyside6" },
     { name = "pyside6-fluent-widgets", extra = ["full"] },
+    { name = "regex" },
 ]
 
 [package.optional-dependencies]
@@ -4535,6 +4536,7 @@ requires-dist = [
     { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.19" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
+    { name = "regex" },
 ]
 provides-extras = ["qtfw"]
 

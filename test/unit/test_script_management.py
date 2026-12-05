@@ -15,6 +15,7 @@ from snappy.model.script_management.actions import CommandError, ShellRunner, re
 from snappy.model.script_management.domain import (
     Command,
     CreateBackup,
+    LiteralReplacement,
     ReplaceText,
     RunCommands,
     Script,
@@ -59,14 +60,14 @@ def test_literal_replacement_preserves_bom_and_rejects_ambiguous_or_protected_fi
     root = tmp_path.resolve()
     target = root / "file.ini"
     target.write_bytes(b"\xef\xbb\xbfmode=old\r\npath=old\r\n")
-    action = ReplaceText(str(target), "mode=old\n", "mode=new\n")
+    action = ReplaceText(str(target), LiteralReplacement("mode=old\n", "mode=new\n"))
     replace_text(action, None)
     assert target.read_bytes() == b"\xef\xbb\xbfmode=new\r\npath=old\r\n"
     with pytest.raises(ValueError, match="outside"):
-        replace_text(replace(action, find="new"), None, protected=(root,))
+        replace_text(replace(action, rule=LiteralReplacement("new", "")), None, protected=(root,))
     target.write_bytes(b"aaa")
     with pytest.raises(ValueError, match="exactly once"):
-        replace_text(replace(action, find="aa"), None)
+        replace_text(replace(action, rule=LiteralReplacement("aa", "")), None)
     assert target.read_bytes() == b"aaa"
 
 
@@ -89,7 +90,7 @@ def test_installation_dispatch_uses_confirmed_association_and_reports_secondary_
         script = Script(
             "change",
             "Change second folder",
-            ReplaceText("config.ini", "old", "new", folder_b),
+            ReplaceText("config.ini", LiteralReplacement("old", "new"), folder_b),
             Trigger.SNAPSHOT_INSTALLED,
             catalogue_path=str(catalogue.path_catalogue),
             snapshot_id=snapshot.id,
@@ -98,7 +99,7 @@ def test_installation_dispatch_uses_confirmed_association_and_reports_secondary_
             script,
             id="bad",
             name="Missing file",
-            action=ReplaceText("missing", "old", "new", folder_b),
+            action=ReplaceText("missing", LiteralReplacement("old", "new"), folder_b),
         )
         store.save(ScriptConfiguration(scripts=(script, bad)), expected=store.load())
         service = ScriptService(store)
@@ -322,8 +323,7 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     assert wizard.folder.value is None
     wizard.folder.select("folder-b")
     wizard.relative.setText("settings.ini")
-    wizard.find_text.setPlainText("old")
-    wizard.replacement.setPlainText("new")
+    wizard.replacement_editor.load(LiteralReplacement("old", "new"))
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 4
     wizard.back.click()
@@ -335,7 +335,9 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     assert script.trigger == Trigger.SNAPSHOT_INSTALLED
     assert not script.enabled
     assert script.snapshot_id == snapshot.id
-    assert script.action == ReplaceText("settings.ini", "old", "new", "folder-b")
+    assert script.action == ReplaceText(
+        "settings.ini", LiteralReplacement("old", "new"), "folder-b"
+    )
 
     editor = ScriptWizard(wizard.result_config, catalogue_path, [snapshot], parent, script)
     assert editor.name.text() == script.name

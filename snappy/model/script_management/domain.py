@@ -58,10 +58,38 @@ class Command:
 
 
 @dataclass(frozen=True)
-class ReplaceText:
-    path: str
+class LiteralReplacement:
     find: str
     replacement: str
+
+
+@dataclass(frozen=True)
+class RegexReplacement:
+    pattern: str
+    replacement: str
+    first_only: bool = True
+
+
+@dataclass(frozen=True)
+class IniReplacement:
+    section: str
+    key: str
+    value: str
+
+
+@dataclass(frozen=True)
+class JsonReplacement:
+    key: str
+    value: str
+
+
+ReplacementRule = LiteralReplacement | RegexReplacement | IniReplacement | JsonReplacement
+
+
+@dataclass(frozen=True)
+class ReplaceText:
+    path: str
+    rule: ReplacementRule
     folder_id: str = ""
 
 
