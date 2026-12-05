@@ -5,9 +5,10 @@ from pathlib import Path
 from uuid import uuid4
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog, QFormLayout, QHBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QFormLayout, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel,
+    CaptionLabel,
     FluentIcon,
     LineEdit,
     ListWidget,
@@ -15,12 +16,31 @@ from qfluentwidgets import (
     PlainTextEdit,
     PushButton,
     SpinBox,
+    StrongBodyLabel,
     SubtitleLabel,
 )
 
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import Command, Shell, Variable
 from snappy.view.script_management.cards import CardChoices, CardOption
+
+
+def field(layout: QVBoxLayout, label: str, widget: QWidget):
+    heading = StrongBodyLabel(label, widget.parentWidget())
+    heading.setBuddy(widget)
+    group = QVBoxLayout()
+    group.setContentsMargins(0, 5, 0, 5)
+    group.setSpacing(6)
+    group.addWidget(heading)
+    group.addWidget(widget)
+    layout.addLayout(group)
+
+
+def paragraph(text: str, parent: QWidget) -> CaptionLabel:
+    label = CaptionLabel(text, parent)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setWordWrap(True)
+    return label
 
 
 class ScriptDialog(MessageBoxBase):

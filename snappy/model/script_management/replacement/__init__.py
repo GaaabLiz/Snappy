@@ -1,0 +1,94 @@
+"""Validate and apply replacement rules independently of file I/O."""
+
+import re
+from pathlib import Path
+
+import regex
+
+from snappy.application.i18n import tr
+from snappy.model.script_management.domain import (
+    IniReplacement,
+    JsonReplacement,
+    LiteralReplacement,
+    RegexReplacement,
+    ReplaceText,
+)
+from snappy.model.script_management.replacement.ini_file import IniFileReplacer
+from snappy.model.script_management.replacement.json_file import JsonFileReplacer
+
+_REGEX_TIMEOUT_SECONDS = 2
+
+
+class RegexReplacer:
+    @staticmethod
+    def validate(rule: RegexReplacement) -> None:
+        if not rule.pattern:
+            raise ValueError(tr("Enter a regular expression."))
+        try:
+            # The standard engine checks backreferences even when the input has no match.
+            re.compile(rule.pattern).sub(rule.replacement, "", count=1)
+        except (re.error, IndexError, OverflowError, RecursionError) as error:
+            raise ValueError(tr("Invalid regular expression: {error}", error=str(error))) from error
+
+    @staticmethod
+    def replace(text: str, rule: RegexReplacement) -> str:
+        try:
+            result, count = regex.subn(
+                rule.pattern,
+                rule.replacement,
+                text,
+                count=1 if rule.first_only else 0,
+                timeout=_REGEX_TIMEOUT_SECONDS,
+            )
+        except TimeoutError as error:
+            raise ValueError(tr("The replacement regular expression timed out.")) from error
+        except (regex.error, IndexError, OverflowError) as error:
+            raise ValueError(tr("Invalid regular expression: {error}", error=str(error))) from error
+        if not count:
+            raise ValueError(tr("The regular expression found no matches."))
+        return result
+
+
+def validate_replacement(action: ReplaceText) -> None:
+    rule = action.rule
+    if isinstance(rule, LiteralReplacement):
+        if not rule.find or "\x00" in rule.find + rule.replacement:
+            raise ValueError(tr("Enter a file and text to find."))
+    elif isinstance(rule, RegexReplacement):
+        if "\x00" in rule.pattern + rule.replacement:
+            raise ValueError(tr("The script requires a text file."))
+        RegexReplacer.validate(rule)
+    elif isinstance(rule, IniReplacement):
+        _require_extension(action.path, ".ini")
+        IniFileReplacer.validate(rule)
+    else:
+        _require_extension(action.path, ".json")
+        JsonFileReplacer.validate(rule)
+
+
+def _require_extension(path: str, suffix: str) -> None:
+    if Path(path).suffix.lower() != suffix:
+        raise ValueError(tr("Choose a {extension} file.", extension=suffix))
+
+
+def updated_text(text: str, action: ReplaceText) -> str:
+    validate_replacement(action)
+    rule = action.rule
+    if isinstance(rule, IniReplacement):
+        return IniFileReplacer().replace(text, rule)
+    if isinstance(rule, JsonReplacement):
+        return JsonFileReplacer().replace(text, rule)
+
+    # Work in LF for text rules, but retain a file's uniform CRLF line endings.
+    crlf = "\r\n" in text and "\n" not in text.replace("\r\n", "")
+    source = text.replace("\r\n", "\n") if crlf else text
+    if isinstance(rule, RegexReplacement):
+        updated = RegexReplacer.replace(source, rule)
+    else:
+        search = rule.find.replace("\r\n", "\n")
+        replacement = rule.replacement.replace("\r\n", "\n")
+        index = source.find(search)
+        if index < 0 or source.find(search, index + 1) != -1:
+            raise ValueError(tr("The text to replace must appear exactly once."))
+        updated = source[:index] + replacement + source[index + len(search) :]
+    return updated.replace("\r\n", "\n").replace("\n", "\r\n") if crlf else updated
