@@ -38,22 +38,22 @@ def test_home_displays_catalogue_statistics(qtbot, tmp_path):
     )
     controller.update_data(SnappySnapshotData([snapshot], home_statistics=stats))
 
-    assert view.card_association_count.valueLabel.text() == "1"
-    assert view.card_last_installation.valueLabel.text() == "2026-02-04 12:30"
-    assert "Configuration" in view.card_heaviest_file.subtitleLabel.toolTip()
-    assert "nested/large.dat" in view.card_heaviest_file.subtitleLabel.toolTip()
+    assert view.card_association_count.value_label.text() == "1"
+    assert view.card_last_installation.value_label.text() == "2026-02-04 12:30"
+    assert "Configuration" in view.card_heaviest_file.subtitle_label.toolTip()
+    assert "nested/large.dat" in view.card_heaviest_file.subtitle_label.toolTip()
 
-    assert view.card_snap_count.valueLabel.text() == "2"
-    assert view.card_total_size.valueLabel.text() == "6.00 MB"
-    assert view.card_avg_size.valueLabel.text() == "3.00 MB"
-    assert view.card_total_files.valueLabel.text() == "1.234"
-    assert view.card_total_dirs.valueLabel.text() == "24"
-    assert view.card_heaviest_file.valueLabel.text() == "4.00 MB"
-    assert view.card_heaviest_file.subtitleLabel.text() == "large.dat"
-    assert view.card_oldest_snap_date.valueLabel.text() == "2026-01-02"
-    assert view.card_last_snap_date.valueLabel.text() == "2026-02-03"
-    assert view.card_backup_count.valueLabel.text() == "3"
-    assert view.card_catalogue_path.valueLabel.text() == str(catalogue_path)
+    assert view.card_snap_count.value_label.text() == "2"
+    assert view.card_total_size.value_label.text() == "6.00 MB"
+    assert view.card_avg_size.value_label.text() == "3.00 MB"
+    assert view.card_total_files.value_label.text() == "1.234"
+    assert view.card_total_dirs.value_label.text() == "24"
+    assert view.card_heaviest_file.value_label.text() == "4.00 MB"
+    assert view.card_heaviest_file.subtitle_label.text() == "large.dat"
+    assert view.card_oldest_snap_date.value_label.text() == "2026-01-02"
+    assert view.card_last_snap_date.value_label.text() == "2026-02-03"
+    assert view.card_backup_count.value_label.text() == "3"
+    assert view.card_catalogue_path.value_label.text() == str(catalogue_path)
 
 
 def test_home_distinguishes_empty_and_unavailable_statistics(qtbot, monkeypatch, tmp_path):
@@ -74,22 +74,22 @@ def test_home_distinguishes_empty_and_unavailable_statistics(qtbot, monkeypatch,
     )
 
     controller.update_data(SnappySnapshotData([], home_statistics=stats, backup_count=0))
-    assert view.card_association_count.valueLabel.text() == "0"
-    assert view.card_last_installation.valueLabel.text() == "—"
-    assert view.card_total_files.valueLabel.text() == "0"
-    assert view.card_snap_count.valueLabel.text() == "0"
-    assert view.card_heaviest_file.valueLabel.text() == "—"
-    assert view.card_last_snap_date.valueLabel.text() == "—"
-    assert view.card_backup_count.valueLabel.text() == "0"
+    assert view.card_association_count.value_label.text() == "0"
+    assert view.card_last_installation.value_label.text() == "—"
+    assert view.card_total_files.value_label.text() == "0"
+    assert view.card_snap_count.value_label.text() == "0"
+    assert view.card_heaviest_file.value_label.text() == "—"
+    assert view.card_last_snap_date.value_label.text() == "—"
+    assert view.card_backup_count.value_label.text() == "0"
 
     monkeypatch.setattr(
         "snappy.model.home.app_settings", SimpleNamespace(get=lambda _: str(catalogue_path))
     )
     controller.update_data(SnappySnapshotData([]))
 
-    assert view.card_association_count.valueLabel.text() == "—"
-    assert view.card_total_files.valueLabel.text() == "—"
-    assert view.card_snap_count.valueLabel.text() == "—"
-    assert view.card_total_size.valueLabel.text() == "—"
-    assert view.card_backup_count.valueLabel.text() == "—"
-    assert view.card_catalogue_path.valueLabel.text() == str(catalogue_path)
+    assert view.card_association_count.value_label.text() == "—"
+    assert view.card_total_files.value_label.text() == "—"
+    assert view.card_snap_count.value_label.text() == "—"
+    assert view.card_total_size.value_label.text() == "—"
+    assert view.card_backup_count.value_label.text() == "—"
+    assert view.card_catalogue_path.value_label.text() == str(catalogue_path)
