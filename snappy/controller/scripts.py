@@ -49,6 +49,7 @@ class ScriptsController(QObject):
         self.view.edit_requested.connect(self._edit_script)
         self.view.remove_requested.connect(self._remove)
         self.view.run_requested.connect(self._run)
+        self.view.enabled_requested.connect(self._set_enabled)
         self.view.variables.triggered.connect(self._manage_variables)
         self.view.commands.triggered.connect(self._manage_commands)
         self.view.history.triggered.connect(self._show_history)
@@ -99,6 +100,18 @@ class ScriptsController(QObject):
 
     def _find_script(self, script_id: str) -> Script | None:
         return next((item for item in self.config.scripts if item.id == script_id), None)
+
+    def _set_enabled(self, script_id: str, enabled: bool):
+        if self._reload() and (script := self._find_script(script_id)) is not None:
+            if script.trigger is not None and script.enabled != enabled:
+                scripts = tuple(
+                    replace(item, enabled=enabled) if item.id == script_id else item
+                    for item in self.config.scripts
+                )
+                self._save(replace(self.config, scripts=scripts))
+        # Restore the persisted state if saving failed.
+        if (card := self.view.cards.get(script_id)) is not None:
+            card.sync_switch()
 
     def _edit_script(self, script_id: str | None):
         if not self._reload():
@@ -194,7 +207,7 @@ class ScriptsController(QObject):
         if self._running_manual or not self._reload():
             return
         script = self._find_script(script_id)
-        if script is None or script.trigger is not None or not script.enabled:
+        if script is None or script.trigger is not None:
             return
         catalogue = self.dashboard.snap_catalogue
         action = script.action

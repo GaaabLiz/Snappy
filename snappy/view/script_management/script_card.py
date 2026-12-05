@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
@@ -16,17 +16,19 @@ from qfluentwidgets import (
     InfoBadge,
     SimpleCardWidget,
     StrongBodyLabel,
+    SwitchButton,
     TransparentToolButton,
 )
 from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import CreateBackup, ReplaceText, Script
+from snappy.model.script_management.domain import CreateBackup, ReplaceText, RunCommands, Script
 from snappy.view.script_management.wizard import TRIGGER_NAMES, action_name
 
 
 class ScriptCard(SimpleCardWidget):
     run_requested = Signal(str)
+    enabled_requested = Signal(str, bool)
     edit_requested = Signal(str)
     remove_requested = Signal(str)
 
@@ -64,17 +66,35 @@ class ScriptCard(SimpleCardWidget):
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setWordWrap(True)
         identity.addWidget(self.title)
-        mode = tr(TRIGGER_NAMES[script.trigger]) if script.trigger else tr("Manually")
-        identity.addWidget(CaptionLabel(mode, self))
+        if script.trigger is not None:
+            subtitle = tr(TRIGGER_NAMES[script.trigger])
+        elif isinstance(script.action, RunCommands):
+            subtitle = tr("Custom CLI script")
+        else:
+            subtitle = action_name(script)
+        self.subtitle = CaptionLabel(subtitle, self)
+        identity.addWidget(self.subtitle)
         row.addLayout(identity, 1)
 
-        badge = (
-            InfoBadge.success(tr("Enabled"), parent=self)
-            if script.enabled
-            else InfoBadge.info(tr("Disabled"), parent=self)
-        )
-        badge.setContentsMargins(7, 2, 7, 2)
-        row.addWidget(badge)
+        self.enable_switch: SwitchButton | None = None
+        if script.trigger is not None:
+            badge = (
+                InfoBadge.success(tr("Enabled"), parent=self)
+                if script.enabled
+                else InfoBadge.info(tr("Disabled"), parent=self)
+            )
+            badge.setContentsMargins(7, 2, 7, 2)
+            row.addWidget(badge)
+            self.enable_switch = SwitchButton(self)
+            self.enable_switch.label.hide()
+            switch_name = tr("Enable this script")
+            self.enable_switch.setToolTip(switch_name)
+            self.enable_switch.indicator.setAccessibleName(f"{switch_name} · {script.name}")
+            self.enable_switch.setChecked(script.enabled)
+            self.enable_switch.checkedChanged.connect(
+                lambda checked: self.enabled_requested.emit(script.id, checked)
+            )
+            row.addWidget(self.enable_switch)
         self.run_button = self._button(FluentIcon.PLAY, tr("Run script"), self.run_requested)
         self.edit_button = self._button(FluentIcon.EDIT, tr("Edit script"), self.edit_requested)
         self.remove_button = self._button(
@@ -179,13 +199,16 @@ class ScriptCard(SimpleCardWidget):
         button.clicked.connect(lambda: signal.emit(self.script.id))
         return button
 
+    def sync_switch(self):
+        if self.enable_switch is not None:
+            with QSignalBlocker(self.enable_switch):
+                self.enable_switch.setChecked(self.script.enabled)
+
     def set_running(self, running: bool):
         script = self.script
-        self.run_button.setEnabled(script.trigger is None and script.enabled and not running)
+        self.run_button.setEnabled(script.trigger is None and not running)
         if script.trigger is not None:
             hint = tr("This script runs on its trigger.")
-        elif not script.enabled:
-            hint = tr("This script is disabled.")
         elif running:
             hint = tr("A script is already running.")
         else:

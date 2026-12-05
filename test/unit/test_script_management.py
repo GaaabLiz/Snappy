@@ -129,6 +129,17 @@ def test_installation_dispatch_uses_confirmed_association_and_reports_secondary_
             service.perform(catalogue, event, fail)
         assert len(store.history()) == 2
 
+        current = store.load()
+        store.save(
+            replace(
+                current, scripts=tuple(replace(item, enabled=False) for item in current.scripts)
+            ),
+            expected=current,
+        )
+        service.perform(catalogue, event, install)
+        assert (local_b / "config.ini").read_text() == "mode=old"
+        assert len(store.history()) == 2
+
 
 def test_backup_created_by_a_script_does_not_dispatch_another_event():
     project = Path(__file__).resolve().parents[2]
@@ -233,7 +244,14 @@ def test_scripts_page_groups_cards_and_routes_actions_by_id(qtbot, tmp_path):
     assert page.custom.card_layout.itemAt(0).widget() is page.cards["custom"]
     assert page.cards["auto"].title.text() == page.cards["manual"].title.text() == "Archive"
     assert not page.cards["auto"].run_button.isEnabled()
-    assert not page.cards["manual"].run_button.isEnabled()
+    assert page.cards["manual"].run_button.isEnabled()
+    assert page.cards["manual"].enable_switch is None
+    assert page.cards["manual"].subtitle.text() == "Create snapshot backup"
+    assert page.cards["custom"].subtitle.text() == "Custom CLI script"
+    with qtbot.waitSignal(page.enabled_requested) as toggled:
+        page.cards["auto"].enable_switch.setChecked(False)
+    assert toggled.args == ["auto", False]
+    page.cards["auto"].sync_switch()
 
     with qtbot.waitSignal(page.run_requested) as run:
         page.cards["custom"].run_button.click()
