@@ -2,10 +2,11 @@
 
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 from sqlite3 import Error as DatabaseError
+from threading import Event
 
 from pylizlib.core.os.snap import SnapshotCatalogue
 from PySide6.QtCore import QObject, QThreadPool, Signal, Slot
@@ -41,6 +42,14 @@ from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 _CONFIG_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError)
 
 
+@dataclass
+class _ActiveRun:
+    script: Script
+    stop_requested: Event | None
+    log_id: str = ""
+    commands: tuple[tuple[str, str, str, str], ...] = ()
+
+
 class ScriptsController(QObject):
     _history_ready = Signal(object, object)
     _history_error = Signal(str)
@@ -53,7 +62,7 @@ class ScriptsController(QObject):
         self.store = ScriptStore(PATH_SCRIPTS)
         self.service = ScriptService(self.store, application_path=PATH_SCRIPTS.parent)
         self.config = ScriptConfiguration()
-        self._running_manual = False
+        self._active_run: _ActiveRun | None = None
         self._live_output: RunDetails | None = None
         self._display_context = None
 
@@ -61,6 +70,8 @@ class ScriptsController(QObject):
         self.view.edit_requested.connect(self._edit_script)
         self.view.remove_requested.connect(self._remove)
         self.view.run_requested.connect(self._run)
+        self.view.stop_requested.connect(self._stop_run)
+        self.view.monitor_requested.connect(self._monitor_run)
         self.view.enabled_requested.connect(self._set_enabled)
         self.view.variables.triggered.connect(self._manage_variables)
         self.view.commands.triggered.connect(self._manage_commands)
@@ -231,7 +242,7 @@ class ScriptsController(QObject):
             self._save(replace(self.config, commands=tuple(dialog.items)))
 
     def _run(self, script_id: str):
-        if self._running_manual or not self._reload():
+        if self._active_run is not None or not self._reload():
             return
         script = self._find_script(script_id)
         if script is None or script.trigger is not None:
@@ -294,24 +305,25 @@ class ScriptsController(QObject):
             sections,
         ):
             return
+        if self._active_run is not None:
+            return
         if self.dashboard.operation_active and not isinstance(action, RunCommands):
             self.dashboard.signal_on_update_already_running.emit()
             return
-        self._running_manual = True
-        self.view.set_running(self._running_manual)
+        stop_requested = Event() if isinstance(action, RunCommands) else None
+        self._active_run = _ActiveRun(script, stop_requested)
+        self._update_run_controls()
         execute = partial(
-            self.service.run, catalogue, config, script, confirmed_targets=confirmed_targets
+            self.service.run,
+            catalogue,
+            config,
+            script,
+            confirmed_targets=confirmed_targets,
+            is_cancelled=stop_requested.is_set if stop_requested is not None else None,
         )
-        if isinstance(action, RunCommands):
+        if stop_requested is not None:
             if app_settings.get(AppSettings.script_live_output):
-                window = RunDetails(
-                    script.name, self.parent_window, live=True, logs_root=self.store.path / "Logs"
-                )
-                self._live_output = window
-                window.finished.connect(self._close_live_output)
-                window.show()
-                window.raise_()
-                window.activateWindow()
+                self._monitor_run(script.id)
             QThreadPool.globalInstance().start(execute)
             return
         started = self.dashboard.run_heavy_operation(
@@ -322,10 +334,67 @@ class ScriptsController(QObject):
         )
         if not started:
             self._notify_result(
-                RunRecord("", script.name, None, 0, False, reason=tr("The script could not start."))
+                RunRecord(
+                    "",
+                    script.name,
+                    None,
+                    0,
+                    False,
+                    reason=tr("The script could not start."),
+                    script_id=script.id,
+                )
             )
 
+    def _update_run_controls(self):
+        active = self._active_run
+        if active is None:
+            self.view.set_running(False)
+        else:
+            stop = active.stop_requested
+            self.view.set_running(
+                True,
+                script_id=active.script.id,
+                stoppable=stop is not None,
+                stopping=stop is not None and stop.is_set(),
+            )
+
+    def _stop_run(self, script_id: str):
+        active = self._active_run
+        if active is None or active.script.id != script_id or active.stop_requested is None:
+            return
+        active.stop_requested.set()
+        self._update_run_controls()
+        if self._live_output is not None:
+            self._live_output.show_stopping()
+
+    def _monitor_run(self, script_id: str):
+        active = self._active_run
+        if active is None or active.script.id != script_id:
+            return
+        window = self._live_output
+        if window is None:
+            window = RunDetails(
+                active.script.name,
+                self.parent_window,
+                live=True,
+                logs_root=self.store.path / "Logs",
+                action=active.script.action,
+            )
+            self._live_output = window
+            window.finished.connect(self._close_live_output)
+            window.set_commands(active.log_id, active.commands)
+            if active.stop_requested is not None and active.stop_requested.is_set():
+                window.show_stopping()
+        window.showNormal()
+        window.raise_()
+        window.activateWindow()
+
     def _update_live_commands(self, log_id, commands):
+        active = self._active_run
+        if active is None:
+            return
+        active.log_id = log_id
+        active.commands = commands
         if self._live_output is not None:
             self._live_output.set_commands(log_id, commands)
 
@@ -333,14 +402,23 @@ class ScriptsController(QObject):
         self._live_output = None
 
     def _notify_result(self, run: RunRecord):
-        if run.trigger is None and self._running_manual:
-            self._running_manual = False
-            self.view.set_running(False)
+        active = self._active_run
+        if run.trigger is None and active is not None and run.script_id == active.script.id:
+            self._active_run = None
+            self._update_run_controls()
             if self._live_output is not None:
                 self._live_output.show_result(run)
                 self._live_output.finished.disconnect(self._close_live_output)
                 self._live_output = None
 
+        if run.cancelled:
+            notify(
+                self.parent_window,
+                InfoBarIcon.INFORMATION,
+                tr("Script cancelled."),
+                run.script_name,
+            )
+            return
         if run.success:
             notify(self.parent_window, InfoBarIcon.SUCCESS, tr("Script completed"), run.script_name)
         else:
@@ -411,7 +489,11 @@ class ScriptsController(QObject):
                     run.script_name,
                     tr(TRIGGER_NAMES[run.trigger]) if run.trigger else tr("Manually"),
                     tr("{seconds:.2f} s", seconds=run.duration),
-                    tr("Script completed") if run.success else run.reason,
+                    tr("Cancelled")
+                    if run.cancelled
+                    else tr("Script completed")
+                    if run.success
+                    else run.reason,
                     str(run.code) if run.code is not None else "",
                 )
                 for _, run in history
