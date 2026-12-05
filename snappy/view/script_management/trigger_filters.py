@@ -1,12 +1,12 @@
 """Editors for automatic script catalogue and snapshot filters."""
 
+from pylizlib.qtfw.ui import CardChoices, CardOption
 from pylizlib.qtfw.widgets.input import MultiSelectionComboBox
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 from qfluentwidgets import FluentIcon, PushButton
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
-from snappy.view.script_management.cards import CardChoices, CardOption
 from snappy.view.script_management.editors import field, paragraph
 from snappy.view.script_management.selection import ReferenceDialog
 
