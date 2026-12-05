@@ -1373,3 +1373,49 @@ def test_trigger_uses_configuration_saved_while_waiting_for_catalogue(tmp_path, 
     event = ScriptEvent(Trigger.SNAPSHOT_EDITED, catalogue.path_catalogue, "example")
     assert worker.perform(catalogue, event, lambda: "finished") == "finished"
     assert target.read_text() == "old"
+
+
+@pytest.mark.parametrize("operation", ["restore", "install"])
+def test_unbacked_replacement_preserves_script_recovery(operation):
+    from tempfile import TemporaryDirectory
+
+    from pylizlib.core.os.snap import BackupType
+
+    from snappy.model.catalogue_commands import create_manual_backup
+
+    # macOS treats its default temporary tree under /var as a critical destination.
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".scripts-test-", dir=project) as tmp:
+        root = Path(tmp)
+        local = root / "files"
+        local.mkdir()
+        target = local / "file.txt"
+        target.write_text("captured")
+        settings = SnapshotSettings(
+            backup_path=root / "backups",
+            local_source_excluded_directory_prefixes=(".snappy-replacement-",),
+        )
+        catalogue = SnapshotCatalogue(root / "catalogue", settings)
+        snapshot = catalogue.create_snapshot(
+            snap_id="example", name="Example", directory_paths=[local]
+        )
+        if operation == "restore":
+            archive = create_manual_backup(
+                catalogue,
+                snapshot,
+                BackupType.ASSOCIATED_DIRECTORIES,
+                expected_backup_path=settings.backup_path,
+            )
+        recovery = local / ".snappy-replacement-test"
+        recovery.mkdir()
+        previous = recovery / target.name
+        previous.write_text("only previous copy")
+        target.write_text("current")
+
+        with pytest.raises((OSError, ValueError), match="recovery directory"):
+            if operation == "restore":
+                catalogue.restore_backup_from_plan(catalogue.get_restore_plan(archive))
+            else:
+                catalogue.install(snapshot)
+        assert previous.read_text() == "only previous copy"
+        assert target.read_text() == "current"
