@@ -578,8 +578,8 @@ _translations: dict[str, dict[str, str]] = {
     "Verify backup before deletion": {
         "it": "Verifica integrità del backup prima dell’eliminazione"
     },
-    "Compare the backup with the local folders before permanently deleting them.": {
-        "it": "Confronta il backup con le cartelle locali prima di eliminarle definitivamente."
+    "Verify the backup and keep the original folders in hidden recovery folders nearby.": {
+        "it": "Verifica il backup e conserva gli originali in cartelle nascoste adiacenti."
     },
     (
         "The local folders differ from the backup. Deletion was cancelled and the folders were "

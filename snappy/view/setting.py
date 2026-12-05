@@ -244,7 +244,7 @@ class WidgetSettings(SnappyQFrame):
             icon=FluentIcon.SAVE,
             title=tr("Verify backup before deletion"),
             content=tr(
-                "Compare the backup with the local folders before permanently deleting them."
+                "Verify the backup and keep the original folders in hidden recovery folders nearby."
             ),
             configItem=setting_verification,
         )

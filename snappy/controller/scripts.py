@@ -268,7 +268,9 @@ class ScriptsController(QObject):
             ]
         elif isinstance(action, ReplaceText):
             assert confirmed_targets is not None
-            sections = [ConfirmationSection(tr("Files"), [target.path for target in confirmed_targets])]
+            sections = [
+                ConfirmationSection(tr("Files"), [target.path for target in confirmed_targets])
+            ]
         elif isinstance(action, CreateBackup):
             sections = [
                 ConfirmationSection(tr("Snapshot"), [action.snapshot_id]),
