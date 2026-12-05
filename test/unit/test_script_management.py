@@ -929,3 +929,19 @@ def test_script_history_protects_new_and_existing_files(tmp_path):
     db.chmod(0o644)
     assert store.history() == [run]
     assert stat.S_IMODE(db.stat().st_mode) == 0o600
+
+
+def test_history_reads_summaries_without_loading_output(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    from snappy.model.script_management.domain import RunRecord
+
+    store = ScriptStore(tmp_path)
+    run = RunRecord("today", "CLI", None, 1, True, output="large" * 10_000)
+    store.record(run)
+    with closing(sqlite3.connect(tmp_path / "history.db")) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        [(run_id, summary)] = store.history_summaries()
+        assert summary.script_name == "CLI" and summary.output == ""
+        assert store.history_details(run_id) == run

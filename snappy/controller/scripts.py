@@ -1,14 +1,16 @@
 """Connect script configuration and manual execution to the dashboard."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from sqlite3 import Error as DatabaseError
 
 from pylizlib.core.os.snap import SnapshotCatalogue
-from PySide6.QtCore import QObject, QThreadPool
+from PySide6.QtCore import QObject, QThreadPool, Signal, Slot
 from PySide6.QtWidgets import QWidget
 from qfluentwidgets import InfoBarIcon
+from shiboken6 import isValid
 
 from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
 from snappy.application.i18n import tr
@@ -39,6 +41,9 @@ _CONFIG_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError)
 
 
 class ScriptsController(QObject):
+    _history_ready = Signal(object, object)
+    _history_error = Signal(str)
+
     def __init__(self, dashboard: DashboardModel, parent: QWidget):
         super().__init__(parent)
         self.dashboard = dashboard
@@ -64,6 +69,8 @@ class ScriptsController(QObject):
         self.dashboard.signal_on_updated_data_available.connect(self._render)
         self.dashboard.signal_on_catalogue_invalidated.connect(self._render)
 
+        self._history_ready.connect(self._display_history_result)
+        self._history_error.connect(self._error)
         self.service.output.connect(self._append_output)
         self.service.warning.connect(self._warn)
         self.service.finished.connect(self._notify_result)
@@ -337,18 +344,35 @@ class ScriptsController(QObject):
                 f"{run.script_name}\n{run.reason}",
             )
 
-    def _show_history(self):
-        try:
-            history = self.store.history()
-        except (OSError, ValueError, DatabaseError) as error:
-            self._error(tr("Could not load script history: {error}", error=str(error)))
-            return
+    def _read_history[T](self, read: Callable[[], T], show: Callable[[T], None]):
+        def read_in_background():
+            try:
+                result = read()
+            except (OSError, ValueError, DatabaseError) as error:
+                self._history_error.emit(
+                    tr("Could not load script history: {error}", error=str(error))
+                )
+            else:
+                self._history_ready.emit(show, result)
 
+        QThreadPool.globalInstance().start(read_in_background)
+
+    @Slot(object, object)
+    def _display_history_result(self, show: Callable, result):
+        show(result)
+
+    def _show_history(self):
+        self._read_history(self.store.history_summaries, self._display_history)
+
+    def _display_history(self, history: list[tuple[int, RunRecord]]):
         def open_run(row: int, parent: QWidget):
-            run = history[row]
-            details = RunDetails(run.script_name, parent)
-            details.show_result(run)
-            details.show()
+            def show(run: RunRecord | None):
+                if run is not None and isValid(parent) and parent.isVisible():
+                    details = RunDetails(run.script_name, parent)
+                    details.show_result(run)
+                    details.show()
+
+            self._read_history(partial(self.store.history_details, history[row][0]), show)
 
         show_table(
             self.view.window(),
@@ -370,7 +394,7 @@ class ScriptsController(QObject):
                     tr("Script completed") if run.success else run.reason,
                     str(run.code) if run.code is not None else "",
                 )
-                for run in history
+                for _, run in history
             ],
             open_row=open_run,
         )

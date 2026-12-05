@@ -270,28 +270,66 @@ class ScriptStore:
                 ),
             )
 
-    def history(self) -> list[RunRecord]:
-        with closing(self._history()) as db:
+    def _history_reader(self) -> sqlite3.Connection | None:
+        path = self.path / "history.db"
+        if not path.exists():
+            return None
+        self._protect_history(path, create=False)
+        db = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True)
+        if not db.execute("PRAGMA table_info(runs)").fetchone():
+            db.close()
+            return None
+        return db
+
+    @staticmethod
+    def _decode_run(row: tuple, details: str = "{}") -> RunRecord:
+        date, name, trigger, duration, ok, code, reason = row
+        data = json.loads(details)
+        return RunRecord(
+            date,
+            name,
+            Trigger(trigger) if trigger else None,
+            duration,
+            bool(ok),
+            code,
+            reason,
+            output=data.get("output", ""),
+            action=data.get("action", ""),
+            catalogue=data.get("catalogue", ""),
+            snapshot=data.get("snapshot", ""),
+            working_directory=data.get("working_directory", ""),
+            commands=tuple(data.get("commands", ())),
+            target=data.get("target", ""),
+            output_truncated=data.get("output_truncated", False),
+        )
+
+    def history_summaries(self) -> list[tuple[int, RunRecord]]:
+        db = self._history_reader()
+        if db is None:
+            return []
+        with closing(db):
             return [
-                RunRecord(
-                    date,
-                    name,
-                    Trigger(trigger) if trigger else None,
-                    duration,
-                    bool(ok),
-                    code,
-                    reason,
-                    output=data.get("output", ""),
-                    action=data.get("action", ""),
-                    catalogue=data.get("catalogue", ""),
-                    snapshot=data.get("snapshot", ""),
-                    working_directory=data.get("working_directory", ""),
-                    commands=tuple(data.get("commands", ())),
-                    target=data.get("target", ""),
-                    output_truncated=data.get("output_truncated", False),
+                (row[0], self._decode_run(row[1:]))
+                for row in db.execute(
+                    "SELECT rowid, date, script_name, trigger, duration, success, code, reason "
+                    "FROM runs ORDER BY rowid DESC"
                 )
-                for date, name, trigger, duration, ok, code, reason, details in db.execute(
-                    "SELECT * FROM runs ORDER BY rowid DESC"
-                )
-                for data in (json.loads(details),)
+            ]
+
+    def history_details(self, run_id: int) -> RunRecord | None:
+        db = self._history_reader()
+        if db is None:
+            return None
+        with closing(db):
+            row = db.execute("SELECT * FROM runs WHERE rowid = ?", (run_id,)).fetchone()
+            return self._decode_run(row[:7], *row[7:]) if row is not None else None
+
+    def history(self) -> list[RunRecord]:
+        db = self._history_reader()
+        if db is None:
+            return []
+        with closing(db):
+            return [
+                self._decode_run(row[:7], *row[7:])
+                for row in db.execute("SELECT * FROM runs ORDER BY rowid DESC")
             ]
