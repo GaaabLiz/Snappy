@@ -1070,6 +1070,9 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Lo snapshot è stato duplicato, ma gli script non hanno potuto identificare la copia."
     },
     "Checking target files…": {"it": "Controllo dei file di destinazione…"},
+    "The files {first} and {second} are linked to the same data.": {
+        "it": "I file {first} e {second} sono collegati agli stessi dati."
+    },
     "Files already updated: {paths}": {"it": "File già aggiornati: {paths}"},
     "The previous file was preserved at {path}.": {
         "it": "La versione precedente è stata conservata in {path}."

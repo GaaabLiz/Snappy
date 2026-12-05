@@ -77,6 +77,20 @@ def replace_text(
             if replacement is not None:
                 prepared.append(replacement)
 
+        identities: dict[tuple[int, int], Path] = {}
+        for item in prepared:
+            identity = (item.original.st_dev, item.original.st_ino)
+            if identity in identities:
+                raise ValueError(
+                    tr(
+                        "The files {first} and {second} are linked to the same data.",
+                        first=identities[identity],
+                        second=item.path,
+                    )
+                )
+            identities[identity] = item.path
+            _require_current_file(item.path, item.original, item.parent)
+
         for item in prepared:
             try:
                 _publish_file(item.path, item.temporary, item.original, item.parent, item.digest)
@@ -176,9 +190,7 @@ def _prepare_file(
     return _PreparedReplacement(path, temporary, initial, parent, sha256(original).digest())
 
 
-def _publish_file(
-    path: Path, temporary: Path, initial: os.stat_result, parent: os.stat_result, digest: bytes
-) -> None:
+def _require_current_file(path: Path, initial: os.stat_result, parent: os.stat_result) -> None:
     assert_no_link_components(path)
     current = path.lstat()
     changed = tr("The target file changed while the script was running.")
@@ -189,6 +201,13 @@ def _publish_file(
         != (current.st_size, current.st_mtime_ns, current.st_ctime_ns)
     ):
         raise ValueError(changed)
+
+
+def _publish_file(
+    path: Path, temporary: Path, initial: os.stat_result, parent: os.stat_result, digest: bytes
+) -> None:
+    _require_current_file(path, initial, parent)
+    changed = tr("The target file changed while the script was running.")
 
     # Move the entry aside before publishing. The final move must never overwrite
     # a file that another process creates while the original is being checked.
