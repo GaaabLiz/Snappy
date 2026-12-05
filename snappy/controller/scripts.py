@@ -1,19 +1,22 @@
 """Connect script configuration and manual execution to the dashboard."""
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
+from pathlib import Path
 from sqlite3 import Error as DatabaseError
 
 from pylizlib.core.os.snap import SnapshotCatalogue
 from PySide6.QtCore import QObject, QThreadPool, Signal, Slot
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QFileDialog, QWidget
 from qfluentwidgets import InfoBarIcon
 from shiboken6 import isValid
 
 from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
+from snappy.model.script_management import bundle
 from snappy.model.script_management.actions import ReplacementTarget, plan_replacement
 from snappy.model.script_management.domain import (
     Command,
@@ -23,7 +26,6 @@ from snappy.model.script_management.domain import (
     RunRecord,
     Script,
     ScriptConfiguration,
-    Trigger,
     Variable,
 )
 from snappy.model.script_management.service import ScriptService
@@ -63,7 +65,9 @@ class ScriptsController(QObject):
         self.view.variables.triggered.connect(self._manage_variables)
         self.view.commands.triggered.connect(self._manage_commands)
         self.view.history.triggered.connect(self._show_history)
-        self.view.triggers.triggered.connect(self._show_triggers)
+        self.view.import_action.triggered.connect(self._import_script)
+        self.view.export_requested.connect(self._export_script)
+        self.view.latest_requested.connect(self._show_latest)
         self.view.shown.connect(self._reload)
         self.dashboard.signal_on_updated_data_available.connect(self._render)
         self.dashboard.signal_on_catalogue_invalidated.connect(self._render)
@@ -375,6 +379,17 @@ class ScriptsController(QObject):
 
             self._read_history(partial(self.store.history_details, history[row][0]), show)
 
+        names = {script.id: script.name for script in self.config.scripts}
+        name_counts = Counter(names.values())
+        legacy_ids = {
+            name: script_id for script_id, name in names.items() if name_counts[name] == 1
+        }
+        groups = []
+        for _, run in history:
+            script_id = run.script_id or legacy_ids.get(run.script_name)
+            key = script_id or f"legacy:{run.script_name}"
+            groups.append((key, names.get(key, run.script_name)))
+
         show_table(
             self.view.window(),
             tr("Execution history"),
@@ -397,24 +412,104 @@ class ScriptsController(QObject):
                 )
                 for _, run in history
             ],
+            groups=groups,
             open_row=open_run,
         )
 
-    def _show_triggers(self):
-        common = tr("Catalogue, outcome, snapshot ID and name")
-        show_table(
-            self.view.window(),
-            tr("Trigger list"),
-            [tr("Trigger"), tr("Parameters")],
-            [
-                (
-                    tr(name),
-                    tr("{common}, confirmed associated folders", common=common)
-                    if trigger is Trigger.SNAPSHOT_INSTALLED
-                    else tr("{common}, archive path", common=common)
-                    if trigger in (Trigger.BACKUP_CREATED, Trigger.BACKUP_DELETED)
-                    else common,
+    def _show_latest(self, script_id: str):
+        script = self._find_script(script_id)
+        if script is None:
+            return
+        unique_name = sum(item.name == script.name for item in self.config.scripts) == 1
+
+        def read():
+            summaries = self.store.history_summaries()
+            row = next((row for row, run in summaries if run.script_id == script_id), None)
+            if row is None and unique_name:
+                row = next(
+                    (
+                        row
+                        for row, run in summaries
+                        if not run.script_id and run.script_name == script.name
+                    ),
+                    None,
                 )
-                for trigger, name in TRIGGER_NAMES.items()
-            ],
+            return self.store.history_details(row) if row is not None else None
+
+        def show(run):
+            if run is None:
+                self._warn(tr("This script has no recorded executions."))
+                return
+            details = RunDetails(run.script_name, self.parent_window)
+            details.show_result(run)
+            details.show()
+
+        self._read_history(read, show)
+
+    def _export_script(self, script_id: str):
+        if not self._reload() or (script := self._find_script(script_id)) is None:
+            return
+        if not confirm_operation(
+            self.view.window(),
+            tr("Export script"),
+            tr("The file includes any command and variable values used by this script."),
+            tr("Export"),
+            [ConfirmationSection(tr("Script"), [script.name])],
+        ):
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.view.window(), tr("Export script"), "", f"Snappy (*{bundle.SUFFIX})"
         )
+        if path:
+            destination = Path(path)
+            if destination.suffix.lower() != bundle.SUFFIX:
+                destination = destination.with_name(destination.name + bundle.SUFFIX)
+                if destination.exists() and not confirm_operation(
+                    self.view.window(),
+                    tr("Export script"),
+                    tr("Replace the existing file?"),
+                    tr("Replace"),
+                    [ConfirmationSection(tr("Files"), [destination])],
+                ):
+                    return
+            try:
+                bundle.export_script(destination, self.config, script)
+            except _CONFIG_ERRORS as error:
+                self._error(str(error))
+
+    def _import_script(self):
+        if not self._reload():
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self.view.window(), tr("Import script"), "", f"Snappy (*{bundle.SUFFIX})"
+        )
+        if not path:
+            return
+        catalogue = self.dashboard.snap_catalogue
+        expected = self.config
+        self.dashboard.run_heavy_operation(
+            tr("Import script"),
+            tr("Checking script compatibility…"),
+            partial(bundle.import_script, Path(path), expected, catalogue),
+            update_dashboard=False,
+            on_result=lambda config: self._confirm_import(config, expected),
+        )
+
+    def _confirm_import(self, config: ScriptConfiguration, expected: ScriptConfiguration):
+        script = config.scripts[-1]
+        if confirm_operation(
+            self.view.window(),
+            tr("Import script"),
+            tr("Import the script and its required commands and variables?")
+            if script.trigger is None
+            else tr(
+                "Import the script and its dependencies? The automatic trigger will be disabled."
+            ),
+            tr("Import"),
+            [ConfirmationSection(tr("Script"), [script.name])],
+        ):
+            try:
+                self.store.save(config, expected=expected)
+            except _CONFIG_ERRORS as error:
+                self._error(str(error))
+            self._reload()

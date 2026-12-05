@@ -9,11 +9,10 @@ from PySide6.QtWidgets import QTableWidgetItem, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     CaptionLabel,
+    ComboBox,
     CommandBar,
     FluentIcon,
-    RoundMenu,
     SubtitleLabel,
-    TransparentDropDownPushButton,
 )
 
 from snappy.application.i18n import tr
@@ -30,6 +29,8 @@ class ScriptsPage(SnappyQFrame):
     enabled_requested = Signal(str, bool)
     edit_requested = Signal(str)
     remove_requested = Signal(str)
+    latest_requested = Signal(str)
+    export_requested = Signal(str)
 
     def __init__(self):
         super().__init__(tr("Scripts"), subtitle=tr("Manage local scripts, commands and triggers."))
@@ -41,15 +42,17 @@ class ScriptsPage(SnappyQFrame):
         self.create_action = Action(FluentIcon.ADD, tr("Create script"), self)
         self.variables = Action(FluentIcon.EDIT, tr("Manage variables"), self)
         self.commands = Action(FluentIcon.COMMAND_PROMPT, tr("Manage commands"), self)
-        self.bar.addActions([self.create_action, self.variables, self.commands])
-
-        menu = RoundMenu(parent=self)
         self.history = Action(FluentIcon.HISTORY, tr("Execution history"), self)
-        self.triggers = Action(FluentIcon.MENU, tr("Trigger list"), self)
-        menu.addActions([self.history, self.triggers])
-        view = TransparentDropDownPushButton(tr("View"), self, FluentIcon.VIEW)
-        view.setMenu(menu)
-        self.bar.addWidget(view)
+        self.import_action = Action(FluentIcon.DOWNLOAD, tr("Import script"), self)
+        self.bar.addActions(
+            [
+                self.create_action,
+                self.variables,
+                self.commands,
+                self.history,
+                self.import_action,
+            ]
+        )
         self.master_layout.addWidget(self.bar)
 
         self.master_layout.addSpacing(10)
@@ -93,6 +96,8 @@ class ScriptsPage(SnappyQFrame):
             card.enabled_requested.connect(self.enabled_requested)
             card.edit_requested.connect(self.edit_requested)
             card.remove_requested.connect(self.remove_requested)
+            card.latest_requested.connect(self.latest_requested)
+            card.export_requested.connect(self.export_requested)
             card.expand_button.setChecked(script.id in expanded)
             card.set_running(self._running)
             section.add_card(card)
@@ -134,6 +139,7 @@ def show_table(
     headers: list[str],
     rows: Sequence[Sequence[str]],
     *,
+    groups: Sequence[tuple[str, str]] = (),
     open_row: Callable[[int, QWidget], None] | None = None,
 ):
     dialog = ScriptDialog(title, parent)
@@ -141,15 +147,29 @@ def show_table(
     table = SnappyTableWidget(dialog, column_weights=(1,) * len(headers))
     table.setColumnCount(len(headers))
     table.setHorizontalHeaderLabels(headers)
-    table.setRowCount(len(rows))
     table.setMinimumHeight(285)
-    for row, values in enumerate(rows):
-        for column, value in enumerate(values):
-            item = QTableWidgetItem(value)
-            item.setData(Qt.ItemDataRole.ToolTipRole, value)
-            table.setItem(row, column, item)
+    visible_rows = []
+
+    def populate(group=None):
+        visible_rows[:] = [i for i in range(len(rows)) if group is None or groups[i][0] == group]
+        table.setRowCount(len(visible_rows))
+        for row, source_row in enumerate(visible_rows):
+            for column, value in enumerate(rows[source_row]):
+                item = QTableWidgetItem(value)
+                item.setData(Qt.ItemDataRole.ToolTipRole, value)
+                table.setItem(row, column, item)
+
+    if groups:
+        selection = ComboBox(dialog)
+        selection.setAccessibleName(tr("Filter by script"))
+        selection.addItem(tr("All scripts"), userData=None)
+        for key, name in dict(reversed(groups)).items():
+            selection.addItem(name, userData=key)
+        selection.currentIndexChanged.connect(lambda _: populate(selection.currentData()))
+        dialog.form().addRow(tr("Filter by script"), selection)
+    populate()
     if open_row is not None:
-        table.cellDoubleClicked.connect(lambda row, _: open_row(row, dialog))
+        table.cellDoubleClicked.connect(lambda row, _: open_row(visible_rows[row], dialog))
     dialog.form().addRow(table)
     dialog.yesButton.hide()
     dialog.cancelButton.setText(tr("Close"))

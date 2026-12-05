@@ -3,16 +3,18 @@
 from collections.abc import Mapping
 
 from pylizlib.core.os.snap import Snapshot
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QPoint, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
+    Action,
     BodyLabel,
     CaptionLabel,
     FluentIcon,
     HorizontalSeparator,
     IconWidget,
     InfoBadge,
+    RoundMenu,
     SimpleCardWidget,
     StrongBodyLabel,
     SwitchButton,
@@ -36,6 +38,8 @@ class ScriptCard(SimpleCardWidget):
     enabled_requested = Signal(str, bool)
     edit_requested = Signal(str)
     remove_requested = Signal(str)
+    latest_requested = Signal(str)
+    export_requested = Signal(str)
 
     def __init__(
         self,
@@ -107,6 +111,18 @@ class ScriptCard(SimpleCardWidget):
         )
         for button in (self.run_button, self.edit_button, self.remove_button):
             row.addWidget(button)
+        self.options_button = TransparentToolButton(FluentIcon.MORE, self)
+        self.options_button.setFixedSize(28, 28)
+        self.options_button.setAccessibleName(tr("Script options"))
+        self.options_button.setToolTip(tr("Script options"))
+        self.options_menu = RoundMenu(parent=self)
+        latest = Action(FluentIcon.HISTORY, tr("View latest execution"), self)
+        export = Action(FluentIcon.SHARE, tr("Export script"), self)
+        latest.triggered.connect(lambda: self.latest_requested.emit(self.script.id))
+        export.triggered.connect(lambda: self.export_requested.emit(self.script.id))
+        self.options_menu.addActions([latest, export])
+        self.options_button.clicked.connect(self._show_options)
+        row.addWidget(self.options_button)
         self.expand_button = ExpandButton(self)
         # Bind the arrow rotation to the checked state, including programmatic changes.
         self.expand_button.clicked.disconnect()
@@ -219,6 +235,11 @@ class ScriptCard(SimpleCardWidget):
         if script.catalogue_path:
             details.append((tr("Catalogue"), script.catalogue_path))
         return details
+
+    def _show_options(self):
+        self.options_menu.exec(
+            self.options_button.mapToGlobal(QPoint(0, self.options_button.height()))
+        )
 
     def _button(self, icon: FluentIcon, title: str, signal) -> TransparentToolButton:
         button = TransparentToolButton(icon, self)
