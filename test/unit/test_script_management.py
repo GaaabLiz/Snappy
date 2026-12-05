@@ -1030,3 +1030,13 @@ def test_regex_can_match_a_literal_crlf(tmp_path):
     action = ReplaceText(str(target), RegexReplacement(r"\r\n", " | "))
     replace_text(action, None)
     assert target.read_bytes() == b"first | second\r\n"
+
+
+def test_shell_output_preserves_utf8_and_legacy_bytes(monkeypatch):
+    from snappy.model.script_management.actions import _ShellOutputDecoder
+
+    decoder = _ShellOutputDecoder()
+    monkeypatch.setattr(decoder, "fallback", "cp1252")
+    first = decoder.decode(b"caf\xc3")
+    second = decoder.decode(b"\xa9, caf\xe9", final=True)
+    assert first + second == "café, café"
