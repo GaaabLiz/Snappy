@@ -14,12 +14,22 @@ from snappy.view.script_management.editors import ScriptDialog
 class ReferenceDialog(ScriptDialog):
     """Filter potentially large collections using a model-backed list."""
 
-    def __init__(self, title: str, items: Iterable[tuple[str, str]], parent: QWidget):
+    def __init__(
+        self,
+        title: str,
+        items: Iterable[tuple[str, str]],
+        parent: QWidget,
+        *,
+        checked: tuple[str, ...] | None = None,
+    ):
         super().__init__(title, parent)
         self.widget.setFixedWidth(min(540, max(320, parent.width() - 48)))
         self.yesButton.setText(tr("Select"))
         self.yesButton.setEnabled(False)
         self.selected: str | None = None
+        self.checked = checked
+        if checked is not None:
+            self.yesButton.setEnabled(True)
 
         self.search = SearchLineEdit(self)
         self.search.setPlaceholderText(tr("Filter options…"))
@@ -31,6 +41,11 @@ class ReferenceDialog(ScriptDialog):
             row.setEditable(False)
             row.setToolTip(label)
             row.setData(key, Qt.ItemDataRole.UserRole)
+            if checked is not None:
+                row.setCheckable(True)
+                row.setCheckState(
+                    Qt.CheckState.Checked if key in checked else Qt.CheckState.Unchecked
+                )
             self.model.appendRow(row)
         self.filtered = QSortFilterProxyModel(self)
         self.filtered.setSourceModel(self.model)
@@ -42,8 +57,9 @@ class ReferenceDialog(ScriptDialog):
 
         self.search.textChanged.connect(self._filter)
         self.search.returnPressed.connect(self.yesButton.click)
-        self.list.doubleClicked.connect(lambda _index: self.yesButton.click())
-        self.list.selectionModel().currentChanged.connect(self._selection_changed)
+        if checked is None:
+            self.list.doubleClicked.connect(lambda _index: self.yesButton.click())
+            self.list.selectionModel().currentChanged.connect(self._selection_changed)
 
     def showEvent(self, e):
         super().showEvent(e)
@@ -57,6 +73,13 @@ class ReferenceDialog(ScriptDialog):
         self.yesButton.setEnabled(current.isValid())
 
     def validate(self) -> bool:
+        if self.checked is not None:
+            self.checked = tuple(
+                item.data(Qt.ItemDataRole.UserRole)
+                for row in range(self.model.rowCount())
+                if (item := self.model.item(row)).checkState() == Qt.CheckState.Checked
+            )
+            return True
         index = self.list.currentIndex()
         if not index.isValid():
             return False

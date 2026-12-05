@@ -183,7 +183,12 @@ class ScriptCard(SimpleCardWidget):
                     ),
                 )
             )
-        if script.trigger and script.snapshot_id:
+        if script.trigger and (script.snapshot_ids or script.snapshot_tags):
+            names = [
+                snapshots[key].name if key in snapshots else key for key in script.snapshot_ids
+            ]
+            details.append((tr("Snapshot filter"), ", ".join(names or list(script.snapshot_tags))))
+        elif script.trigger and script.snapshot_id:
             details.append(
                 (tr("Snapshot filter"), snapshot.name if snapshot else script.snapshot_id)
             )
