@@ -207,7 +207,7 @@ class ScriptService(QObject):
                 raise ValueError(tr("This script is configured for manual execution."))
             if script.trigger is not None and (event is None or not script.matches(event)):
                 raise ValueError(tr("This script requires its configured trigger."))
-            if script.catalogue_path and Path(script.catalogue_path) != catalogue.path_catalogue:
+            if not script.applies_to_catalogue(catalogue.path_catalogue):
                 raise ValueError(tr("This script is configured for a different catalogue."))
             if isinstance(action, ReplaceText):
                 target = action.path

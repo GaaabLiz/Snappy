@@ -86,11 +86,7 @@ class ScriptsPage(SnappyQFrame):
         by_id = {snapshot.id: snapshot for snapshot in snapshots}
         for script in config.scripts:
             section = self.automatic if script.trigger is not None else self.custom
-            names = (
-                by_id
-                if not script.catalogue_path or Path(script.catalogue_path) == catalogue_path
-                else {}
-            )
+            names = by_id if script.applies_to_catalogue(catalogue_path) else {}
             card = ScriptCard(script, commands, names, section)
             self.cards[script.id] = card
             card.run_requested.connect(self.run_requested)

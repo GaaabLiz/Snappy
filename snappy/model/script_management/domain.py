@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from pylizlib.core.os.paths.identity import same_filesystem_entry
+
 
 class Trigger(StrEnum):
     SNAPSHOT_INSTALLED = "snapshot_installed"
@@ -136,6 +138,12 @@ class Script:
     snapshot_ids: tuple[str, ...] = ()
     snapshot_tags: tuple[str, ...] = ()
 
+    def applies_to_catalogue(self, path: Path) -> bool:
+        try:
+            return not self.catalogue_path or same_filesystem_entry(self.catalogue_path, path)
+        except ValueError:
+            return False
+
     def matches(self, event: ScriptEvent) -> bool:
         return self.matches_target(event) and (
             not self.snapshot_tags or not set(self.snapshot_tags).isdisjoint(event.tags)
@@ -147,7 +155,7 @@ class Script:
             self.enabled
             and event.successful
             and self.trigger == event.trigger
-            and (not self.catalogue_path or Path(self.catalogue_path) == event.catalogue_path)
+            and self.applies_to_catalogue(event.catalogue_path)
             and (not self.snapshot_id or self.snapshot_id == snapshot_id)
             and (not self.snapshot_ids or snapshot_id in self.snapshot_ids)
         )
