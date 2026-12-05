@@ -39,8 +39,8 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.data import DuplicateMode
 from snappy.model.catalogue import CatalogueModel
+from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableView, SnappyTableWidget
-from snappy.view.util.frame import SnappyQFrame
 
 
 class UnreadableSnapshotsDialog(QDialog):

@@ -17,10 +17,10 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import ScriptConfiguration
+from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableWidget
 from snappy.view.script_management.editors import ScriptDialog
 from snappy.view.script_management.script_card import ScriptCard
-from snappy.view.util.frame import SnappyQFrame
 
 
 class ScriptsPage(SnappyQFrame):

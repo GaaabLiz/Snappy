@@ -16,8 +16,8 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.model.backup import BackupModel
+from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableView
-from snappy.view.util.frame import SnappyQFrame
 
 
 class BackupView(SnappyQFrame):

@@ -2,93 +2,13 @@ from pathlib import PurePosixPath
 
 from pylizlib.core.data.unit import get_normalized_gb_mb_str
 from pylizlib.core.os.snap import SnapshotCatalogueStatistics
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
-from qfluentwidgets import (
-    CaptionLabel,
-    ElevatedCardWidget,
-    FluentIcon,
-    IconWidget,
-    SingleDirectionScrollArea,
-    TitleLabel,
-    ToolTipFilter,
-    setFont,
-)
+from pylizlib.qtfw.ui import StatisticCard
+from PySide6.QtWidgets import QGridLayout
+from qfluentwidgets import FluentIcon
 
 from snappy.application.i18n import tr
 from snappy.model.home import HomeSnapshotSummary
-from snappy.view.util.frame import SnappyQFrame
-
-
-class StatCard(ElevatedCardWidget):
-    """A card widget that displays a single statistic with an icon, title, and value."""
-
-    def __init__(
-        self,
-        icon: FluentIcon,
-        title: str,
-        tooltip_text: str = "",
-        value: str = "—",
-        subtitle: str = "",
-        parent=None,
-    ):
-        """
-        Initializes the StatCard widget.
-
-        Args:
-            icon (FluentIcon): The icon to display in the header.
-            title (str): The main title of the statistic.
-            tooltip_text (str, optional): The text to display as a tooltip. Defaults to "".
-            value (str, optional): The main value to display. Defaults to "—".
-            subtitle (str, optional): An optional subtitle below the value. Defaults to "".
-            parent (QWidget, optional): The parent widget. Defaults to None.
-        """
-        super().__init__(parent)
-        self.setFixedHeight(140)
-        self.setMinimumWidth(200)
-        self.setBorderRadius(8)
-
-        if tooltip_text:
-            self.setToolTip(tooltip_text)
-            self.installEventFilter(ToolTipFilter(self, showDelay=1500))
-
-        self.iconWidget = IconWidget(icon, self)
-        self.iconWidget.setFixedSize(32, 32)
-
-        self.titleLabel = CaptionLabel(title, self)
-        self.titleLabel.setTextColor("#606060", "#d2d2d2")
-
-        self.valueLabel = TitleLabel(value, self)
-        setFont(self.valueLabel, 22)
-
-        self.subtitleLabel = CaptionLabel(subtitle, self)
-        self.subtitleLabel.setTextColor("#909090", "#a0a0a0")
-
-        vLayout = QVBoxLayout(self)
-        vLayout.setContentsMargins(20, 16, 20, 16)
-        vLayout.setSpacing(4)
-
-        headerLayout = QHBoxLayout()
-        headerLayout.setSpacing(10)
-        headerLayout.addWidget(self.iconWidget)
-        headerLayout.addWidget(self.titleLabel, 0, Qt.AlignmentFlag.AlignVCenter)
-        headerLayout.addStretch(1)
-
-        vLayout.addLayout(headerLayout)
-        vLayout.addStretch(1)
-        vLayout.addWidget(self.valueLabel)
-        vLayout.addWidget(self.subtitleLabel)
-
-    def update_value(self, value: str, subtitle: str = ""):
-        """
-        Updates the displayed value and subtitle of the card.
-
-        Args:
-            value (str): The new value to display.
-            subtitle (str, optional): The new subtitle to display. Defaults to "".
-        """
-        self.valueLabel.setText(value)
-        self.subtitleLabel.setText(subtitle)
+from snappy.view.common.frame import SnappyQFrame
 
 
 class HomeView(SnappyQFrame):
@@ -118,74 +38,74 @@ class HomeView(SnappyQFrame):
         """
         self.install_label_title()
 
-        self.card_snap_count = StatCard(
+        self.card_snap_count = StatisticCard(
             FluentIcon.PHOTO,
             tr("Snapshot Count"),
             tr("Shows the total number of snapshots in the catalogue."),
             parent=self,
         )
-        self.card_total_size = StatCard(
+        self.card_total_size = StatisticCard(
             FluentIcon.CLOUD,
             tr("Total Size"),
             tr("Shows the combined size of all snapshots."),
             parent=self,
         )
-        self.card_total_files = StatCard(
+        self.card_total_files = StatisticCard(
             FluentIcon.DOCUMENT,
             tr("Total Files"),
             tr("Shows the total number of files across all snapshots."),
             parent=self,
         )
-        self.card_total_dirs = StatCard(
+        self.card_total_dirs = StatisticCard(
             FluentIcon.FOLDER,
             tr("Total Folders"),
             tr("Shows the total number of folders across all snapshots."),
             parent=self,
         )
-        self.card_heaviest_file = StatCard(
+        self.card_heaviest_file = StatisticCard(
             FluentIcon.CALORIES,
             tr("Heaviest File"),
             tr("Displays the largest file found in the catalogue."),
             parent=self,
         )
-        self.card_backup_count = StatCard(
+        self.card_backup_count = StatisticCard(
             FluentIcon.SAVE,
             tr("Backup Count"),
             tr("Shows the number of ZIP archives in the configured backup folder."),
             parent=self,
         )
-        self.card_last_snap_date = StatCard(
+        self.card_last_snap_date = StatisticCard(
             FluentIcon.CALENDAR,
             tr("Latest Snapshot"),
             tr("Displays the date of the most recently created snapshot."),
             parent=self,
         )
-        self.card_oldest_snap_date = StatCard(
+        self.card_oldest_snap_date = StatisticCard(
             FluentIcon.HISTORY,
             tr("Oldest Snapshot"),
             tr("Displays the date of the oldest snapshot in the catalogue."),
             parent=self,
         )
-        self.card_avg_size = StatCard(
+        self.card_avg_size = StatisticCard(
             FluentIcon.PIE_SINGLE,
             tr("Average Snap Size"),
             tr("Shows the average size of a snapshot."),
             parent=self,
         )
-        self.card_catalogue_path = StatCard(
+        self.card_catalogue_path = StatisticCard(
             FluentIcon.BOOK_SHELF,
             tr("Catalogue Path"),
             tr("Displays the current location of the catalogue folder."),
             parent=self,
         )
 
-        self.card_association_count = StatCard(
+        self.card_association_count = StatisticCard(
             FluentIcon.FOLDER,
             tr("Folder Associations"),
             tr("Counts the folders configured as sources across all snapshots."),
             parent=self,
         )
-        self.card_last_installation = StatCard(
+        self.card_last_installation = StatisticCard(
             FluentIcon.HISTORY,
             tr("Latest Recorded Installation"),
             tr("Shows the latest installation date recorded on a snapshot in this catalogue."),
@@ -216,19 +136,11 @@ class HomeView(SnappyQFrame):
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(2, 1)
 
-        scroll_content = QWidget()
-        scroll_layout = QVBoxLayout(scroll_content)
+        scroll_layout = self.get_scroll_layout()
         scroll_layout.setContentsMargins(0, 0, 0, 0)
         scroll_layout.addLayout(grid)
         scroll_layout.addStretch(1)
-
-        scroll_area = SingleDirectionScrollArea(orient=Qt.Orientation.Vertical)
-        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll_area.setWidgetResizable(True)
-        scroll_area.setWidget(scroll_content)
-        scroll_area.enableTransparentBackground()
-
-        self.master_layout.addWidget(scroll_area, 1)
+        self.install_scroll_on(self.master_layout)
 
     def update_statistics(
         self,
@@ -258,7 +170,7 @@ class HomeView(SnappyQFrame):
             last_installation.strftime("%Y-%m-%d %H:%M") if last_installation else "—",
             subtitle=tr("No installation recorded") if summary and not last_installation else "",
         )
-        self.card_heaviest_file.subtitleLabel.setToolTip("")
+        self.card_heaviest_file.subtitle_label.setToolTip("")
 
         if stats is None:
             for card in (
@@ -295,7 +207,7 @@ class HomeView(SnappyQFrame):
             )
 
             snapshot_name = summary.largest_file_snapshot if summary else None
-            self.card_heaviest_file.subtitleLabel.setToolTip(
+            self.card_heaviest_file.subtitle_label.setToolTip(
                 tr(
                     "Snapshot {snapshot} · Association {folder}\n{path}",
                     snapshot=snapshot_name or stats.largest_file.snapshot_id,
