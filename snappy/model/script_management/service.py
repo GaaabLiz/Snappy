@@ -134,9 +134,10 @@ class ScriptService(QObject):
             remaining = 1_000_000 - output_size
             output_truncated |= len(chunk) > remaining
             if remaining:
-                output.append(chunk[:remaining])
-                output_size += min(len(chunk), remaining)
-            self.output.emit(chunk)
+                captured = chunk[:remaining]
+                output.append(captured)
+                output_size += len(captured)
+                self.output.emit(captured)
 
         try:
             if script.trigger is not None and not script.enabled:
