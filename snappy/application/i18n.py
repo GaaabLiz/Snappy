@@ -598,6 +598,10 @@ _translations: dict[str, dict[str, str]] = {
     "Maximum execution time exceeded": {"it": "Tempo massimo di esecuzione superato"},
     "Execution interrupted": {"it": "Esecuzione interrotta"},
     "Waiting to run": {"it": "In attesa di esecuzione"},
+    "Close queued": {"it": "Chiusura in attesa"},
+    "Snappy will close when the running script finishes or is stopped.": {
+        "it": "Snappy si chiuderà quando lo script terminerà o verrà interrotto."
+    },
     "Monitor": {"it": "Monitora"},
     "Stop script": {"it": "Ferma script"},
     "Stopping script…": {"it": "Interruzione dello script…"},

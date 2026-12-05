@@ -53,7 +53,9 @@ class DashboardController:
         self.scripts = ScriptsController(self.model, self.view)
         self.catalogue.scripts = self.scripts.service
         self.backup.scripts = self.scripts.service
-        self.settings = SettingController(self.model)
+        self.view.cli_running = lambda: self.scripts.cli_running
+        self.scripts.cli_finished.connect(self.view.finish_pending_close)
+        self.settings = SettingController(self.model, cli_running=lambda: self.scripts.cli_running)
         self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)
         self._operation_views = (
             self.home.view,

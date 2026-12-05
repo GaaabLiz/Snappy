@@ -1,5 +1,6 @@
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -30,7 +31,9 @@ class SettingController:
     It orchestrates the SettingModel and WidgetSettings by connecting their signals.
     """
 
-    def __init__(self, dash_model: DashboardModel):
+    def __init__(
+        self, dash_model: DashboardModel, *, cli_running: Callable[[], bool] | None = None
+    ):
         """
         Initializes the SettingController.
 
@@ -39,6 +42,7 @@ class SettingController:
                 and access the catalogue when settings change.
         """
         self.dash_model = dash_model
+        self._cli_running = cli_running or (lambda: False)
 
         # Instantiate Model and View
         self.model = SettingModel(dash_model)
@@ -90,7 +94,7 @@ class SettingController:
         )
         if w.exec_():
             self._restart_pending = True
-            if self.dash_model.operation_active:
+            if self.dash_model.operation_active or self._cli_running():
                 InfoBar.info(
                     title=tr("Restart queued"),
                     content=tr("The application will restart when current operations finish."),
@@ -108,7 +112,7 @@ class SettingController:
         """Waits for current work, then starts a replacement process before quitting."""
         if not self._restart_pending:
             return
-        if self.dash_model.operation_active:
+        if self.dash_model.operation_active or self._cli_running():
             QTimer.singleShot(100, self.__restart_when_idle)
             return
 
