@@ -188,3 +188,7 @@ class RunRecord:
     output_truncated: bool = False
     recovery_paths: tuple[str, ...] = ()
     script_id: str = ""
+    log_id: str = ""
+    timezone: str = ""
+    command_count: int = 0
+    shells: tuple[str, ...] = ()

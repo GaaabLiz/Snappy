@@ -1,6 +1,7 @@
 """Match script events, execute actions, and report script outcomes independently."""
 
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -23,12 +24,14 @@ from snappy.model.script_management.actions import (
 from snappy.model.script_management.domain import (
     CreateBackup,
     ReplaceText,
+    RunCommands,
     RunRecord,
     Script,
     ScriptConfiguration,
     ScriptEvent,
     Trigger,
 )
+from snappy.model.script_management.run_logs import capture_logs
 from snappy.model.script_management.storage import ScriptStore
 
 Result = TypeVar("Result")
@@ -187,7 +190,8 @@ class ScriptService(QObject):
     ) -> RunRecord:
         """Execute one script using the already selected config and trigger parameters."""
         started = monotonic()
-        date = datetime.now().astimezone().isoformat(timespec="seconds")
+        now = datetime.now().astimezone()
+        date = now.isoformat(timespec="seconds")
         reason = ""
         code = None
         action = script.action
@@ -195,6 +199,8 @@ class ScriptService(QObject):
         output_size = 0
         output_truncated = False
         command_details: list[str] = []
+        shells: list[str] = []
+        log_id = ""
         working_directory = ""
         target = ""
         recovery_paths: list[Path] = []
@@ -217,51 +223,64 @@ class ScriptService(QObject):
                 self.output.emit(captured)
 
         try:
-            if script.trigger is not None and not script.enabled:
-                raise ValueError(tr("This script is disabled."))
-            if script.trigger is None and event is not None:
-                raise ValueError(tr("This script is configured for manual execution."))
-            if script.trigger is not None and (event is None or not script.matches(event)):
-                raise ValueError(tr("This script requires its configured trigger."))
-            if not script.applies_to_catalogue(catalogue.path_catalogue):
-                raise ValueError(tr("This script is configured for a different catalogue."))
-            if isinstance(action, ReplaceText):
-                target = action.path
-                roots = (
-                    catalogue.path_catalogue,
-                    catalogue.settings.backup_path,
-                    self.application_path,
-                    self.store.config_path,
-                    self.store.path / "history.db",
-                )
-                paths = replace_text(
-                    action,
-                    event,
-                    catalogue=catalogue,
-                    protected=tuple(path for path in roots if path is not None),
-                    confirmed_paths=confirmed_paths,
-                    confirmed_targets=confirmed_targets,
-                    recovery_paths=recovery_paths,
-                )
-                target = "\n".join(map(str, paths))
-            elif isinstance(action, CreateBackup):
-                target = action.snapshot_id or (event.snapshot_id if event else "") or ""
-                create_backup(catalogue, action, event)
-            else:
-                if event is not None:
-                    raise ValueError(tr("Shell scripts can only run manually."))
-                commands = {command.id: command for command in config.commands}
-                variables = {variable.key: variable.value for variable in config.variables}
-                directory = (
-                    Path(action.working_directory) if action.working_directory else self.store.path
-                )
-                working_directory = str(directory)
-                self.store.path.mkdir(parents=True, exist_ok=True)
-                for command_id in action.command_ids:
-                    command = commands[command_id]
-                    command_details.append(f"{command.name} · {command.executable}")
-                    self.shell.run(command, variables, directory, capture)
-                code = 0
+            with ExitStack() as logs:
+                log_id, streams = logs.enter_context(capture_logs(self.store.path / "Logs"))
+                if script.trigger is not None and not script.enabled:
+                    raise ValueError(tr("This script is disabled."))
+                if script.trigger is None and event is not None:
+                    raise ValueError(tr("This script is configured for manual execution."))
+                if script.trigger is not None and (event is None or not script.matches(event)):
+                    raise ValueError(tr("This script requires its configured trigger."))
+                if not script.applies_to_catalogue(catalogue.path_catalogue):
+                    raise ValueError(tr("This script is configured for a different catalogue."))
+                if isinstance(action, ReplaceText):
+                    target = action.path
+                    roots = (
+                        catalogue.path_catalogue,
+                        catalogue.settings.backup_path,
+                        self.application_path,
+                        self.store.config_path,
+                        self.store.path / "history.db",
+                    )
+                    paths = replace_text(
+                        action,
+                        event,
+                        catalogue=catalogue,
+                        protected=tuple(path for path in roots if path is not None),
+                        confirmed_paths=confirmed_paths,
+                        confirmed_targets=confirmed_targets,
+                        recovery_paths=recovery_paths,
+                    )
+                    target = "\n".join(map(str, paths))
+                elif isinstance(action, CreateBackup):
+                    target = action.snapshot_id or (event.snapshot_id if event else "") or ""
+                    create_backup(catalogue, action, event)
+                else:
+                    if event is not None:
+                        raise ValueError(tr("Shell scripts can only run manually."))
+                    commands = {command.id: command for command in config.commands}
+                    variables = {variable.key: variable.value for variable in config.variables}
+                    directory = (
+                        Path(action.working_directory)
+                        if action.working_directory
+                        else self.store.path
+                    )
+                    working_directory = str(directory)
+                    self.store.path.mkdir(parents=True, exist_ok=True)
+                    for command_id in action.command_ids:
+                        command = commands[command_id]
+                        command_details.append(f"{command.name} · {command.executable}")
+                        shell = command.executable
+                        if shell not in shells:
+                            shells.append(shell)
+                        self.shell.run(
+                            command,
+                            variables,
+                            directory,
+                            capture,
+                            stream_output=lambda name, buffer: streams[name].write(buffer),
+                        )
+                    code = 0
         except CommandError as error:
             reason, code = str(error), error.code
         except Exception as error:
@@ -284,6 +303,10 @@ class ScriptService(QObject):
             output_truncated=output_truncated,
             recovery_paths=tuple(map(str, recovery_paths)),
             script_id=script.id,
+            log_id=log_id,
+            timezone=now.tzname() or "",
+            command_count=len(action.command_ids) if isinstance(action, RunCommands) else 0,
+            shells=tuple(shells),
         )
         if record:
             self._record_run(run)
