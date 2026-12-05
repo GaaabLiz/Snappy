@@ -39,6 +39,7 @@ class ScriptEvent:
 class Shell(StrEnum):
     POSIX = "sh"
     POWERSHELL = "powershell"
+    CMD = "cmd"
 
 
 @dataclass(frozen=True)
@@ -162,3 +163,11 @@ class RunRecord:
     success: bool
     code: int | None = None
     reason: str = ""
+    output: str = ""
+    action: str = ""
+    catalogue: str = ""
+    snapshot: str = ""
+    working_directory: str = ""
+    commands: tuple[str, ...] = ()
+    target: str = ""
+    output_truncated: bool = False

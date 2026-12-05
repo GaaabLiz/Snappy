@@ -79,12 +79,13 @@ class ChoiceCard(CardWidget):
             self.setCursor(
                 Qt.CursorShape.PointingHandCursor if enabled else Qt.CursorShape.ArrowCursor
             )
-            if enabled:
-                self.setGraphicsEffect(None)
-            else:
-                effect = QGraphicsOpacityEffect(self)
-                effect.setOpacity(0.45)
-                self.setGraphicsEffect(effect)
+            effect = self.graphicsEffect()
+            if not enabled and effect is None:
+                opacity = QGraphicsOpacityEffect(self)
+                opacity.setOpacity(0.45)
+                self.setGraphicsEffect(opacity)
+            elif effect is not None:
+                effect.setEnabled(not enabled)
 
     def _select(self):
         self.radio.setFocus(Qt.FocusReason.MouseFocusReason)

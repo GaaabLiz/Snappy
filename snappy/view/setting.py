@@ -15,6 +15,7 @@ from qfluentwidgets import (
 
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
+from snappy.view.script_management.shell_settings import ShellSettingsCard
 from snappy.view.util.frame import SnappyQFrame
 from snappy.view.util.setting import ComboSettingCard, SettingGroupManager
 
@@ -98,6 +99,17 @@ class WidgetSettings(SnappyQFrame):
         self.__add_group_snapshot(layout)
         self.__add_group_backups(layout)
         self.__add_group_search(layout)
+        scripts = SettingGroupManager(tr("Scripts"), self)
+        live_output = AppSettings.script_live_output
+        self.card_script_live_output = SwitchSettingCard(
+            FluentIcon.COMMAND_PROMPT,
+            tr("Show CLI output while scripts run"),
+            tr("Open a separate window that stays open after execution."),
+            configItem=live_output,
+        )
+        scripts.add_widget(live_output, self.card_script_live_output, None)
+        scripts.add_widget(AppSettings.script_shells, ShellSettingsCard(self), None)
+        scripts.install_group_on(layout)
         self.__add_group_favorites(layout)
         self.__add_group_app(layout)
         self.__add_group_info(layout)
