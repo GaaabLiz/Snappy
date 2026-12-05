@@ -74,7 +74,7 @@ class ScriptsController(QObject):
 
         self._history_ready.connect(self._display_history_result)
         self._history_error.connect(self._error)
-        self.service.output.connect(self._append_output)
+        self.service.command_update.connect(self._update_live_commands)
         self.service.warning.connect(self._warn)
         self.service.finished.connect(self._notify_result)
         self._reload()
@@ -325,9 +325,9 @@ class ScriptsController(QObject):
                 RunRecord("", script.name, None, 0, False, reason=tr("The script could not start."))
             )
 
-    def _append_output(self, chunk: str):
+    def _update_live_commands(self, log_id, commands):
         if self._live_output is not None:
-            self._live_output.append_output(chunk)
+            self._live_output.set_commands(log_id, commands)
 
     def _close_live_output(self, _result: int):
         self._live_output = None

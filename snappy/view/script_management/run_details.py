@@ -4,7 +4,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QDateTime, QLocale, QRect, Qt, QThreadPool, Signal
+from PySide6.QtCore import QDateTime, QLocale, QRect, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QFontDatabase, QPainter, QPalette, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -22,6 +22,7 @@ from qfluentwidgets import (
     Action,
     BodyLabel,
     CaptionLabel,
+    ComboBox,
     DropDownPushButton,
     FluentIcon,
     IconWidget,
@@ -38,9 +39,11 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
+from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.domain import RunRecord
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
 from snappy.view.script_management.notifications import notify
+from snappy.view.script_management.script_card import script_icon
 from snappy.view.script_management.wizard import TRIGGER_NAMES
 
 
@@ -129,6 +132,16 @@ class RunDetails(QDialog):
         self.logs_root = logs_root
         self.logs: dict[str, Path] = {}
         self.output_size = 0
+        self.command_runs = ()
+        self.log_id = ""
+        self.separate_commands = False
+        self.legacy_output = ""
+        self._preview_key = None
+        self.preview_timer = QTimer(self)
+        self.preview_timer.setInterval(300)
+        self.preview_timer.timeout.connect(self._refresh_console)
+        if live and logs_root is not None:
+            self.preview_timer.start()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 12)
@@ -149,11 +162,12 @@ class RunDetails(QDialog):
         icon_tile = _Surface(page)
         icon_tile.setFixedSize(48, 48)
         tile = QHBoxLayout(icon_tile)
-        icon = IconWidget(FluentIcon.COMMAND_PROMPT, icon_tile)
+        self.icon = icon = IconWidget(script_icon(""), icon_tile)
         icon.setFixedSize(22, 22)
         tile.addWidget(icon)
         header.addWidget(icon_tile)
         title = QVBoxLayout()
+        title.setSpacing(2)
         title.addWidget(_label(TitleLabel, name, page))
         self.date = CaptionLabel("", page)
         title.addWidget(self.date)
@@ -182,6 +196,7 @@ class RunDetails(QDialog):
         layout.addWidget(self.commands)
         self.commands.hide()
 
+        layout.addSpacing(8)
         output_header = QHBoxLayout()
         output_header.addWidget(SubtitleLabel(tr("Output"), page))
         output_header.addStretch()
@@ -194,6 +209,16 @@ class RunDetails(QDialog):
         toolbar = QHBoxLayout()
         toolbar.addWidget(StrongBodyLabel(tr("Console"), panel))
         toolbar.addStretch()
+        self.command_selector = ComboBox(panel)
+        self.command_selector.setAccessibleName(tr("Command"))
+        self.command_selector.setMaximumWidth(185)
+        self.command_selector.hide()
+        toolbar.addWidget(self.command_selector)
+        self.stream_selector = ComboBox(panel)
+        self.stream_selector.setAccessibleName(tr("Console stream"))
+        for name in ("stdout", "stderr", "stdin"):
+            self.stream_selector.addItem(name, userData=name)
+        toolbar.addWidget(self.stream_selector)
         wrap = TransparentToolButton(FluentIcon.ALIGNMENT, panel)
         wrap.setCheckable(True)
         wrap.setToolTip(tr("Wrap output lines"))
@@ -249,6 +274,8 @@ class RunDetails(QDialog):
         buttons.addWidget(close)
         root.addLayout(buttons)
         self.export_finished.connect(self._report_export)
+        self.command_selector.currentIndexChanged.connect(self._refresh_console)
+        self.stream_selector.currentIndexChanged.connect(self._refresh_console)
         self._update_line_count()
         qconfig.themeChanged.connect(self._apply_theme)
         self._apply_theme()
@@ -345,48 +372,110 @@ class RunDetails(QDialog):
         self.metrics[0].setText(duration)
         self.metrics[1].setText(str(run.code) if run.code is not None else "—")
         self.metrics[2].setText(tr(TRIGGER_NAMES[run.trigger]) if run.trigger else tr("Manually"))
-        self._show_sequence(run)
-        self.console.setPlainText(run.output)
+        self.preview_timer.stop()
+        self.icon.setIcon(script_icon(run.action))
+        self.legacy_output = run.output
+        entries = run.command_runs or tuple(
+            (
+                *command.partition(" · ")[::2],
+                "completed" if run.success or index < len(run.commands) - 1 else "failed",
+                "",
+            )
+            for index, command in enumerate(run.commands)
+        )
+        self.set_commands(run.log_id, entries, separate=bool(run.command_runs))
         self.process_status.setText(
             tr("Process exited with code {code}", code=run.code)
             if run.code is not None
             else self.status.text()
         )
         self._show_details(run)
-        if self.logs_root is not None:
-            self.logs = log_paths(self.logs_root, run.log_id)
+
+    def set_commands(self, log_id, entries, *, separate=True):
+        self.log_id = log_id
+        self.separate_commands = separate
+        previous = self.command_selector.currentIndex()
+        if len(entries) != self.command_selector.count():
+            self.command_selector.blockSignals(True)
+            self.command_selector.clear()
+            for index, (name, _, _, _) in enumerate(entries):
+                self.command_selector.addItem(f"{index + 1}. {name}")
+            self.command_selector.setCurrentIndex(max(0, min(previous, len(entries) - 1)))
+            self.command_selector.blockSignals(False)
+        self.command_selector.setVisible(bool(entries) and separate)
+        self.command_runs = entries
+        self._show_sequence()
+        self._refresh_console()
+
+    def _refresh_console(self):
+        index = self.command_selector.currentIndex()
+        entry = self.command_runs[index] if 0 <= index < len(self.command_runs) else None
+        stream = self.stream_selector.currentData() or "stdout"
+        root = self.logs_root
+        self.logs = log_paths(root, self.log_id) if root is not None else {}
         self.export.setEnabled(
             bool(self.logs) and all(path.is_file() for path in self.logs.values())
         )
+        logs = (
+            log_paths(root, self.log_id, index)
+            if root is not None and entry is not None and getattr(self, "separate_commands", False)
+            else self.logs
+        )
+        path = logs.get(stream)
+        if path is not None and path.is_file():
+            try:
+                info = path.stat()
+                key = (path, info.st_size, info.st_mtime_ns, entry)
+                if self._preview_key == key:
+                    return
+                with path.open("rb") as source:
+                    raw = source.read(1_000_000)
+                decoder = _ShellOutputDecoder(entry[3] if entry else "")
+                self.console.setPlainText(decoder.decode(raw, final=True))
+                self._preview_key = key
+                if self.preview_timer.isActive():
+                    self.console.moveCursor(QTextCursor.MoveOperation.End)
+                return
+            except (OSError, UnicodeError, LookupError):
+                pass
+        self._preview_key = None
+        self.console.setPlainText(self.legacy_output if not logs and stream == "stdout" else "")
 
-    def _show_sequence(self, run: RunRecord):
+    def _show_sequence(self):
         while self.sequence.count():
             item = self.sequence.takeAt(0)
             if (widget := item.widget()) is not None:
                 widget.hide()
                 widget.deleteLater()
-        self.commands.setVisible(bool(run.commands))
-        if not run.commands:
+        self.commands.setVisible(bool(self.command_runs))
+        if not self.command_runs:
             return
         heading_widget = QWidget(self.commands)
         heading = QHBoxLayout(heading_widget)
         heading.setContentsMargins(0, 0, 0, 0)
         heading.addWidget(SubtitleLabel(tr("Command sequence"), self.commands))
         heading.addStretch()
-        completed = len(run.commands) if run.success else len(run.commands) - 1
+        completed = sum(state == "completed" for _, _, state, _ in self.command_runs)
         heading.addWidget(
             CaptionLabel(
                 tr(
                     "{done} of {total} completed",
                     done=completed,
-                    total=run.command_count or len(run.commands),
+                    total=len(self.command_runs),
                 ),
                 self.commands,
             )
         )
         self.sequence.addWidget(heading_widget)
-        for index, command in enumerate(run.commands):
-            name, _, executable = command.partition(" · ")
+        states = {
+            "completed": (InfoBadge.success, "Completed", "Process finished successfully"),
+            "failed": (InfoBadge.error, "Failed", "Process finished with an error"),
+            "running": (InfoBadge.info, "Running", "Process is still active"),
+            "timeout": (InfoBadge.warning, "Timeout", "Maximum execution time exceeded"),
+            "cancelled": (InfoBadge.attension, "Cancelled", "Execution interrupted"),
+            "pending": (InfoBadge.attension, "Pending", "Waiting to run"),
+        }
+        for name, executable, state, _ in self.command_runs:
             card = _Surface(self.commands)
             row = QHBoxLayout(card)
             text = QVBoxLayout()
@@ -394,9 +483,14 @@ class RunDetails(QDialog):
             if executable:
                 text.addWidget(_label(CaptionLabel, executable, card))
             row.addLayout(text, 1)
-            passed = index < completed
-            badge = InfoBadge.success if passed else InfoBadge.error
-            row.addWidget(badge(tr("Succeeded") if passed else tr("Failed"), parent=card))
+            badge, label, description = states[state]
+            text.addWidget(_label(CaptionLabel, tr(description), card))
+            if state in {"cancelled", "pending"}:
+                row.addWidget(
+                    InfoBadge.custom(tr(label), QColor("#e5e5e9"), QColor("#4b4b55"), parent=card)
+                )
+            else:
+                row.addWidget(badge(tr(label), parent=card))
             self.sequence.addWidget(card)
         self.commands.show()
 
