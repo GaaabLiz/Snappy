@@ -872,3 +872,23 @@ def test_replacement_preserves_both_files_when_destination_reappears(tmp_path, m
     assert target.read_text() == "external save"
     backups = list(target.parent.glob(".snappy-replacement-*/settings.txt"))
     assert [backup.read_text() for backup in backups] == ["old"]
+
+
+def test_replacement_validates_every_target_before_publishing(tmp_path):
+    root = tmp_path.resolve()
+    directories = (root / "one", root / "two")
+    for directory, contents in zip(directories, ("old", "different"), strict=True):
+        directory.mkdir()
+        (directory / "settings.txt").write_text(contents)
+    event = ScriptEvent(
+        Trigger.SNAPSHOT_INSTALLED,
+        root,
+        associations=(("one", directories[0]), ("two", directories[1])),
+    )
+    action = ReplaceText(
+        "settings.txt", LiteralReplacement("old", "new"), location=ReplaceLocation.TRIGGER
+    )
+    with pytest.raises(ValueError, match="The text to replace must appear exactly once"):
+        replace_text(action, event)
+    assert (directories[0] / "settings.txt").read_text() == "old"
+    assert (directories[1] / "settings.txt").read_text() == "different"

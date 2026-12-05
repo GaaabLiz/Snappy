@@ -1058,6 +1058,7 @@ _translations: dict[str, dict[str, str]] = {
     "Select all": {"it": "Seleziona tutto"},
     "Create variable": {"it": "Crea variabile"},
     "Snappy variables": {"it": "Variabili Snappy"},
+    "Files already updated: {paths}": {"it": "File già aggiornati: {paths}"},
     "The previous file was preserved at {path}.": {
         "it": "La versione precedente è stata conservata in {path}."
     },
