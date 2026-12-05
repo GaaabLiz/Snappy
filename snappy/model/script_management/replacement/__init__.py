@@ -83,17 +83,16 @@ def updated_text(text: str, action: ReplaceText) -> str:
     if isinstance(rule, JsonReplacement):
         return JsonFileReplacer().replace(text, rule)
 
-    # Match the original line endings first. Older scripts using line anchors
-    # can still match the normalized view if needed.
+    # Keep CRLF for legacy patterns. Patterns that explicitly match CR can
+    # intentionally change the original line endings.
     crlf = "\r\n" in text and "\n" not in text.replace("\r\n", "")
     source = text.replace("\r\n", "\n") if crlf else text
     if isinstance(rule, RegexReplacement):
-        try:
+        if "\r" in rule.pattern or re.search(
+            r"(?<!\\)(?:\\\\)*\\(?:r|x0[dD]|u000[dD]|015)", rule.pattern
+        ):
             return RegexReplacer.replace(text, rule)
-        except _NoRegexMatch:
-            if not crlf:
-                raise
-            updated = RegexReplacer.replace(source, rule)
+        updated = RegexReplacer.replace(source, rule)
     else:
         search = rule.find.replace("\r\n", "\n")
         replacement = rule.replacement.replace("\r\n", "\n")
