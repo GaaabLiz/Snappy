@@ -1,6 +1,6 @@
 """Script list and history views."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
@@ -132,7 +132,14 @@ class _ScriptSection(QWidget):
         self.card_layout.addWidget(card)
 
 
-def show_table(parent: QWidget, title: str, headers: list[str], rows: Sequence[Sequence[str]]):
+def show_table(
+    parent: QWidget,
+    title: str,
+    headers: list[str],
+    rows: Sequence[Sequence[str]],
+    *,
+    open_row: Callable[[int, QWidget], None] | None = None,
+):
     dialog = ScriptDialog(title, parent)
     dialog.widget.setMinimumWidth(min(850, max(530, parent.width() - 50)))
     table = SnappyTableWidget(dialog, column_weights=(1,) * len(headers))
@@ -145,6 +152,8 @@ def show_table(parent: QWidget, title: str, headers: list[str], rows: Sequence[S
             item = QTableWidgetItem(value)
             item.setData(Qt.ItemDataRole.ToolTipRole, value)
             table.setItem(row, column, item)
+    if open_row is not None:
+        table.cellDoubleClicked.connect(lambda row, _: open_row(row, dialog))
     dialog.form().addRow(table)
     dialog.yesButton.hide()
     dialog.cancelButton.setText(tr("Close"))

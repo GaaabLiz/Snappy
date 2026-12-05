@@ -114,6 +114,30 @@ class ScriptService(QObject):
         date = datetime.now().astimezone().isoformat(timespec="seconds")
         reason = ""
         code = None
+        action = script.action
+        output: list[str] = []
+        output_size = 0
+        output_truncated = False
+        command_details: list[str] = []
+        working_directory = ""
+        target = ""
+        action_name = (
+            "Replace text in a file"
+            if isinstance(action, ReplaceText)
+            else "Create snapshot backup"
+            if isinstance(action, CreateBackup)
+            else "Shell commands"
+        )
+
+        def capture(chunk: str):
+            nonlocal output_size, output_truncated
+            remaining = 1_000_000 - output_size
+            output_truncated |= len(chunk) > remaining
+            if remaining:
+                output.append(chunk[:remaining])
+                output_size += min(len(chunk), remaining)
+            self.output.emit(chunk)
+
         try:
             if script.trigger is not None and not script.enabled:
                 raise ValueError(tr("This script is disabled."))
@@ -123,17 +147,19 @@ class ScriptService(QObject):
                 raise ValueError(tr("This script requires its configured trigger."))
             if script.catalogue_path and Path(script.catalogue_path) != catalogue.path_catalogue:
                 raise ValueError(tr("This script is configured for a different catalogue."))
-            action = script.action
             if isinstance(action, ReplaceText):
+                target = action.path
                 roots = (catalogue.path_catalogue, catalogue.settings.backup_path)
-                replace_text(
+                paths = replace_text(
                     action,
                     event,
                     catalogue=catalogue,
                     protected=tuple(path for path in roots if path is not None),
                     confirmed_paths=confirmed_paths,
                 )
+                target = "\n".join(map(str, paths))
             elif isinstance(action, CreateBackup):
+                target = action.snapshot_id or (event.snapshot_id if event else "") or ""
                 create_backup(catalogue, action, event)
             else:
                 if event is not None:
@@ -143,15 +169,33 @@ class ScriptService(QObject):
                 directory = (
                     Path(action.working_directory) if action.working_directory else self.store.path
                 )
+                working_directory = str(directory)
                 self.store.path.mkdir(parents=True, exist_ok=True)
                 for command_id in action.command_ids:
-                    self.shell.run(commands[command_id], variables, directory, self.output.emit)
+                    command = commands[command_id]
+                    command_details.append(f"{command.name} · {command.executable}")
+                    self.shell.run(command, variables, directory, capture)
+                code = 0
         except CommandError as error:
             reason, code = str(error), error.code
         except Exception as error:
             reason = str(error) or type(error).__name__
         run = RunRecord(
-            date, script.name, script.trigger, monotonic() - started, not reason, code, reason
+            date,
+            script.name,
+            script.trigger,
+            monotonic() - started,
+            not reason,
+            code,
+            reason,
+            output="".join(output),
+            action=action_name,
+            catalogue=str(catalogue.path_catalogue),
+            snapshot=(event.snapshot_name or event.snapshot_id or "") if event else "",
+            working_directory=working_directory,
+            commands=tuple(command_details),
+            target=target,
+            output_truncated=output_truncated,
         )
         try:
             self.store.record(run)

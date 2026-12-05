@@ -213,6 +213,11 @@ class ScriptStore:
                 "CREATE TABLE IF NOT EXISTS runs (date TEXT, script_name TEXT, trigger TEXT, "
                 "duration REAL, success INTEGER, code INTEGER, reason TEXT)"
             )
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                columns = {row[1] for row in db.execute("PRAGMA table_info(runs)")}
+                if "details" not in columns:
+                    db.execute("ALTER TABLE runs ADD COLUMN details TEXT NOT NULL DEFAULT '{}'")
         except sqlite3.Error:
             db.close()
             raise
@@ -221,7 +226,7 @@ class ScriptStore:
     def record(self, run: RunRecord) -> None:
         with closing(self._history()) as db, db:
             db.execute(
-                "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     run.date,
                     run.script_name,
@@ -230,6 +235,18 @@ class ScriptStore:
                     run.success,
                     run.code,
                     run.reason,
+                    json.dumps(
+                        {
+                            "output": run.output,
+                            "action": run.action,
+                            "catalogue": run.catalogue,
+                            "snapshot": run.snapshot,
+                            "working_directory": run.working_directory,
+                            "commands": run.commands,
+                            "target": run.target,
+                            "output_truncated": run.output_truncated,
+                        }
+                    ),
                 ),
             )
 
@@ -244,8 +261,17 @@ class ScriptStore:
                     bool(ok),
                     code,
                     reason,
+                    output=data.get("output", ""),
+                    action=data.get("action", ""),
+                    catalogue=data.get("catalogue", ""),
+                    snapshot=data.get("snapshot", ""),
+                    working_directory=data.get("working_directory", ""),
+                    commands=tuple(data.get("commands", ())),
+                    target=data.get("target", ""),
+                    output_truncated=data.get("output_truncated", False),
                 )
-                for date, name, trigger, duration, ok, code, reason in db.execute(
+                for date, name, trigger, duration, ok, code, reason, details in db.execute(
                     "SELECT * FROM runs ORDER BY rowid DESC"
                 )
+                for data in (json.loads(details),)
             ]

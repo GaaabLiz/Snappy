@@ -5,11 +5,11 @@ from functools import partial
 from pathlib import Path
 from sqlite3 import Error as DatabaseError
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, QThreadPool
 from PySide6.QtWidgets import QWidget
 from qfluentwidgets import InfoBarIcon
 
-from snappy.application.app import PATH_SCRIPTS
+from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
 from snappy.model.script_management.actions import replacement_paths
@@ -29,6 +29,7 @@ from snappy.model.script_management.storage import ScriptStore, validate_configu
 from snappy.view.script_management.editors import CommandEditor, DefinitionsDialog, VariableEditor
 from snappy.view.script_management.notifications import notify
 from snappy.view.script_management.page import ScriptsPage, show_table
+from snappy.view.script_management.run_details import RunDetails
 from snappy.view.script_management.wizard import TRIGGER_NAMES, ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
@@ -45,6 +46,7 @@ class ScriptsController(QObject):
         self.service = ScriptService(self.store)
         self.config = ScriptConfiguration()
         self._running_manual = False
+        self._live_output: RunDetails | None = None
         self._display_context = None
 
         self.view.create_action.triggered.connect(lambda: self._edit_script(None))
@@ -60,6 +62,7 @@ class ScriptsController(QObject):
         self.dashboard.signal_on_updated_data_available.connect(self._render)
         self.dashboard.signal_on_catalogue_invalidated.connect(self._render)
 
+        self.service.output.connect(self._append_output)
         self.service.warning.connect(self._warn)
         self.service.finished.connect(self._notify_result)
         self._reload()
@@ -249,17 +252,28 @@ class ScriptsController(QObject):
             sections,
         ):
             return
-        if self.dashboard.operation_active:
+        if self.dashboard.operation_active and not isinstance(action, RunCommands):
             self.dashboard.signal_on_update_already_running.emit()
             return
         self._running_manual = True
         self.view.set_running(self._running_manual)
+        execute = partial(
+            self.service.run, catalogue, self.config, script, confirmed_paths=confirmed_paths
+        )
+        if isinstance(action, RunCommands):
+            if app_settings.get(AppSettings.script_live_output):
+                window = RunDetails(script.name, self.parent_window, live=True)
+                self._live_output = window
+                window.finished.connect(self._close_live_output)
+                window.show()
+                window.raise_()
+                window.activateWindow()
+            QThreadPool.globalInstance().start(execute)
+            return
         started = self.dashboard.run_heavy_operation(
             tr("Run script"),
             script.name,
-            partial(
-                self.service.run, catalogue, self.config, script, confirmed_paths=confirmed_paths
-            ),
+            execute,
             update_dashboard=isinstance(action, CreateBackup),
         )
         if not started:
@@ -267,10 +281,21 @@ class ScriptsController(QObject):
                 RunRecord("", script.name, None, 0, False, reason=tr("The script could not start."))
             )
 
+    def _append_output(self, chunk: str):
+        if self._live_output is not None:
+            self._live_output.append_output(chunk)
+
+    def _close_live_output(self, _result: int):
+        self._live_output = None
+
     def _notify_result(self, run: RunRecord):
         if run.trigger is None and self._running_manual:
             self._running_manual = False
             self.view.set_running(False)
+            if self._live_output is not None:
+                self._live_output.show_result(run)
+                self._live_output.finished.disconnect(self._close_live_output)
+                self._live_output = None
 
         if run.success:
             notify(self.parent_window, InfoBarIcon.SUCCESS, tr("Script completed"), run.script_name)
@@ -288,6 +313,13 @@ class ScriptsController(QObject):
         except (OSError, DatabaseError) as error:
             self._error(tr("Could not load script history: {error}", error=str(error)))
             return
+
+        def open_run(row: int, parent: QWidget):
+            run = history[row]
+            details = RunDetails(run.script_name, parent)
+            details.show_result(run)
+            details.show()
+
         show_table(
             self.view.window(),
             tr("Execution history"),
@@ -310,6 +342,7 @@ class ScriptsController(QObject):
                 )
                 for run in history
             ],
+            open_row=open_run,
         )
 
     def _show_triggers(self):
