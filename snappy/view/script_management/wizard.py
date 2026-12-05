@@ -134,12 +134,15 @@ class ScriptWizard(MessageBoxBase):
 
     def _build_progress(self):
         row = QHBoxLayout()
-        row.setSpacing(12)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
         self.step_labels = []
-        for title in _STEPS:
+        for index, title in enumerate(_STEPS):
+            if index:
+                row.addStretch(1)
             label = StrongBodyLabel(tr(title), self)
             self.step_labels.append(label)
-            row.addWidget(label, 1)
+            row.addWidget(label)
         self.viewLayout.addLayout(row)
         self.progress = ProgressBar(self)
         self.progress.setRange(0, len(_STEPS))
