@@ -1,5 +1,6 @@
 """Verify local scripts, post-operation dispatch, and the Fluent wizard."""
 
+import json
 from dataclasses import replace
 from pathlib import Path
 from shutil import which
@@ -15,7 +16,10 @@ from snappy.model.script_management.actions import CommandError, ShellRunner, re
 from snappy.model.script_management.domain import (
     Command,
     CreateBackup,
+    IniReplacement,
+    JsonReplacement,
     LiteralReplacement,
+    RegexReplacement,
     ReplaceText,
     RunCommands,
     Script,
@@ -362,3 +366,166 @@ def test_wizard_reference_picker_filters_and_selects_by_stable_id(qtbot):
     assert dialog.yesButton.isEnabled()
     assert dialog.validate()
     assert dialog.selected == "two"
+
+
+@pytest.mark.parametrize(
+    ("first_only", "expected"), [(True, "new-a\r\nold-b\r\n"), (False, "new-a\r\nnew-b\r\n")]
+)
+def test_regex_replacement_with_backreferences_preserves_encoding(tmp_path, first_only, expected):
+    target = tmp_path.resolve() / "settings.conf"
+    target.write_bytes(b"\xfe\xff" + "old-a\r\nold-b\r\n".encode("utf-16-be"))
+    rule = RegexReplacement(r"(?m)^old-(?P<name>\w+)$", r"new-\g<name>", first_only)
+    replace_text(ReplaceText(str(target), rule), None)
+    assert target.read_bytes() == b"\xfe\xff" + expected.encode("utf-16-be")
+
+
+@pytest.mark.parametrize(
+    ("extension", "source", "rule", "expected"),
+    [
+        (
+            "ini",
+            "# keep\n[One]\nPort : old\n; notes\n[Two]\nPort = untouched\n",
+            IniReplacement("One", "Port", "new%value"),
+            "# keep\n[One]\nPort : new%value\n; notes\n[Two]\nPort = untouched\n",
+        ),
+        (
+            "json",
+            '{\n  "nested": {"port": 7},\n  "port" : "old",\n  "other": 1.234567890123456789\n}\n',
+            JsonReplacement("port", "0.1234567890123456789"),
+            (
+                '{\n  "nested": {"port": 7},\n  "port" : 0.1234567890123456789,\n'
+                '  "other": 1.234567890123456789\n}\n'
+            ),
+        ),
+    ],
+)
+def test_formatters_change_only_the_target_value(tmp_path, extension, source, rule, expected):
+    target = tmp_path.resolve() / f"settings.{extension}"
+    target.write_text(source)
+    replace_text(ReplaceText(str(target), rule), None)
+    assert target.read_text() == expected
+
+
+def test_invalid_replacements_leave_original_files_byte_identical(tmp_path):
+    target = tmp_path.resolve() / "settings.json"
+    original = b'{"a": 1, "a": 2}'
+    target.write_bytes(original)
+    for rule in (
+        RegexReplacement("[", "new"),
+        RegexReplacement("(a)", r"\2"),
+        RegexReplacement("no match", "new"),
+        IniReplacement("One", "key", "changed"),
+        JsonReplacement("a", "false"),
+    ):
+        with pytest.raises(ValueError):
+            replace_text(ReplaceText(str(target), rule), None)
+        assert target.read_bytes() == original
+
+    target.write_text('{"existing": 1}')
+    with pytest.raises(ValueError, match="The JSON key does not exist: missing"):
+        replace_text(ReplaceText(str(target), JsonReplacement("missing", "true")), None)
+    assert target.read_text() == '{"existing": 1}'
+
+    target.write_bytes(b"\x00\x01\x02\x03")
+    with pytest.raises(ValueError, match="text file"):
+        replace_text(ReplaceText(str(target), LiteralReplacement("x", "y")), None)
+
+
+def test_load_version_one_replacements_and_round_trip_new_modes(tmp_path):
+    path = tmp_path.resolve()
+    store = ScriptStore(path)
+    legacy_path = str(path / "old.txt")
+    store.config_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "variables": [],
+                "commands": [],
+                "scripts": [
+                    {
+                        "id": "legacy",
+                        "name": "Legacy",
+                        "trigger": None,
+                        "action": {
+                            "type": "replace_text",
+                            "path": legacy_path,
+                            "find": "old",
+                            "replacement": "new",
+                        },
+                    }
+                ],
+            }
+        )
+    )
+    current = store.load()
+    assert current.scripts[0].action == ReplaceText(legacy_path, LiteralReplacement("old", "new"))
+
+    new = [
+        Script(str(i), str(i), ReplaceText(str(path / filename), rule))
+        for i, (filename, rule) in enumerate(
+            (
+                ("regex.txt", RegexReplacement("word", "new", False)),
+                ("ini.ini", IniReplacement("section", "key", "value")),
+                ("json.json", JsonReplacement("key", "null")),
+            )
+        )
+    ]
+    expected = replace(current, scripts=(*current.scripts, *new))
+    store.save(expected, expected=current)
+    assert store.load() == expected
+
+
+def test_wizard_changes_replacement_fields_and_reopens_the_saved_configuration(qtbot, tmp_path):
+    parent = QWidget()
+    parent.resize(750, 650)
+    qtbot.addWidget(parent)
+    parent.show()
+    catalogue = tmp_path / "Catalogue"
+    wizard = ScriptWizard(ScriptConfiguration(), catalogue, [], parent)
+    wizard.show()
+    wizard.name.setText("Replace configuration")
+    wizard.yesButton.click()
+    wizard.yesButton.click()
+    wizard.action.select("replace")
+    wizard.yesButton.click()
+    assert wizard.stack.currentIndex() == 3
+
+    editor = wizard.replacement_editor
+    assert editor.literal.isVisible()
+    qtbot.mouseClick(editor.modes.cards["regex"], Qt.MouseButton.LeftButton)
+    assert editor.regex_panel.isVisible() and not editor.literal.isVisible()
+    pattern, template = editor.regex.fields
+    pattern.setPlainText("(old)")
+    template.setPlainText(r"new-\1")
+    assert editor.first_only.isChecked()
+    editor.first_only.click()
+    assert editor.rule() == RegexReplacement("(old)", r"new-\1", False)
+
+    qtbot.mouseClick(editor.modes.cards["formatter"], Qt.MouseButton.LeftButton)
+    formatter = editor.formatter
+    assert formatter.section_row.isVisible() and formatter.ini_panel.isVisible()
+    assert not formatter.json_panel.isVisible() and not editor.regex_panel.isVisible()
+    formatter.section.setText("General")
+    formatter.key.setText("theme")
+    formatter.ini_value.setText("dark")
+    assert editor.rule() == IniReplacement("General", "theme", "dark")
+
+    qtbot.mouseClick(formatter.formats.cards["json"], Qt.MouseButton.LeftButton)
+    assert formatter.json_panel.isVisible() and not formatter.section_row.isVisible()
+    formatter.json_value.setPlainText('"dark"')
+    wizard.file.setText(str(tmp_path / "settings.ini"))
+    wizard.yesButton.click()
+    assert wizard.stack.currentIndex() == 3 and wizard.error.isVisible()
+    target = tmp_path / "settings.json"
+    wizard.file.setText(str(target))
+    wizard.yesButton.click()
+    assert wizard.stack.currentIndex() == 4
+    wizard.yesButton.click()
+    assert wizard.result_config is not None
+    script = wizard.result_config.scripts[0]
+    assert script.action == ReplaceText(str(target), JsonReplacement("theme", '"dark"'))
+
+    reopened = ScriptWizard(wizard.result_config, catalogue, [], parent, script)
+    assert reopened.replacement_editor.modes.value() == "formatter"
+    assert reopened.replacement_editor.formatter.formats.value() == "json"
+    assert reopened.replacement_editor.rule() == script.action.rule
