@@ -7,7 +7,7 @@ import shutil
 import signal
 import stat
 import subprocess
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -195,7 +195,7 @@ def _publish_file(
     displaced = recovery / path.name
     installed = False
     try:
-        path.rename(displaced)
+        rename_and_sync(path, displaced, exclusive=True)
         captured = displaced.lstat()
         if (
             not os.path.samestat(initial, captured)
@@ -218,21 +218,21 @@ def _publish_file(
         ):
             raise ValueError(changed)
         displaced.unlink()
-    except (OSError, ValueError):
+    except (OSError, ValueError) as error:
         if displaced.exists() or displaced.is_symlink():
-            if not installed and os.path.samestat(parent, path.parent.stat()):
-                try:
-                    rename_and_sync(displaced, path, exclusive=True)
-                except OSError:
-                    pass
+            if not installed:
+                with suppress(OSError, ValueError):
+                    assert_no_link_components(path.parent)
+                    if os.path.samestat(parent, path.parent.stat()):
+                        rename_and_sync(displaced, path, exclusive=True)
             if displaced.exists() or displaced.is_symlink():
-                raise ValueError(
-                    tr("The previous file was preserved at {path}.", path=str(displaced))
-                ) from None
+                preserved = tr("The previous file was preserved at {path}.", path=str(displaced))
+                raise ValueError(f"{error}\n{preserved}") from error
         raise
     finally:
         if not displaced.exists() and not displaced.is_symlink():
-            recovery.rmdir()
+            with suppress(FileNotFoundError):
+                recovery.rmdir()
 
 
 def _decode_text(contents: bytes) -> tuple[str, str, bytes]:
