@@ -1042,3 +1042,104 @@ def test_shell_output_preserves_utf8_and_legacy_bytes(monkeypatch):
     first = decoder.decode(b"caf\xc3")
     second = decoder.decode(b"\xa9, caf\xe9", final=True)
     assert first + second == "café, café"
+
+
+def test_shell_discovery_survives_an_unwritable_settings_file(monkeypatch, tmp_path):
+    from snappy.model.script_management import shells
+
+    executable = tmp_path / "sh"
+    executable.write_text("")
+    executable.chmod(0o700)
+    profile = shells.ShellProfile("Shell", str(executable), Shell.POSIX)
+    monkeypatch.setattr(shells, "_known_shells", lambda: [profile])
+    monkeypatch.setattr(shells.app_settings, "get", lambda _: [])
+
+    def readonly(_):
+        raise PermissionError("Read-only settings")
+
+    monkeypatch.setattr(shells, "save_shells", readonly)
+    shells.discover_shells()
+
+
+def test_replacement_does_not_publish_when_another_file_changes_during_preparation(
+    tmp_path, monkeypatch
+):
+    from snappy.model.script_management import actions
+
+    root = tmp_path.resolve()
+    first, second = root / "a", root / "b"
+    for folder in (first, second):
+        folder.mkdir()
+        (folder / "test.txt").write_text("old")
+    original_copystat = actions.shutil.copystat
+
+    def change_second(source, *args, **kwargs):
+        original_copystat(source, *args, **kwargs)
+        if source == second / "test.txt":
+            source.write_text("external save")
+
+    monkeypatch.setattr(actions.shutil, "copystat", change_second)
+    event = ScriptEvent(
+        Trigger.SNAPSHOT_INSTALLED, root, associations=(("first", first), ("second", second))
+    )
+    action = ReplaceText(
+        "test.txt", LiteralReplacement("old", "new"), location=ReplaceLocation.TRIGGER
+    )
+    with pytest.raises(ValueError, match="The target file changed"):
+        replace_text(action, event)
+    assert (first / "test.txt").read_text() == "old"
+    assert (second / "test.txt").read_text() == "external save"
+
+
+def test_replacement_rejects_hard_linked_targets_before_publishing(tmp_path):
+    import os
+
+    root = tmp_path.resolve()
+    first, second = root / "a", root / "b"
+    first.mkdir()
+    second.mkdir()
+    (first / "test.txt").write_text("old")
+    os.link(first / "test.txt", second / "test.txt")
+    event = ScriptEvent(
+        Trigger.SNAPSHOT_INSTALLED, root, associations=(("first", first), ("second", second))
+    )
+    action = ReplaceText(
+        "test.txt", LiteralReplacement("old", "new"), location=ReplaceLocation.TRIGGER
+    )
+    with pytest.raises(ValueError, match="linked to the same data"):
+        replace_text(action, event)
+    assert (first / "test.txt").read_text() == "old"
+    assert (second / "test.txt").read_text() == "old"
+
+
+def test_post_update_script_runs_before_other_catalogue_writers(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from pylizlib.core.os.snap.storage.coordination import SnapshotBusyError
+
+    from snappy.model.script_management import service as module
+
+    root = tmp_path.resolve()
+    catalogue = SnapshotCatalogue(root / "catalogue")
+    concurrent = SnapshotCatalogue(catalogue.path_catalogue)
+    snapshot = catalogue.create_snapshot(snap_id="example", name="Original", directory_paths=[])
+    store = ScriptStore(root / "Scripts")
+    script = Script("backup", "Backup", CreateBackup(), Trigger.LOCAL_FOLDERS_UPDATED)
+    store.save(ScriptConfiguration(scripts=(script,)), expected=store.load())
+    observed = []
+
+    def backup(cat, _action, event):
+        observed.append(cat.get_by_id(event.snapshot_id).name)
+
+    monkeypatch.setattr(module, "create_backup", backup)
+
+    def update():
+        catalogue.update_snapshot_with_result(snapshot.id, name="Updated")
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            other = pool.submit(concurrent.update_snapshot_with_result, snapshot.id, name="Other")
+            with pytest.raises(SnapshotBusyError):
+                other.result(timeout=3)
+
+    event = ScriptEvent(Trigger.LOCAL_FOLDERS_UPDATED, catalogue.path_catalogue, snapshot.id)
+    ScriptService(store).perform(catalogue, event, update)
+    assert observed == ["Updated"]
