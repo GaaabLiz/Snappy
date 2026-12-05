@@ -62,15 +62,22 @@ class ScriptService(QObject):
             )
             return operation()
 
-        scripts = tuple(script for script in config.scripts if script.matches(event))
-        coordinated = scripts and event.trigger is Trigger.SNAPSHOT_INSTALLED
+        candidates = tuple(script for script in config.scripts if script.matches_target(event))
+        needs_tags = any(script.snapshot_tags for script in candidates)
+        coordinated = needs_tags or (candidates and event.trigger is Trigger.SNAPSHOT_INSTALLED)
         with catalogue_access(catalogue.path_catalogue) if coordinated else nullcontext():
+            deleting = event.trigger is Trigger.SNAPSHOT_DELETED
+            if needs_tags and deleting:
+                event = self._with_snapshot_tags(catalogue, event)
             result = operation()
+            if needs_tags and not deleting:
+                event = self._with_snapshot_tags(catalogue, event)
             if event.trigger is Trigger.BACKUP_CREATED and isinstance(result, Path):
                 event = replace(event, archive=result)
             failed = [
                 run.script_name
-                for script in scripts
+                for script in candidates
+                if script.matches(event)
                 if not (run := self.run(catalogue, config, script, event)).success
             ]
         if failed:
@@ -81,6 +88,17 @@ class ScriptService(QObject):
                 )
             )
         return result
+
+    @staticmethod
+    def _with_snapshot_tags(catalogue: SnapshotCatalogue, event: ScriptEvent) -> ScriptEvent:
+        if not event.snapshot_id:
+            return event
+        try:
+            snapshot = catalogue.get_by_id(event.snapshot_id)
+        except (OSError, ValueError):
+            logger.exception("Could not read snapshot tags for scripts")
+            return event
+        return replace(event, tags=tuple(snapshot.tags or ())) if snapshot else event
 
     def run(
         self,

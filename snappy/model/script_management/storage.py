@@ -149,6 +149,8 @@ class ScriptStore:
                     rule = action["rule"]
                     action["rule"] = _REPLACEMENT_TYPES[rule.pop("type")](**rule)
             record["trigger"] = Trigger(record["trigger"]) if record["trigger"] else None
+            for field in ("snapshot_ids", "snapshot_tags"):
+                record[field] = tuple(record.get(field, ()))
             scripts.append(Script(**record, action=action_type(**action)))
         config = ScriptConfiguration(
             tuple(Variable(**record) for record in data["variables"]),

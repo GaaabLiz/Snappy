@@ -33,6 +33,7 @@ class ScriptEvent:
     associations: tuple[tuple[str, Path], ...] = ()
     archive: Path | None = None
     successful: bool = True
+    tags: tuple[str, ...] = ()
 
 
 class Shell(StrEnum):
@@ -118,13 +119,22 @@ class Script:
     catalogue_path: str = ""
     snapshot_id: str = ""
 
+    snapshot_ids: tuple[str, ...] = ()
+    snapshot_tags: tuple[str, ...] = ()
+
     def matches(self, event: ScriptEvent) -> bool:
-        return bool(
+        return self.matches_target(event) and (
+            not self.snapshot_tags or not set(self.snapshot_tags).isdisjoint(event.tags)
+        )
+
+    def matches_target(self, event: ScriptEvent) -> bool:
+        return (
             self.enabled
             and event.successful
             and self.trigger == event.trigger
             and (not self.catalogue_path or Path(self.catalogue_path) == event.catalogue_path)
             and (not self.snapshot_id or self.snapshot_id == event.snapshot_id)
+            and (not self.snapshot_ids or event.snapshot_id in self.snapshot_ids)
         )
 
 
