@@ -10,10 +10,11 @@ import stat
 import subprocess
 from contextlib import ExitStack
 from dataclasses import dataclass
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile, mkdtemp
-from time import monotonic, sleep
+from time import monotonic
 
 from pylizlib.core.data.text.encoding import EncodingDetector
 from pylizlib.core.os.filesystem.atomic import AtomicFile
@@ -21,7 +22,7 @@ from pylizlib.core.os.filesystem.durability import rename_and_sync, sync_directo
 from pylizlib.core.os.paths.identity import same_filesystem_entry
 from pylizlib.core.os.paths.safety import assert_no_link_components
 from pylizlib.core.os.snap import BackupType, SnapshotCatalogue
-from PySide6.QtCore import QProcess, QProcessEnvironment
+from PySide6.QtCore import QCoreApplication, QEventLoop, QProcess, QProcessEnvironment, QTimer
 
 from snappy.application.i18n import tr
 from snappy.model.catalogue_commands import create_manual_backup
@@ -431,6 +432,8 @@ class ShellRunner:
         stream_output=None,
         is_cancelled=None,
     ) -> None:
+        if QCoreApplication.instance() is None:
+            raise RuntimeError("The Qt application must be initialized before running a command.")
         process = QProcess()
         process.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
         if os.name == "posix":
@@ -460,58 +463,117 @@ class ShellRunner:
             process.setNativeArguments(f'/D /S /C "{command.text}"')
         if is_cancelled is not None and is_cancelled():
             raise CommandCancelled(tr("Script cancelled."))
-        process.start(command.executable, arguments[command.shell])
-        if not process.waitForStarted(min(5000, command.timeout_seconds * 1000)):
-            if process.state() != QProcess.ProcessState.NotRunning:
-                process.kill()
-                process.waitForFinished(2000)
-            raise CommandError(tr("Could not start the configured shell."))
-
-        # Wait in short intervals to forward output and enforce the per-command timeout.
-        pid = process.processId()
-        process.closeWriteChannel()
+        deadline = monotonic() + min(5, command.timeout_seconds)
+        pid = 0
+        failure: Exception | None = None
+        force_stop_at: float | None = None
+        loop = QEventLoop()
+        timer = QTimer()
+        timer.setInterval(40)
         channels = (
-            ("stdout", process.readAllStandardOutput, _ShellOutputDecoder(command.output_encoding)),
-            ("stderr", process.readAllStandardError, _ShellOutputDecoder(command.output_encoding)),
+            (process.readyReadStandardOutput, "stdout", process.readAllStandardOutput),
+            (process.readyReadStandardError, "stderr", process.readAllStandardError),
         )
 
-        def drain(final=False):
-            for name, read, decoder in channels:
+        def force_stop():
+            nonlocal failure, force_stop_at
+            force_stop_at = None
+            try:
+                self._stop_tree(pid)
+            except Exception as error:
+                failure = error
+            finally:
+                if process.state() != QProcess.ProcessState.NotRunning:
+                    process.kill()
+
+        def drain(name, read, decoder, *, final=False):
+            nonlocal failure
+            try:
                 raw = bytes(read().data())
                 if raw and stream_output is not None:
                     stream_output(name, raw)
                 chunk = decoder.decode(raw, final=final)
                 if chunk:
                     output(chunk)
+            except Exception as error:
+                failure = error
+                force_stop()
 
-        deadline = monotonic() + command.timeout_seconds
-        try:
-            while process.state() != QProcess.ProcessState.NotRunning:
-                if is_cancelled is not None and is_cancelled():
-                    if os.name == "posix":
+        drains = []
+        for ready, name, read in channels:
+            handler = partial(drain, name, read, _ShellOutputDecoder(command.output_encoding))
+            ready.connect(handler)
+            drains.append(handler)
+
+        def started():
+            nonlocal pid, deadline
+            pid = process.processId()
+            deadline = monotonic() + command.timeout_seconds
+            process.closeWriteChannel()
+
+        def check_deadline():
+            nonlocal failure, force_stop_at
+            now = monotonic()
+            if force_stop_at is not None and now >= force_stop_at:
+                force_stop()
+            elif failure is not None:
+                return
+            elif is_cancelled is not None and is_cancelled():
+                failure = CommandCancelled(tr("Script cancelled."))
+                if os.name == "posix" and pid:
+                    try:
                         self._signal_process_group(pid, signal.SIGTERM)
-                        process.waitForFinished(500)
-                    self._stop_tree(pid)
-                    process.waitForFinished(2000)
-                    drain(final=True)
-                    raise CommandCancelled(tr("Script cancelled."))
-                if monotonic() >= deadline:
-                    self._stop_tree(pid)
-                    process.waitForFinished(2000)
-                    drain(final=True)
-                    raise CommandTimeout(tr("The command exceeded its timeout."))
-                process.waitForReadyRead(100)
-                drain()
-                # Give Python GUI slots a scheduling point between blocking Qt waits.
-                sleep(0.005)
-            drain(final=True)
-            code = process.exitCode()
-            if process.exitStatus() != QProcess.ExitStatus.NormalExit or code != 0:
-                raise CommandError(tr("The shell command failed."), code)
-        finally:
+                    except OSError:
+                        force_stop()
+                    else:
+                        force_stop_at = now + 0.5
+                else:
+                    force_stop()
+            elif now >= deadline:
+                if pid:
+                    failure = CommandTimeout(tr("The command exceeded its timeout."))
+                else:
+                    failure = CommandError(tr("Could not start the configured shell."))
+                force_stop()
+
+        def on_error(error):
+            nonlocal failure
+            if error == QProcess.ProcessError.FailedToStart:
+                failure = failure or CommandError(tr("Could not start the configured shell."))
+                loop.quit()
+
+        def finished():
+            if force_stop_at is not None:
+                force_stop()
+            loop.quit()
+
+        process.started.connect(started)
+        process.errorOccurred.connect(on_error)
+        process.finished.connect(finished)
+        timer.timeout.connect(check_deadline)
+        try:
+            timer.start()
+            process.start(command.executable, arguments[command.shell])
             if process.state() != QProcess.ProcessState.NotRunning:
-                process.kill()
-                process.waitForFinished(2000)
+                # The worker waits on Qt events, leaving the GUI event loop free.
+                loop.exec()
+            for handler in drains:
+                handler(final=True)
+        finally:
+            timer.stop()
+            timer.timeout.disconnect(check_deadline)
+            for (ready, _, _), handler in zip(channels, drains, strict=True):
+                ready.disconnect(handler)
+            process.started.disconnect(started)
+            process.errorOccurred.disconnect(on_error)
+            process.finished.disconnect(finished)
+            if process.state() != QProcess.ProcessState.NotRunning:
+                force_stop()
+        if failure is not None:
+            raise failure
+        code = process.exitCode()
+        if process.exitStatus() != QProcess.ExitStatus.NormalExit or code != 0:
+            raise CommandError(tr("The shell command failed."), code)
 
     @staticmethod
     def _stop_tree(pid: int):

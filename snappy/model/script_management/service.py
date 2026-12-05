@@ -190,6 +190,7 @@ class ScriptService(QObject):
         confirmed_paths: tuple[Path, ...] | None = None,
         confirmed_targets: tuple[ReplacementTarget, ...] | None = None,
         record: bool = True,
+        announce_finished: bool = True,
         is_cancelled: Callable[[], bool] | None = None,
     ) -> RunRecord:
         """Execute one script using the already selected config and trigger parameters."""
@@ -364,16 +365,17 @@ class ScriptService(QObject):
             ),
         )
         if record:
-            self._record_run(run)
+            self._record_run(run, announce_finished=announce_finished)
         return run
 
-    def _record_run(self, run: RunRecord):
+    def _record_run(self, run: RunRecord, *, announce_finished: bool = True):
         try:
             self.store.record(run)
         except Exception:
             logger.exception("Could not save script history")
             self.warning.emit(tr("The script ran, but its history could not be saved."))
-        self.finished.emit(run)
+        if announce_finished:
+            self.finished.emit(run)
 
 
 def with_script_event(

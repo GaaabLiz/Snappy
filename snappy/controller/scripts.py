@@ -9,6 +9,9 @@ from sqlite3 import Error as DatabaseError
 from threading import Event
 
 from pylizlib.core.os.snap import SnapshotCatalogue
+from pylizlib.qt.handler.operation_core import GenericTask, Operation
+from pylizlib.qt.handler.operation_domain import OperationInfo
+from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
 from PySide6.QtCore import QObject, QThreadPool, Signal, Slot
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 from qfluentwidgets import InfoBarIcon
@@ -64,7 +67,9 @@ class ScriptsController(QObject):
         self.service = ScriptService(self.store, application_path=PATH_SCRIPTS.parent)
         self.config = ScriptConfiguration()
         self._active_run: _ActiveRun | None = None
-        self._cli_pool = QThreadPool(self)
+        self._cli_runner = OperationRunner(abort_all_on_error=True)
+        self._cli_runner.setParent(self)
+        self._cli_runner.runner_finish.connect(self._cli_run_finished)
         application = QApplication.instance()
         if application is not None:
             application.aboutToQuit.connect(self._stop_cli_on_quit)
@@ -325,11 +330,12 @@ class ScriptsController(QObject):
             script,
             confirmed_targets=confirmed_targets,
             is_cancelled=stop_requested.is_set if stop_requested is not None else None,
+            announce_finished=stop_requested is None,
         )
         if stop_requested is not None:
             if app_settings.get(AppSettings.script_live_output):
                 self._monitor_run(script.id)
-            self._cli_pool.start(execute)
+            self._start_cli(script, execute)
             return
         started = self.dashboard.run_heavy_operation(
             tr("Run script"),
@@ -350,6 +356,38 @@ class ScriptsController(QObject):
                 )
             )
 
+    def _start_cli(self, script: Script, execute: Callable[[], RunRecord]):
+        runner = self._cli_runner
+        runner.clear()
+        info = OperationInfo(script.name, tr("Run script"))
+        runner.add(Operation([GenericTask(script.name, lambda: execute())], info))
+        try:
+            runner.start()
+        except Exception as error:
+            runner.clear()
+            self._notify_result(
+                RunRecord("", script.name, None, 0, False, reason=str(error), script_id=script.id)
+            )
+
+    @Slot(object)
+    def _cli_run_finished(self, stats: RunnerStatistics):
+        active = self._active_run
+        if active is None:
+            return
+        results = stats.operations[0].get_task_results() if stats.operations else []
+        result = results[0] if results else None
+        if not isinstance(result, RunRecord):
+            result = RunRecord(
+                "",
+                active.script.name,
+                None,
+                0,
+                False,
+                script_id=active.script.id,
+                reason=str(stats.get_first_error() or tr("The script could not start.")),
+            )
+        self._notify_result(result)
+
     @property
     def cli_running(self) -> bool:
         return self._active_run is not None and self._active_run.stop_requested is not None
@@ -359,7 +397,7 @@ class ScriptsController(QObject):
         active = self._active_run
         if active is not None and active.stop_requested is not None:
             active.stop_requested.set()
-            self._cli_pool.waitForDone()
+            self._cli_runner.thread_pool.waitForDone()
 
     def _update_run_controls(self):
         active = self._active_run
