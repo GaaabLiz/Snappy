@@ -310,6 +310,16 @@ class ScriptWizard(MessageBoxBase):
             tr("Working directory"),
             path_picker(self.directory, self.command_panel, directory=True),
         )
+        self.catalogue_scope_note = paragraph(
+            tr(
+                "This script will run only for events in the destination catalogue ({path}).",
+                path=self.catalogue_path,
+            ),
+            page,
+        )
+        self.catalogue_scope_note.hide()
+        body.addWidget(self.catalogue_scope_note)
+        self.backup_snapshot.changed.connect(self._refresh_catalogue_scope)
         for panel in (self.text_panel, self.backup_panel, self.command_panel):
             body.addWidget(panel)
 
@@ -487,6 +497,19 @@ class ScriptWizard(MessageBoxBase):
         self.trigger_target.setVisible(location != ReplaceLocation.LOCAL)
         self.specific_target.setVisible(location == ReplaceLocation.SNAPSHOT)
         self.trigger_folders.setVisible(location == ReplaceLocation.TRIGGER)
+        self._refresh_catalogue_scope()
+
+    def _has_fixed_target(self) -> bool:
+        if self.kind.value() == "shell":
+            return False
+        if self.action.value() == "replace":
+            return self.location.value() == ReplaceLocation.SNAPSHOT
+        return self.action.value() == "backup" and bool(self.backup_snapshot.value)
+
+    def _refresh_catalogue_scope(self):
+        restricted = self._current_trigger() is not None and self._has_fixed_target()
+        self.filters.restrict_catalogue(restricted)
+        self.catalogue_scope_note.setVisible(restricted)
 
     def _refresh_folders(self):
         if not hasattr(self, "folder"):
@@ -579,10 +602,8 @@ class ScriptWizard(MessageBoxBase):
             if self.backup_snapshot.value is None:
                 raise ValueError(tr("Choose a snapshot to back up."))
             action = CreateBackup(self.backup_snapshot.value, self.backup_type.value() == "local")
-        scoped = (
-            (trigger is not None and self.filters.scope.value() == "current")
-            or (isinstance(action, CreateBackup) and bool(action.snapshot_id))
-            or (isinstance(action, ReplaceText) and action.location == ReplaceLocation.SNAPSHOT)
+        scoped = self._has_fixed_target() or (
+            trigger is not None and self.filters.scope.value() == "current"
         )
         return Script(
             self.script_id,

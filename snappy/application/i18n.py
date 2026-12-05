@@ -1074,6 +1074,12 @@ _translations: dict[str, dict[str, str]] = {
     "The previous file was preserved at {path}.": {
         "it": "La versione precedente è stata conservata in {path}."
     },
+    "The destination selected in Configuration requires the current catalogue.": {
+        "it": "La destinazione scelta in Configurazione vincola lo script al catalogo corrente."
+    },
+    "This script will run only for events in the destination catalogue ({path}).": {
+        "it": "Lo script partirà solo per eventi del catalogo di destinazione ({path})."
+    },
     "Current catalogue only": {"it": "Solo catalogo corrente"},
     "Custom script": {"it": "Script personalizzato"},
     "Disabled": {"it": "Disattivato"},
