@@ -3,6 +3,7 @@
 import codecs
 import os
 import platform
+import re
 import shutil
 import signal
 import stat
@@ -278,6 +279,26 @@ def create_backup(
     )
 
 
+class _ShellOutputDecoder:
+    """Keep UTF-8 output intact and decode legacy console bytes when needed."""
+
+    def __init__(self):
+        self.utf8 = codecs.getincrementaldecoder("utf-8")(errors="surrogateescape")
+        self.fallback = "oem" if os.name == "nt" else "cp1252"
+
+    def decode(self, contents: bytes, *, final: bool = False) -> str:
+        text = self.utf8.decode(contents, final=final)
+
+        def decode_legacy(match: re.Match[str]) -> str:
+            original = match.group().encode("utf-8", errors="surrogateescape")
+            try:
+                return original.decode(self.fallback)
+            except UnicodeDecodeError:
+                return original.decode("latin-1")
+
+        return re.sub(r"[\udc80-\udcff]+", decode_legacy, text)
+
+
 class ShellRunner:
     """Run a configured interpreter without invoking an intermediate shell."""
 
@@ -319,7 +340,7 @@ class ShellRunner:
         # Wait in short intervals to forward output and enforce the per-command timeout.
         pid = process.processId()
         process.closeWriteChannel()
-        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        decoder = _ShellOutputDecoder()
         deadline = monotonic() + command.timeout_seconds
         try:
             while process.state() != QProcess.ProcessState.NotRunning:
