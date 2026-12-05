@@ -127,7 +127,14 @@ class ScriptsController(QObject):
             return
         cached = self.dashboard.get_cached_data()
         snapshots = cached.snapshots if cached is not None else []
-        dialog = ScriptWizard(self.config, catalogue_path, snapshots, self.view.window(), script)
+        dialog = ScriptWizard(
+            self.config,
+            catalogue_path,
+            snapshots,
+            self.view.window(),
+            script,
+            save_variable=self._create_variable,
+        )
         if dialog.exec() and dialog.result_config is not None:
             self._save(dialog.result_config)
 
@@ -143,6 +150,11 @@ class ScriptsController(QObject):
             [ConfirmationSection(tr("Script"), [script.name])],
         ):
             self._save(replace(self.config, scripts=remaining))
+
+    def _create_variable(self, variable: Variable):
+        updated = replace(self.config, variables=(*self.config.variables, variable))
+        self.store.save(updated, expected=self.config)
+        self.config = updated
 
     def _manage_variables(self):
         if not self._reload():
@@ -180,7 +192,9 @@ class ScriptsController(QObject):
             return
 
         def edit(parent: QWidget, item: Command | None):
-            dialog = CommandEditor(parent, self.config.variables, item)
+            dialog = CommandEditor(
+                parent, self.config.variables, item, save_variable=self._create_variable
+            )
             return dialog.get_command() if dialog.exec() else None
 
         def validate(items: tuple[Command, ...]):

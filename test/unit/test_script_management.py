@@ -808,3 +808,30 @@ def test_command_editor_highlights_arguments_and_inserts_environment_reference(q
     assert command_input.variable_reference("HOME", profiles[0]) == "${HOME}"
     cmd = ShellProfile("CMD", "cmd.exe", Shell.CMD)
     assert command_input.variable_reference("TEMP", cmd) == "%TEMP%"
+
+
+def test_command_editor_creates_and_passes_a_global_variable(qtbot, monkeypatch, tmp_path):
+    from snappy.controller.scripts import ScriptsController
+    from snappy.view.script_management import command_editor
+
+    store = ScriptStore(tmp_path)
+    controller = ScriptsController.__new__(ScriptsController)
+    from PySide6.QtCore import QObject
+
+    QObject.__init__(controller)
+    controller.store = store
+    controller.config = store.load()
+    parent = QWidget()
+    qtbot.addWidget(parent)
+
+    class VariableDialog(command_editor.VariableEditor):
+        def exec(self):
+            self.key.setText("NEW_VAR")
+            self.value.setText("value")
+            return True
+
+    monkeypatch.setattr(command_editor, "VariableEditor", VariableDialog)
+    editor = command_editor.CommandEditor(parent, [], save_variable=controller._create_variable)
+    editor.variables.create_button.click()
+    assert store.load().variables == (Variable("NEW_VAR", "value"),)
+    assert editor.variables.selected == ["NEW_VAR"]

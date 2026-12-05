@@ -1,12 +1,13 @@
 """Editor for the order and membership of a script's reusable commands."""
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import CaptionLabel, FluentIcon, ListWidget, PushButton, StrongBodyLabel
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import ScriptConfiguration
+from snappy.model.script_management.domain import ScriptConfiguration, Variable
 from snappy.model.script_management.storage import validate_configuration
 from snappy.view.script_management.command_editor import CommandEditor
 from snappy.view.script_management.selection import ReferenceDialog
@@ -15,10 +16,17 @@ from snappy.view.script_management.selection import ReferenceDialog
 class CommandSequence(QWidget):
     """Choose, create and arrange the shell commands of a manual script."""
 
-    def __init__(self, config: ScriptConfiguration, wizard: QWidget, parent: QWidget):
+    def __init__(
+        self,
+        config: ScriptConfiguration,
+        wizard: QWidget,
+        parent: QWidget,
+        save_variable: Callable[[Variable], None] | None = None,
+    ):
         super().__init__(parent)
         self.config = config
         self.wizard = wizard
+        self.save_variable = save_variable
         self.ids: list[str] = []
         self.list = ListWidget(self)
         self.list.setFixedHeight(132)
@@ -96,7 +104,16 @@ class CommandSequence(QWidget):
             self.reload(target)
 
     def _create(self):
-        dialog = CommandEditor(self.wizard, self.config.variables)
+        def save(variable: Variable):
+            assert self.save_variable is not None
+            self.save_variable(variable)
+            self.config = replace(self.config, variables=(*self.config.variables, variable))
+
+        dialog = CommandEditor(
+            self.wizard,
+            self.config.variables,
+            save_variable=save if self.save_variable is not None else None,
+        )
         while dialog.exec():
             command = dialog.get_command()
             candidate = replace(self.config, commands=(*self.config.commands, command))

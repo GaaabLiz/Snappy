@@ -1,6 +1,6 @@
 """Dialog for composing and configuring a shell command."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from uuid import uuid4
 
 from PySide6.QtCore import QRectF, Qt
@@ -19,7 +19,7 @@ from snappy.application.i18n import tr
 from snappy.model.script_management.domain import Command, Variable
 from snappy.model.script_management.shells import ShellProfile, shell_profiles
 from snappy.view.script_management.command_input import PassedVariables, ShellCommandInput
-from snappy.view.script_management.editors import ScriptDialog, field, paragraph
+from snappy.view.script_management.editors import ScriptDialog, VariableEditor, field, paragraph
 
 
 class ShellComboBox(ComboBox):
@@ -65,7 +65,12 @@ class ShellComboBox(ComboBox):
 
 class CommandEditor(ScriptDialog):
     def __init__(
-        self, parent: QWidget, variables: Sequence[Variable], command: Command | None = None
+        self,
+        parent: QWidget,
+        variables: Sequence[Variable],
+        command: Command | None = None,
+        *,
+        save_variable: Callable[[Variable], None] | None = None,
     ):
         super().__init__(
             tr("Edit shell command") if command else tr("Create shell command"), parent
@@ -121,6 +126,9 @@ class CommandEditor(ScriptDialog):
         self.variables = PassedVariables(
             (variable.key for variable in variables), command.variables if command else (), page
         )
+        self.save_variable = save_variable
+        self.variables.create_button.setEnabled(save_variable is not None)
+        self.variables.create_button.clicked.connect(self._create_variable)
         self.text = ShellCommandInput(page, self.variables, self._profile, self.show_error)
         field(body, tr("Command"), self.text)
         field(body, tr("Variables to pass"), self.variables)
@@ -134,6 +142,21 @@ class CommandEditor(ScriptDialog):
             self.name.setText(command.name)
             self.text.setPlainText(command.text)
             self.timeout.setValue(command.timeout_seconds)
+
+    def _create_variable(self):
+        if self.save_variable is None:
+            return
+        dialog = VariableEditor(self)
+        dialog.key.setText(self.variables.entry.text().strip())
+        while dialog.exec():
+            variable = dialog.get_variable()
+            try:
+                self.save_variable(variable)
+            except (ValueError, OSError) as error:
+                dialog.show_error(str(error))
+                continue
+            self.variables.add_created(variable.key)
+            return
 
     def _profile(self) -> ShellProfile | None:
         return self.shell.currentData()
