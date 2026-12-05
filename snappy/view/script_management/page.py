@@ -1,27 +1,23 @@
-"""Script list and execution output surfaces."""
+"""Script list and history views."""
 
 from collections.abc import Sequence
 from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import QTableWidgetItem, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
-    BodyLabel,
     CaptionLabel,
     CommandBar,
     FluentIcon,
-    PlainTextEdit,
     RoundMenu,
-    SimpleCardWidget,
     SubtitleLabel,
     TransparentDropDownPushButton,
 )
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import RunRecord, ScriptConfiguration
+from snappy.model.script_management.domain import ScriptConfiguration
 from snappy.view.script_management.editors import ScriptDialog
 from snappy.view.script_management.script_card import ScriptCard
 from snappy.view.util.frame import SnappyQFrame
@@ -55,21 +51,6 @@ class ScriptsPage(SnappyQFrame):
         view.setMenu(menu)
         self.bar.addWidget(view)
         self.master_layout.addWidget(self.bar)
-
-        self.output_card = SimpleCardWidget(self)
-        self.output_card.setBorderRadius(8)
-        output_layout = QVBoxLayout(self.output_card)
-        output_layout.setContentsMargins(14, 10, 14, 12)
-        self.output_label = BodyLabel("", self.output_card)
-        self.output_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.output = PlainTextEdit(self.output_card)
-        self.output.setReadOnly(True)
-        self.output.document().setMaximumBlockCount(500)
-        self.output.setFixedHeight(112)
-        output_layout.addWidget(self.output_label)
-        output_layout.addWidget(self.output)
-        self.output_card.hide()
-        self.master_layout.addWidget(self.output_card)
 
         self.master_layout.addSpacing(10)
         self.install_scroll_on(self.master_layout)
@@ -124,22 +105,6 @@ class ScriptsPage(SnappyQFrame):
         self._running = running
         for card in self.cards.values():
             card.set_running(running)
-
-    def begin_output(self, name: str):
-        self.output.clear()
-        self.output_label.setText(tr("Running “{name}”…", name=name))
-        self.output_card.show()
-
-    def append_output(self, chunk: str):
-        self.output.moveCursor(QTextCursor.MoveOperation.End)
-        self.output.insertPlainText(chunk)
-        self.output.ensureCursorVisible()
-
-    def finish_output(self, run: RunRecord):
-        status = tr("Script completed") if run.success else tr("Script failed")
-        self.output_label.setText(f"{status}  ·  {run.script_name}")
-        if run.reason:
-            self.append_output("\n" + run.reason)
 
 
 class _ScriptSection(QWidget):

@@ -6,7 +6,6 @@ from uuid import uuid4
 
 from pylizlib.core.os.snap import Snapshot
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -19,6 +18,8 @@ from qfluentwidgets import (
     BodyLabel,
     CheckBox,
     FluentIcon,
+    InfoBar,
+    InfoBarIcon,
     LineEdit,
     MessageBoxBase,
     ProgressBar,
@@ -43,6 +44,7 @@ from snappy.model.script_management.storage import validate_configuration
 from snappy.view.script_management.cards import CardChoices, CardOption
 from snappy.view.script_management.command_sequence import CommandSequence
 from snappy.view.script_management.editors import field, paragraph, path_picker
+from snappy.view.script_management.notifications import notify
 from snappy.view.script_management.replacement_editor import ReplacementEditor, replacement_details
 from snappy.view.script_management.selection import ReferencePicker
 
@@ -114,10 +116,7 @@ class ScriptWizard(MessageBoxBase):
         self._build_setup(config)
         self._build_review()
 
-        self.error = paragraph("", self)
-        self.error.setTextColor(QColor("#9c201b"), QColor("#ffaaa3"))
-        self.error.hide()
-        self.viewLayout.addWidget(self.error)
+        self.error: InfoBar | None = None
         self._build_footer()
 
         self.kind.changed.connect(self._refresh_mode)
@@ -524,15 +523,22 @@ class ScriptWizard(MessageBoxBase):
         self.back.setEnabled(step > 0)
         self.yesButton.setText(tr("Save") if step == len(_STEPS) - 1 else tr("Next"))
         self.yesButton.setDefault(True)
-        self.error.hide()
+        if self.error is not None:
+            self.error.close()
+            self.error = None
         if step == 0:
             self.name.setFocus()
+
+    def _show_error(self, message: str):
+        if self.error is not None:
+            self.error.close()
+        self.error = notify(self.widget, InfoBarIcon.ERROR, tr("Scripts"), message)
+        self.error.closedSignal.connect(lambda: setattr(self, "error", None))
 
     def validate(self) -> bool:
         step = self.stack.currentIndex()
         if step == 0 and not self.name.text().strip():
-            self.error.setText(tr("Enter a script name."))
-            self.error.show()
+            self._show_error(tr("Enter a script name."))
             self.name.setFocus()
             return False
         if step < _SETUP_STEP:
@@ -547,8 +553,7 @@ class ScriptWizard(MessageBoxBase):
             candidate = replace(config, scripts=scripts)
             validate_configuration(candidate)
         except ValueError as error:
-            self.error.setText(str(error))
-            self.error.show()
+            self._show_error(str(error))
             return False
         if step == _SETUP_STEP:
             self._render_review(script)
