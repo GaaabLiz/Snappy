@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile, mkdtemp
-from time import monotonic
+from time import monotonic, sleep
 
 from pylizlib.core.data.text.encoding import EncodingDetector
 from pylizlib.core.os.filesystem.atomic import AtomicFile
@@ -411,6 +411,10 @@ class _ShellOutputDecoder:
         return re.sub(r"[\udc80-\udcff]+", decode_legacy, text)
 
 
+class CommandCancelled(CommandError):
+    """The user stopped the execution."""
+
+
 class CommandTimeout(CommandError):
     """The command reached its configured execution deadline."""
 
@@ -426,6 +430,7 @@ class ShellRunner:
         output,
         *,
         stream_output=None,
+        is_cancelled=None,
     ) -> None:
         process = QProcess()
         process.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
@@ -454,6 +459,8 @@ class ShellRunner:
             if os.name != "nt":
                 raise CommandError(tr("Command Prompt is available on Windows only."))
             process.setNativeArguments(f'/D /S /C "{command.text}"')
+        if is_cancelled is not None and is_cancelled():
+            raise CommandCancelled(tr("Script cancelled."))
         process.start(command.executable, arguments[command.shell])
         if not process.waitForStarted(min(5000, command.timeout_seconds * 1000)):
             if process.state() != QProcess.ProcessState.NotRunning:
@@ -481,6 +488,14 @@ class ShellRunner:
         deadline = monotonic() + command.timeout_seconds
         try:
             while process.state() != QProcess.ProcessState.NotRunning:
+                if is_cancelled is not None and is_cancelled():
+                    if os.name == "posix":
+                        self._signal_process_group(pid, signal.SIGTERM)
+                        process.waitForFinished(500)
+                    self._stop_tree(pid)
+                    process.waitForFinished(2000)
+                    drain(final=True)
+                    raise CommandCancelled(tr("Script cancelled."))
                 if monotonic() >= deadline:
                     self._stop_tree(pid)
                     process.waitForFinished(2000)
@@ -488,6 +503,8 @@ class ShellRunner:
                     raise CommandTimeout(tr("The command exceeded its timeout."))
                 process.waitForReadyRead(100)
                 drain()
+                # Give Python GUI slots a scheduling point between blocking Qt waits.
+                sleep(0.005)
             drain(final=True)
             code = process.exitCode()
             if process.exitStatus() != QProcess.ExitStatus.NormalExit or code != 0:
@@ -502,10 +519,7 @@ class ShellRunner:
         if pid <= 0:
             return
         if os.name == "posix":
-            try:
-                os.killpg(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            ShellRunner._signal_process_group(pid, signal.SIGKILL)
         elif os.name == "nt":
             system_root = Path(os.environ.get("SystemRoot", r"C:\Windows"))
             result = subprocess.run(
@@ -516,6 +530,12 @@ class ShellRunner:
                 check=False,
             )
             if result.returncode:
-                raise CommandError(
-                    tr("The command timed out and its process tree could not be stopped.")
-                )
+                raise CommandError(tr("The command process tree could not be stopped."))
+
+    @staticmethod
+    def _signal_process_group(pid: int, sig: int):
+        if pid > 0:
+            try:
+                os.killpg(pid, sig)
+            except ProcessLookupError:
+                pass

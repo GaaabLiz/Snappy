@@ -272,6 +272,7 @@ class ScriptStore:
                     json.dumps(
                         {
                             "script_id": run.script_id,
+                            "cancelled": run.cancelled,
                             "log_id": run.log_id,
                             "timezone": run.timezone,
                             "command_count": run.command_count,
@@ -324,6 +325,7 @@ class ScriptStore:
             output_truncated=data.get("output_truncated", False),
             recovery_paths=tuple(data.get("recovery_paths", ())),
             script_id=data.get("script_id", ""),
+            cancelled=data.get("cancelled", False),
             log_id=data.get("log_id", ""),
             timezone=data.get("timezone", ""),
             command_count=data.get("command_count", 0),
@@ -342,11 +344,21 @@ class ScriptStore:
                 if has_details
                 else "NULL"
             )
+            cancelled = (
+                "CASE WHEN json_valid(details) THEN json_extract(details, '$.cancelled') END"
+                if has_details
+                else "NULL"
+            )
             return [
-                (row[0], self._decode_run(row[1:8], json.dumps({"script_id": row[8] or ""})))
+                (
+                    row[0],
+                    self._decode_run(
+                        row[1:8], json.dumps({"script_id": row[8] or "", "cancelled": bool(row[9])})
+                    ),
+                )
                 for row in db.execute(
                     "SELECT rowid, date, script_name, trigger, duration, success, code, reason, "
-                    f"{script_id} FROM runs ORDER BY rowid DESC"
+                    f"{script_id}, {cancelled} FROM runs ORDER BY rowid DESC"
                 )
             ]
 

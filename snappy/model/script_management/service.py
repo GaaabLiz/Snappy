@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, Signal
 
 from snappy.application.i18n import tr
 from snappy.model.script_management.actions import (
+    CommandCancelled,
     CommandError,
     CommandTimeout,
     ReplacementTarget,
@@ -189,12 +190,14 @@ class ScriptService(QObject):
         confirmed_paths: tuple[Path, ...] | None = None,
         confirmed_targets: tuple[ReplacementTarget, ...] | None = None,
         record: bool = True,
+        is_cancelled: Callable[[], bool] | None = None,
     ) -> RunRecord:
         """Execute one script using the already selected config and trigger parameters."""
         started = monotonic()
         now = datetime.now().astimezone()
         date = now.isoformat(timespec="seconds")
         reason = ""
+        cancelled = False
         code = None
         action = script.action
         output: list[str] = []
@@ -289,6 +292,8 @@ class ScriptService(QObject):
                     working_directory = str(directory)
                     self.store.path.mkdir(parents=True, exist_ok=True)
                     for index, command_id in enumerate(action.command_ids):
+                        if is_cancelled is not None and is_cancelled():
+                            raise CommandCancelled(tr("Script cancelled."))
                         command = commands[command_id]
                         command_details.append(f"{command.name} · {command.executable}")
                         shell = command.executable
@@ -310,7 +315,11 @@ class ScriptService(QObject):
                                     directory,
                                     capture,
                                     stream_output=capture_stream,
+                                    is_cancelled=is_cancelled,
                                 )
+                            except CommandCancelled:
+                                update_command(index, "cancelled")
+                                raise
                             except CommandTimeout:
                                 update_command(index, "timeout")
                                 raise
@@ -320,6 +329,8 @@ class ScriptService(QObject):
                             else:
                                 update_command(index, "completed")
                     code = 0
+        except CommandCancelled as error:
+            reason, cancelled = str(error), True
         except CommandError as error:
             reason, code = str(error), error.code
         except Exception as error:
@@ -342,6 +353,7 @@ class ScriptService(QObject):
             output_truncated=output_truncated,
             recovery_paths=tuple(map(str, recovery_paths)),
             script_id=script.id,
+            cancelled=cancelled,
             log_id=log_id,
             timezone=now.tzname() or "",
             command_count=len(action.command_ids) if isinstance(action, RunCommands) else 0,
