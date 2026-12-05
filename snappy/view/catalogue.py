@@ -2,6 +2,11 @@ from html import escape
 from pathlib import Path
 
 from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotSortKey
+from pylizlib.qt.widget.table import (
+    apply_column_visibility,
+    current_column_order,
+    restore_column_order,
+)
 from PySide6.QtCore import QMargins, QModelIndex, Qt, Signal
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (
@@ -34,8 +39,8 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.data import DuplicateMode
 from snappy.model.catalogue import CatalogueModel
+from snappy.view.common.table import SnappyTableView, SnappyTableWidget
 from snappy.view.util.frame import SnappyQFrame
-from snappy.view.util.table import SnappyTableView, SnappyTableWidget
 
 
 class UnreadableSnapshotsDialog(QDialog):
@@ -128,7 +133,6 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         self.model = model
         self._current_sort_key = SnapshotSortKey.NAME
         self._current_sort_reverse = False
-        self._applying_column_order = False
 
         # Add UI widgets
         self.__setup_label()
@@ -372,9 +376,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             action.setChecked(is_name or column_key not in hidden_columns)
             action.setEnabled(not is_name)
             action.triggered.connect(
-                lambda checked, key=column_key, section=index: self._on_column_visibility_changed(
-                    key, section, checked
-                )
+                lambda checked, key=column_key: self._on_column_visibility_changed(key, checked)
             )
             menu.addAction(action)
 
@@ -400,53 +402,33 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         if get_column_keys is None:
             return
 
-        hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
-        for index, column_key in enumerate(get_column_keys()):
-            self.table.setColumnHidden(index, column_key != "name" and column_key in hidden_columns)
+        hidden_columns = app_settings.get(AppSettings.catalogue_hidden_columns) or []
+        apply_column_visibility(
+            self.table,
+            get_column_keys(),
+            hidden_columns,
+            always_visible=("name",),
+        )
 
     def _apply_column_order(self):
         get_column_keys = getattr(self.model.table_model, "column_keys", None)
         if get_column_keys is None:
             return
 
-        column_keys = list(get_column_keys())
+        column_keys = tuple(get_column_keys())
         saved_order = app_settings.get(AppSettings.catalogue_column_order) or []
-        desired_order = []
-        for column_key in saved_order:
-            if column_key in column_keys and column_key not in desired_order:
-                desired_order.append(column_key)
-        desired_order.extend(key for key in column_keys if key not in desired_order)
-
-        header = self.table.horizontalHeader()
-        self._applying_column_order = True
-        try:
-            for target_visual_index, column_key in enumerate(desired_order):
-                logical_index = column_keys.index(column_key)
-                current_visual_index = header.visualIndex(logical_index)
-                if current_visual_index != target_visual_index:
-                    header.moveSection(current_visual_index, target_visual_index)
-        finally:
-            self._applying_column_order = False
+        restore_column_order(self.table, column_keys, saved_order)
 
     def _on_column_sections_moved(
         self, _logical_index: int, _old_visual_index: int, _new_visual_index: int
     ):
-        if self._applying_column_order:
-            return
-
         get_column_keys = getattr(self.model.table_model, "column_keys", None)
         if get_column_keys is None:
             return
-        column_keys = get_column_keys()
-        header = self.table.horizontalHeader()
-        visual_order = [
-            column_keys[header.logicalIndex(visual_index)]
-            for visual_index in range(header.count())
-            if 0 <= header.logicalIndex(visual_index) < len(column_keys)
-        ]
-        app_settings.set(AppSettings.catalogue_column_order, visual_order)
+        visual_order = current_column_order(self.table, get_column_keys())
+        app_settings.set(AppSettings.catalogue_column_order, list(visual_order))
 
-    def _on_column_visibility_changed(self, column_key: str, section: int, visible: bool):
+    def _on_column_visibility_changed(self, column_key: str, visible: bool):
         if column_key == "name":
             self._apply_column_visibility()
             return
@@ -458,11 +440,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             hidden_columns.add(column_key)
         app_settings.set(AppSettings.catalogue_hidden_columns, sorted(hidden_columns))
 
-        column_keys = self.model.table_model.column_keys()
-        if section < len(column_keys) and column_keys[section] == column_key:
-            self.table.setColumnHidden(section, not visible)
-        else:
-            self._apply_column_visibility()
+        self._apply_column_visibility()
         self._fit_columns()
 
     def _on_sort_type_changed(self, sort_key: SnapshotSortKey):
