@@ -10,6 +10,8 @@ from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
     FluentIcon,
+    InfoBar,
+    InfoBarIcon,
     LineEdit,
     ListWidget,
     MessageBoxBase,
@@ -23,6 +25,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import Command, Shell, Variable
 from snappy.view.script_management.cards import CardChoices, CardOption
+from snappy.view.script_management.notifications import notify
 
 
 def field(layout: QVBoxLayout, label: str, widget: QWidget):
@@ -50,20 +53,21 @@ class ScriptDialog(MessageBoxBase):
         self.viewLayout.addWidget(SubtitleLabel(title, self))
         self.yesButton.setText(tr("Save"))
         self.cancelButton.setText(tr("Cancel"))
-        self.error = BodyLabel("", self)
-        self.error.setTextFormat(Qt.TextFormat.PlainText)
-        self.error.setWordWrap(True)
-        self.error.hide()
-        self.viewLayout.addWidget(self.error)
+        self.error: InfoBar | None = None
 
     def form(self) -> QFormLayout:
         form = QFormLayout()
-        self.viewLayout.insertLayout(self.viewLayout.count() - 1, form)
+        self.viewLayout.addLayout(form)
         return form
 
     def show_error(self, message: str):
-        self.error.setText(message)
-        self.error.setVisible(bool(message))
+        if self.error is not None:
+            self.error.close()
+        self.error = (
+            notify(self.widget, InfoBarIcon.ERROR, tr("Scripts"), message) if message else None
+        )
+        if self.error is not None:
+            self.error.closedSignal.connect(lambda: setattr(self, "error", None))
 
 
 def path_picker(field: LineEdit, parent: QWidget, *, directory: bool = False) -> QWidget:

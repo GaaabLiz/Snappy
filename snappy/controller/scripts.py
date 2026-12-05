@@ -7,7 +7,7 @@ from sqlite3 import Error as DatabaseError
 
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
-from qfluentwidgets import InfoBar, InfoBarPosition
+from qfluentwidgets import InfoBarIcon
 
 from snappy.application.app import PATH_SCRIPTS
 from snappy.application.i18n import tr
@@ -26,6 +26,7 @@ from snappy.model.script_management.domain import (
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore, validate_configuration
 from snappy.view.script_management.editors import CommandEditor, DefinitionsDialog, VariableEditor
+from snappy.view.script_management.notifications import notify
 from snappy.view.script_management.page import ScriptsPage, show_table
 from snappy.view.script_management.wizard import TRIGGER_NAMES, ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
@@ -58,25 +59,21 @@ class ScriptsController(QObject):
         self.dashboard.signal_on_updated_data_available.connect(self._render)
         self.dashboard.signal_on_catalogue_invalidated.connect(self._render)
 
-        self.service.output.connect(self.view.append_output)
         self.service.warning.connect(self._warn)
-        self.service.finished.connect(self._finish_output)
+        self.service.finished.connect(self._notify_result)
         self._reload()
 
     def _warn(self, message: str):
-        InfoBar.warning(
-            tr("Scripts"),
-            message,
-            parent=self.parent_window,
-            position=InfoBarPosition.TOP_RIGHT,
-            duration=6000,
-        )
+        notify(self.parent_window, InfoBarIcon.WARNING, tr("Scripts"), message)
+
+    def _error(self, message: str):
+        notify(self.parent_window, InfoBarIcon.ERROR, tr("Scripts"), message)
 
     def _reload(self) -> bool:
         try:
             config = self.store.load()
         except _CONFIG_ERRORS as error:
-            self._warn(tr("Could not load scripts: {error}", error=str(error)))
+            self._error(tr("Could not load scripts: {error}", error=str(error)))
             return False
         self.config = config
         self._render()
@@ -95,7 +92,7 @@ class ScriptsController(QObject):
         try:
             self.store.save(config, expected=self.config)
         except _CONFIG_ERRORS as error:
-            self._warn(tr("Could not save scripts: {error}", error=str(error)))
+            self._error(tr("Could not save scripts: {error}", error=str(error)))
         self._reload()
 
     def _find_script(self, script_id: str) -> Script | None:
@@ -249,7 +246,6 @@ class ScriptsController(QObject):
             self.dashboard.signal_on_update_already_running.emit()
             return
         self._running_manual = True
-        self.view.begin_output(script.name)
         self.view.set_running(self._running_manual)
         started = self.dashboard.run_heavy_operation(
             tr("Run script"),
@@ -258,25 +254,30 @@ class ScriptsController(QObject):
             update_dashboard=isinstance(action, CreateBackup),
         )
         if not started:
-            self._running_manual = False
-            self.view.finish_output(
+            self._notify_result(
                 RunRecord("", script.name, None, 0, False, reason=tr("The script could not start."))
             )
-            self.view.set_running(self._running_manual)
 
-    def _finish_output(self, run: RunRecord):
+    def _notify_result(self, run: RunRecord):
         if run.trigger is None and self._running_manual:
             self._running_manual = False
-            self.view.finish_output(run)
-            self.view.set_running(self._running_manual)
-            if not run.success:
-                self._warn(run.reason)
+            self.view.set_running(False)
+
+        if run.success:
+            notify(self.parent_window, InfoBarIcon.SUCCESS, tr("Script completed"), run.script_name)
+        else:
+            notify(
+                self.parent_window,
+                InfoBarIcon.ERROR,
+                tr("Script failed"),
+                f"{run.script_name}\n{run.reason}",
+            )
 
     def _show_history(self):
         try:
             history = self.store.history()
         except (OSError, DatabaseError) as error:
-            self._warn(tr("Could not load script history: {error}", error=str(error)))
+            self._error(tr("Could not load script history: {error}", error=str(error)))
             return
         show_table(
             self.view.window(),

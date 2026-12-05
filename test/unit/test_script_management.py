@@ -304,7 +304,9 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     wizard.show()
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 0
-    assert wizard.error.isVisible()
+    assert wizard.error is not None and wizard.error.isVisible()
+    wizard.error.closeButton.click()
+    assert wizard.error is None
 
     wizard.name.setText("Replace configuration")
     wizard.yesButton.click()
@@ -515,7 +517,8 @@ def test_wizard_changes_replacement_fields_and_reopens_the_saved_configuration(q
     formatter.json_value.setPlainText('"dark"')
     wizard.file.setText(str(tmp_path / "settings.ini"))
     wizard.yesButton.click()
-    assert wizard.stack.currentIndex() == 3 and wizard.error.isVisible()
+    assert wizard.stack.currentIndex() == 3
+    assert wizard.error is not None and wizard.error.isVisible()
     target = tmp_path / "settings.json"
     wizard.file.setText(str(target))
     wizard.yesButton.click()
