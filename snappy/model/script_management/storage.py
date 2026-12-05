@@ -11,6 +11,7 @@ from dataclasses import asdict
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from tempfile import NamedTemporaryFile
 
+from loguru import logger
 from PySide6.QtCore import QLockFile
 
 from snappy.application.i18n import tr
@@ -197,7 +198,14 @@ class ScriptStore:
             data = json.loads(self.config_path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return ScriptConfiguration()
-        return decode_configuration(data)
+        config = decode_configuration(data)
+        logger.debug(
+            "Script configuration loaded scripts={} commands={} variables={}",
+            len(config.scripts),
+            len(config.commands),
+            len(config.variables),
+        )
+        return config
 
     def save(self, config: ScriptConfiguration, *, expected: ScriptConfiguration) -> None:
         validate_configuration(config)
@@ -216,6 +224,12 @@ class ScriptStore:
                 json.dump(encode_configuration(config), file, ensure_ascii=False, indent=2)
                 file.write("\n")
             temporary.replace(self.config_path)
+            logger.info(
+                "Script configuration saved scripts={} commands={} variables={}",
+                len(config.scripts),
+                len(config.commands),
+                len(config.variables),
+            )
         finally:
             lock.unlock()
             if temporary:
@@ -251,6 +265,7 @@ class ScriptStore:
                 db.execute("BEGIN IMMEDIATE")
                 columns = {row[1] for row in db.execute("PRAGMA table_info(runs)")}
                 if "details" not in columns:
+                    logger.debug("Migrating script history details column")
                     db.execute("ALTER TABLE runs ADD COLUMN details TEXT NOT NULL DEFAULT '{}'")
         except sqlite3.Error:
             db.close()
@@ -334,6 +349,7 @@ class ScriptStore:
         )
 
     def history_summaries(self) -> list[tuple[int, RunRecord]]:
+        logger.debug("Loading script history summaries")
         db = self._history_reader()
         if db is None:
             return []
@@ -363,6 +379,7 @@ class ScriptStore:
             ]
 
     def history_details(self, run_id: int) -> RunRecord | None:
+        logger.debug("Loading script history row_id={}", run_id)
         db = self._history_reader()
         if db is None:
             return None

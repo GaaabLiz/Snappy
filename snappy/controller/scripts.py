@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlite3 import Error as DatabaseError
 from threading import Event
 
+from loguru import logger
 from pylizlib.core.os.snap import SnapshotCatalogue
 from pylizlib.qt.handler.operation_core import GenericTask, Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
@@ -110,6 +111,7 @@ class ScriptsController(QObject):
         try:
             config = self.store.load()
         except _CONFIG_ERRORS as error:
+            logger.error("Script configuration load failed error_type={}", type(error).__name__)
             self._error(tr("Could not load scripts: {error}", error=str(error)))
             return False
         self.config = config
@@ -129,6 +131,7 @@ class ScriptsController(QObject):
         try:
             self.store.save(config, expected=self.config)
         except _CONFIG_ERRORS as error:
+            logger.error("Script configuration save failed error_type={}", type(error).__name__)
             self._error(tr("Could not save scripts: {error}", error=str(error)))
         self._reload()
 
@@ -138,6 +141,9 @@ class ScriptsController(QObject):
     def _set_enabled(self, script_id: str, enabled: bool):
         if self._reload() and (script := self._find_script(script_id)) is not None:
             if script.trigger is not None and script.enabled != enabled:
+                logger.debug(
+                    "Script enabled state requested script_id={} enabled={}", script_id, enabled
+                )
                 scripts = tuple(
                     replace(item, enabled=enabled) if item.id == script_id else item
                     for item in self.config.scripts
@@ -321,6 +327,9 @@ class ScriptsController(QObject):
             self.dashboard.signal_on_update_already_running.emit()
             return
         stop_requested = Event() if isinstance(action, RunCommands) else None
+        logger.info(
+            "Manual script queued script_id={} cli={}", script.id, stop_requested is not None
+        )
         self._active_run = _ActiveRun(script, stop_requested)
         self._update_run_controls()
         execute = partial(
@@ -364,6 +373,11 @@ class ScriptsController(QObject):
         try:
             runner.start()
         except Exception as error:
+            logger.error(
+                "Script worker launch failed script_id={} error_type={}",
+                script.id,
+                type(error).__name__,
+            )
             runner.clear()
             self._notify_result(
                 RunRecord("", script.name, None, 0, False, reason=str(error), script_id=script.id)
@@ -416,6 +430,7 @@ class ScriptsController(QObject):
         active = self._active_run
         if active is None or active.script.id != script_id or active.stop_requested is None:
             return
+        logger.info("Manual script stop requested script_id={}", script_id)
         active.stop_requested.set()
         self._update_run_controls()
         if self._live_output is not None:
@@ -426,6 +441,7 @@ class ScriptsController(QObject):
         if active is None or active.script.id != script_id:
             return
         window = self._live_output
+        logger.debug("Opening script monitor script_id={} reuse={}", script_id, window is not None)
         if window is None:
             window = RunDetails(
                 active.script.name,
@@ -490,6 +506,7 @@ class ScriptsController(QObject):
             try:
                 result = read()
             except (OSError, ValueError, DatabaseError) as error:
+                logger.error("Script history read failed error_type={}", type(error).__name__)
                 self._history_error.emit(
                     tr("Could not load script history: {error}", error=str(error))
                 )
@@ -619,7 +636,13 @@ class ScriptsController(QObject):
                     return
             try:
                 bundle.export_script(destination, self.config, script)
+                logger.info("Exported script bundle script_id={}", script.id)
             except _CONFIG_ERRORS as error:
+                logger.error(
+                    "Script bundle export failed script_id={} error_type={}",
+                    script.id,
+                    type(error).__name__,
+                )
                 self._error(str(error))
 
     def _import_script(self):
@@ -655,6 +678,12 @@ class ScriptsController(QObject):
         ):
             try:
                 self.store.save(config, expected=expected)
+                logger.info("Imported script bundle script_id={}", script.id)
             except _CONFIG_ERRORS as error:
+                logger.error(
+                    "Script bundle save failed script_id={} error_type={}",
+                    script.id,
+                    type(error).__name__,
+                )
                 self._error(str(error))
             self._reload()

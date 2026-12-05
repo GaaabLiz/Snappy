@@ -16,6 +16,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, mkdtemp
 from time import monotonic
 
+from loguru import logger
 from pylizlib.core.data.text.encoding import EncodingDetector
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.durability import rename_and_sync, sync_directory
@@ -90,6 +91,9 @@ def replace_text(
     recovery_paths: list[Path] | None = None,
 ) -> tuple[Path, ...]:
     paths = replacement_paths(action, event, catalogue)
+    logger.debug(
+        "Preparing script replacement target_count={} location={}", len(paths), action.location
+    )
     if confirmed_paths is not None and set(paths) != set(confirmed_paths):
         raise ValueError(tr("The target files changed. Review the confirmation and try again."))
     targets = {target.path: target for target in confirmed_targets or ()}
@@ -139,6 +143,7 @@ def replace_text(
             changed.append(item.path)
             if recovery_paths is not None:
                 recovery_paths.append(previous)
+    logger.info("Script replacement complete changed_files={} targets={}", len(changed), len(paths))
     return paths
 
 
@@ -279,6 +284,9 @@ def _publish_file(
             and not stat.S_ISREG(captured.st_mode)
             and os.path.samestat(staged, path.lstat())
         ):
+            logger.warning(
+                "Script replacement found a different entry type; reversing the exchange"
+            )
             # A directory or link raced the final check. Return it to its original name.
             exchange_file(path, pending, previous)
             published = False
@@ -294,6 +302,7 @@ def _publish_file(
             or _bounded_digest(previous) != digest
         ):
             raise ValueError(tr("The target file changed while the script was running."))
+        logger.debug("Script replacement committed with recovery copy retained")
         # Open handles in other applications still address this inode after the exchange.
         return previous
     except (OSError, ValueError) as error:
@@ -361,6 +370,7 @@ def create_backup(
     backup_type = (
         BackupType.ASSOCIATED_DIRECTORIES if action.local else BackupType.SNAPSHOT_DIRECTORY
     )
+    logger.debug("Creating script backup snapshot_id={} backup_type={}", snapshot_id, backup_type)
     create_manual_backup(
         catalogue, snapshot, backup_type, expected_backup_path=catalogue.settings.backup_path
     )
@@ -478,6 +488,7 @@ class ShellRunner:
         def force_stop():
             nonlocal failure, force_stop_at
             force_stop_at = None
+            logger.debug("Stopping script process command_id={} pid={}", command.id, pid)
             try:
                 self._stop_tree(pid)
             except Exception as error:
@@ -508,6 +519,12 @@ class ShellRunner:
         def started():
             nonlocal pid, deadline
             pid = process.processId()
+            logger.debug(
+                "Script shell started command_id={} family={} pid={}",
+                command.id,
+                command.shell,
+                pid,
+            )
             deadline = monotonic() + command.timeout_seconds
             process.closeWriteChannel()
 
@@ -572,6 +589,7 @@ class ShellRunner:
         if failure is not None:
             raise failure
         code = process.exitCode()
+        logger.debug("Script shell exited command_id={} exit_code={}", command.id, code)
         if process.exitStatus() != QProcess.ExitStatus.NormalExit or code != 0:
             raise CommandError(tr("The shell command failed."), code)
 

@@ -62,14 +62,22 @@ class ScriptService(QObject):
         """Run the primary operation, followed by its matching built-in actions."""
         try:
             config = self.store.load()
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            logger.exception("Could not load script configuration")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            logger.error(
+                "Script trigger configuration load failed error_type={}", type(error).__name__
+            )
             self.warning.emit(
                 tr("The operation will run without scripts. Check the script configuration.")
             )
             return operation()
 
         candidates = tuple(script for script in config.scripts if script.matches_target(event))
+        logger.debug(
+            "Script trigger received trigger={} snapshot_id={} candidates={}",
+            event.trigger,
+            event.snapshot_id,
+            len(candidates),
+        )
         if not candidates:
             return operation()
         duplicating = event.trigger == Trigger.SNAPSHOT_DUPLICATED
@@ -77,8 +85,10 @@ class ScriptService(QObject):
         with catalogue_access(catalogue.path_catalogue):
             try:
                 config = self.store.load()
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):
-                logger.exception("Could not reload script configuration")
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                logger.error(
+                    "Script trigger configuration reload failed error_type={}", type(error).__name__
+                )
                 self.warning.emit(
                     tr("The operation will run without scripts. Check the script configuration.")
                 )
@@ -124,12 +134,15 @@ class ScriptService(QObject):
             if event.trigger == Trigger.BACKUP_CREATED and isinstance(result, Path):
                 event = replace(event, archive=result)
             for script in candidates:
-                if script.matches(event):
+                matched = script.matches(event)
+                logger.debug("Script trigger match script_id={} matched={}", script.id, matched)
+                if matched:
                     runs.append(self.run(catalogue, config, script, event, record=False))
         for run in runs:
             self._record_run(run)
         failed = [run.script_name for run in runs if not run.success]
         if missing_backup_snapshot:
+            logger.warning("Cannot evaluate tag filters snapshot_id={}", event.snapshot_id)
             self.warning.emit(
                 tr(
                     "The backup was deleted. Scripts filtered by tags were skipped because the "
@@ -224,6 +237,9 @@ class ScriptService(QObject):
         def update_command(index, state):
             name, executable, _, encoding = command_runs[index]
             command_runs[index] = (name, executable, state, encoding)
+            logger.debug(
+                "Script command changed state run_id={} index={} state={}", log_id, index, state
+            )
             self.command_update.emit(log_id, tuple(command_runs))
 
         working_directory = ""
@@ -250,6 +266,13 @@ class ScriptService(QObject):
         try:
             with ExitStack() as logs:
                 log_id, streams = logs.enter_context(capture_logs(self.store.path / "Logs"))
+                logger.info(
+                    "Script execution started script_id={} run_id={} action={} trigger={}",
+                    script.id,
+                    log_id,
+                    action_name,
+                    script.trigger,
+                )
                 if script.trigger is not None and not script.enabled:
                     raise ValueError(tr("This script is disabled."))
                 if script.trigger is None and event is not None:
@@ -332,9 +355,24 @@ class ScriptService(QObject):
                     code = 0
         except CommandCancelled as error:
             reason, cancelled = str(error), True
+        except CommandTimeout as error:
+            logger.warning("Script command timed out script_id={} run_id={}", script.id, log_id)
+            reason, code = str(error), error.code
         except CommandError as error:
+            logger.error(
+                "Script command failed script_id={} run_id={} exit_code={}",
+                script.id,
+                log_id,
+                error.code,
+            )
             reason, code = str(error), error.code
         except Exception as error:
+            logger.error(
+                "Script action failed script_id={} run_id={} error_type={}",
+                script.id,
+                log_id,
+                type(error).__name__,
+            )
             reason = str(error) or type(error).__name__
         run = RunRecord(
             date,
@@ -364,6 +402,16 @@ class ScriptService(QObject):
                 for name, executable, state, encoding in command_runs
             ),
         )
+        logger.info(
+            "Script execution ended script_id={} run_id={} success={} cancelled={} "
+            "duration_s={:.3f} preview_truncated={}",
+            script.id,
+            log_id,
+            run.success,
+            run.cancelled,
+            run.duration,
+            output_truncated,
+        )
         if record:
             self._record_run(run, announce_finished=announce_finished)
         return run
@@ -371,8 +419,13 @@ class ScriptService(QObject):
     def _record_run(self, run: RunRecord, *, announce_finished: bool = True):
         try:
             self.store.record(run)
-        except Exception:
-            logger.exception("Could not save script history")
+        except Exception as error:
+            logger.error(
+                "Script history write failed script_id={} run_id={} error_type={}",
+                run.script_id,
+                run.log_id,
+                type(error).__name__,
+            )
             self.warning.emit(tr("The script ran, but its history could not be saved."))
         if announce_finished:
             self.finished.emit(run)

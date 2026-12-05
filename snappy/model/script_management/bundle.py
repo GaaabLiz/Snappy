@@ -9,6 +9,7 @@ from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 from uuid import uuid4
 
+from loguru import logger
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.snap import SnapshotCatalogue
 
@@ -63,6 +64,7 @@ def _dependencies(config: ScriptConfiguration, script: Script) -> ScriptConfigur
 
 
 def export_script(path: Path, config: ScriptConfiguration, script: Script) -> None:
+    logger.debug("Preparing script bundle for export script_id={}", script.id)
     bundle = _dependencies(config, script)
     validate_configuration(bundle)
     payload = json.dumps(encode_configuration(bundle), ensure_ascii=False).encode("utf-8")
@@ -103,12 +105,14 @@ def _read_bundle(path: Path) -> ScriptConfiguration:
             raise ValueError
         return decoded
     except (zlib.error, ValueError, TypeError, KeyError, AttributeError, RecursionError) as error:
+        logger.warning("Rejected invalid script bundle error_type={}", type(error).__name__)
         raise ValueError(tr("The Snappy script is invalid or incomplete.")) from error
 
 
 def import_script(
     path: Path, config: ScriptConfiguration, catalogue: SnapshotCatalogue
 ) -> ScriptConfiguration:
+    logger.debug("Checking script bundle format and local dependencies")
     bundle = _read_bundle(path)
     script = bundle.scripts[0]
     if not script.applies_to_catalogue(catalogue.path_catalogue):
@@ -161,4 +165,10 @@ def import_script(
         tuple(variables.values()), tuple(commands.values()), (*config.scripts, script)
     )
     validate_configuration(merged)
+    logger.debug(
+        "Script bundle validated script_id={} commands={} variables={}",
+        script.id,
+        len(bundle.commands),
+        len(bundle.variables),
+    )
     return merged

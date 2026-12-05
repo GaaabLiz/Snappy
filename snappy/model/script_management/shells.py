@@ -38,6 +38,7 @@ def shell_profiles() -> list[ShellProfile]:
 
 
 def save_shells(profiles: list[ShellProfile]):
+    logger.debug("Saving script shell profiles count={}", len(profiles))
     app_settings.set(AppSettings.script_shells, [asdict(profile) for profile in profiles])
 
 
