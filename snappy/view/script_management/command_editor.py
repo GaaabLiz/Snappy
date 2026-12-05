@@ -3,14 +3,64 @@
 from collections.abc import Sequence
 from uuid import uuid4
 
-from PySide6.QtWidgets import QVBoxLayout, QWidget
-from qfluentwidgets import ComboBox, LineEdit, SingleDirectionScrollArea, SpinBox
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QFont, QFontMetrics, QPalette
+from PySide6.QtWidgets import QStyle, QStyleOptionButton, QStylePainter, QVBoxLayout, QWidget
+from qfluentwidgets import (
+    ComboBox,
+    FluentIcon,
+    LineEdit,
+    SingleDirectionScrollArea,
+    SpinBox,
+    isDarkTheme,
+)
 
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import Command, Variable
 from snappy.model.script_management.shells import ShellProfile, shell_profiles
 from snappy.view.script_management.command_input import PassedVariables, ShellCommandInput
 from snappy.view.script_management.editors import ScriptDialog, field, paragraph
+
+
+class ShellComboBox(ComboBox):
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setMinimumHeight(46)
+
+    def paintEvent(self, e):
+        profile = self.currentData()
+        if not isinstance(profile, ShellProfile):
+            super().paintEvent(e)
+            return
+        painter = QStylePainter(self)
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        option.text = ""
+        painter.drawControl(QStyle.ControlElement.CE_PushButton, option)
+        pen = self.palette().color(QPalette.ColorRole.ButtonText)
+        FluentIcon.COMMAND_PROMPT.render(painter, QRectF(13, (self.height() - 15) / 2, 15, 15))
+        FluentIcon.ARROW_DOWN.render(
+            painter, QRectF(self.width() - 24, self.height() / 2 - 5, 10, 10)
+        )
+        painter.setPen(pen)
+        name_font = QFont(self.font())
+        name_font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(name_font)
+        metrics = QFontMetrics(name_font)
+        name = metrics.elidedText(
+            profile.name, Qt.TextElideMode.ElideRight, max(0, self.width() - 74)
+        )
+        x = 36
+        baseline = (self.height() + metrics.ascent() - metrics.descent()) // 2
+        painter.drawText(x, baseline, name)
+        x += metrics.horizontalAdvance(name) + 9
+        pen.setAlpha(170 if isDarkTheme() else 160)
+        painter.setPen(pen)
+        painter.setFont(self.font())
+        path = painter.fontMetrics().elidedText(
+            profile.executable, Qt.TextElideMode.ElideMiddle, max(0, self.width() - x - 34)
+        )
+        painter.drawText(x, baseline, path)
 
 
 class CommandEditor(ScriptDialog):
@@ -28,17 +78,21 @@ class CommandEditor(ScriptDialog):
 
         scroll = SingleDirectionScrollArea(self)
         scroll.setWidgetResizable(True)
-        scroll.enableTransparentBackground()
         page = QWidget(scroll)
         body = QVBoxLayout(page)
         body.setContentsMargins(0, 0, 12, 0)
         body.setSpacing(12)
         scroll.setWidget(page)
+        scroll.enableTransparentBackground()
+        page.setObjectName("shellCommandFields")
+        page.setStyleSheet("QWidget#shellCommandFields { background: transparent; }")
+        scroll.viewport().setAutoFillBackground(False)
+        page.setAutoFillBackground(False)
         self.viewLayout.insertWidget(self.viewLayout.count() - 1, scroll, 1)
 
         self.name = LineEdit(page)
         field(body, tr("Name"), self.name)
-        self.shell = ComboBox(page)
+        self.shell = ShellComboBox(page)
         profiles = shell_profiles()
         selected = 0 if profiles else -1
         if command is not None:
@@ -53,7 +107,11 @@ class CommandEditor(ScriptDialog):
             if selected == len(profiles):
                 profiles.append(ShellProfile(tr("Saved shell"), command.executable, command.shell))
         for profile in profiles:
-            self.shell.addItem(f"{profile.name}  ·  {profile.executable}", userData=profile)
+            self.shell.addItem(
+                f"{profile.name}  ·  {profile.executable}",
+                icon=FluentIcon.COMMAND_PROMPT,
+                userData=profile,
+            )
         self.shell.setCurrentIndex(selected)
         self.shell.setEnabled(bool(profiles))
         field(body, tr("Shell"), self.shell)
@@ -67,6 +125,7 @@ class CommandEditor(ScriptDialog):
         field(body, tr("Command"), self.text)
         field(body, tr("Variables to pass"), self.variables)
         self.timeout = SpinBox(page)
+        self.timeout.setFixedWidth(130)
         self.timeout.setRange(1, 86_400)
         self.timeout.setValue(60)
         field(body, tr("Timeout (seconds)"), self.timeout)
