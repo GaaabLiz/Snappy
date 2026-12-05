@@ -4,7 +4,9 @@ import codecs
 import os
 import platform
 import shutil
+import signal
 import stat
+import subprocess
 from contextlib import ExitStack
 from dataclasses import dataclass
 from hashlib import sha256
@@ -282,6 +284,8 @@ class ShellRunner:
     def run(self, command: Command, variables: dict[str, str], directory: Path, output) -> None:
         process = QProcess()
         process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        if os.name == "posix":
+            process.setUnixProcessParameters(QProcess.UnixProcessFlag.CreateNewSession)
         process.setWorkingDirectory(str(directory))
         environment = QProcessEnvironment.systemEnvironment()
         for name in environment.keys():
@@ -313,12 +317,14 @@ class ShellRunner:
             raise CommandError(tr("Could not start the configured shell."))
 
         # Wait in short intervals to forward output and enforce the per-command timeout.
+        pid = process.processId()
         process.closeWriteChannel()
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         deadline = monotonic() + command.timeout_seconds
         try:
             while process.state() != QProcess.ProcessState.NotRunning:
                 if monotonic() >= deadline:
+                    self._stop_tree(pid)
                     raise CommandError(tr("The command exceeded its timeout."))
                 process.waitForReadyRead(100)
                 chunk = decoder.decode(process.readAll().data())
@@ -334,3 +340,26 @@ class ShellRunner:
             if process.state() != QProcess.ProcessState.NotRunning:
                 process.kill()
                 process.waitForFinished(2000)
+
+    @staticmethod
+    def _stop_tree(pid: int):
+        if pid <= 0:
+            return
+        if os.name == "posix":
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        elif os.name == "nt":
+            system_root = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+            result = subprocess.run(
+                [str(system_root / "System32/taskkill.exe"), "/PID", str(pid), "/T", "/F"],
+                capture_output=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+                timeout=5,
+                check=False,
+            )
+            if result.returncode:
+                raise CommandError(
+                    tr("The command timed out and its process tree could not be stopped.")
+                )

@@ -892,3 +892,22 @@ def test_replacement_validates_every_target_before_publishing(tmp_path):
         replace_text(action, event)
     assert (directories[0] / "settings.txt").read_text() == "old"
     assert (directories[1] / "settings.txt").read_text() == "different"
+
+
+@pytest.mark.skipif(which("sh") is None, reason="POSIX shell is unavailable")
+def test_shell_timeout_stops_processes_started_by_the_command(tmp_path):
+    from time import sleep
+
+    root = tmp_path.resolve()
+    command = Command(
+        "one",
+        "Child",
+        Shell.POSIX,
+        str(which("sh")),
+        "(sleep 1.4; printf done > child.txt) & wait",
+        timeout_seconds=1,
+    )
+    with pytest.raises(CommandError, match="timeout"):
+        ShellRunner().run(command, {}, root, lambda _: None)
+    sleep(0.55)
+    assert not (root / "child.txt").exists()
