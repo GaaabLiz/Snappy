@@ -130,7 +130,7 @@ class ScriptsController(QObject):
         if script_id and script is None:
             return
         catalogue_path = self.dashboard.snap_catalogue.path_catalogue
-        if script and script.catalogue_path and Path(script.catalogue_path) != catalogue_path:
+        if script and not script.applies_to_catalogue(catalogue_path):
             self._warn(tr("Open this script's catalogue before editing it."))
             return
         cached = self.dashboard.get_cached_data()
