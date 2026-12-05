@@ -673,7 +673,9 @@ def test_replacement_specific_snapshot_can_target_one_folder(tmp_path):
 
 def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, qtbot):
     from sqlite3 import connect
+    from zipfile import ZipFile
 
+    from snappy.model.script_management.run_logs import export_logs, log_paths
     from snappy.view.script_management.run_details import RunDetails
 
     executable = which("sh")
@@ -688,12 +690,14 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
         )
         db.execute("INSERT INTO runs VALUES ('yesterday', 'Previous', NULL, 1, 1, NULL, '')")
 
-    command = Command("one", "Print", Shell.POSIX, executable, "printf 'hello'; exit 7")
+    command = Command(
+        "one", "Print", Shell.POSIX, executable, "printf 'hello'; printf 'diagnostic' >&2; exit 7"
+    )
     script = Script("test", "CLI", RunCommands((command.id,)))
     service = ScriptService(store)
     parent = QWidget()
     qtbot.addWidget(parent)
-    window = RunDetails(script.name, parent, live=True)
+    window = RunDetails(script.name, parent, live=True, logs_root=root / "Logs")
     window.show()
     service.output.connect(window.append_output)
     run = service.run(
@@ -702,15 +706,30 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
         script,
     )
 
-    assert window.console.toPlainText() == "hello"
+    assert "hello" in window.console.toPlainText()
+    assert "diagnostic" in window.console.toPlainText()
     assert not window.isModal()
-    assert run.output == "hello" and run.code == 7
+    assert "hello" in run.output and "diagnostic" in run.output and run.code == 7
     latest, legacy = store.history()
     assert latest == run
     assert legacy.script_name == "Previous" and not legacy.output
     window.show_result(latest)
     assert window.isVisible()
-    assert "7" in window.metadata.text()
+    assert window.metrics[1].text() == "7"
+    assert window.export.isEnabled()
+    logs = log_paths(root / "Logs", latest.log_id)
+    assert logs["stdout"].read_bytes() == b"hello"
+    assert logs["stderr"].read_bytes() == b"diagnostic"
+    assert logs["stdin"].read_bytes() == b""
+    archive = root / "logs.zip"
+    export_logs(logs, archive, None)
+    with ZipFile(archive) as exported:
+        assert set(exported.namelist()) == {"stdin.log", "stdout.log", "stderr.log"}
+        assert exported.read("stdout.log") == b"hello"
+        assert exported.read("stderr.log") == b"diagnostic"
+    single_log = root / "error.log"
+    export_logs(logs, single_log, "stderr")
+    assert single_log.read_bytes() == b"diagnostic"
     window.close()
 
 
