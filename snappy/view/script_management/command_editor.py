@@ -132,6 +132,9 @@ class CommandEditor(ScriptDialog):
         self.text = ShellCommandInput(page, self.variables, self._profile, self.show_error)
         field(body, tr("Command"), self.text)
         field(body, tr("Variables to pass"), self.variables)
+        self.output_encoding = LineEdit(page)
+        self.output_encoding.setPlaceholderText(tr("Automatic, or enter a text encoding"))
+        field(body, tr("Output encoding"), self.output_encoding)
         self.timeout = SpinBox(page)
         self.timeout.setFixedWidth(130)
         self.timeout.setRange(1, 86_400)
@@ -142,6 +145,7 @@ class CommandEditor(ScriptDialog):
             self.name.setText(command.name)
             self.text.setPlainText(command.text)
             self.timeout.setValue(command.timeout_seconds)
+            self.output_encoding.setText(command.output_encoding)
 
     def _create_variable(self):
         if self.save_variable is None:
@@ -184,4 +188,5 @@ class CommandEditor(ScriptDialog):
             self.text.toPlainText(),
             tuple(self.variables.selected),
             self.timeout.value(),
+            self.output_encoding.text().strip(),
         )

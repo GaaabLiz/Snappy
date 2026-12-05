@@ -1,5 +1,6 @@
 """Persist local script definitions and keep an execution history."""
 
+import codecs
 import json
 import os
 import re
@@ -90,6 +91,12 @@ def validate_configuration(config: ScriptConfiguration) -> None:
             or command.timeout_seconds < 1
         ):
             raise ValueError(tr("Enter a command, an absolute shell path and a positive timeout."))
+        if command.output_encoding:
+            try:
+                b"".decode(command.output_encoding)
+                codecs.getincrementaldecoder(command.output_encoding)
+            except (LookupError, TypeError) as error:
+                raise ValueError(tr("Enter a valid text encoding.")) from error
         if set(command.variables) - set(variable_keys):
             raise ValueError(tr("A command uses a variable that does not exist."))
     for script in config.scripts:
@@ -170,6 +177,7 @@ class ScriptStore:
                     record["text"],
                     tuple(record["variables"]),
                     record["timeout_seconds"],
+                    record.get("output_encoding", ""),
                 )
                 for record in data["commands"]
             ),

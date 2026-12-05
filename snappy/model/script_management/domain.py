@@ -64,6 +64,7 @@ class Command:
     text: str
     variables: tuple[str, ...] = ()
     timeout_seconds: int = 60
+    output_encoding: str = ""
 
 
 @dataclass(frozen=True)
