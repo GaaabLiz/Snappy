@@ -197,6 +197,10 @@ def _prepare_file(
         cleanup.callback(temporary.unlink, missing_ok=True)
         file.write(contents)
         file.flush()
+        if os.name == "posix":
+            staged = os.fstat(file.fileno())
+            if (staged.st_uid, staged.st_gid) != (initial.st_uid, initial.st_gid):
+                os.fchown(file.fileno(), initial.st_uid, initial.st_gid)
         os.fsync(file.fileno())
     shutil.copystat(path, temporary, follow_symlinks=False)
     os.utime(temporary, None)
