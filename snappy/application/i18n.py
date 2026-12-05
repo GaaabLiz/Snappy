@@ -965,6 +965,30 @@ _translations: dict[str, dict[str, str]] = {
     "A script is already running.": {"it": "Un altro script è in esecuzione."},
     "Create script": {"it": "Crea script"},
     "Create snapshot backup": {"it": "Crea backup dello snapshot"},
+    "Script activation status": {"it": "Stato di attivazione dello script"},
+    "Activate immediately": {"it": "Attiva immediatamente"},
+    "Keep disabled": {"it": "Lascia disattivato"},
+    "The script runs automatically when its trigger occurs.": {
+        "it": "Lo script è subito attivo e partirà al verificarsi del trigger."
+    },
+    "Enable the script manually from the Scripts page when ready.": {
+        "it": "Puoi attivare lo script manualmente dalla pagina Script."
+    },
+    "Catalogue filter": {"it": "Filtro catalogo"},
+    "All catalogues": {"it": "Tutti i cataloghi"},
+    "Selected snapshots": {"it": "Snapshot selezionati"},
+    "Snapshots with tags": {"it": "Snapshot con tag"},
+    "Select snapshots": {"it": "Seleziona snapshot"},
+    "Select tags": {"it": "Seleziona tag"},
+    "{count} snapshots selected": {"it": "Snapshot selezionati ({count})"},
+    "Select at least one snapshot.": {"it": "Seleziona almeno uno snapshot."},
+    "Select at least one tag.": {"it": "Seleziona almeno un tag."},
+    "Include the target snapshot in the snapshot filter.": {
+        "it": "Includi nel filtro lo snapshot di destinazione."
+    },
+    "This action uses the selected snapshot in the current catalogue.": {
+        "it": "Questa azione usa lo snapshot selezionato nel catalogo corrente."
+    },
     "Current catalogue only": {"it": "Solo catalogo corrente"},
     "Custom script": {"it": "Script personalizzato"},
     "Disabled": {"it": "Disattivato"},

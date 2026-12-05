@@ -313,7 +313,7 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     qtbot.mouseClick(wizard.mode.cards["automatic"], Qt.MouseButton.LeftButton)
     assert wizard.mode.value() == "automatic"
     assert wizard.trigger_settings.isVisible() and wizard.enabled.isVisible()
-    wizard.enabled.setChecked(False)
+    wizard.enabled.select("disabled")
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 2
     assert wizard.action.isVisible() and not wizard.text_panel.isVisible()
@@ -532,3 +532,57 @@ def test_wizard_changes_replacement_fields_and_reopens_the_saved_configuration(q
     assert reopened.replacement_editor.modes.value() == "formatter"
     assert reopened.replacement_editor.formatter.formats.value() == "json"
     assert reopened.replacement_editor.rule() == script.action.rule
+
+
+def test_automatic_filters_round_trip_and_dispatch(tmp_path):
+    root = tmp_path.resolve()
+    catalogue = SnapshotCatalogue(
+        root / "catalogue", SnapshotSettings(backup_path=root / "backups")
+    )
+    store = ScriptStore(root / "Scripts")
+    scripts = (
+        Script(
+            "selected",
+            "Selected",
+            CreateBackup(),
+            Trigger.SNAPSHOT_CREATED,
+            snapshot_ids=("one", "two"),
+        ),
+        Script(
+            "tagged",
+            "Tagged",
+            CreateBackup(),
+            Trigger.SNAPSHOT_CREATED,
+            snapshot_tags=("production", "testing"),
+        ),
+    )
+    config = ScriptConfiguration(scripts=scripts)
+    store.save(config, expected=store.load())
+    assert store.load() == config
+    service = ScriptService(store)
+
+    for key, tags in (("one", []), ("three", ["testing"]), ("four", ["other"])):
+        event = ScriptEvent(Trigger.SNAPSHOT_CREATED, catalogue.path_catalogue, key)
+        service.perform(
+            catalogue,
+            event,
+            lambda: catalogue.create_snapshot(snap_id=key, name=key, directory_paths=[], tags=tags),
+        )
+    assert {run.script_name for run in store.history()} == {"Selected", "Tagged"}
+    assert len(store.history()) == 2
+    assert all(run.success for run in store.history())
+
+
+def test_snapshot_picker_keeps_checks_when_filtering(qtbot):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = ReferenceDialog(
+        "Select snapshots", [("one", "First"), ("two", "Second")], parent, checked=("one",)
+    )
+    dialog.search.setText("second")
+    assert dialog.filtered.rowCount() == 1
+    assert dialog.filtered.setData(
+        dialog.filtered.index(0, 0), Qt.CheckState.Checked, Qt.ItemDataRole.CheckStateRole
+    )
+    assert dialog.validate()
+    assert dialog.checked == ("one", "two")

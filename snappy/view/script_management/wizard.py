@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
 )
 from qfluentwidgets import (
     BodyLabel,
-    CheckBox,
     FluentIcon,
     InfoBar,
     InfoBarIcon,
@@ -47,6 +46,7 @@ from snappy.view.script_management.editors import field, paragraph, path_picker
 from snappy.view.script_management.notifications import notify
 from snappy.view.script_management.replacement_editor import ReplacementEditor, replacement_details
 from snappy.view.script_management.selection import ReferencePicker
+from snappy.view.script_management.trigger_filters import TriggerFilters
 
 TRIGGER_NAMES = {
     Trigger.SNAPSHOT_INSTALLED: "Snapshot installed",
@@ -99,7 +99,7 @@ class ScriptWizard(MessageBoxBase):
 
         self.widget.setFixedSize(
             min(760, max(470, parent.width() - 48)),
-            min(624, max(410, parent.height() - 48)),
+            min(680, max(410, parent.height() - 48)),
         )
         self.viewLayout.setContentsMargins(26, 22, 26, 10)
         self.viewLayout.setSpacing(12)
@@ -107,6 +107,7 @@ class ScriptWizard(MessageBoxBase):
             SubtitleLabel(tr("Edit script") if script else tr("Create script"), self)
         )
         self._build_progress()
+        self.viewLayout.addSpacing(12)
 
         self.stack = QStackedWidget(self)
         self.viewLayout.addWidget(self.stack, 1)
@@ -122,7 +123,6 @@ class ScriptWizard(MessageBoxBase):
         self.kind.changed.connect(self._refresh_mode)
         self.mode.changed.connect(self._refresh_launch)
         self.trigger.changed.connect(self._refresh_launch)
-        self.snapshot_filter.changed.connect(self._refresh_folders)
         self.action.changed.connect(self._refresh_action)
         self.kind.select("internal")
         self.mode.select("manual")
@@ -233,25 +233,34 @@ class ScriptWizard(MessageBoxBase):
         settings = QVBoxLayout(self.trigger_settings)
         settings.setContentsMargins(0, 5, 0, 0)
         settings.setSpacing(9)
-        self.enabled = CheckBox(tr("Enable this script"), self.trigger_settings)
-        self.enabled.setChecked(True)
-        settings.addWidget(self.enabled)
-        settings.addSpacing(5)
+        self.enabled = CardChoices(
+            (
+                CardOption(
+                    "enabled",
+                    tr("Activate immediately"),
+                    FluentIcon.ACCEPT,
+                    tr("The script runs automatically when its trigger occurs."),
+                ),
+                CardOption(
+                    "disabled",
+                    tr("Keep disabled"),
+                    FluentIcon.PAUSE,
+                    tr("Enable the script manually from the Scripts page when ready."),
+                ),
+            ),
+            self.trigger_settings,
+            columns=2,
+        )
+        self.enabled.select("enabled")
+        field(settings, tr("Script activation status"), self.enabled)
         self.trigger = CardChoices(
             (CardOption(key, tr(name), _TRIGGER_ICONS[key]) for key, name in TRIGGER_NAMES.items()),
             self.trigger_settings,
             columns=2,
         )
         field(settings, tr("Trigger"), self.trigger)
-        self.snapshot_filter = ReferencePicker(
-            tr("Snapshot filter"), tr("Any snapshot"), self, self.trigger_settings
-        )
-        self.snapshot_filter.set_options([("", tr("Any snapshot")), *self.snapshot_options])
-        self.snapshot_filter.select("")
-        self.scope = CheckBox(tr("Current catalogue only"), self.trigger_settings)
-        self.scope.setChecked(True)
-        field(settings, tr("Snapshot filter"), self.snapshot_filter)
-        settings.addWidget(self.scope)
+        self.filters = TriggerFilters(self.snapshot_options, self, self.trigger_settings)
+        settings.addWidget(self.filters)
         body.addWidget(self.trigger_settings)
 
     def _build_action(self):
@@ -328,6 +337,9 @@ class ScriptWizard(MessageBoxBase):
             field(column, label, picker)
             references.addLayout(column, 1)
         automatic.addLayout(references)
+        automatic.addWidget(
+            paragraph(tr("This action uses the selected snapshot in the current catalogue."), panel)
+        )
         field(automatic, tr("Relative file"), self.relative)
 
         layout.addWidget(self.local_target)
@@ -420,13 +432,6 @@ class ScriptWizard(MessageBoxBase):
     def _refresh_folders(self):
         if not hasattr(self, "folder"):
             return
-        fixed = self.snapshot_filter.value
-        self.scope.setEnabled(not fixed)
-        if fixed:
-            self.scope.setChecked(True)
-        self.target_snapshot.setEnabled(not fixed and bool(self.snapshot_options))
-        if fixed and self.target_snapshot.value != fixed:
-            self.target_snapshot.select(fixed, unavailable=self.snapshot_filter.label())
         snapshot = self.snapshots.get(self.target_snapshot.value or "")
         folders = (
             [
@@ -450,22 +455,23 @@ class ScriptWizard(MessageBoxBase):
 
     def _load_script(self, script: Script):
         self.name.setText(script.name)
-        self.enabled.setChecked(script.enabled if script.trigger is not None else True)
+        self.enabled.select("enabled" if script.enabled else "disabled")
         self.kind.select("shell" if isinstance(script.action, RunCommands) else "internal")
         if script.trigger is not None:
             self.mode.select("automatic")
             self.trigger.select(script.trigger)
-        self.scope.setChecked(bool(script.catalogue_path))
-        self.snapshot_filter.select(
-            script.snapshot_id, unavailable=tr("{name} (unavailable)", name=script.snapshot_id)
-        )
         action = script.action
+        ids = script.snapshot_ids
+        if script.snapshot_id and not isinstance(action, ReplaceText) and not ids:
+            ids = (script.snapshot_id,)
+        self.filters.load(bool(script.catalogue_path), ids, script.snapshot_tags)
         if isinstance(action, ReplaceText):
             self.action.select("replace")
             self.replacement_editor.load(action.rule)
             if script.trigger is None:
                 self.file.setText(action.path)
             else:
+                self.target_snapshot.select(script.snapshot_id, unavailable=script.snapshot_id)
                 self.relative.setText(action.path)
                 self.folder.select(
                     action.folder_id, unavailable=tr("{name} (unavailable)", name=action.folder_id)
@@ -483,7 +489,8 @@ class ScriptWizard(MessageBoxBase):
 
     def _make_script(self) -> Script:
         trigger = self._current_trigger()
-        snapshot_id = (self.snapshot_filter.value or "") if trigger else ""
+        snapshot_id = ""
+        snapshot_ids, snapshot_tags = self.filters.selection() if trigger else ((), ())
         if self.kind.value() == "shell":
             action = RunCommands(tuple(self.sequence.ids), self.directory.text().strip())
         elif self.action.value() == "replace":
@@ -491,6 +498,8 @@ class ScriptWizard(MessageBoxBase):
                 snapshot_id = self.target_snapshot.value or ""
                 if not snapshot_id or not self.folder.value:
                     raise ValueError(tr("Choose an installation snapshot and associated folder."))
+                if snapshot_ids and snapshot_id not in snapshot_ids:
+                    raise ValueError(tr("Include the target snapshot in the snapshot filter."))
             action = ReplaceText(
                 self.relative.text().strip() if trigger else self.file.text().strip(),
                 self.replacement_editor.rule(),
@@ -500,17 +509,19 @@ class ScriptWizard(MessageBoxBase):
             if self.backup_snapshot.value is None:
                 raise ValueError(tr("Choose a snapshot to back up."))
             action = CreateBackup(self.backup_snapshot.value, self.backup_type.value() == "local")
-        scoped = (trigger is not None and (self.scope.isChecked() or bool(snapshot_id))) or (
-            isinstance(action, CreateBackup) and bool(action.snapshot_id)
-        )
+        scoped = (
+            trigger is not None and (self.filters.scope.value() == "current" or bool(snapshot_id))
+        ) or (isinstance(action, CreateBackup) and bool(action.snapshot_id))
         return Script(
             self.script_id,
             self.name.text().strip(),
             action,
             trigger,
-            trigger is None or self.enabled.isChecked(),
+            trigger is None or self.enabled.value() == "enabled",
             str(self.catalogue_path) if scoped else "",
             snapshot_id,
+            snapshot_ids,
+            snapshot_tags,
         )
 
     def _show_step(self, step: int):
@@ -613,8 +624,23 @@ class ScriptWizard(MessageBoxBase):
                     ),
                 )
             )
-        if script.trigger and script.snapshot_id and not isinstance(action, ReplaceText):
-            rows.append((tr("Snapshot filter"), self.snapshot_filter.label()))
+        if script.trigger:
+            rows.append(
+                (
+                    tr("Catalogue filter"),
+                    tr("Current catalogue only") if script.catalogue_path else tr("All catalogues"),
+                )
+            )
+            names = [
+                self.snapshots[key].name if key in self.snapshots else key
+                for key in script.snapshot_ids
+            ]
+            rows.append(
+                (
+                    tr("Snapshot filter"),
+                    ", ".join(names or list(script.snapshot_tags)) or tr("Any snapshot"),
+                )
+            )
         for index, (label, value) in enumerate(rows):
             heading = StrongBodyLabel(label, self)
             heading.setWordWrap(True)
