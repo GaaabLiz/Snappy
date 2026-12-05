@@ -647,3 +647,93 @@ def test_replacement_specific_snapshot_can_target_one_folder(tmp_path):
     replace_text(action, None, catalogue=catalogue, confirmed_paths=(second / "test.ini",))
     assert (first / "test.ini").read_text() == "old"
     assert (second / "test.ini").read_text() == "new"
+
+
+def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, qtbot):
+    from sqlite3 import connect
+
+    from snappy.view.script_management.run_details import RunDetails
+
+    executable = which("sh")
+    if executable is None:
+        pytest.skip("POSIX shell is unavailable")
+    root = tmp_path.resolve()
+    store = ScriptStore(root)
+    with connect(root / "history.db") as db:
+        db.execute(
+            "CREATE TABLE runs (date TEXT, script_name TEXT, trigger TEXT, "
+            "duration REAL, success INTEGER, code INTEGER, reason TEXT)"
+        )
+        db.execute("INSERT INTO runs VALUES ('yesterday', 'Previous', NULL, 1, 1, NULL, '')")
+
+    command = Command("one", "Print", Shell.POSIX, executable, "printf 'hello'; exit 7")
+    script = Script("test", "CLI", RunCommands((command.id,)))
+    service = ScriptService(store)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    window = RunDetails(script.name, parent, live=True)
+    window.show()
+    service.output.connect(window.append_output)
+    run = service.run(
+        SnapshotCatalogue(root / "catalogue"),
+        ScriptConfiguration(commands=(command,), scripts=(script,)),
+        script,
+    )
+
+    assert window.console.toPlainText() == "hello"
+    assert not window.isModal()
+    assert run.output == "hello" and run.code == 7
+    latest, legacy = store.history()
+    assert latest == run
+    assert legacy.script_name == "Previous" and not legacy.output
+    window.show_result(latest)
+    assert window.isVisible()
+    assert "7" in window.metadata.text()
+    window.close()
+
+
+def test_shell_discovery_keeps_custom_and_ignored_profiles(tmp_path, monkeypatch):
+    from snappy.model.script_management import shells
+
+    executable = tmp_path / "bash"
+    executable.write_text("")
+    executable.chmod(0o700)
+    ignored = shells.ShellProfile("Ignored", str(tmp_path / "ignored"), Shell.POSIX)
+    Path(ignored.executable).write_text("")
+    Path(ignored.executable).chmod(0o700)
+    custom = shells.ShellProfile("Custom", str(tmp_path / "custom"), Shell.POSIX)
+    discovered = shells.ShellProfile("Bash", str(executable), Shell.POSIX)
+    profiles = [custom]
+
+    def save(updated):
+        profiles[:] = updated
+
+    monkeypatch.setattr(shells, "shell_profiles", lambda: profiles.copy())
+    monkeypatch.setattr(shells, "save_shells", save)
+    monkeypatch.setattr(shells, "_known_shells", lambda: [discovered, ignored])
+    monkeypatch.setattr(shells.app_settings, "get", lambda _: [ignored.executable])
+    shells.discover_shells()
+    shells.discover_shells()
+    assert profiles == [custom, discovered]
+
+
+def test_command_editor_uses_configured_shell_cards(qtbot, monkeypatch):
+    from snappy.model.script_management.shells import ShellProfile
+    from snappy.view.script_management import editors, shell_settings
+
+    profiles = [
+        ShellProfile("My shell", "/bin/sh", Shell.POSIX),
+        ShellProfile("My PowerShell", "/opt/bin/pwsh", Shell.POWERSHELL),
+    ]
+    monkeypatch.setattr(editors, "shell_profiles", lambda: profiles)
+    monkeypatch.setattr(shell_settings, "shell_profiles", lambda: profiles)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    card = shell_settings.ShellSettingsCard(parent)
+    dialog = editors.CommandEditor(parent, [])
+    assert len(card.widgets) == 3
+    assert len(dialog.shell.cards) == 2
+    dialog.shell.select("1")
+    assert dialog.validate()
+    assert dialog.get_command().executable == "/opt/bin/pwsh"
+    assert dialog.get_command().shell is Shell.POWERSHELL

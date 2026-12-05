@@ -1013,6 +1013,31 @@ _translations: dict[str, dict[str, str]] = {
     "The target files changed. Review the confirmation and try again.": {
         "it": "I file di destinazione sono cambiati. Rivedi la conferma e riprova."
     },
+    "Script execution details": {"it": "Dettagli esecuzione script"},
+    "Script running": {"it": "Script in esecuzione"},
+    "No command output available.": {"it": "Nessun output disponibile."},
+    "Output": {"it": "Output"},
+    "Output was truncated.": {"it": "L’output ha superato il limite di visualizzazione."},
+    "Show CLI output while scripts run": {"it": "Mostra l’output live degli script CLI"},
+    "Open a separate window that stays open after execution.": {
+        "it": "Apre una finestra separata che resta aperta al termine dello script."
+    },
+    "Shells": {"it": "Shell"},
+    "Interpreters available when creating CLI commands.": {
+        "it": "Interpreti disponibili per la creazione dei comandi CLI."
+    },
+    "Add shell": {"it": "Aggiungi shell"},
+    "Enter a name and choose an executable file with an absolute path.": {
+        "it": "Inserisci un nome e scegli il percorso assoluto di un file eseguibile."
+    },
+    "This shell is already listed.": {"it": "Questa shell è già presente nell’elenco."},
+    "Saved shell": {"it": "Shell salvata"},
+    "Add a shell in Scripts settings to continue.": {
+        "it": "Aggiungi una shell nelle impostazioni degli script per continuare."
+    },
+    "Command Prompt is available on Windows only.": {
+        "it": "Il prompt dei comandi è disponibile solo su Windows."
+    },
     "Current catalogue only": {"it": "Solo catalogo corrente"},
     "Custom script": {"it": "Script personalizzato"},
     "Disabled": {"it": "Disattivato"},
