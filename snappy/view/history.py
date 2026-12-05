@@ -4,8 +4,8 @@ from qfluentwidgets import BodyLabel
 
 from snappy.application.i18n import tr
 from snappy.model.history import ActionHistoryTableModel
+from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableView
-from snappy.view.util.frame import SnappyQFrame
 
 
 class ActionHistoryView(SnappyQFrame):

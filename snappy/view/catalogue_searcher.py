@@ -21,8 +21,8 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.model.search_results import RESULT_FILE_PATH_ROLE, SearchResultsTreeModel
+from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableView
-from snappy.view.util.frame import SnappyQFrame
 
 
 class CatalogueSearcherView(SnappyQFrame):
