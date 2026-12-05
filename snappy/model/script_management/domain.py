@@ -177,3 +177,4 @@ class RunRecord:
     commands: tuple[str, ...] = ()
     target: str = ""
     output_truncated: bool = False
+    recovery_paths: tuple[str, ...] = ()

@@ -265,6 +265,7 @@ class ScriptStore:
                             "commands": run.commands,
                             "target": run.target,
                             "output_truncated": run.output_truncated,
+                            "recovery_paths": run.recovery_paths,
                         }
                     ),
                 ),
@@ -301,6 +302,7 @@ class ScriptStore:
             commands=tuple(data.get("commands", ())),
             target=data.get("target", ""),
             output_truncated=data.get("output_truncated", False),
+            recovery_paths=tuple(data.get("recovery_paths", ())),
         )
 
     def history_summaries(self) -> list[tuple[int, RunRecord]]:

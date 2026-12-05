@@ -1165,3 +1165,27 @@ def test_backup_deletion_warns_if_catalogue_tags_are_unavailable(tmp_path):
     assert not store.history()
     assert len(warnings) == 1
     assert "snapshot is unavailable in the catalogue" in warnings[0]
+
+
+def test_replacement_retains_late_writes_to_the_previous_file(tmp_path):
+    import os
+
+    if os.name == "nt":
+        pytest.skip("Open handles are subject to Windows file-sharing flags.")
+    target = tmp_path.resolve() / "settings.txt"
+    target.write_text("old")
+    recovery_paths = []
+    with target.open("r+b") as editor:
+        replace_text(
+            ReplaceText(str(target), LiteralReplacement("old", "new")),
+            None,
+            recovery_paths=recovery_paths,
+        )
+        editor.seek(0)
+        editor.write(b"late external save")
+        editor.truncate()
+    assert target.read_text() == "new"
+    [previous] = recovery_paths
+    assert previous.parent.parent == target.parent
+    assert previous.parent.name.startswith(".snappy-replacement-")
+    assert previous.read_text() == "late external save"

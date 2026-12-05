@@ -79,6 +79,7 @@ class RunDetails(QDialog):
             (tr("Catalogue"), run.catalogue),
             (tr("Snapshot"), run.snapshot),
             (tr("Target"), run.target),
+            (tr("Recovery copies"), "\n".join(run.recovery_paths)),
             (tr("Working directory"), run.working_directory),
             (tr("Command sequence"), "\n".join(run.commands)),
             (tr("Exit code"), str(run.code) if run.code is not None else ""),
