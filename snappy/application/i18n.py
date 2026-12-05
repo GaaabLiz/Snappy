@@ -1082,6 +1082,7 @@ _translations: dict[str, dict[str, str]] = {
             "perché lo snapshot non è disponibile nel catalogo."
         )
     },
+    "Recovery copies": {"it": "Copie di recupero"},
     "Files already updated: {paths}": {"it": "File già aggiornati: {paths}"},
     "The previous file was preserved at {path}.": {
         "it": "La versione precedente è stata conservata in {path}."

@@ -181,6 +181,7 @@ class ScriptService(QObject):
         command_details: list[str] = []
         working_directory = ""
         target = ""
+        recovery_paths: list[Path] = []
         action_name = (
             "Replace text in a file"
             if isinstance(action, ReplaceText)
@@ -217,6 +218,7 @@ class ScriptService(QObject):
                     catalogue=catalogue,
                     protected=tuple(path for path in roots if path is not None),
                     confirmed_paths=confirmed_paths,
+                    recovery_paths=recovery_paths,
                 )
                 target = "\n".join(map(str, paths))
             elif isinstance(action, CreateBackup):
@@ -257,6 +259,7 @@ class ScriptService(QObject):
             commands=tuple(command_details),
             target=target,
             output_truncated=output_truncated,
+            recovery_paths=tuple(map(str, recovery_paths)),
         )
         try:
             self.store.record(run)

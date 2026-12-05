@@ -61,6 +61,7 @@ def replace_text(
     catalogue: SnapshotCatalogue | None = None,
     protected: tuple[Path, ...] = (),
     confirmed_paths: tuple[Path, ...] | None = None,
+    recovery_paths: list[Path] | None = None,
 ) -> tuple[Path, ...]:
     paths = replacement_paths(action, event, catalogue)
     if confirmed_paths is not None and set(paths) != set(confirmed_paths):
@@ -94,7 +95,9 @@ def replace_text(
 
         for item in prepared:
             try:
-                _publish_file(item.path, item.temporary, item.original, item.parent, item.digest)
+                previous = _publish_file(
+                    item.path, item.temporary, item.original, item.parent, item.digest
+                )
             except (OSError, ValueError) as error:
                 if len(paths) == 1:
                     raise
@@ -105,6 +108,8 @@ def replace_text(
                     )
                 raise ValueError(message) from error
             changed.append(item.path)
+            if recovery_paths is not None:
+                recovery_paths.append(previous)
     return paths
 
 
@@ -206,7 +211,7 @@ def _require_current_file(path: Path, initial: os.stat_result, parent: os.stat_r
 
 def _publish_file(
     path: Path, temporary: Path, initial: os.stat_result, parent: os.stat_result, digest: bytes
-) -> None:
+) -> Path:
     recovery = Path(mkdtemp(prefix=".snappy-replacement-", dir=path.parent))
     previous = recovery / path.name
     pending = temporary if os.name == "nt" else previous
@@ -226,7 +231,8 @@ def _publish_file(
             or sha256(AtomicFile.read_bytes(previous)).digest() != digest
         ):
             raise ValueError(tr("The target file changed while the script was running."))
-        previous.unlink()
+        # Open handles in other applications still address this inode after the exchange.
+        return previous
     except (OSError, ValueError) as error:
         if previous.exists() or previous.is_symlink():
             if os.path.samestat(staged, previous.lstat()):
