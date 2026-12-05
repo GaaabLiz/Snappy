@@ -152,15 +152,15 @@ class RunDetails(QDialog):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 12)
-        self.scroll = QScrollArea(self)
-        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        root.addWidget(self.scroll, 1)
+        self.scroll_area = QScrollArea(self)
+        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        root.addWidget(self.scroll_area, 1)
         self.page = page = QWidget()
         self.page.setObjectName("executionPage")
-        self.scroll.viewport().setObjectName("executionViewport")
-        self.scroll.setWidget(page)
+        self.scroll_area.viewport().setObjectName("executionViewport")
+        self.scroll_area.setWidget(page)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(22, 18, 22, 12)
         layout.setSpacing(18)
@@ -307,7 +307,7 @@ class RunDetails(QDialog):
                 "#202026",
                 "#595963",
             )
-        for widget in (self, self.scroll.viewport(), self.page):
+        for widget in (self, self.scroll_area.viewport(), self.page):
             _fill(widget, page)
             widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setStyleSheet(
@@ -318,7 +318,7 @@ class RunDetails(QDialog):
             f"background-color: {surface}; border: 1px solid {border}; border-radius: 12px;"
             "}"
         )
-        self.scroll.verticalScrollBar().setStyleSheet(
+        self.scroll_area.verticalScrollBar().setStyleSheet(
             f"QScrollBar:vertical {{ background: {page}; width: 10px; margin: 3px 1px; }}"
             f"QScrollBar::handle:vertical {{ background: {muted}; border-radius: 3px; "
             "min-height: 28px; }"
@@ -470,8 +470,7 @@ class RunDetails(QDialog):
         self.console.setPlainText(self.legacy_output if not logs and stream == "stdout" else "")
 
     def _show_sequence(self):
-        while self.sequence.count():
-            item = self.sequence.takeAt(0)
+        while (item := self.sequence.takeAt(0)) is not None:
             if (widget := item.widget()) is not None:
                 widget.hide()
                 widget.deleteLater()
@@ -523,10 +522,10 @@ class RunDetails(QDialog):
         self.commands.show()
 
     def _show_details(self, run: RunRecord):
-        while self.fields.count():
-            widget = self.fields.takeAt(0).widget()
-            widget.hide()
-            widget.deleteLater()
+        while (item := self.fields.takeAt(0)) is not None:
+            if (widget := item.widget()) is not None:
+                widget.hide()
+                widget.deleteLater()
         try:
             timezone = run.timezone or datetime.fromisoformat(run.date).tzname()
         except ValueError:

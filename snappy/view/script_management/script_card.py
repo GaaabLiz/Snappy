@@ -305,8 +305,8 @@ class ScriptCard(SimpleCardWidget):
             hint = tr("Run script")
         self.run_button.setToolTip(hint)
 
-    def paintEvent(self, event):
-        super().paintEvent(event)
+    def paintEvent(self, e):
+        super().paintEvent(e)
         if not self._running_here:
             return
 
