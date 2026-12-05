@@ -4,6 +4,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
+from loguru import logger
 from PySide6.QtCore import QDateTime, QLocale, QRect, Qt, QThreadPool, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFontDatabase, QPainter, QPalette, QTextCursor
 from PySide6.QtWidgets import (
@@ -605,6 +606,7 @@ class RunDetails(QDialog):
                 export_logs(self.logs, Path(filename), stream)
                 message = ""
             except OSError as error:
+                logger.error("Script log export failed error_type={}", type(error).__name__)
                 message = str(error)
             try:
                 self.export_finished.emit(message)

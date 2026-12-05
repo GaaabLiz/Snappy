@@ -6,6 +6,8 @@ from shutil import copyfileobj
 from tempfile import NamedTemporaryFile, mkdtemp
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from loguru import logger
+
 STREAMS = ("stdin", "stdout", "stderr")
 
 
@@ -13,6 +15,7 @@ STREAMS = ("stdin", "stdout", "stderr")
 def capture_logs(root: Path):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     directory = Path(mkdtemp(prefix="run-", dir=root))
+    logger.debug("Created script stream logs run_id={}", directory.name)
     with capture_streams(directory) as streams:
         yield directory.name, streams
 
@@ -51,6 +54,7 @@ def export_logs(logs: dict[str, Path], destination: Path, stream: str | None) ->
                 with logs[stream].open("rb") as source:
                     copyfileobj(source, output)
         temporary.replace(destination)
+        logger.info("Script logs exported scope={}", stream or "all")
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
