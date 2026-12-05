@@ -52,6 +52,9 @@ def _import_dashboard_module(monkeypatch):
             return self.widgets.get(index, types.SimpleNamespace())
 
     class FakeDashboardView:
+        def finish_pending_close(self):
+            pass
+
         def __init__(self):
             self.f5_pressed = FakeSignal()
             self.stackedWidget = FakeStackedWidget()
@@ -121,12 +124,15 @@ def _import_dashboard_module(monkeypatch):
             pass
 
     class FakeScriptsController:
+        cli_running = False
+        cli_finished = FakeSignal()
+
         def __init__(self, _model, _view):
             self.view = FakePageView("Scripts")
             self.service = object()
 
     class FakeSettingController:
-        def __init__(self, _model):
+        def __init__(self, _model, *, cli_running=None):
             self.view = FakePageView("Settings")
             self.model = types.SimpleNamespace(
                 backup_path_updated=FakeSignal(), custom_fields_saved=FakeSignal()
