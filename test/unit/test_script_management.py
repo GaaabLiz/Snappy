@@ -732,6 +732,9 @@ def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
     card = shell_settings.ShellSettingsCard(parent)
     dialog = command_editor.CommandEditor(parent, [])
     assert len(card.widgets) == 3
+    parent.show()
+    dialog.show()
+    assert not dialog.shell.grab().isNull()
     assert dialog.shell.count() == 2
     dialog.shell.setCurrentIndex(1)
     dialog.name.setText("Example")
@@ -769,16 +772,18 @@ def test_command_editor_highlights_arguments_and_inserts_environment_reference(q
     ]
 
     captured = []
+    real_picker = command_input.VariablePicker
 
     class Picker:
-        def __init__(self, _title, names, _parent):
-            captured.extend(names)
+        def __init__(self, available, passed, parent):
+            picker = real_picker(available, passed, parent)
+            captured.append(picker)
             self.selected = "SNAPPY_VAR_PROJECT"
 
         def exec(self):
             return True
 
-    monkeypatch.setattr(command_input, "ReferenceDialog", Picker)
+    monkeypatch.setattr(command_input, "VariablePicker", Picker)
     dialog.shell.setCurrentIndex(1)
     dialog.text.setPlainText("echo ")
     cursor = dialog.text.textCursor()
@@ -786,9 +791,17 @@ def test_command_editor_highlights_arguments_and_inserts_environment_reference(q
     dialog.text.setTextCursor(cursor)
     dialog.text._choose_variable()
     assert dialog.text.toPlainText() == "echo $env:SNAPPY_VAR_PROJECT"
-    assert captured[0][1].startswith("✓") and captured[1][1].startswith("✕")
-    assert ("SNAPPY_TEST_VISIBLE", "SNAPPY_TEST_VISIBLE  ·  System environment") in captured
-    assert all("value-not-in-the-picker" not in label for _, label in captured)
+    picker = captured[0]
+    snappy_rows, system_rows = picker.filters
+    assert snappy_rows.rowCount() == 2
+    assert snappy_rows.index(0, 0).data() == "SNAPPY_VAR_PROJECT"
+    assert snappy_rows.index(1, 0).data(Qt.ItemDataRole.ToolTipRole) == "Not passed to the command"
+    assert not snappy_rows.index(0, 0).data(Qt.ItemDataRole.DecorationRole).isNull()
+    picker.tabs.items["system"].click()
+    assert picker.pages.currentIndex() == 1
+    picker.search.setText("SNAPPY_TEST_VISIBLE")
+    assert system_rows.rowCount() == 1
+    assert picker.validate() and picker.selected == "SNAPPY_TEST_VISIBLE"
 
     dialog.variables.chips.itemAt(0).widget().click()
     assert dialog.variables.selected == []

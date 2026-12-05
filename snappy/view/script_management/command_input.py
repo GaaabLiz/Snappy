@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from PySide6.QtCore import QProcessEnvironment, QStringListModel, Qt
+from PySide6.QtCore import QStringListModel, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QSyntaxHighlighter, QTextCharFormat
 from PySide6.QtWidgets import QCompleter, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
@@ -23,7 +23,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import Shell
 from snappy.model.script_management.shells import ShellProfile
-from snappy.view.script_management.selection import ReferenceDialog
+from snappy.view.script_management.variable_picker import VariablePicker
 
 _TOKEN = re.compile(r"""(?:'(?:[^']*)'|"(?:(?:\\.)|[^"\\])*"|\\.|[^\s'"\\])+(?=\s|$)""")
 
@@ -130,7 +130,9 @@ class ShellCommandInput(PlainTextEdit):
         self.variables = variables
         self.profile = profile
         self.show_error = show_error
-        self.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        font.setPointSize(15)
+        self.setFont(font)
         self.setMinimumHeight(155)
         self.highlighter = ArgumentHighlighter(self.document())
         qconfig.themeChanged.connect(self.highlighter.rehighlight)
@@ -166,19 +168,7 @@ class ShellCommandInput(PlainTextEdit):
         if profile is None:
             return
         cursor = self.textCursor()
-        names = []
-        for key in self.variables.available:
-            passed = key in self.variables.selected
-            state = tr("Passed to the command") if passed else tr("Not passed to the command")
-            name = f"SNAPPY_VAR_{key}"
-            names.append((name, f"{'✓' if passed else '✕'}  {name}  ·  {state}"))
-        reserved = {name for name, _ in names}
-        names.extend(
-            (key, f"{key}  ·  {tr('System environment')}")
-            for key in sorted(QProcessEnvironment.systemEnvironment().keys(), key=str.casefold)
-            if key not in reserved
-        )
-        dialog = ReferenceDialog(tr("Insert variable"), names, self.window())
+        dialog = VariablePicker(self.variables.available, self.variables.selected, self.window())
         if dialog.exec() and dialog.selected is not None:
             try:
                 reference = variable_reference(dialog.selected, profile)
