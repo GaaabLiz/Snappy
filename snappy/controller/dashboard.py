@@ -126,7 +126,6 @@ class DashboardController:
             data (SnappyData): The newly updated application data.
         """
         logger.debug("Updated dashboard data received in controller. Updating view...")
-        logger.debug(data)
         snap_data = SnappySnapshotData(
             snapshot_list=data.snapshots,
             home_statistics=data.home_statistics,
