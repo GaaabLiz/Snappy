@@ -1189,3 +1189,121 @@ def test_replacement_retains_late_writes_to_the_previous_file(tmp_path):
     assert previous.parent.parent == target.parent
     assert previous.parent.name.startswith(".snappy-replacement-")
     assert previous.read_text() == "late external save"
+
+
+def test_regex_preserves_crlf_when_replacing_lines():
+    from snappy.model.script_management.replacement import updated_text
+
+    action = ReplaceText("settings.txt", RegexReplacement(r"(?m)^item=.*$", "item=new"))
+    assert updated_text("item=old\r\nother=keep\r\n", action) == "item=new\r\nother=keep\r\n"
+
+
+def test_shell_output_handles_bom_and_explicit_encoding():
+    from snappy.model.script_management.actions import _ShellOutputDecoder
+
+    decoder = _ShellOutputDecoder()
+    data = "Café".encode("utf-16")
+    assert decoder.decode(data[:1]) + decoder.decode(data[1:], final=True) == "Café"
+    explicit = _ShellOutputDecoder("cp1252")
+    assert explicit.decode("Â£".encode("cp1252"), final=True) == "Â£"
+
+
+def test_manual_archive_excludes_recovery_but_safety_backup_retains_it(tmp_path):
+    from zipfile import ZipFile
+
+    from pylizlib.core.os.snap import BackupType, SnapshotManager
+
+    from snappy.model.catalogue_commands import create_manual_backup
+
+    root = tmp_path.resolve()
+    source = root / "files"
+    source.mkdir()
+    target = source / "file.txt"
+    target.write_text("current")
+    recovery = source / ".snappy-replacement-example"
+    recovery.mkdir()
+    (recovery / "file.txt").write_text("previous")
+    backups = root / "backups"
+    settings = SnapshotSettings(
+        backup_path=backups, local_source_excluded_directory_prefixes=(".snappy-replacement-",)
+    )
+    catalogue = SnapshotCatalogue(root / "catalogue", settings)
+    snapshot = catalogue.create_snapshot(
+        snap_id="example", name="Example", directory_paths=[source]
+    )
+    backup_type = BackupType.ASSOCIATED_DIRECTORIES
+    manual = create_manual_backup(catalogue, snapshot, backup_type, expected_backup_path=backups)
+    safety = SnapshotManager(snapshot, catalogue.path_catalogue, settings).create_backup(
+        backups,
+        "beforeInstall",
+        backup_type,
+    )
+    with ZipFile(manual) as archive:
+        assert not any(recovery.name in item for item in archive.namelist())
+    with ZipFile(safety) as archive:
+        assert any(recovery.name in item for item in archive.namelist())
+
+
+def test_scoped_script_accepts_an_alias_of_its_catalogue(tmp_path):
+    root = tmp_path.resolve()
+    catalogue = root / "Catalogue"
+    catalogue.mkdir()
+    alias = root / "Catalogue alias"
+    try:
+        alias.symlink_to(catalogue, target_is_directory=True)
+    except OSError:
+        pytest.skip("Directory symlinks are unavailable")
+    script = Script(
+        "a", "Backup", CreateBackup(), Trigger.SNAPSHOT_CREATED, catalogue_path=str(catalogue)
+    )
+    assert script.matches(ScriptEvent(Trigger.SNAPSHOT_CREATED, alias, "demo"))
+    assert not script.matches(ScriptEvent(Trigger.SNAPSHOT_CREATED, root, "demo"))
+
+
+def test_replacement_reports_when_a_conflict_is_found_after_publication(tmp_path, monkeypatch):
+    from snappy.model.script_management import actions
+
+    target = tmp_path.resolve() / "settings.txt"
+    target.write_text("old")
+    original_exchange = actions.exchange_file
+
+    def save_at_exchange(path, pending, previous):
+        path.write_text("external save")
+        original_exchange(path, pending, previous)
+
+    monkeypatch.setattr(actions, "exchange_file", save_at_exchange)
+    with pytest.raises(ValueError, match="The replacement was already published"):
+        replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
+    assert target.read_text() == "new"
+    assert [
+        item.read_text() for item in target.parent.glob(".snappy-replacement-*/settings.txt")
+    ] == ["external save"]
+
+
+def test_trigger_history_write_does_not_hold_catalogue_lock(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    root = tmp_path.resolve()
+    catalogue = SnapshotCatalogue(root / "catalogue")
+    snapshot = catalogue.create_snapshot(snap_id="example", name="Example", directory_paths=[])
+    target = root / "file.txt"
+    target.write_text("old")
+    action = ReplaceText(str(target), LiteralReplacement("old", "new"))
+    script = Script("a", "Replace", action, Trigger.SNAPSHOT_EDITED)
+    store = ScriptStore(root / "Scripts")
+    store.save(ScriptConfiguration(scripts=(script,)), expected=store.load())
+    observed = []
+
+    def record(run):
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            result = pool.submit(catalogue.get_by_id, snapshot.id).result(timeout=3)
+        observed.append((run.success, result.id))
+
+    monkeypatch.setattr(store, "record", record)
+    ScriptService(store).perform(
+        catalogue,
+        ScriptEvent(Trigger.SNAPSHOT_EDITED, catalogue.path_catalogue, snapshot.id),
+        lambda: None,
+    )
+    assert observed == [(True, snapshot.id)]
+    assert target.read_text() == "new"
