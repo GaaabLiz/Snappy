@@ -318,6 +318,7 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     assert wizard.mode.value() == "automatic"
     assert wizard.trigger_settings.isVisible() and wizard.enabled.isVisible()
     wizard.enabled.select("disabled")
+    wizard.filters.scope.select("all")
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 2
     assert wizard.action.isVisible() and not wizard.text_panel.isVisible()
@@ -330,6 +331,20 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     wizard.yesButton.click()
     assert wizard.text_panel.isVisible()
     wizard.location.select(ReplaceLocation.SNAPSHOT)
+    assert wizard.catalogue_scope_note.isVisible()
+    assert str(catalogue_path) in wizard.catalogue_scope_note.text()
+    assert wizard.filters.scope.value() == "current"
+    assert not wizard.filters.scope.cards["all"].isEnabled()
+    wizard.location.select(ReplaceLocation.TRIGGER)
+    assert wizard.catalogue_scope_note.isHidden()
+    assert wizard.filters.scope.value() == "all"
+    assert wizard.filters.scope.cards["all"].isEnabled()
+    wizard.location.select(ReplaceLocation.SNAPSHOT)
+    wizard.back.click()
+    wizard.back.click()
+    assert wizard.filters.scope_note.isVisible()
+    wizard.yesButton.click()
+    wizard.yesButton.click()
     wizard.target_snapshot.select(snapshot.id)
     wizard.folder_scope.select("one")
     assert wizard.folder.value is None
@@ -347,6 +362,11 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     assert script.trigger == Trigger.SNAPSHOT_INSTALLED
     assert not script.enabled
     assert not script.snapshot_id
+    assert script.catalogue_path == str(catalogue_path)
+    enabled = replace(script, enabled=True)
+    event = ScriptEvent(Trigger.SNAPSHOT_INSTALLED, catalogue_path, snapshot.id)
+    assert enabled.matches(event)
+    assert not enabled.matches(replace(event, catalogue_path=tmp_path / "Other catalogue"))
     assert script.action == ReplaceText(
         "settings.ini",
         LiteralReplacement("old", "new"),

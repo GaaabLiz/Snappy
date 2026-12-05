@@ -7,7 +7,7 @@ from qfluentwidgets import FluentIcon, PushButton
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.view.script_management.cards import CardChoices, CardOption
-from snappy.view.script_management.editors import field
+from snappy.view.script_management.editors import field, paragraph
 from snappy.view.script_management.selection import ReferenceDialog
 
 
@@ -30,6 +30,12 @@ class TriggerFilters(QWidget):
         )
         self.scope.select("current")
         field(layout, tr("Catalogue filter"), self.scope)
+        self._scope_before_lock: str | None = None
+        self.scope_note = paragraph(
+            tr("The destination selected in Configuration requires the current catalogue."), self
+        )
+        self.scope_note.hide()
+        layout.addWidget(self.scope_note)
         self.mode = CardChoices(
             (
                 CardOption("any", tr("Any snapshot"), FluentIcon.LIBRARY),
@@ -50,6 +56,17 @@ class TriggerFilters(QWidget):
         layout.addWidget(self.tags)
         self.mode.changed.connect(self._show_picker)
         self.mode.select("any")
+
+    def restrict_catalogue(self, restricted: bool):
+        if restricted and self._scope_before_lock is None:
+            self._scope_before_lock = self.scope.value()
+        if restricted:
+            self.scope.select("current")
+        self.scope.cards["all"].setEnabled(not restricted)
+        self.scope_note.setVisible(restricted)
+        if not restricted and self._scope_before_lock is not None:
+            self.scope.select(self._scope_before_lock)
+            self._scope_before_lock = None
 
     def _show_picker(self, mode: str):
         self.snapshots.setVisible(mode == "selected")
