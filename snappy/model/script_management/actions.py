@@ -272,9 +272,6 @@ def _publish_file(
         _require_current_file(path, initial, parent)
         exchange_file(path, pending, previous)
         published = True
-        sync_directory(path.parent)
-        sync_directory(recovery)
-
         captured = previous.lstat()
         if (
             os.name != "nt"
@@ -287,6 +284,8 @@ def _publish_file(
             sync_directory(path.parent)
             sync_directory(recovery)
             raise ValueError(tr("The target file changed while the script was running."))
+        sync_directory(path.parent)
+        sync_directory(recovery)
         if (
             not os.path.samestat(initial, captured)
             or captured.st_mtime_ns != initial.st_mtime_ns
