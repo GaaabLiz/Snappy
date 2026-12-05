@@ -25,21 +25,39 @@ from snappy.model.script_management.domain import Shell
 from snappy.model.script_management.shells import ShellProfile
 from snappy.view.script_management.variable_picker import VariablePicker
 
-_TOKEN = re.compile(r"""(?:'(?:[^']*)'|"(?:(?:\\.)|[^"\\])*"|\\.|[^\s'"\\])+(?=\s|$)""")
+
+def _argument_spans(text: str):
+    """Scan once, keeping quoted and escaped whitespace in the current argument."""
+    start = None
+    quote = ""
+    escaped = False
+    offset = 0
+    for character in text:
+        if start is None and not character.isspace():
+            start = offset
+        if escaped:
+            escaped = False
+        elif character == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            if character == quote:
+                quote = ""
+        elif character in "'\"":
+            quote = character
+        elif character.isspace() and start is not None:
+            yield start, offset - start
+            start = None
+        offset += 1 + (ord(character) > 0xFFFF)
+    if start is not None:
+        yield start, offset - start
 
 
 class ArgumentHighlighter(QSyntaxHighlighter):
     def highlightBlock(self, text: str):
         style = QTextCharFormat()
         style.setBackground(QColor("#3a3836" if isDarkTheme() else "#e5e9ef"))
-        offset = 0
-        previous = 0
-        for match in _TOKEN.finditer(text):
-            offset += len(text[previous : match.start()].encode("utf-16-le")) // 2
-            size = len(match.group().encode("utf-16-le")) // 2
-            self.setFormat(offset, size, style)
-            offset += size
-            previous = match.end()
+        for offset, length in _argument_spans(text):
+            self.setFormat(offset, length, style)
 
 
 class PassedVariables(SimpleCardWidget):
