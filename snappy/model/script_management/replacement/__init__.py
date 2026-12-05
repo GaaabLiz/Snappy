@@ -29,9 +29,11 @@ class RegexReplacer:
         if not rule.pattern:
             raise ValueError(tr("Enter a regular expression."))
         try:
-            # The standard engine checks backreferences even when the input has no match.
-            re.compile(rule.pattern).sub(rule.replacement, "", count=1)
-        except (re.error, IndexError, OverflowError, RecursionError) as error:
+            # Use the same time-bounded engine as execution.
+            regex.sub(rule.pattern, rule.replacement, "", count=1, timeout=_REGEX_TIMEOUT_SECONDS)
+        except TimeoutError as error:
+            raise ValueError(tr("The replacement regular expression timed out.")) from error
+        except (regex.error, IndexError, OverflowError, RecursionError) as error:
             raise ValueError(tr("Invalid regular expression: {error}", error=str(error))) from error
 
     @staticmethod
