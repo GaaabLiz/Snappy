@@ -121,7 +121,13 @@ class RunDetails(QDialog):
     export_finished = Signal(str)
 
     def __init__(
-        self, name: str, parent: QWidget, *, live: bool = False, logs_root: Path | None = None
+        self,
+        name: str,
+        parent: QWidget,
+        *,
+        live: bool = False,
+        logs_root: Path | None = None,
+        action=None,
     ):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -133,6 +139,7 @@ class RunDetails(QDialog):
         self.logs: dict[str, Path] = {}
         self.output_size = 0
         self.command_runs = ()
+        self._follow_running_command = live
         self.log_id = ""
         self.separate_commands = False
         self.legacy_output = ""
@@ -162,7 +169,7 @@ class RunDetails(QDialog):
         icon_tile = _Surface(page)
         icon_tile.setFixedSize(48, 48)
         tile = QHBoxLayout(icon_tile)
-        self.icon = icon = IconWidget(script_icon(""), icon_tile)
+        self.icon = icon = IconWidget(script_icon(action), icon_tile)
         icon.setFixedSize(22, 22)
         tile.addWidget(icon)
         header.addWidget(icon_tile)
@@ -275,6 +282,7 @@ class RunDetails(QDialog):
         root.addLayout(buttons)
         self.export_finished.connect(self._report_export)
         self.command_selector.currentIndexChanged.connect(self._refresh_console)
+        self.command_selector.activated.connect(self._stop_following_command)
         self.stream_selector.currentIndexChanged.connect(self._refresh_console)
         self._update_line_count()
         qconfig.themeChanged.connect(self._apply_theme)
@@ -351,16 +359,27 @@ class RunDetails(QDialog):
             self.console.ensureCursorVisible()
             self.output_size += min(remaining, len(chunk))
 
+    def show_stopping(self):
+        self.status.setText(tr("Stopping script…"))
+
     def show_result(self, run: RunRecord):
         date = QDateTime.fromString(run.date, Qt.DateFormat.ISODate)
         self.date.setText(
             QLocale().toString(date, QLocale.FormatType.LongFormat) if date.isValid() else run.date
         )
-        badge = InfoBadge.success if run.success else InfoBadge.error
-        status = badge(
-            tr("Script completed") if run.success else tr("Script failed"),
-            parent=self.status.parentWidget(),
-        )
+        if run.cancelled:
+            status = InfoBadge.custom(
+                tr("Cancelled"),
+                QColor("#e5e5e9"),
+                QColor("#4b4b55"),
+                parent=self.status.parentWidget(),
+            )
+        else:
+            badge = InfoBadge.success if run.success else InfoBadge.error
+            status = badge(
+                tr("Script completed") if run.success else tr("Script failed"),
+                parent=self.status.parentWidget(),
+            )
         self.header.replaceWidget(self.status, status)
         self.status.deleteLater()
         self.status = status
@@ -391,6 +410,9 @@ class RunDetails(QDialog):
         )
         self._show_details(run)
 
+    def _stop_following_command(self, _index: int):
+        self._follow_running_command = False
+
     def set_commands(self, log_id, entries, *, separate=True):
         self.log_id = log_id
         self.separate_commands = separate
@@ -404,6 +426,12 @@ class RunDetails(QDialog):
             self.command_selector.blockSignals(False)
         self.command_selector.setVisible(bool(entries) and separate)
         self.command_runs = entries
+        if self._follow_running_command:
+            running = next(
+                (index for index, entry in enumerate(entries) if entry[2] == "running"), None
+            )
+            if running is not None:
+                self.command_selector.setCurrentIndex(running)
         self._show_sequence()
         self._refresh_console()
 

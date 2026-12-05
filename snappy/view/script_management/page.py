@@ -26,6 +26,8 @@ from snappy.view.util.table import SnappyTableWidget
 class ScriptsPage(SnappyQFrame):
     shown = Signal()
     run_requested = Signal(str)
+    stop_requested = Signal(str)
+    monitor_requested = Signal(str)
     enabled_requested = Signal(str, bool)
     edit_requested = Signal(str)
     remove_requested = Signal(str)
@@ -69,6 +71,9 @@ class ScriptsPage(SnappyQFrame):
         sections.addWidget(self.custom)
         self.cards: dict[str, ScriptCard] = {}
         self._running = False
+        self._active_script_id = None
+        self._stoppable = False
+        self._stopping = False
 
     def showEvent(self, e):
         super().showEvent(e)
@@ -93,19 +98,39 @@ class ScriptsPage(SnappyQFrame):
             card = ScriptCard(script, commands, names, section)
             self.cards[script.id] = card
             card.run_requested.connect(self.run_requested)
+            card.stop_requested.connect(self.stop_requested)
+            card.monitor_requested.connect(self.monitor_requested)
             card.enabled_requested.connect(self.enabled_requested)
             card.edit_requested.connect(self.edit_requested)
             card.remove_requested.connect(self.remove_requested)
             card.latest_requested.connect(self.latest_requested)
             card.export_requested.connect(self.export_requested)
             card.expand_button.setChecked(script.id in expanded)
-            card.set_running(self._running)
+            self._update_card_state(card)
             section.add_card(card)
 
-    def set_running(self, running: bool):
+    def set_running(
+        self,
+        running: bool,
+        *,
+        script_id: str | None = None,
+        stoppable: bool = False,
+        stopping: bool = False,
+    ):
         self._running = running
+        self._active_script_id = script_id if running else None
+        self._stoppable = stoppable
+        self._stopping = stopping
         for card in self.cards.values():
-            card.set_running(running)
+            self._update_card_state(card)
+
+    def _update_card_state(self, card: ScriptCard):
+        card.set_running(
+            self._running,
+            active=card.script.id == self._active_script_id,
+            stoppable=self._stoppable,
+            stopping=self._stopping,
+        )
 
 
 class _ScriptSection(QWidget):

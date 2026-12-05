@@ -598,6 +598,13 @@ _translations: dict[str, dict[str, str]] = {
     "Maximum execution time exceeded": {"it": "Tempo massimo di esecuzione superato"},
     "Execution interrupted": {"it": "Esecuzione interrotta"},
     "Waiting to run": {"it": "In attesa di esecuzione"},
+    "Monitor": {"it": "Monitora"},
+    "Stop script": {"it": "Ferma script"},
+    "Stopping script…": {"it": "Interruzione dello script…"},
+    "Script cancelled.": {"it": "Script annullato."},
+    "The command process tree could not be stopped.": {
+        "it": "Impossibile interrompere il comando e i suoi processi figli."
+    },
     "Import script": {"it": "Importa script"},
     "Export script": {"it": "Esporta script"},
     "Script options": {"it": "Opzioni script"},

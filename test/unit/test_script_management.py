@@ -1603,3 +1603,72 @@ def test_execution_history_filters_and_opens_original_row(qtbot, monkeypatch):
         open_row=lambda index, _: opened.append(index),
     )
     assert opened == [1]
+
+
+def test_cli_card_monitors_and_stops_an_active_execution(qtbot, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from PySide6.QtCore import QObject, Qt, Signal
+    from PySide6.QtWidgets import QWidget
+
+    from snappy.controller import scripts
+
+    executable = which("sh")
+    if executable is None:
+        pytest.skip("POSIX shell is unavailable")
+    root = tmp_path.resolve()
+    catalogue = SnapshotCatalogue(root / "catalogue")
+    store = ScriptStore(root / "Scripts")
+    first = Command("one", "First", Shell.POSIX, executable, "printf ready; sleep 20")
+    second = Command("two", "Second", Shell.POSIX, executable, "printf unexpected > next.txt")
+    script = Script("cli", "Live script", RunCommands((first.id, second.id), str(root)))
+    config = ScriptConfiguration(commands=(first, second), scripts=(script,))
+    store.save(config, expected=store.load())
+
+    class Dashboard(QObject):
+        signal_on_updated_data_available = Signal()
+        signal_on_catalogue_invalidated = Signal()
+        snap_catalogue = catalogue
+        operation_active = False
+
+        def get_cached_data(self):
+            return None
+
+    monkeypatch.setattr(scripts, "PATH_SCRIPTS", store.path)
+    monkeypatch.setattr(scripts, "confirm_operation", lambda *_: True)
+    monkeypatch.setattr(scripts, "notify", lambda *_: None)
+    monkeypatch.setattr(scripts, "app_settings", SimpleNamespace(get=lambda _: False))
+
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    controller = scripts.ScriptsController(Dashboard(), parent)
+    qtbot.addWidget(controller.view)
+    controller.view.resize(850, 500)
+    controller.view.show()
+    card = controller.view.cards[script.id]
+    card.expand_button.setChecked(True)
+    qtbot.mouseClick(card.run_button, Qt.MouseButton.LeftButton)
+    assert not card.expand_button.isChecked() and card.run_button.isHidden()
+    assert card.stop_button.isVisible() and card.monitor_button.isVisible()
+    assert controller._live_output is None
+
+    qtbot.mouseClick(card.monitor_button, Qt.MouseButton.LeftButton)
+    monitor = controller._live_output
+    qtbot.waitUntil(lambda: monitor.console.toPlainText() == "ready", timeout=3500)
+    monitor.close()
+    assert controller._live_output is None
+    qtbot.mouseClick(card.monitor_button, Qt.MouseButton.LeftButton)
+    monitor = controller._live_output
+    assert monitor.console.toPlainText() == "ready"
+    with qtbot.waitSignal(controller.service.finished, timeout=6000) as completed:
+        card.stop_button.click()
+        assert controller._active_run.stop_requested.is_set()
+    result = completed.args[0]
+    assert result.cancelled
+    assert [entry[2] for entry in result.command_runs] == ["cancelled", "cancelled"]
+    assert store.history_summaries()[0][1].cancelled
+    assert not (root / "next.txt").exists()
+    assert monitor.isVisible() and monitor.status.text() == "Cancelled"
+    assert card.run_button.isVisible()
+    assert card.stop_button.isHidden() and card.monitor_button.isHidden()
+    monitor.close()

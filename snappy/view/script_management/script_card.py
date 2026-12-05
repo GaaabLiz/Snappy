@@ -3,8 +3,8 @@
 from collections.abc import Mapping
 
 from pylizlib.core.os.snap import Snapshot
-from PySide6.QtCore import QPoint, QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QElapsedTimer, QPoint, QRectF, QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
@@ -14,11 +14,13 @@ from qfluentwidgets import (
     HorizontalSeparator,
     IconWidget,
     InfoBadge,
+    PushButton,
     RoundMenu,
     SimpleCardWidget,
     StrongBodyLabel,
     SwitchButton,
     TransparentToolButton,
+    themeColor,
 )
 from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
 
@@ -43,6 +45,8 @@ def script_icon(action) -> FluentIcon:
 
 class ScriptCard(SimpleCardWidget):
     run_requested = Signal(str)
+    stop_requested = Signal(str)
+    monitor_requested = Signal(str)
     enabled_requested = Signal(str, bool)
     edit_requested = Signal(str)
     remove_requested = Signal(str)
@@ -58,6 +62,11 @@ class ScriptCard(SimpleCardWidget):
     ):
         super().__init__(parent)
         self.script = script
+        self._running_here = False
+        self._border_clock = QElapsedTimer()
+        self._border_timer = QTimer(self)
+        self._border_timer.setInterval(33)
+        self._border_timer.timeout.connect(self.update)
         self.setBorderRadius(8)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         layout = QVBoxLayout(self)
@@ -112,7 +121,14 @@ class ScriptCard(SimpleCardWidget):
                 lambda checked: self.enabled_requested.emit(script.id, checked)
             )
             row.addWidget(self.enable_switch)
+        self.monitor_button = PushButton(FluentIcon.VIEW, tr("Monitor"), self)
+        self.monitor_button.clicked.connect(lambda: self.monitor_requested.emit(script.id))
+        row.addWidget(self.monitor_button)
+        self.stop_button = self._button(FluentIcon.CANCEL, tr("Stop script"), self.stop_requested)
+        self.stop_button.setIcon(FluentIcon.CANCEL.icon(color=QColor("#e5484d")))
+        row.addWidget(self.stop_button)
         self.run_button = self._button(FluentIcon.PLAY, tr("Run script"), self.run_requested)
+        self.run_button.pressed.connect(lambda: self.expand_button.setChecked(False))
         self.edit_button = self._button(FluentIcon.EDIT, tr("Edit script"), self.edit_requested)
         self.remove_button = self._button(
             FluentIcon.DELETE, tr("Remove script"), self.remove_requested
@@ -255,8 +271,31 @@ class ScriptCard(SimpleCardWidget):
             with QSignalBlocker(self.enable_switch):
                 self.enable_switch.setChecked(self.script.enabled)
 
-    def set_running(self, running: bool):
+    def set_running(
+        self,
+        running: bool,
+        *,
+        active: bool = False,
+        stoppable: bool = False,
+        stopping: bool = False,
+    ):
         script = self.script
+        self.monitor_button.setVisible(active)
+        self.stop_button.setVisible(active and stoppable)
+        self.stop_button.setEnabled(not stopping)
+        self.stop_button.setToolTip(tr("Stopping script…") if stopping else tr("Stop script"))
+        self.run_button.setVisible(not (active and stoppable))
+        self.edit_button.setEnabled(not active)
+        self.remove_button.setEnabled(not active)
+        if active != self._running_here:
+            self._running_here = active
+            if active:
+                self.expand_button.setChecked(False)
+                self._border_clock.start()
+                self._border_timer.start()
+            else:
+                self._border_timer.stop()
+            self.update()
         self.run_button.setEnabled(script.trigger is None and not running)
         if script.trigger is not None:
             hint = tr("This script runs on its trigger.")
@@ -265,3 +304,24 @@ class ScriptCard(SimpleCardWidget):
         else:
             hint = tr("Run script")
         self.run_button.setToolTip(hint)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if not self._running_here:
+            return
+
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()).adjusted(2, 2, -2, -2), 7, 7)
+        path = path.toReversed()
+        length = path.length()
+        if length <= 0:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        width = 2.5
+        pen = QPen(themeColor(), width)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setDashPattern([length * 0.22 / width, length * 0.78 / width])
+        pen.setDashOffset(-length * (self._border_clock.elapsed() % 2200) / (2200 * width))
+        painter.setPen(pen)
+        painter.drawPath(path)
