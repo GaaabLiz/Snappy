@@ -6,12 +6,11 @@ from pathlib import Path
 from uuid import uuid4
 
 from pylizlib.core.os.snap import Snapshot
+from pylizlib.qtfw.ui import CardChoices, CardOption, WizardDialog
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QGridLayout,
-    QHBoxLayout,
     QSizePolicy,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -19,13 +18,8 @@ from qfluentwidgets import (
     BodyLabel,
     FluentIcon,
     LineEdit,
-    MessageBoxBase,
-    ProgressBar,
-    PushButton,
     SimpleCardWidget,
-    SingleDirectionScrollArea,
     StrongBodyLabel,
-    SubtitleLabel,
 )
 
 from snappy.application.i18n import tr
@@ -41,7 +35,6 @@ from snappy.model.script_management.domain import (
     Variable,
 )
 from snappy.model.script_management.storage import validate_configuration
-from snappy.view.script_management.cards import CardChoices, CardOption
 from snappy.view.script_management.command_sequence import CommandSequence
 from snappy.view.script_management.editors import ValidationMessage, field, paragraph, path_picker
 from snappy.view.script_management.replacement_editor import ReplacementEditor, replacement_details
@@ -82,7 +75,7 @@ def action_name(script: Script) -> str:
     return tr("Shell commands")
 
 
-class ScriptWizard(MessageBoxBase):
+class ScriptWizard(WizardDialog):
     def __init__(
         self,
         config: ScriptConfiguration,
@@ -93,7 +86,18 @@ class ScriptWizard(MessageBoxBase):
         *,
         save_variable: Callable[[Variable], None] | None = None,
     ):
-        super().__init__(parent)
+        super().__init__(
+            "Edit script" if script else "Create script",
+            _STEPS,
+            parent,
+            translate=tr,
+            finish_text="Save",
+            size=(
+                min(760, max(470, parent.width() - 48)),
+                min(680, max(410, parent.height() - 48)),
+            ),
+        )
+        self.back.setIcon(FluentIcon.LEFT_ARROW)
         self.original = script
         self.script_id = script.id if script else uuid4().hex
         self.catalogue_path = catalogue_path
@@ -103,29 +107,11 @@ class ScriptWizard(MessageBoxBase):
         ]
         self.result_config: ScriptConfiguration | None = None
 
-        self.widget.setFixedSize(
-            min(760, max(470, parent.width() - 48)),
-            min(680, max(410, parent.height() - 48)),
-        )
-        self.viewLayout.setContentsMargins(26, 22, 26, 10)
-        self.viewLayout.setSpacing(12)
-        self.viewLayout.addWidget(
-            SubtitleLabel(tr("Edit script") if script else tr("Create script"), self)
-        )
-        self._build_progress()
-        self.viewLayout.addSpacing(12)
-
-        self.stack = QStackedWidget(self)
-        self.viewLayout.addWidget(self.stack, 1)
         self._build_identity()
         self._build_launch()
         self._build_action()
         self._build_setup(config, save_variable)
         self._build_review()
-
-        self.error = ValidationMessage(self.widget)
-        self.viewLayout.addWidget(self.error)
-        self._build_footer()
 
         self.kind.changed.connect(self._refresh_mode)
         self.mode.changed.connect(self._refresh_launch)
@@ -137,59 +123,10 @@ class ScriptWizard(MessageBoxBase):
         self.backup_type.select("captured")
         if script is not None:
             self._load_script(script)
-        self._show_step(0)
-
-    def _build_progress(self):
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(8)
-        self.step_labels = []
-        for index, title in enumerate(_STEPS):
-            if index:
-                row.addStretch(1)
-            label = StrongBodyLabel(tr(title), self)
-            self.step_labels.append(label)
-            row.addWidget(label)
-        self.viewLayout.addLayout(row)
-        self.progress = ProgressBar(self)
-        self.progress.setRange(0, len(_STEPS))
-        self.progress.setFixedHeight(4)
-        self.viewLayout.addWidget(self.progress)
-
-    def _build_footer(self):
-        self.buttonLayout.removeWidget(self.yesButton)
-        self.buttonLayout.removeWidget(self.cancelButton)
-        self.buttonLayout.setContentsMargins(26, 12, 26, 12)
-        self.buttonGroup.setFixedHeight(62)
-        self.back = PushButton(tr("Back"), self.buttonGroup, FluentIcon.LEFT_ARROW)
-        self.back.clicked.connect(lambda: self._show_step(self.stack.currentIndex() - 1))
-        self.buttonLayout.addWidget(self.back)
-        self.buttonLayout.addStretch()
-        self.cancelButton.setText(tr("Cancel"))
-        self.buttonLayout.addWidget(self.cancelButton)
-        self.buttonLayout.addWidget(self.yesButton)
-        for button in (self.back, self.cancelButton, self.yesButton):
-            button.setMinimumWidth(92)
-
-    def _page(self, title: str, description: str) -> tuple[QWidget, QVBoxLayout]:
-        scroll = SingleDirectionScrollArea(self.stack)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        page = QWidget(scroll)
-        body = QVBoxLayout(page)
-        body.setContentsMargins(0, 4, 12, 8)
-        body.setSpacing(9)
-        body.setAlignment(Qt.AlignmentFlag.AlignTop)
-        body.addWidget(SubtitleLabel(title, page))
-        body.addWidget(paragraph(description, page))
-        body.addSpacing(6)
-        scroll.setWidget(page)
-        scroll.enableTransparentBackground()
-        self.stack.addWidget(scroll)
-        return page, body
+        self.start()
 
     def _build_identity(self):
-        page, body = self._page(
+        page, body = self.add_step_page(
             tr("Script details"), tr("Name the script and choose what it can do.")
         )
         self.name = LineEdit(page)
@@ -218,7 +155,7 @@ class ScriptWizard(MessageBoxBase):
         field(body, tr("Script type"), self.kind)
 
     def _build_launch(self):
-        page, body = self._page(
+        page, body = self.add_step_page(
             tr("When should it run?"), tr("Choose how Snappy starts this script.")
         )
         self.mode = CardChoices(
@@ -274,7 +211,9 @@ class ScriptWizard(MessageBoxBase):
         body.addWidget(self.trigger_settings)
 
     def _build_action(self):
-        page, body = self._page(tr("Choose an action"), tr("Choose what the script will do."))
+        page, body = self.add_step_page(
+            tr("Choose an action"), tr("Choose what the script will do.")
+        )
         self.action = CardChoices(
             (
                 CardOption("replace", tr("Replace text in a file"), FluentIcon.EDIT),
@@ -293,7 +232,7 @@ class ScriptWizard(MessageBoxBase):
     def _build_setup(
         self, config: ScriptConfiguration, save_variable: Callable[[Variable], None] | None
     ):
-        page, body = self._page(
+        page, body = self.add_step_page(
             tr("Configure the action"), tr("Set the target and what this script will do.")
         )
         self.text_panel = self._build_text_panel(page)
@@ -438,7 +377,9 @@ class ScriptWizard(MessageBoxBase):
         return panel
 
     def _build_review(self):
-        page, body = self._page(tr("Review your script"), tr("Check the settings before saving."))
+        page, body = self.add_step_page(
+            tr("Review your script"), tr("Check the settings before saving.")
+        )
         card = SimpleCardWidget(page)
         card.setBorderRadius(8)
         self.review_rows = QGridLayout(card)
@@ -616,33 +557,18 @@ class ScriptWizard(MessageBoxBase):
             snapshot_tags=snapshot_tags,
         )
 
-    def _show_step(self, step: int):
-        self.stack.setCurrentIndex(step)
-        page = self.stack.currentWidget()
-        if isinstance(page, SingleDirectionScrollArea):
-            page.verticalScrollBar().setValue(0)
-        self.progress.setValue(step + 1)
-        for i, label in enumerate(self.step_labels):
-            prefix = "✓" if i < step else str(i + 1)
-            label.setText(f"{prefix}  {tr(_STEPS[i])}")
-            label.setEnabled(i <= step)
-        self.back.setEnabled(step > 0)
-        self.yesButton.setText(tr("Save") if step == len(_STEPS) - 1 else tr("Next"))
-        self.yesButton.setDefault(True)
-        self.error.show_message("")
+    def step_changed(self, step: int) -> None:
         self.name_error.show_message("")
         if step == 0:
             self.name.setFocus()
 
-    def validate(self) -> bool:
-        step = self.stack.currentIndex()
+    def validate_step(self, step: int) -> bool:
         if step == 0 and not self.name.text().strip():
             self.name_error.show_message(tr("Enter a script name."))
             self.name.setFocus()
             return False
         if step < _SETUP_STEP:
-            self._show_step(step + 1)
-            return False
+            return True
         try:
             script = self._make_script()
             config = self.sequence.config
@@ -656,8 +582,7 @@ class ScriptWizard(MessageBoxBase):
             return False
         if step == _SETUP_STEP:
             self._render_review(script)
-            self._show_step(step + 1)
-            return False
+            return True
         self.result_config = candidate
         return True
 
