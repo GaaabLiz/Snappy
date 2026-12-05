@@ -989,6 +989,30 @@ _translations: dict[str, dict[str, str]] = {
     "This action uses the selected snapshot in the current catalogue.": {
         "it": "Questa azione usa lo snapshot selezionato nel catalogo corrente."
     },
+    "Where to apply changes": {"it": "Luogo di intervento"},
+    "Specific snapshot": {"it": "Snapshot specifico"},
+    "Associated folders": {"it": "Cartelle associate"},
+    "All associated folders": {"it": "Tutte le cartelle associate"},
+    "One associated folder": {"it": "Una cartella associata"},
+    "The relative file will be updated wherever it exists in the installed folders.": {
+        "it": "Il file verrà aggiornato in tutte le cartelle installate in cui esiste."
+    },
+    "The file is changed in the local folders associated with this snapshot.": {
+        "it": "Il file viene modificato nelle cartelle locali associate a questo snapshot."
+    },
+    "The target snapshot is unavailable on this system.": {
+        "it": "Lo snapshot di destinazione non è disponibile su questo sistema."
+    },
+    "The relative file was not found in any associated folder.": {
+        "it": "Il file non è stato trovato in nessuna cartella associata."
+    },
+    "The selected associated folder is unavailable.": {
+        "it": "La cartella associata selezionata non è disponibile."
+    },
+    "Choose the snapshot installed trigger.": {"it": "Scegli il trigger Snapshot installato."},
+    "The target files changed. Review the confirmation and try again.": {
+        "it": "I file di destinazione sono cambiati. Rivedi la conferma e riprova."
+    },
     "Current catalogue only": {"it": "Solo catalogo corrente"},
     "Custom script": {"it": "Script personalizzato"},
     "Disabled": {"it": "Disattivato"},

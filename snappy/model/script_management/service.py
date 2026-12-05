@@ -106,6 +106,8 @@ class ScriptService(QObject):
         config: ScriptConfiguration,
         script: Script,
         event: ScriptEvent | None = None,
+        *,
+        confirmed_paths: tuple[Path, ...] | None = None,
     ) -> RunRecord:
         """Execute one script using the already selected config and trigger parameters."""
         started = monotonic()
@@ -125,7 +127,11 @@ class ScriptService(QObject):
             if isinstance(action, ReplaceText):
                 roots = (catalogue.path_catalogue, catalogue.settings.backup_path)
                 replace_text(
-                    action, event, protected=tuple(path for path in roots if path is not None)
+                    action,
+                    event,
+                    catalogue=catalogue,
+                    protected=tuple(path for path in roots if path is not None),
+                    confirmed_paths=confirmed_paths,
                 )
             elif isinstance(action, CreateBackup):
                 create_backup(catalogue, action, event)

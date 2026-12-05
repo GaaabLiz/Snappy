@@ -19,6 +19,7 @@ from snappy.model.script_management.domain import (
     JsonReplacement,
     LiteralReplacement,
     RegexReplacement,
+    ReplaceLocation,
     ReplacementRule,
     ReplaceText,
     RunCommands,
@@ -104,17 +105,16 @@ def validate_configuration(config: ScriptConfiguration) -> None:
             if not action.path:
                 raise ValueError(tr("Choose a file for the replacement."))
             validate_replacement(action)
-            if script.trigger is not None:
-                if (
-                    script.trigger != Trigger.SNAPSHOT_INSTALLED
-                    or not script.catalogue_path
-                    or not script.snapshot_id
-                    or not action.folder_id
-                ):
-                    raise ValueError(tr("Choose an installation snapshot and associated folder."))
+            if action.location == ReplaceLocation.LOCAL:
+                if not Path(action.path).is_absolute():
+                    raise ValueError(tr("Enter an absolute file path."))
+            else:
                 relative_file_path(action.path)
-            elif not Path(action.path).is_absolute():
-                raise ValueError(tr("Enter an absolute file path."))
+                if action.location == ReplaceLocation.TRIGGER:
+                    if script.trigger != Trigger.SNAPSHOT_INSTALLED:
+                        raise ValueError(tr("Choose the snapshot installed trigger."))
+                elif not action.snapshot_id or not script.catalogue_path:
+                    raise ValueError(tr("Choose a snapshot."))
         elif not action.snapshot_id and script.trigger not in LIVE_SNAPSHOT_TRIGGERS:
             raise ValueError(tr("Choose a snapshot to back up."))
 
@@ -148,6 +148,11 @@ class ScriptStore:
                 else:
                     rule = action["rule"]
                     action["rule"] = _REPLACEMENT_TYPES[rule.pop("type")](**rule)
+                if "location" in action:
+                    action["location"] = ReplaceLocation(action["location"])
+                elif action.get("folder_id"):
+                    # Older scripts use the destination confirmed by installation.
+                    action["location"] = ReplaceLocation.TRIGGER
             record["trigger"] = Trigger(record["trigger"]) if record["trigger"] else None
             for field in ("snapshot_ids", "snapshot_tags"):
                 record[field] = tuple(record.get(field, ()))

@@ -33,6 +33,7 @@ from snappy.application.i18n import tr
 from snappy.model.script_management.domain import (
     LIVE_SNAPSHOT_TRIGGERS,
     CreateBackup,
+    ReplaceLocation,
     ReplaceText,
     RunCommands,
     Script,
@@ -305,6 +306,20 @@ class ScriptWizard(MessageBoxBase):
         panel = QWidget(parent)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
+        self.location = CardChoices(
+            (
+                CardOption(
+                    ReplaceLocation.TRIGGER, tr("Snapshot from the trigger"), FluentIcon.LIBRARY
+                ),
+                CardOption(ReplaceLocation.LOCAL, tr("Local file"), FluentIcon.DOCUMENT),
+                CardOption(ReplaceLocation.SNAPSHOT, tr("Specific snapshot"), FluentIcon.FOLDER),
+            ),
+            panel,
+            columns=3,
+        )
+        self.location.select(ReplaceLocation.LOCAL)
+        self.location.changed.connect(self._refresh_text_target)
+        field(layout, tr("Where to apply changes"), self.location)
         self.local_target = QWidget(panel)
         local = QVBoxLayout(self.local_target)
         local.setContentsMargins(0, 0, 0, 0)
@@ -327,19 +342,44 @@ class ScriptWizard(MessageBoxBase):
         )
         self.relative = LineEdit(self.trigger_target)
         self.relative.setPlaceholderText("config/settings.json")
-        references = QHBoxLayout()
-        references.setSpacing(12)
-        for label, picker in (
-            (tr("Snapshot"), self.target_snapshot),
-            (tr("Associated folder"), self.folder),
-        ):
-            column = QVBoxLayout()
-            field(column, label, picker)
-            references.addLayout(column, 1)
-        automatic.addLayout(references)
-        automatic.addWidget(
-            paragraph(tr("This action uses the selected snapshot in the current catalogue."), panel)
+        self.specific_target = QWidget(self.trigger_target)
+        specific = QVBoxLayout(self.specific_target)
+        specific.setContentsMargins(0, 0, 0, 0)
+        field(specific, tr("Snapshot"), self.target_snapshot)
+        self.folder_scope = CardChoices(
+            (
+                CardOption("all", tr("All associated folders"), FluentIcon.FOLDER),
+                CardOption("one", tr("One associated folder"), FluentIcon.CHECKBOX),
+            ),
+            self.specific_target,
+            columns=2,
         )
+        field(specific, tr("Associated folders"), self.folder_scope)
+        self.folder_scope.select("all")
+        self.folder.setVisible(False)
+        self.folder_scope.changed.connect(lambda value: self.folder.setVisible(value == "one"))
+        specific.addWidget(self.folder)
+        specific.addWidget(
+            paragraph(
+                tr("The file is changed in the local folders associated with this snapshot."),
+                self.specific_target,
+            )
+        )
+        automatic.addWidget(self.specific_target)
+        self.trigger_folders = QWidget(self.trigger_target)
+        installed = QVBoxLayout(self.trigger_folders)
+        installed.setContentsMargins(0, 0, 0, 0)
+        field(
+            installed,
+            tr("All associated folders"),
+            paragraph(
+                tr(
+                    "The relative file will be updated wherever it exists in the installed folders."
+                ),
+                self.trigger_folders,
+            ),
+        )
+        automatic.addWidget(self.trigger_folders)
         field(automatic, tr("Relative file"), self.relative)
 
         layout.addWidget(self.local_target)
@@ -410,24 +450,32 @@ class ScriptWizard(MessageBoxBase):
         if dynamic and self.backup_snapshot.value is None:
             self.backup_snapshot.select("")
 
-        allow_text = trigger in (None, Trigger.SNAPSHOT_INSTALLED)
-        self.action.cards["replace"].setEnabled(allow_text)
-        if not self.action.value() or (self.action.value() == "replace" and not allow_text):
-            self.action.select("replace" if allow_text else "backup")
+        if not self.action.value():
+            self.action.select("replace")
         self._refresh_action()
 
     def _refresh_action(self):
         shell = self.kind.value() == "shell"
         selected = self.action.value()
-        triggered = self._current_trigger() is not None
         self.action.setVisible(not shell)
         self.shell_action.setVisible(shell)
         self.text_panel.setVisible(not shell and selected == "replace")
         self.backup_panel.setVisible(not shell and selected == "backup")
         self.command_panel.setVisible(shell)
-        self.local_target.setVisible(not triggered)
-        self.trigger_target.setVisible(triggered)
+        self._refresh_text_target()
         self._refresh_folders()
+
+    def _refresh_text_target(self, _value: str = ""):
+        trigger_available = self._current_trigger() == Trigger.SNAPSHOT_INSTALLED
+        self.location.cards[ReplaceLocation.TRIGGER].setEnabled(trigger_available)
+        location = self.location.value()
+        if location == ReplaceLocation.TRIGGER and not trigger_available:
+            self.location.select(ReplaceLocation.LOCAL)
+            return
+        self.local_target.setVisible(location == ReplaceLocation.LOCAL)
+        self.trigger_target.setVisible(location != ReplaceLocation.LOCAL)
+        self.specific_target.setVisible(location == ReplaceLocation.SNAPSHOT)
+        self.trigger_folders.setVisible(location == ReplaceLocation.TRIGGER)
 
     def _refresh_folders(self):
         if not hasattr(self, "folder"):
@@ -447,7 +495,8 @@ class ScriptWizard(MessageBoxBase):
             self.original is not None
             and isinstance(self.original.action, ReplaceText)
             and retained == self.original.action.folder_id
-            and self.target_snapshot.value == self.original.snapshot_id
+            and self.target_snapshot.value
+            == (self.original.action.snapshot_id or self.original.snapshot_id)
         )
         self.folder.set_options(folders, single_default=not keep_unavailable)
         if keep_unavailable and retained not in self.folder.options:
@@ -462,20 +511,29 @@ class ScriptWizard(MessageBoxBase):
             self.trigger.select(script.trigger)
         action = script.action
         ids = script.snapshot_ids
-        if script.snapshot_id and not isinstance(action, ReplaceText) and not ids:
+        if script.snapshot_id and not ids:
             ids = (script.snapshot_id,)
         self.filters.load(bool(script.catalogue_path), ids, script.snapshot_tags)
         if isinstance(action, ReplaceText):
             self.action.select("replace")
             self.replacement_editor.load(action.rule)
-            if script.trigger is None:
+            location = action.location
+            target_id = action.snapshot_id
+            if location == ReplaceLocation.TRIGGER and script.snapshot_id and action.folder_id:
+                location = ReplaceLocation.SNAPSHOT
+                target_id = script.snapshot_id
+            self.location.select(location)
+            if location == ReplaceLocation.LOCAL:
                 self.file.setText(action.path)
             else:
-                self.target_snapshot.select(script.snapshot_id, unavailable=script.snapshot_id)
                 self.relative.setText(action.path)
-                self.folder.select(
-                    action.folder_id, unavailable=tr("{name} (unavailable)", name=action.folder_id)
-                )
+                if location == ReplaceLocation.SNAPSHOT:
+                    self.target_snapshot.select(target_id, unavailable=target_id)
+                    self.folder_scope.select("one" if action.folder_id else "all")
+                    self.folder.select(
+                        action.folder_id or None,
+                        unavailable=tr("{name} (unavailable)", name=action.folder_id),
+                    )
         elif isinstance(action, CreateBackup):
             self.action.select("backup")
             self.backup_snapshot.select(
@@ -489,29 +547,32 @@ class ScriptWizard(MessageBoxBase):
 
     def _make_script(self) -> Script:
         trigger = self._current_trigger()
-        snapshot_id = ""
         snapshot_ids, snapshot_tags = self.filters.selection() if trigger else ((), ())
         if self.kind.value() == "shell":
             action = RunCommands(tuple(self.sequence.ids), self.directory.text().strip())
         elif self.action.value() == "replace":
-            if trigger is not None:
-                snapshot_id = self.target_snapshot.value or ""
-                if not snapshot_id or not self.folder.value:
-                    raise ValueError(tr("Choose an installation snapshot and associated folder."))
-                if snapshot_ids and snapshot_id not in snapshot_ids:
-                    raise ValueError(tr("Include the target snapshot in the snapshot filter."))
+            location = ReplaceLocation(self.location.value())
+            target_id = ""
+            folder_id = ""
+            if location == ReplaceLocation.SNAPSHOT:
+                target_id = self.target_snapshot.value or ""
+                if self.folder_scope.value() == "one":
+                    folder_id = self.folder.value or ""
+                    if not folder_id:
+                        raise ValueError(tr("Choose an associated folder."))
+            path = self.file.text() if location == ReplaceLocation.LOCAL else self.relative.text()
             action = ReplaceText(
-                self.relative.text().strip() if trigger else self.file.text().strip(),
-                self.replacement_editor.rule(),
-                (self.folder.value or "") if trigger else "",
+                path.strip(), self.replacement_editor.rule(), folder_id, location, target_id
             )
         else:
             if self.backup_snapshot.value is None:
                 raise ValueError(tr("Choose a snapshot to back up."))
             action = CreateBackup(self.backup_snapshot.value, self.backup_type.value() == "local")
         scoped = (
-            trigger is not None and (self.filters.scope.value() == "current" or bool(snapshot_id))
-        ) or (isinstance(action, CreateBackup) and bool(action.snapshot_id))
+            (trigger is not None and self.filters.scope.value() == "current")
+            or (isinstance(action, CreateBackup) and bool(action.snapshot_id))
+            or (isinstance(action, ReplaceText) and action.location == ReplaceLocation.SNAPSHOT)
+        )
         return Script(
             self.script_id,
             self.name.text().strip(),
@@ -519,9 +580,8 @@ class ScriptWizard(MessageBoxBase):
             trigger,
             trigger is None or self.enabled.value() == "enabled",
             str(self.catalogue_path) if scoped else "",
-            snapshot_id,
-            snapshot_ids,
-            snapshot_tags,
+            snapshot_ids=snapshot_ids,
+            snapshot_tags=snapshot_tags,
         )
 
     def _show_step(self, step: int):
@@ -593,10 +653,18 @@ class ScriptWizard(MessageBoxBase):
             rows.append((tr("Catalogue"), script.catalogue_path))
         action = script.action
         if isinstance(action, ReplaceText):
-            if script.trigger:
+            if action.location == ReplaceLocation.TRIGGER:
+                rows.append((tr("Where to apply changes"), tr("Snapshot from the trigger")))
+            elif action.location == ReplaceLocation.SNAPSHOT:
                 rows.append((tr("Snapshot"), self.target_snapshot.label()))
-            target = str(Path(self.folder.label()) / action.path) if script.trigger else action.path
-            rows.append((tr("File"), target))
+            if action.location != ReplaceLocation.LOCAL:
+                rows.append(
+                    (
+                        tr("Associated folders"),
+                        self.folder.label() if action.folder_id else tr("All associated folders"),
+                    )
+                )
+            rows.append((tr("File"), action.path))
             rows.extend(replacement_details(action.rule))
         elif isinstance(action, CreateBackup):
             rows.extend(
