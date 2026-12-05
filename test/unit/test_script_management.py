@@ -1022,3 +1022,11 @@ def test_cli_exposes_only_selected_snappy_variables(tmp_path, monkeypatch):
     )
     ShellRunner().run(command, {"PASSED": "configured"}, tmp_path, output.append)
     assert "".join(output) == "configured/unset"
+
+
+def test_regex_can_match_a_literal_crlf(tmp_path):
+    target = tmp_path.resolve() / "settings.txt"
+    target.write_bytes(b"first\r\nsecond\r\n")
+    action = ReplaceText(str(target), RegexReplacement(r"\r\n", " | "))
+    replace_text(action, None)
+    assert target.read_bytes() == b"first | second\r\n"
