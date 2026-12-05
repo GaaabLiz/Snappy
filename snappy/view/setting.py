@@ -15,9 +15,10 @@ from qfluentwidgets import (
 
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
+from snappy.view.common.frame import SnappyQFrame
+from snappy.view.common.setting import ComboSettingCard
 from snappy.view.script_management.shell_settings import ShellSettingsCard
-from snappy.view.util.frame import SnappyQFrame
-from snappy.view.util.setting import ComboSettingCard, SettingGroupManager
+from snappy.view.util.setting import SettingGroupManager
 
 
 class WidgetSettings(SnappyQFrame):
