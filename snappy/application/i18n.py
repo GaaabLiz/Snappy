@@ -1084,6 +1084,9 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Recovery copies": {"it": "Copie di recupero"},
     "Files already updated: {paths}": {"it": "File già aggiornati: {paths}"},
+    "Output encoding": {"it": "Codifica dell’output"},
+    "Automatic, or enter a text encoding": {"it": "Automatica, oppure indica una codifica"},
+    "Enter a valid text encoding.": {"it": "Inserisci una codifica di testo valida."},
     "The replacement was already published at {path}.": {
         "it": "La sostituzione è già stata applicata a {path}."
     },
