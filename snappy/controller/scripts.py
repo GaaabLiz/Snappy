@@ -50,7 +50,7 @@ class ScriptsController(QObject):
         self.parent_window = parent
         self.view = ScriptsPage()
         self.store = ScriptStore(PATH_SCRIPTS)
-        self.service = ScriptService(self.store)
+        self.service = ScriptService(self.store, application_path=PATH_SCRIPTS.parent)
         self.config = ScriptConfiguration()
         self._running_manual = False
         self._live_output: RunDetails | None = None

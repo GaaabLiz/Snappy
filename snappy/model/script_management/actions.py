@@ -163,7 +163,7 @@ def _prepare_file(
         for root in protected
         for ancestor in (resolved, *resolved.parents)
     ):
-        raise ValueError(tr("Choose a file outside the catalogue and backup directories."))
+        raise ValueError(tr("Choose a file outside Snappy’s managed directories."))
     parent = path.parent.stat()
     initial = path.lstat()
     if not stat.S_ISREG(initial.st_mode):
