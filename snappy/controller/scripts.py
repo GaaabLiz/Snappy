@@ -340,7 +340,7 @@ class ScriptsController(QObject):
     def _show_history(self):
         try:
             history = self.store.history()
-        except (OSError, DatabaseError) as error:
+        except (OSError, ValueError, DatabaseError) as error:
             self._error(tr("Could not load script history: {error}", error=str(error)))
             return
 

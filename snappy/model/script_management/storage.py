@@ -1,8 +1,10 @@
 """Persist local script definitions and keep an execution history."""
 
 import json
+import os
 import re
 import sqlite3
+import stat
 from contextlib import closing
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -205,9 +207,27 @@ class ScriptStore:
             if temporary:
                 temporary.unlink(missing_ok=True)
 
+    def _protect_history(self, path: Path, *, create: bool) -> None:
+        if os.name != "posix":
+            return
+        flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+        if create:
+            flags |= os.O_CREAT
+        fd = os.open(path, flags, 0o600)
+        try:
+            mode = os.fstat(fd).st_mode
+            if not stat.S_ISREG(mode):
+                raise ValueError(tr("The script history must be a regular file."))
+            if stat.S_IMODE(mode) != 0o600:
+                os.fchmod(fd, 0o600)
+        finally:
+            os.close(fd)
+
     def _history(self) -> sqlite3.Connection:
-        self.path.mkdir(parents=True, exist_ok=True)
-        db = sqlite3.connect(self.path / "history.db")
+        self.path.mkdir(parents=True, mode=0o700, exist_ok=True)
+        path = self.path / "history.db"
+        self._protect_history(path, create=True)
+        db = sqlite3.connect(path)
         try:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS runs (date TEXT, script_name TEXT, trigger TEXT, "

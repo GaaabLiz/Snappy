@@ -911,3 +911,21 @@ def test_shell_timeout_stops_processes_started_by_the_command(tmp_path):
         ShellRunner().run(command, {}, root, lambda _: None)
     sleep(0.55)
     assert not (root / "child.txt").exists()
+
+
+def test_script_history_protects_new_and_existing_files(tmp_path):
+    import os
+    import stat
+
+    from snappy.model.script_management.domain import RunRecord
+
+    if os.name != "posix":
+        pytest.skip("Unix file permissions")
+    store = ScriptStore(tmp_path)
+    run = RunRecord("today", "CLI", None, 1, True, output="private")
+    store.record(run)
+    db = tmp_path / "history.db"
+    assert stat.S_IMODE(db.stat().st_mode) == 0o600
+    db.chmod(0o644)
+    assert store.history() == [run]
+    assert stat.S_IMODE(db.stat().st_mode) == 0o600
