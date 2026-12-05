@@ -1073,6 +1073,15 @@ _translations: dict[str, dict[str, str]] = {
     "The files {first} and {second} are linked to the same data.": {
         "it": "I file {first} e {second} sono collegati agli stessi dati."
     },
+    (
+        "The backup was deleted. Scripts filtered by tags were skipped because the "
+        "snapshot is unavailable in the catalogue."
+    ): {
+        "it": (
+            "Il backup è stato eliminato. Gli script con filtro per tag sono stati saltati "
+            "perché lo snapshot non è disponibile nel catalogo."
+        )
+    },
     "Files already updated: {paths}": {"it": "File già aggiornati: {paths}"},
     "The previous file was preserved at {path}.": {
         "it": "La versione precedente è stata conservata in {path}."
