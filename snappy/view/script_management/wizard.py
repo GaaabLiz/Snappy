@@ -357,9 +357,10 @@ class ScriptWizard(MessageBoxBase):
             (tr("Text to find"), self.find_text),
             (tr("Replacement"), self.replacement),
         ):
-            editor.setFixedHeight(90)
+            editor.setFixedHeight(120)
             column = QVBoxLayout()
             _field(column, label, editor)
+            column.addStretch()
             text_columns.addLayout(column, 1)
         layout.addLayout(text_columns)
         layout.addWidget(_paragraph(tr("The text to replace must appear exactly once."), panel))
