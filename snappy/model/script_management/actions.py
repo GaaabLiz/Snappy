@@ -5,6 +5,8 @@ import os
 import platform
 import shutil
 import stat
+from contextlib import ExitStack
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile, mkdtemp
@@ -39,6 +41,15 @@ class CommandError(RuntimeError):
         self.code = code
 
 
+@dataclass(frozen=True)
+class _PreparedReplacement:
+    path: Path
+    temporary: Path
+    original: os.stat_result
+    parent: os.stat_result
+    digest: bytes
+
+
 def replace_text(
     action: ReplaceText,
     event: ScriptEvent | None,
@@ -50,13 +61,32 @@ def replace_text(
     paths = replacement_paths(action, event, catalogue)
     if confirmed_paths is not None and set(paths) != set(confirmed_paths):
         raise ValueError(tr("The target files changed. Review the confirmation and try again."))
-    for path in paths:
-        try:
-            _replace_file(path, action, protected)
-        except (OSError, ValueError) as error:
-            if len(paths) == 1:
-                raise
-            raise ValueError(f"{path}\n{error}") from error
+    with ExitStack() as cleanup:
+        prepared = []
+        changed = []
+        for path in paths:
+            try:
+                replacement = _prepare_file(path, action, protected, cleanup)
+            except (OSError, ValueError) as error:
+                if len(paths) == 1:
+                    raise
+                raise ValueError(f"{path}\n{error}") from error
+            if replacement is not None:
+                prepared.append(replacement)
+
+        for item in prepared:
+            try:
+                _publish_file(item.path, item.temporary, item.original, item.parent, item.digest)
+            except (OSError, ValueError) as error:
+                if len(paths) == 1:
+                    raise
+                message = f"{item.path}\n{error}"
+                if changed:
+                    message += "\n" + tr(
+                        "Files already updated: {paths}", paths="; ".join(map(str, changed))
+                    )
+                raise ValueError(message) from error
+            changed.append(item.path)
     return paths
 
 
@@ -98,7 +128,9 @@ def replacement_paths(
     return existing
 
 
-def _replace_file(path: Path, action: ReplaceText, protected: tuple[Path, ...]) -> None:
+def _prepare_file(
+    path: Path, action: ReplaceText, protected: tuple[Path, ...], cleanup: ExitStack
+) -> _PreparedReplacement | None:
     if not path.is_absolute():
         raise ValueError(tr("Enter an absolute file path."))
     assert_no_link_components(path)
@@ -130,19 +162,15 @@ def _replace_file(path: Path, action: ReplaceText, protected: tuple[Path, ...]) 
     except UnicodeEncodeError as error:
         raise ValueError(tr("The replacement cannot be written in the file's encoding.")) from error
 
-    temporary = None
-    try:
-        with NamedTemporaryFile(dir=path.parent, delete=False) as file:
-            temporary = Path(file.name)
-            file.write(contents)
-            file.flush()
-            os.fsync(file.fileno())
-        shutil.copystat(path, temporary, follow_symlinks=False)
-        os.utime(temporary, None)
-        _publish_file(path, temporary, initial, parent, sha256(original).digest())
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as file:
+        temporary = Path(file.name)
+        cleanup.callback(temporary.unlink, missing_ok=True)
+        file.write(contents)
+        file.flush()
+        os.fsync(file.fileno())
+    shutil.copystat(path, temporary, follow_symlinks=False)
+    os.utime(temporary, None)
+    return _PreparedReplacement(path, temporary, initial, parent, sha256(original).digest())
 
 
 def _publish_file(
