@@ -1,7 +1,6 @@
 """Fluent editors for reusable script definitions."""
 
 from collections.abc import Callable, Sequence
-from pathlib import Path
 from uuid import uuid4
 
 from PySide6.QtCore import Qt
@@ -16,13 +15,15 @@ from qfluentwidgets import (
     MessageBoxBase,
     PlainTextEdit,
     PushButton,
+    SingleDirectionScrollArea,
     SpinBox,
     StrongBodyLabel,
     SubtitleLabel,
 )
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import Command, Shell, Variable
+from snappy.model.script_management.domain import Command, Variable
+from snappy.model.script_management.shells import ShellProfile, shell_profiles
 from snappy.view.script_management.cards import CardChoices, CardOption
 
 
@@ -121,15 +122,31 @@ class CommandEditor(ScriptDialog):
         super().__init__(tr("Shell command"), parent)
         self.command_id = command.id if command is not None else uuid4().hex
         self.name = LineEdit(self)
+        profiles = shell_profiles()
+        self.profiles = {str(i): profile for i, profile in enumerate(profiles)}
+        selection = next(iter(self.profiles), "")
+        if command is not None:
+            selection = next(
+                (
+                    key
+                    for key, profile in self.profiles.items()
+                    if (profile.executable, profile.family) == (command.executable, command.shell)
+                ),
+                "saved",
+            )
+            if selection == "saved":
+                self.profiles[selection] = ShellProfile(
+                    tr("Saved shell"), command.executable, command.shell
+                )
         self.shell = CardChoices(
             (
-                CardOption(Shell.POSIX, "sh / Bash", FluentIcon.COMMAND_PROMPT),
-                CardOption(Shell.POWERSHELL, "PowerShell", FluentIcon.COMMAND_PROMPT),
+                CardOption(key, profile.name, FluentIcon.COMMAND_PROMPT, profile.executable)
+                for key, profile in self.profiles.items()
             ),
             self,
         )
-        self.shell.select(Shell.POSIX)
-        self.executable = LineEdit(self)
+        if selection:
+            self.shell.select(selection)
         self.text = PlainTextEdit(self)
         self.text.setFixedHeight(110)
         self.variables = LineEdit(self)
@@ -139,17 +156,20 @@ class CommandEditor(ScriptDialog):
         self.timeout.setValue(60)
         if command is not None:
             self.name.setText(command.name)
-            self.shell.select(command.shell)
-            self.executable.setText(command.executable)
             self.text.setPlainText(command.text)
             self.variables.setText(", ".join(command.variables))
             self.timeout.setValue(command.timeout_seconds)
-        elif Path("/bin/sh").is_file():
-            self.executable.setText("/bin/sh")
         form = self.form()
         form.addRow(tr("Name"), self.name)
-        form.addRow(tr("Shell family"), self.shell)
-        form.addRow(tr("Shell executable"), path_picker(self.executable, self))
+        if self.profiles:
+            shells = SingleDirectionScrollArea(self)
+            shells.setWidgetResizable(True)
+            shells.enableTransparentBackground()
+            shells.setWidget(self.shell)
+            shells.setFixedHeight(min(190, self.shell.sizeHint().height() + 4))
+            form.addRow(tr("Shell"), shells)
+        else:
+            form.addRow(paragraph(tr("Add a shell in Scripts settings to continue."), self))
         form.addRow(tr("Command"), self.text)
         form.addRow(tr("Variables to pass"), self.variables)
         hint = BodyLabel(
@@ -163,12 +183,16 @@ class CommandEditor(ScriptDialog):
         form.addRow(hint)
         form.addRow(tr("Timeout (seconds)"), self.timeout)
 
+    def validate(self) -> bool:
+        return bool(self.shell.value())
+
     def get_command(self) -> Command:
+        profile = self.profiles[self.shell.value()]
         return Command(
             self.command_id,
             self.name.text().strip(),
-            Shell(self.shell.value()),
-            self.executable.text().strip(),
+            profile.family,
+            profile.executable,
             self.text.toPlainText(),
             tuple(name.strip() for name in self.variables.text().split(",") if name.strip()),
             self.timeout.value(),

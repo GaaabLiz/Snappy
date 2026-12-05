@@ -44,7 +44,7 @@ def replace_text(
     catalogue: SnapshotCatalogue | None = None,
     protected: tuple[Path, ...] = (),
     confirmed_paths: tuple[Path, ...] | None = None,
-) -> None:
+) -> tuple[Path, ...]:
     paths = replacement_paths(action, event, catalogue)
     if confirmed_paths is not None and set(paths) != set(confirmed_paths):
         raise ValueError(tr("The target files changed. Review the confirmation and try again."))
@@ -55,6 +55,7 @@ def replace_text(
             if len(paths) == 1:
                 raise
             raise ValueError(f"{path}\n{error}") from error
+    return paths
 
 
 def replacement_paths(
@@ -205,12 +206,22 @@ class ShellRunner:
         for key in command.variables:
             environment.insert(f"SNAPPY_VAR_{key}", variables[key])
         process.setProcessEnvironment(environment)
-        arguments = (
-            ["-c", command.text]
-            if command.shell is Shell.POSIX
-            else ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command.text]
-        )
-        process.start(command.executable, arguments)
+        arguments = {
+            Shell.POSIX: ["-c", command.text],
+            Shell.POWERSHELL: [
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                command.text,
+            ],
+            Shell.CMD: [],
+        }
+        if command.shell is Shell.CMD:
+            if os.name != "nt":
+                raise CommandError(tr("Command Prompt is available on Windows only."))
+            process.setNativeArguments(f'/D /S /C "{command.text}"')
+        process.start(command.executable, arguments[command.shell])
         if not process.waitForStarted(min(5000, command.timeout_seconds * 1000)):
             if process.state() != QProcess.ProcessState.NotRunning:
                 process.kill()

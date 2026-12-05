@@ -4,7 +4,6 @@ from functools import partial
 from pathlib import Path
 from typing import TypedDict, cast
 
-from PySide6.QtGui import QColor
 from loguru import logger
 from loguru_logging_intercept import setup_loguru_logging_intercept
 from pylizlib.core.app.pylizapp import PylizApp
@@ -23,6 +22,7 @@ from pylizlib.core.os.snap.storage.archive_limits import (
 from pylizlib.core.os.windows.commands import PATH_DEFAULT_GIT_BASH
 from pylizlib.qtfw.domain.setting import QtFwQConfigItem
 from pylizlib.qtfw.model.qconfig import ExecutableValidator, TextListValidator
+from PySide6.QtGui import QColor
 from qfluentwidgets import (
     BoolValidator,
     ConfigSerializer,
@@ -173,6 +173,12 @@ class AppSettings(QConfig):
     qfluentwidgets configuration items. It covers configurations, scripts,
     favorites, backups, and general app settings.
     """
+
+    script_live_output = QtFwQConfigItem(True, "Scripts", "Live output", False, BoolValidator())
+    script_shells = QtFwQConfigItem(True, "Scripts", "Shells", [])
+    ignored_script_shells = QtFwQConfigItem(
+        True, "Scripts", "Ignored shells", [], TextListValidator()
+    )
 
     config_tags = QtFwQConfigItem(
         True,
