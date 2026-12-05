@@ -5,6 +5,8 @@ import platform
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from loguru import logger
+
 from snappy.application.app import AppSettings, app_settings
 from snappy.model.script_management.domain import Shell
 
@@ -17,10 +19,22 @@ class ShellProfile:
 
 
 def shell_profiles() -> list[ShellProfile]:
-    return [
-        ShellProfile(item["name"], item["executable"], Shell(item["family"]))
-        for item in app_settings.get(AppSettings.script_shells)
-    ]
+    profiles = []
+    items = app_settings.get(AppSettings.script_shells)
+    if not isinstance(items, list):
+        logger.warning("Ignoring invalid shell preferences")
+        return profiles
+    for item in items:
+        try:
+            name, executable = item["name"], item["executable"]
+            if not isinstance(name, str) or not name.strip() or not isinstance(executable, str):
+                raise ValueError("Invalid shell name or path")
+            if not Path(executable).is_absolute():
+                raise ValueError("Shell path is not absolute")
+            profiles.append(ShellProfile(name, executable, Shell(item["family"])))
+        except (KeyError, TypeError, ValueError):
+            logger.warning("Ignoring an invalid shell profile")
+    return profiles
 
 
 def save_shells(profiles: list[ShellProfile]):
@@ -90,8 +104,17 @@ def discover_shells():
         key = shell_path_key(profile.executable)
         if key in known or key in ignored:
             continue
-        if Path(profile.executable).is_file() and os.access(profile.executable, os.X_OK):
+        try:
+            available = Path(profile.executable).is_file() and os.access(
+                profile.executable, os.X_OK
+            )
+        except OSError:
+            continue
+        if available:
             profiles.append(profile)
             known.add(key)
     if len(profiles) != initial_count:
-        save_shells(profiles)
+        try:
+            save_shells(profiles)
+        except OSError:
+            logger.exception("Could not save discovered shells. Startup will continue.")
