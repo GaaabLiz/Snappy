@@ -1,5 +1,6 @@
 """Guided Fluent dialog for creating or editing a script."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
@@ -37,6 +38,7 @@ from snappy.model.script_management.domain import (
     Script,
     ScriptConfiguration,
     Trigger,
+    Variable,
 )
 from snappy.model.script_management.storage import validate_configuration
 from snappy.view.script_management.cards import CardChoices, CardOption
@@ -84,6 +86,8 @@ class ScriptWizard(MessageBoxBase):
         snapshots: list[Snapshot],
         parent: QWidget,
         script: Script | None = None,
+        *,
+        save_variable: Callable[[Variable], None] | None = None,
     ):
         super().__init__(parent)
         self.original = script
@@ -112,7 +116,7 @@ class ScriptWizard(MessageBoxBase):
         self._build_identity()
         self._build_launch()
         self._build_action()
-        self._build_setup(config)
+        self._build_setup(config, save_variable)
         self._build_review()
 
         self.error = ValidationMessage(self.widget)
@@ -282,7 +286,9 @@ class ScriptWizard(MessageBoxBase):
         self.shell_action.select("shell")
         body.addWidget(self.shell_action)
 
-    def _build_setup(self, config: ScriptConfiguration):
+    def _build_setup(
+        self, config: ScriptConfiguration, save_variable: Callable[[Variable], None] | None
+    ):
         page, body = self._page(
             tr("Configure the action"), tr("Set the target and what this script will do.")
         )
@@ -291,7 +297,7 @@ class ScriptWizard(MessageBoxBase):
         self.command_panel = QWidget(page)
         commands = QVBoxLayout(self.command_panel)
         commands.setContentsMargins(0, 0, 0, 0)
-        self.sequence = CommandSequence(config, self, self.command_panel)
+        self.sequence = CommandSequence(config, self, self.command_panel, save_variable)
         commands.addWidget(self.sequence)
         self.directory = LineEdit(self.command_panel)
         self.directory.setPlaceholderText(tr("Snappy Scripts folder"))

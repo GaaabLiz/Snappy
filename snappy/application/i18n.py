@@ -1056,6 +1056,7 @@ _translations: dict[str, dict[str, str]] = {
     "Copy": {"it": "Copia"},
     "Paste": {"it": "Incolla"},
     "Select all": {"it": "Seleziona tutto"},
+    "Create variable": {"it": "Crea variabile"},
     "Snappy variables": {"it": "Variabili Snappy"},
     "Current catalogue only": {"it": "Solo catalogo corrente"},
     "Custom script": {"it": "Script personalizzato"},

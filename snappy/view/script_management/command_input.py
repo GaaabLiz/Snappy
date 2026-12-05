@@ -62,20 +62,18 @@ class PassedVariables(SimpleCardWidget):
         self.completer.activated.connect(self.add)
         self.entry.returnPressed.connect(self._add_typed)
         row.addWidget(self.entry, 1)
-        self.add_button = PushButton(FluentIcon.ADD, tr("Add"), self)
-        self.add_button.clicked.connect(self._add_typed)
-        self.entry.textChanged.connect(self._update_add_button)
-        row.addWidget(self.add_button)
+        self.create_button = PushButton(FluentIcon.ADD, tr("Create variable"), self)
+        row.addWidget(self.create_button)
         layout.addLayout(row)
         self._refresh()
 
     def _add_typed(self):
         self.add(self.entry.text().strip())
 
-    def _update_add_button(self, text: str):
-        self.add_button.setEnabled(
-            text.strip() in self.available and text.strip() not in self.selected
-        )
+    def add_created(self, key: str):
+        if key not in self.available:
+            self.available = (*self.available, key)
+        self.add(key)
 
     def add(self, key: str):
         if key in self.available and key not in self.selected:
@@ -98,7 +96,6 @@ class PassedVariables(SimpleCardWidget):
             chip.clicked.connect(lambda _, name=key: self._remove(name))
             self.chips.addWidget(chip)
         self.model.setStringList([key for key in self.available if key not in self.selected])
-        self._update_add_button(self.entry.text())
 
 
 def variable_reference(name: str, profile: ShellProfile) -> str:
