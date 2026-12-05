@@ -16,6 +16,7 @@ from PySide6.QtCore import QObject, Signal
 from snappy.application.i18n import tr
 from snappy.model.script_management.actions import (
     CommandError,
+    CommandTimeout,
     ReplacementTarget,
     ShellRunner,
     create_backup,
@@ -31,7 +32,7 @@ from snappy.model.script_management.domain import (
     ScriptEvent,
     Trigger,
 )
-from snappy.model.script_management.run_logs import capture_logs
+from snappy.model.script_management.run_logs import capture_logs, capture_streams
 from snappy.model.script_management.storage import ScriptStore
 
 Result = TypeVar("Result")
@@ -41,6 +42,7 @@ class ScriptService(QObject):
     """Run explicit actions and report them to Snappy on the GUI thread."""
 
     output = Signal(str)
+    command_update = Signal(str, object)
     finished = Signal(object)
     warning = Signal(str)
 
@@ -201,6 +203,25 @@ class ScriptService(QObject):
         command_details: list[str] = []
         shells: list[str] = []
         log_id = ""
+        command_runs = []
+        if isinstance(action, RunCommands):
+            definitions = {command.id: command for command in config.commands}
+            command_runs = [
+                (
+                    definitions[key].name,
+                    definitions[key].executable,
+                    "pending",
+                    definitions[key].output_encoding,
+                )
+                for key in action.command_ids
+                if key in definitions
+            ]
+
+        def update_command(index, state):
+            name, executable, _, encoding = command_runs[index]
+            command_runs[index] = (name, executable, state, encoding)
+            self.command_update.emit(log_id, tuple(command_runs))
+
         working_directory = ""
         target = ""
         recovery_paths: list[Path] = []
@@ -267,19 +288,37 @@ class ScriptService(QObject):
                     )
                     working_directory = str(directory)
                     self.store.path.mkdir(parents=True, exist_ok=True)
-                    for command_id in action.command_ids:
+                    for index, command_id in enumerate(action.command_ids):
                         command = commands[command_id]
                         command_details.append(f"{command.name} · {command.executable}")
                         shell = command.executable
                         if shell not in shells:
                             shells.append(shell)
-                        self.shell.run(
-                            command,
-                            variables,
-                            directory,
-                            capture,
-                            stream_output=lambda name, buffer: streams[name].write(buffer),
-                        )
+                        command_dir = self.store.path / "Logs" / log_id / str(index)
+                        command_dir.mkdir()
+                        with capture_streams(command_dir) as command_streams:
+
+                            def capture_stream(name, buffer):
+                                streams[name].write(buffer)
+                                command_streams[name].write(buffer)
+
+                            update_command(index, "running")
+                            try:
+                                self.shell.run(
+                                    command,
+                                    variables,
+                                    directory,
+                                    capture,
+                                    stream_output=capture_stream,
+                                )
+                            except CommandTimeout:
+                                update_command(index, "timeout")
+                                raise
+                            except Exception:
+                                update_command(index, "failed")
+                                raise
+                            else:
+                                update_command(index, "completed")
                     code = 0
         except CommandError as error:
             reason, code = str(error), error.code
@@ -307,6 +346,10 @@ class ScriptService(QObject):
             timezone=now.tzname() or "",
             command_count=len(action.command_ids) if isinstance(action, RunCommands) else 0,
             shells=tuple(shells),
+            command_runs=tuple(
+                (name, executable, "cancelled" if state == "pending" else state, encoding)
+                for name, executable, state, encoding in command_runs
+            ),
         )
         if record:
             self._record_run(run)

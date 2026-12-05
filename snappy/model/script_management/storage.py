@@ -276,6 +276,7 @@ class ScriptStore:
                             "timezone": run.timezone,
                             "command_count": run.command_count,
                             "shells": run.shells,
+                            "command_runs": run.command_runs,
                             "output": run.output,
                             "action": run.action,
                             "catalogue": run.catalogue,
@@ -327,6 +328,7 @@ class ScriptStore:
             timezone=data.get("timezone", ""),
             command_count=data.get("command_count", 0),
             shells=tuple(data.get("shells", ())),
+            command_runs=tuple(map(tuple, data.get("command_runs", ()))),
         )
 
     def history_summaries(self) -> list[tuple[int, RunRecord]]:

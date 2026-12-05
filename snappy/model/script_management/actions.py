@@ -411,6 +411,10 @@ class _ShellOutputDecoder:
         return re.sub(r"[\udc80-\udcff]+", decode_legacy, text)
 
 
+class CommandTimeout(CommandError):
+    """The command reached its configured execution deadline."""
+
+
 class ShellRunner:
     """Run a configured interpreter without invoking an intermediate shell."""
 
@@ -481,7 +485,7 @@ class ShellRunner:
                     self._stop_tree(pid)
                     process.waitForFinished(2000)
                     drain(final=True)
-                    raise CommandError(tr("The command exceeded its timeout."))
+                    raise CommandTimeout(tr("The command exceeded its timeout."))
                 process.waitForReadyRead(100)
                 drain()
             drain(final=True)

@@ -192,3 +192,4 @@ class RunRecord:
     timezone: str = ""
     command_count: int = 0
     shells: tuple[str, ...] = ()
+    command_runs: tuple[tuple[str, str, str, str], ...] = ()
