@@ -216,11 +216,13 @@ def _publish_file(
     previous = recovery / path.name
     pending = temporary if os.name == "nt" else previous
     staged = temporary.stat()
+    published = False
     try:
         if pending != temporary:
             rename_and_sync(temporary, pending, exclusive=True)
         _require_current_file(path, initial, parent)
         exchange_file(path, pending, previous)
+        published = True
         sync_directory(path.parent)
         sync_directory(recovery)
 
@@ -246,7 +248,14 @@ def _publish_file(
                     else:
                         raise error
                 preserved = tr("The previous file was preserved at {path}.", path=str(previous))
-                raise ValueError(f"{error}\n{preserved}") from error
+                status = (
+                    tr("The replacement was already published at {path}.", path=str(path))
+                    if published
+                    else ""
+                )
+                raise ValueError(
+                    "\n".join(filter(None, (str(error), status, preserved)))
+                ) from error
         raise
     finally:
         if not previous.exists() and not previous.is_symlink():
