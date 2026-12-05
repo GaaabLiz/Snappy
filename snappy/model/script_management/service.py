@@ -66,6 +66,7 @@ class ScriptService(QObject):
             return operation()
         needs_tags = any(script.snapshot_tags for script in candidates)
         duplicating = event.trigger == Trigger.SNAPSHOT_DUPLICATED
+        runs: list[RunRecord] = []
         with catalogue_access(catalogue.path_catalogue):
             deleting_snapshot = event.trigger == Trigger.SNAPSHOT_DELETED
             deleting_backup = event.trigger == Trigger.BACKUP_DELETED
@@ -103,12 +104,12 @@ class ScriptService(QObject):
                     event = replace(event, tags=tags)
             if event.trigger == Trigger.BACKUP_CREATED and isinstance(result, Path):
                 event = replace(event, archive=result)
-            failed = [
-                run.script_name
-                for script in candidates
-                if script.matches(event)
-                if not (run := self.run(catalogue, config, script, event)).success
-            ]
+            for script in candidates:
+                if script.matches(event):
+                    runs.append(self.run(catalogue, config, script, event, record=False))
+        for run in runs:
+            self._record_run(run)
+        failed = [run.script_name for run in runs if not run.success]
         if missing_backup_snapshot:
             self.warning.emit(
                 tr(
@@ -168,6 +169,7 @@ class ScriptService(QObject):
         event: ScriptEvent | None = None,
         *,
         confirmed_paths: tuple[Path, ...] | None = None,
+        record: bool = True,
     ) -> RunRecord:
         """Execute one script using the already selected config and trigger parameters."""
         started = monotonic()
@@ -261,13 +263,17 @@ class ScriptService(QObject):
             output_truncated=output_truncated,
             recovery_paths=tuple(map(str, recovery_paths)),
         )
+        if record:
+            self._record_run(run)
+        return run
+
+    def _record_run(self, run: RunRecord):
         try:
             self.store.record(run)
         except Exception:
             logger.exception("Could not save script history")
             self.warning.emit(tr("The script ran, but its history could not be saved."))
         self.finished.emit(run)
-        return run
 
 
 def with_script_event(
