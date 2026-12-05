@@ -56,9 +56,14 @@ class RegexReplacer:
             end = 0
             size = len(text)
             deadline = monotonic() + _REGEX_TIMEOUT_SECONDS
+            require_replacement_size(len(rule.replacement))
+            references = rule.replacement.count("\\")
             for match in regex.finditer(rule.pattern, text, timeout=_REGEX_TIMEOUT_SECONDS):
                 if monotonic() > deadline:
                     raise TimeoutError
+                if references:
+                    capture_length = max((end - start for start, end in match.regs), default=0)
+                    require_replacement_size(len(rule.replacement) + references * capture_length)
                 replacement = match.expand(rule.replacement)
                 size += len(replacement) - (match.end() - match.start())
                 require_replacement_size(size)
