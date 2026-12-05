@@ -247,6 +247,8 @@ def test_scripts_page_groups_cards_and_routes_actions_by_id(qtbot, tmp_path):
         "Create script",
         "Manage variables",
         "Manage commands",
+        "Execution history",
+        "Import script",
     ]
     assert page.automatic.card_layout.count() == 1
     assert page.custom.card_layout.count() == 2
@@ -1507,3 +1509,65 @@ def test_removal_and_merge_preserve_local_recovery_data(operation):
         with ZipFile(archive) as backup:
             member = next(name for name in backup.namelist() if name.endswith("/settings.txt"))
             assert backup.read(member) == b"current"
+
+
+def test_script_bundle_round_trip_validates_dependencies(tmp_path, monkeypatch):
+    import sys
+
+    from snappy.model.script_management import bundle
+    from snappy.model.script_management.shells import ShellProfile
+
+    executable = str(Path(sys.executable).absolute())
+    monkeypatch.setattr(
+        bundle, "shell_profiles", lambda: [ShellProfile("Shell", executable, Shell.POSIX)]
+    )
+    command = Command("one", "Command", Shell.POSIX, executable, "echo hello", ("KEY",))
+    variable = Variable("KEY", "value")
+    script = Script("source", "Example", RunCommands(("one",)))
+    config = ScriptConfiguration((variable, Variable("UNUSED", "other")), (command,), (script,))
+    path = tmp_path / "example.snappyscript"
+    bundle.export_script(path, config, script)
+    assert path.read_bytes().startswith(b"SNAPPY\0")
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    imported = bundle.import_script(path, ScriptConfiguration(), catalogue)
+    assert imported.variables == (variable,)
+    assert imported.commands == (command,)
+    assert imported.scripts[0].action == script.action
+    assert imported.scripts[0].id != script.id
+    with pytest.raises(ValueError, match="different value"):
+        bundle.import_script(path, ScriptConfiguration((Variable("KEY", "different"),)), catalogue)
+    path.write_bytes(path.read_bytes()[:-2])
+    with pytest.raises(ValueError, match="invalid or incomplete"):
+        bundle.import_script(path, ScriptConfiguration(), catalogue)
+
+
+def test_execution_history_filters_and_opens_original_row(qtbot, monkeypatch):
+    from PySide6.QtWidgets import QWidget
+    from qfluentwidgets import ComboBox
+
+    from snappy.view.script_management import page
+    from snappy.view.util.table import SnappyTableWidget
+
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    opened = []
+
+    def inspect(dialog):
+        selector = dialog.findChild(ComboBox)
+        table = dialog.findChild(SnappyTableWidget)
+        assert table.rowCount() == 3
+        selector.setCurrentIndex(2)
+        assert table.rowCount() == 1
+        assert table.item(0, 0).text() == "second script"
+        table.cellDoubleClicked.emit(0, 0)
+
+    monkeypatch.setattr(page.ScriptDialog, "exec", inspect)
+    page.show_table(
+        parent,
+        "History",
+        ["Script"],
+        [["first run"], ["second script"], ["older run"]],
+        groups=[("id-a", "First"), ("id-b", "Second"), ("id-a", "First")],
+        open_row=lambda index, _: opened.append(index),
+    )
+    assert opened == [1]

@@ -575,6 +575,45 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Seleziona la cartella di salvataggio delle cartelle associate"
     },
     "Delete installed folders": {"it": "Elimina cartelle installate"},
+    "Import script": {"it": "Importa script"},
+    "Export script": {"it": "Esporta script"},
+    "Script options": {"it": "Opzioni script"},
+    "View latest execution": {"it": "Vedi l’ultima esecuzione"},
+    "This script has no recorded executions.": {
+        "it": "Nessuna esecuzione registrata per questo script."
+    },
+    "Filter by script": {"it": "Filtra per script"},
+    "All scripts": {"it": "Tutti gli script"},
+    "Checking script compatibility…": {"it": "Verifica della compatibilità dello script…"},
+    "The file includes any command and variable values used by this script.": {
+        "it": "Il file include i comandi e i valori delle variabili usati dallo script."
+    },
+    "Import the script and its dependencies? The automatic trigger will be disabled.": {
+        "it": "Importare lo script e le sue dipendenze? Il trigger automatico resterà disattivato."
+    },
+    "Import the script and its required commands and variables?": {
+        "it": "Importare lo script con i comandi e le variabili necessari?"
+    },
+    "The script file is too large.": {"it": "Il file dello script è troppo grande."},
+    "Unsupported Snappy script format.": {"it": "Formato dello script Snappy non supportato."},
+    "The Snappy script is invalid or incomplete.": {
+        "it": "Lo script Snappy è invalido o incompleto."
+    },
+    "Open this script's catalogue before importing it.": {
+        "it": "Apri il catalogo dello script prima di importarlo."
+    },
+    "The script refers to a missing snapshot: {id}": {
+        "it": "Lo script fa riferimento a uno snapshot mancante: {id}"
+    },
+    "Configure the required shell before importing: {path}": {
+        "it": "Configura la shell necessaria prima di importare: {path}"
+    },
+    "A different command already uses the imported identifier: {name}": {
+        "it": "L’identificatore importato è già usato da un altro comando: {name}"
+    },
+    "A different value already exists for variable {name}.": {
+        "it": "Esiste già un valore diverso per la variabile {name}."
+    },
     "Verify backup before deletion": {
         "it": "Verifica integrità del backup prima dell’eliminazione"
     },
