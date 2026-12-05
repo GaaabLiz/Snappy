@@ -1,9 +1,10 @@
 from PySide6.QtCore import Qt, Signal, Slot
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication
-from qfluentwidgets import FluentWindow, Theme, qconfig, setTheme, setThemeColor
+from qfluentwidgets import FluentWindow, InfoBar, Theme, qconfig, setTheme, setThemeColor
 
 from snappy.application.app import RESOURCE_ID_LOGO, app
+from snappy.application.i18n import tr
 
 
 class DashboardView(FluentWindow):
@@ -19,6 +20,8 @@ class DashboardView(FluentWindow):
         Initialize the dashboard view, setting up the window properties and shortcuts.
         """
         super().__init__()
+        self.cli_running = lambda: False
+        self._close_pending = False
         self.__init_window()
         self.__init_shortcuts()
         qconfig.themeChanged.connect(self._apply_theme)
@@ -54,3 +57,22 @@ class DashboardView(FluentWindow):
         """
         shortcut = QShortcut(QKeySequence("F5"), self)
         shortcut.activated.connect(self.f5_pressed.emit)
+
+    def closeEvent(self, e):
+        if not self.cli_running():
+            super().closeEvent(e)
+            return
+        e.ignore()
+        if not self._close_pending:
+            self._close_pending = True
+            InfoBar.info(
+                tr("Close queued"),
+                tr("Snappy will close when the running script finishes or is stopped."),
+                parent=self,
+            )
+
+    @Slot()
+    def finish_pending_close(self):
+        if self._close_pending:
+            self._close_pending = False
+            self.close()

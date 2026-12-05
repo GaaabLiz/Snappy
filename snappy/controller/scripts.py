@@ -10,7 +10,7 @@ from threading import Event
 
 from pylizlib.core.os.snap import SnapshotCatalogue
 from PySide6.QtCore import QObject, QThreadPool, Signal, Slot
-from PySide6.QtWidgets import QFileDialog, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 from qfluentwidgets import InfoBarIcon
 from shiboken6 import isValid
 
@@ -51,6 +51,7 @@ class _ActiveRun:
 
 
 class ScriptsController(QObject):
+    cli_finished = Signal()
     _history_ready = Signal(object, object)
     _history_error = Signal(str)
 
@@ -63,6 +64,10 @@ class ScriptsController(QObject):
         self.service = ScriptService(self.store, application_path=PATH_SCRIPTS.parent)
         self.config = ScriptConfiguration()
         self._active_run: _ActiveRun | None = None
+        self._cli_pool = QThreadPool(self)
+        application = QApplication.instance()
+        if application is not None:
+            application.aboutToQuit.connect(self._stop_cli_on_quit)
         self._live_output: RunDetails | None = None
         self._display_context = None
 
@@ -324,7 +329,7 @@ class ScriptsController(QObject):
         if stop_requested is not None:
             if app_settings.get(AppSettings.script_live_output):
                 self._monitor_run(script.id)
-            QThreadPool.globalInstance().start(execute)
+            self._cli_pool.start(execute)
             return
         started = self.dashboard.run_heavy_operation(
             tr("Run script"),
@@ -344,6 +349,17 @@ class ScriptsController(QObject):
                     script_id=script.id,
                 )
             )
+
+    @property
+    def cli_running(self) -> bool:
+        return self._active_run is not None and self._active_run.stop_requested is not None
+
+    @Slot()
+    def _stop_cli_on_quit(self):
+        active = self._active_run
+        if active is not None and active.stop_requested is not None:
+            active.stop_requested.set()
+            self._cli_pool.waitForDone()
 
     def _update_run_controls(self):
         active = self._active_run
@@ -410,6 +426,8 @@ class ScriptsController(QObject):
                 self._live_output.show_result(run)
                 self._live_output.finished.disconnect(self._close_live_output)
                 self._live_output = None
+            if active.stop_requested is not None:
+                self.cli_finished.emit()
 
         if run.cancelled:
             notify(
