@@ -95,7 +95,7 @@ class ScriptService(QObject):
         reason = ""
         code = None
         try:
-            if not script.enabled:
+            if script.trigger is not None and not script.enabled:
                 raise ValueError(tr("This script is disabled."))
             if script.trigger is None and event is not None:
                 raise ValueError(tr("This script is configured for manual execution."))

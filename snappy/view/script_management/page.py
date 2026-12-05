@@ -31,6 +31,7 @@ from snappy.view.util.table import SnappyTableWidget
 class ScriptsPage(SnappyQFrame):
     shown = Signal()
     run_requested = Signal(str)
+    enabled_requested = Signal(str, bool)
     edit_requested = Signal(str)
     remove_requested = Signal(str)
 
@@ -79,7 +80,7 @@ class ScriptsPage(SnappyQFrame):
         self.automatic = _ScriptSection(
             tr("Automatic scripts"), tr("No automatic scripts yet."), self
         )
-        self.custom = _ScriptSection(tr("Custom scripts"), tr("No manual scripts yet."), self)
+        self.custom = _ScriptSection(tr("Manual scripts"), tr("No manual scripts yet."), self)
         sections.addWidget(self.automatic)
         sections.addWidget(self.custom)
         self.cards: dict[str, ScriptCard] = {}
@@ -112,6 +113,7 @@ class ScriptsPage(SnappyQFrame):
             card = ScriptCard(script, commands, names, section)
             self.cards[script.id] = card
             card.run_requested.connect(self.run_requested)
+            card.enabled_requested.connect(self.enabled_requested)
             card.edit_requested.connect(self.edit_requested)
             card.remove_requested.connect(self.remove_requested)
             card.expand_button.setChecked(script.id in expanded)
