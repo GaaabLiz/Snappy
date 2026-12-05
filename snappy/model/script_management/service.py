@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, Signal
 from snappy.application.i18n import tr
 from snappy.model.script_management.actions import (
     CommandError,
+    ReplacementTarget,
     ShellRunner,
     create_backup,
     replace_text,
@@ -181,6 +182,7 @@ class ScriptService(QObject):
         event: ScriptEvent | None = None,
         *,
         confirmed_paths: tuple[Path, ...] | None = None,
+        confirmed_targets: tuple[ReplacementTarget, ...] | None = None,
         record: bool = True,
     ) -> RunRecord:
         """Execute one script using the already selected config and trigger parameters."""
@@ -238,6 +240,7 @@ class ScriptService(QObject):
                     catalogue=catalogue,
                     protected=tuple(path for path in roots if path is not None),
                     confirmed_paths=confirmed_paths,
+                    confirmed_targets=confirmed_targets,
                     recovery_paths=recovery_paths,
                 )
                 target = "\n".join(map(str, paths))

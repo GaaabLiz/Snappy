@@ -58,6 +58,26 @@ class _PreparedReplacement:
     digest: bytes
 
 
+@dataclass(frozen=True)
+class ReplacementTarget:
+    path: Path
+    original: os.stat_result
+    parent: os.stat_result
+
+
+def plan_replacement(
+    action: ReplaceText, catalogue: SnapshotCatalogue
+) -> tuple[ReplacementTarget, ...]:
+    targets = []
+    for path in replacement_paths(action, None, catalogue):
+        assert_no_link_components(path)
+        original = path.lstat()
+        if not stat.S_ISREG(original.st_mode):
+            raise ValueError(tr("The script target must be an existing regular file."))
+        targets.append(ReplacementTarget(path, original, path.parent.stat()))
+    return tuple(targets)
+
+
 def replace_text(
     action: ReplaceText,
     event: ScriptEvent | None,
@@ -65,17 +85,21 @@ def replace_text(
     catalogue: SnapshotCatalogue | None = None,
     protected: tuple[Path, ...] = (),
     confirmed_paths: tuple[Path, ...] | None = None,
+    confirmed_targets: tuple[ReplacementTarget, ...] | None = None,
     recovery_paths: list[Path] | None = None,
 ) -> tuple[Path, ...]:
     paths = replacement_paths(action, event, catalogue)
     if confirmed_paths is not None and set(paths) != set(confirmed_paths):
+        raise ValueError(tr("The target files changed. Review the confirmation and try again."))
+    targets = {target.path: target for target in confirmed_targets or ()}
+    if confirmed_targets is not None and set(paths) != targets.keys():
         raise ValueError(tr("The target files changed. Review the confirmation and try again."))
     with ExitStack() as cleanup:
         prepared = []
         changed = []
         for path in paths:
             try:
-                replacement = _prepare_file(path, action, protected, cleanup)
+                replacement = _prepare_file(path, action, protected, cleanup, targets.get(path))
             except (OSError, ValueError) as error:
                 if len(paths) == 1:
                     raise
@@ -156,7 +180,11 @@ def replacement_paths(
 
 
 def _prepare_file(
-    path: Path, action: ReplaceText, protected: tuple[Path, ...], cleanup: ExitStack
+    path: Path,
+    action: ReplaceText,
+    protected: tuple[Path, ...],
+    cleanup: ExitStack,
+    confirmed: ReplacementTarget | None,
 ) -> _PreparedReplacement | None:
     if not path.is_absolute():
         raise ValueError(tr("Enter an absolute file path."))
@@ -172,6 +200,10 @@ def _prepare_file(
     initial = path.lstat()
     if not stat.S_ISREG(initial.st_mode):
         raise ValueError(tr("The script target must be an existing regular file."))
+
+    if confirmed is not None:
+        _require_current_file(path, confirmed.original, confirmed.parent)
+        initial, parent = confirmed.original, confirmed.parent
 
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     with os.fdopen(AtomicFile.open_file(path, flags), "rb") as source:
