@@ -414,9 +414,17 @@ class _ShellOutputDecoder:
 class ShellRunner:
     """Run a configured interpreter without invoking an intermediate shell."""
 
-    def run(self, command: Command, variables: dict[str, str], directory: Path, output) -> None:
+    def run(
+        self,
+        command: Command,
+        variables: dict[str, str],
+        directory: Path,
+        output,
+        *,
+        stream_output=None,
+    ) -> None:
         process = QProcess()
-        process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        process.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
         if os.name == "posix":
             process.setUnixProcessParameters(QProcess.UnixProcessFlag.CreateNewSession)
         process.setWorkingDirectory(str(directory))
@@ -452,20 +460,31 @@ class ShellRunner:
         # Wait in short intervals to forward output and enforce the per-command timeout.
         pid = process.processId()
         process.closeWriteChannel()
-        decoder = _ShellOutputDecoder(command.output_encoding)
+        channels = (
+            ("stdout", process.readAllStandardOutput, _ShellOutputDecoder(command.output_encoding)),
+            ("stderr", process.readAllStandardError, _ShellOutputDecoder(command.output_encoding)),
+        )
+
+        def drain(final=False):
+            for name, read, decoder in channels:
+                raw = bytes(read().data())
+                if raw and stream_output is not None:
+                    stream_output(name, raw)
+                chunk = decoder.decode(raw, final=final)
+                if chunk:
+                    output(chunk)
+
         deadline = monotonic() + command.timeout_seconds
         try:
             while process.state() != QProcess.ProcessState.NotRunning:
                 if monotonic() >= deadline:
                     self._stop_tree(pid)
+                    process.waitForFinished(2000)
+                    drain(final=True)
                     raise CommandError(tr("The command exceeded its timeout."))
                 process.waitForReadyRead(100)
-                chunk = decoder.decode(bytes(process.readAll().data()))
-                if chunk:
-                    output(chunk)
-            tail = decoder.decode(bytes(process.readAll().data()), final=True)
-            if tail:
-                output(tail)
+                drain()
+            drain(final=True)
             code = process.exitCode()
             if process.exitStatus() != QProcess.ExitStatus.NormalExit or code != 0:
                 raise CommandError(tr("The shell command failed."), code)

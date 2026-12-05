@@ -272,6 +272,10 @@ class ScriptStore:
                     json.dumps(
                         {
                             "script_id": run.script_id,
+                            "log_id": run.log_id,
+                            "timezone": run.timezone,
+                            "command_count": run.command_count,
+                            "shells": run.shells,
                             "output": run.output,
                             "action": run.action,
                             "catalogue": run.catalogue,
@@ -319,6 +323,10 @@ class ScriptStore:
             output_truncated=data.get("output_truncated", False),
             recovery_paths=tuple(data.get("recovery_paths", ())),
             script_id=data.get("script_id", ""),
+            log_id=data.get("log_id", ""),
+            timezone=data.get("timezone", ""),
+            command_count=data.get("command_count", 0),
+            shells=tuple(data.get("shells", ())),
         )
 
     def history_summaries(self) -> list[tuple[int, RunRecord]]:
