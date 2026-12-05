@@ -5,13 +5,12 @@ from pathlib import Path
 from uuid import uuid4
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QFileDialog, QFormLayout, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
     FluentIcon,
-    InfoBar,
-    InfoBarIcon,
     LineEdit,
     ListWidget,
     MessageBoxBase,
@@ -25,7 +24,6 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import Command, Shell, Variable
 from snappy.view.script_management.cards import CardChoices, CardOption
-from snappy.view.script_management.notifications import notify
 
 
 def field(layout: QVBoxLayout, label: str, widget: QWidget):
@@ -46,6 +44,19 @@ def paragraph(text: str, parent: QWidget) -> CaptionLabel:
     return label
 
 
+class ValidationMessage(CaptionLabel):
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setWordWrap(True)
+        self.setTextColor(QColor("#9c201b"), QColor("#ffaaa3"))
+        self.hide()
+
+    def show_message(self, message: str):
+        self.setText(message)
+        self.setVisible(bool(message))
+
+
 class ScriptDialog(MessageBoxBase):
     def __init__(self, title: str, parent: QWidget):
         super().__init__(parent)
@@ -53,21 +64,16 @@ class ScriptDialog(MessageBoxBase):
         self.viewLayout.addWidget(SubtitleLabel(title, self))
         self.yesButton.setText(tr("Save"))
         self.cancelButton.setText(tr("Cancel"))
-        self.error: InfoBar | None = None
+        self.error = ValidationMessage(self.widget)
+        self.viewLayout.addWidget(self.error)
 
     def form(self) -> QFormLayout:
         form = QFormLayout()
-        self.viewLayout.addLayout(form)
+        self.viewLayout.insertLayout(self.viewLayout.count() - 1, form)
         return form
 
     def show_error(self, message: str):
-        if self.error is not None:
-            self.error.close()
-        self.error = (
-            notify(self.widget, InfoBarIcon.ERROR, tr("Scripts"), message) if message else None
-        )
-        if self.error is not None:
-            self.error.closedSignal.connect(lambda: setattr(self, "error", None))
+        self.error.show_message(message)
 
 
 def path_picker(field: LineEdit, parent: QWidget, *, directory: bool = False) -> QWidget:

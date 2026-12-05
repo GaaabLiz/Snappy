@@ -17,8 +17,6 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import (
     BodyLabel,
     FluentIcon,
-    InfoBar,
-    InfoBarIcon,
     LineEdit,
     MessageBoxBase,
     ProgressBar,
@@ -43,8 +41,7 @@ from snappy.model.script_management.domain import (
 from snappy.model.script_management.storage import validate_configuration
 from snappy.view.script_management.cards import CardChoices, CardOption
 from snappy.view.script_management.command_sequence import CommandSequence
-from snappy.view.script_management.editors import field, paragraph, path_picker
-from snappy.view.script_management.notifications import notify
+from snappy.view.script_management.editors import ValidationMessage, field, paragraph, path_picker
 from snappy.view.script_management.replacement_editor import ReplacementEditor, replacement_details
 from snappy.view.script_management.selection import ReferencePicker
 from snappy.view.script_management.trigger_filters import TriggerFilters
@@ -118,7 +115,8 @@ class ScriptWizard(MessageBoxBase):
         self._build_setup(config)
         self._build_review()
 
-        self.error: InfoBar | None = None
+        self.error = ValidationMessage(self.widget)
+        self.viewLayout.addWidget(self.error)
         self._build_footer()
 
         self.kind.changed.connect(self._refresh_mode)
@@ -189,6 +187,9 @@ class ScriptWizard(MessageBoxBase):
         self.name = LineEdit(page)
         self.name.setPlaceholderText(tr("e.g. Configure local paths"))
         field(body, tr("Name"), self.name)
+        self.name_error = ValidationMessage(page)
+        body.addWidget(self.name_error)
+        self.name.textChanged.connect(lambda _: self.name_error.show_message(""))
         self.kind = CardChoices(
             (
                 CardOption(
@@ -597,22 +598,15 @@ class ScriptWizard(MessageBoxBase):
         self.back.setEnabled(step > 0)
         self.yesButton.setText(tr("Save") if step == len(_STEPS) - 1 else tr("Next"))
         self.yesButton.setDefault(True)
-        if self.error is not None:
-            self.error.close()
-            self.error = None
+        self.error.show_message("")
+        self.name_error.show_message("")
         if step == 0:
             self.name.setFocus()
-
-    def _show_error(self, message: str):
-        if self.error is not None:
-            self.error.close()
-        self.error = notify(self.widget, InfoBarIcon.ERROR, tr("Scripts"), message)
-        self.error.closedSignal.connect(lambda: setattr(self, "error", None))
 
     def validate(self) -> bool:
         step = self.stack.currentIndex()
         if step == 0 and not self.name.text().strip():
-            self._show_error(tr("Enter a script name."))
+            self.name_error.show_message(tr("Enter a script name."))
             self.name.setFocus()
             return False
         if step < _SETUP_STEP:
@@ -627,7 +621,7 @@ class ScriptWizard(MessageBoxBase):
             candidate = replace(config, scripts=scripts)
             validate_configuration(candidate)
         except ValueError as error:
-            self._show_error(str(error))
+            self.error.show_message(str(error))
             return False
         if step == _SETUP_STEP:
             self._render_review(script)
