@@ -1038,6 +1038,24 @@ _translations: dict[str, dict[str, str]] = {
     "Command Prompt is available on Windows only.": {
         "it": "Il prompt dei comandi è disponibile solo su Windows."
     },
+    "Create shell command": {"it": "Crea comando shell"},
+    "Edit shell command": {"it": "Modifica comando shell"},
+    "Add an environment variable…": {"it": "Aggiungi variabile…"},
+    "Remove variable {name}": {"it": "Rimuovi variabile {name}"},
+    "This variable name cannot be inserted for the selected shell.": {
+        "it": "Il nome di questa variabile non è compatibile con la shell selezionata."
+    },
+    "Insert variable": {"it": "Inserisci variabile"},
+    "Passed to the command": {"it": "Passata al comando"},
+    "Not passed to the command": {"it": "Non passata al comando"},
+    "System environment": {"it": "Ambiente di sistema"},
+    "Enter a command name.": {"it": "Inserisci un nome per il comando."},
+    "Choose a shell.": {"it": "Scegli una shell."},
+    "Enter the shell command.": {"it": "Inserisci il comando shell."},
+    "Cut": {"it": "Taglia"},
+    "Copy": {"it": "Copia"},
+    "Paste": {"it": "Incolla"},
+    "Select all": {"it": "Seleziona tutto"},
     "Current catalogue only": {"it": "Solo catalogo corrente"},
     "Custom script": {"it": "Script personalizzato"},
     "Disabled": {"it": "Disattivato"},

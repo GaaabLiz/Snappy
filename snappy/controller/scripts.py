@@ -26,7 +26,8 @@ from snappy.model.script_management.domain import (
 )
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore, validate_configuration
-from snappy.view.script_management.editors import CommandEditor, DefinitionsDialog, VariableEditor
+from snappy.view.script_management.command_editor import CommandEditor
+from snappy.view.script_management.editors import DefinitionsDialog, VariableEditor
 from snappy.view.script_management.notifications import notify
 from snappy.view.script_management.page import ScriptsPage, show_table
 from snappy.view.script_management.run_details import RunDetails

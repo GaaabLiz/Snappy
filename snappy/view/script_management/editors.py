@@ -1,30 +1,22 @@
 """Fluent editors for reusable script definitions."""
 
-from collections.abc import Callable, Sequence
-from uuid import uuid4
+from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QFileDialog, QFormLayout, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
-    BodyLabel,
     CaptionLabel,
-    FluentIcon,
     LineEdit,
     ListWidget,
     MessageBoxBase,
-    PlainTextEdit,
     PushButton,
-    SingleDirectionScrollArea,
-    SpinBox,
     StrongBodyLabel,
     SubtitleLabel,
 )
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import Command, Variable
-from snappy.model.script_management.shells import ShellProfile, shell_profiles
-from snappy.view.script_management.cards import CardChoices, CardOption
+from snappy.model.script_management.domain import Variable
 
 
 def field(layout: QVBoxLayout, label: str, widget: QWidget):
@@ -113,90 +105,6 @@ class VariableEditor(ScriptDialog):
 
     def get_variable(self) -> Variable:
         return Variable(self.key.text().strip(), self.value.text())
-
-
-class CommandEditor(ScriptDialog):
-    def __init__(
-        self, parent: QWidget, variables: Sequence[Variable], command: Command | None = None
-    ):
-        super().__init__(tr("Shell command"), parent)
-        self.command_id = command.id if command is not None else uuid4().hex
-        self.name = LineEdit(self)
-        profiles = shell_profiles()
-        self.profiles = {str(i): profile for i, profile in enumerate(profiles)}
-        selection = next(iter(self.profiles), "")
-        if command is not None:
-            selection = next(
-                (
-                    key
-                    for key, profile in self.profiles.items()
-                    if (profile.executable, profile.family) == (command.executable, command.shell)
-                ),
-                "saved",
-            )
-            if selection == "saved":
-                self.profiles[selection] = ShellProfile(
-                    tr("Saved shell"), command.executable, command.shell
-                )
-        self.shell = CardChoices(
-            (
-                CardOption(key, profile.name, FluentIcon.COMMAND_PROMPT, profile.executable)
-                for key, profile in self.profiles.items()
-            ),
-            self,
-        )
-        if selection:
-            self.shell.select(selection)
-        self.text = PlainTextEdit(self)
-        self.text.setFixedHeight(110)
-        self.variables = LineEdit(self)
-        self.variables.setPlaceholderText(", ".join(variable.key for variable in variables))
-        self.timeout = SpinBox(self)
-        self.timeout.setRange(1, 86_400)
-        self.timeout.setValue(60)
-        if command is not None:
-            self.name.setText(command.name)
-            self.text.setPlainText(command.text)
-            self.variables.setText(", ".join(command.variables))
-            self.timeout.setValue(command.timeout_seconds)
-        form = self.form()
-        form.addRow(tr("Name"), self.name)
-        if self.profiles:
-            shells = SingleDirectionScrollArea(self)
-            shells.setWidgetResizable(True)
-            shells.enableTransparentBackground()
-            shells.setWidget(self.shell)
-            shells.setFixedHeight(min(190, self.shell.sizeHint().height() + 4))
-            form.addRow(tr("Shell"), shells)
-        else:
-            form.addRow(paragraph(tr("Add a shell in Scripts settings to continue."), self))
-        form.addRow(tr("Command"), self.text)
-        form.addRow(tr("Variables to pass"), self.variables)
-        hint = BodyLabel(
-            tr(
-                "Separate names with commas. For example, use ${SNAPPY_VAR_NAME} in Bash "
-                "or $env:SNAPPY_VAR_NAME in PowerShell."
-            ),
-            self,
-        )
-        hint.setWordWrap(True)
-        form.addRow(hint)
-        form.addRow(tr("Timeout (seconds)"), self.timeout)
-
-    def validate(self) -> bool:
-        return bool(self.shell.value())
-
-    def get_command(self) -> Command:
-        profile = self.profiles[self.shell.value()]
-        return Command(
-            self.command_id,
-            self.name.text().strip(),
-            profile.family,
-            profile.executable,
-            self.text.toPlainText(),
-            tuple(name.strip() for name in self.variables.text().split(",") if name.strip()),
-            self.timeout.value(),
-        )
 
 
 class DefinitionsDialog[T](ScriptDialog):

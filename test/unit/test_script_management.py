@@ -717,23 +717,81 @@ def test_shell_discovery_keeps_custom_and_ignored_profiles(tmp_path, monkeypatch
     assert profiles == [custom, discovered]
 
 
-def test_command_editor_uses_configured_shell_cards(qtbot, monkeypatch):
+def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
     from snappy.model.script_management.shells import ShellProfile
-    from snappy.view.script_management import editors, shell_settings
+    from snappy.view.script_management import command_editor, shell_settings
 
     profiles = [
         ShellProfile("My shell", "/bin/sh", Shell.POSIX),
         ShellProfile("My PowerShell", "/opt/bin/pwsh", Shell.POWERSHELL),
     ]
-    monkeypatch.setattr(editors, "shell_profiles", lambda: profiles)
+    monkeypatch.setattr(command_editor, "shell_profiles", lambda: profiles)
     monkeypatch.setattr(shell_settings, "shell_profiles", lambda: profiles)
     parent = QWidget()
     qtbot.addWidget(parent)
     card = shell_settings.ShellSettingsCard(parent)
-    dialog = editors.CommandEditor(parent, [])
+    dialog = command_editor.CommandEditor(parent, [])
     assert len(card.widgets) == 3
-    assert len(dialog.shell.cards) == 2
-    dialog.shell.select("1")
+    assert dialog.shell.count() == 2
+    dialog.shell.setCurrentIndex(1)
+    dialog.name.setText("Example")
+    dialog.text.setPlainText("echo example")
     assert dialog.validate()
     assert dialog.get_command().executable == "/opt/bin/pwsh"
     assert dialog.get_command().shell is Shell.POWERSHELL
+
+
+def test_command_editor_highlights_arguments_and_inserts_environment_reference(qtbot, monkeypatch):
+    from snappy.model.script_management.shells import ShellProfile
+    from snappy.view.script_management import command_editor, command_input
+
+    profiles = [
+        ShellProfile("Bash", "/bin/bash", Shell.POSIX),
+        ShellProfile("PowerShell", "/opt/bin/pwsh", Shell.POWERSHELL),
+    ]
+    monkeypatch.setattr(command_editor, "shell_profiles", lambda: profiles.copy())
+    monkeypatch.setenv("SNAPPY_TEST_VISIBLE", "value-not-in-the-picker")
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = command_editor.CommandEditor(
+        parent, [Variable("PROJECT", "path"), Variable("OTHER", "ignored")]
+    )
+
+    dialog.variables.completer.activated.emit("PROJECT")
+    assert dialog.variables.selected == ["PROJECT"]
+    assert dialog.variables.chips.count() == 1
+    assert dialog.variables.model.stringList() == ["OTHER"]
+    dialog.text.setPlainText('echo "Hello world"')
+    dialog.text.highlighter.rehighlight()
+    assert [item.length for item in dialog.text.document().firstBlock().layout().formats()] == [
+        4,
+        13,
+    ]
+
+    captured = []
+
+    class Picker:
+        def __init__(self, _title, names, _parent):
+            captured.extend(names)
+            self.selected = "SNAPPY_VAR_PROJECT"
+
+        def exec(self):
+            return True
+
+    monkeypatch.setattr(command_input, "ReferenceDialog", Picker)
+    dialog.shell.setCurrentIndex(1)
+    dialog.text.setPlainText("echo ")
+    cursor = dialog.text.textCursor()
+    cursor.movePosition(cursor.MoveOperation.End)
+    dialog.text.setTextCursor(cursor)
+    dialog.text._choose_variable()
+    assert dialog.text.toPlainText() == "echo $env:SNAPPY_VAR_PROJECT"
+    assert captured[0][1].startswith("✓") and captured[1][1].startswith("✕")
+    assert ("SNAPPY_TEST_VISIBLE", "SNAPPY_TEST_VISIBLE  ·  System environment") in captured
+    assert all("value-not-in-the-picker" not in label for _, label in captured)
+
+    dialog.variables.chips.itemAt(0).widget().click()
+    assert dialog.variables.selected == []
+    assert command_input.variable_reference("HOME", profiles[0]) == "${HOME}"
+    cmd = ShellProfile("CMD", "cmd.exe", Shell.CMD)
+    assert command_input.variable_reference("TEMP", cmd) == "%TEMP%"
