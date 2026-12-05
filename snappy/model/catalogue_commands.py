@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, TypedDict
 
 from loguru import logger
 from pylizlib.core.data.gen import gen_random_string
+from pylizlib.core.os.filesystem.tree import exclude_source_directories
 from pylizlib.core.os.snap import (
     BackupType,
     Snapshot,
@@ -125,9 +126,17 @@ def create_manual_backup(
             raise ValueError(tr("This snapshot is no longer in the catalogue."))
         if snapshot != selected_snapshot:
             raise ValueError(tr("The snapshot changed. Reload it and review the backup again."))
-        archive = SnapshotManager(
-            snapshot, catalogue.path_catalogue, catalogue.settings
-        ).create_backup(backup_path, "manual", backup_type)
+        roots = (
+            [Path(folder.original_path) for folder in snapshot.directories]
+            if backup_type == BackupType.ASSOCIATED_DIRECTORIES
+            else []
+        )
+        with exclude_source_directories(
+            roots, catalogue.settings.local_source_excluded_directory_prefixes
+        ):
+            archive = SnapshotManager(
+                snapshot, catalogue.path_catalogue, catalogue.settings
+            ).create_backup(backup_path, "manual", backup_type)
 
     logger.info(
         "Manual snapshot backup created snapshot={} type={} archive={}",
