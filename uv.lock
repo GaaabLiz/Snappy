@@ -1085,7 +1085,7 @@ wheels = [
 
 [[package]]
 name = "pylizlib"
-version = "1.0.26"
+version = "1.0.27"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "psutil" },
@@ -1097,9 +1097,9 @@ dependencies = [
     { name = "rich" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d6/1e/79671adeb9a574a44d931d4e9e7d2e322688551bbe24cb13757e3a0306ba/pylizlib-1.0.26.tar.gz", hash = "sha256:d208a6d0af3a761719c98ce16bd88c89ead051e7adf53ed991248807325a22ec", size = 313195, upload-time = "2026-12-05T23:25:52.697Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ca/9e/cb2ebe60e76eb25bdf5fa0854cc16f7a4fe4e25bb6d70eba6c5072cf319e/pylizlib-1.0.27.tar.gz", hash = "sha256:1c4e4baa95a14d080416759f36c6d71d787a5e04e1627fb222b4e0c587cf18cc", size = 314593, upload-time = "2026-12-06T09:35:37.983Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/22/63/71cd8999d83b791054b023b3462fec65406463cf6b1f17e873307cee4f17/pylizlib-1.0.26-py3-none-any.whl", hash = "sha256:8ed3c0d96bde8172b04ba4e6f07e94f8a2947689aebd25062f922ff7b6853e27", size = 405148, upload-time = "2026-12-05T23:25:51.307Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/3a/c814a7869175bc5e3ffbfb5a31368bcdaba282ee08c449680f04791ecb0f/pylizlib-1.0.27-py3-none-any.whl", hash = "sha256:a828dfefde2a4d430e240c2778626f574877c27f406088b77a45654ffac350fb", size = 407238, upload-time = "2026-12-06T09:35:36.35Z" },
 ]
 
 [package.optional-dependencies]
@@ -4532,8 +4532,8 @@ typing = [
 requires-dist = [
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "loguru-logging-intercept", specifier = ">=0.1.5" },
-    { name = "pylizlib", specifier = ">=1.0.26" },
-    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.26" },
+    { name = "pylizlib", specifier = ">=1.0.27" },
+    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.27" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
     { name = "regex" },
