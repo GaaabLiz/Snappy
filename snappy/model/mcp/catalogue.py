@@ -1,0 +1,192 @@
+"""Read the active catalogue independently of the search screen."""
+
+from dataclasses import dataclass, replace
+from pathlib import Path
+from threading import Lock
+from time import monotonic
+
+import regex
+from pylizlib.core.os.snap import (
+    Snapshot,
+    SnapshotCatalogue,
+    SnapshotSearchParams,
+    SnapshotSettings,
+)
+from pylizlib.core.os.snap.searcher import QueryType, SearchTarget
+
+MAX_SEARCH_OFFSET = 10_000
+
+
+@dataclass(frozen=True)
+class CatalogueContext:
+    path: Path
+    settings: SnapshotSettings
+    snapshots: tuple[Snapshot, ...]
+    unreadable_ids: tuple[str, ...]
+    regex_timeout: float
+    max_results: int
+
+
+def _metadata(snapshot: Snapshot) -> dict:
+    return {
+        "id": snapshot.id,
+        "name": snapshot.name,
+        "description": snapshot.desc,
+        "author": snapshot.author,
+        "tags": list(snapshot.tags),
+        "platform": snapshot.os_created,
+        "created_at": snapshot.date_created.isoformat(),
+        "modified_at": snapshot.date_modified.isoformat() if snapshot.date_modified else None,
+        "last_installed_at": snapshot.date_last_used.isoformat()
+        if snapshot.date_last_used
+        else None,
+        "folder_count": len(snapshot.directories),
+        "last_synced_at": snapshot.date_last_modified.isoformat()
+        if snapshot.date_last_modified
+        else None,
+    }
+
+
+class CatalogueReader:
+    def __init__(self):
+        self._context: CatalogueContext | None = None
+        self._lock = Lock()
+        self._search_lock = Lock()
+
+    def update(self, context: CatalogueContext | None):
+        with self._lock:
+            self._context = context
+
+    def _active(self) -> CatalogueContext:
+        with self._lock:
+            if self._context is None:
+                raise ValueError("The catalogue is not ready. Refresh Snappy and try again.")
+            return self._context
+
+    def list_snapshots(self, offset: int, limit: int) -> dict:
+        context = self._active()
+        snapshots = context.snapshots
+        return {
+            "snapshots": [_metadata(item) for item in snapshots[offset : offset + limit]],
+            "total": len(snapshots),
+            "next_offset": offset + limit if offset + limit < len(snapshots) else None,
+            "partial": bool(context.unreadable_ids),
+            "unreadable_snapshot_ids": list(context.unreadable_ids),
+        }
+
+    def get_snapshot(self, snapshot_id: str) -> dict:
+        context = self._active()
+        if snapshot_id in context.unreadable_ids:
+            raise ValueError("The snapshot exists but its metadata could not be loaded.")
+        snapshot = next((item for item in context.snapshots if item.id == snapshot_id), None)
+        if snapshot is None:
+            raise ValueError("Snapshot ID not found in the active catalogue.")
+        return {
+            **_metadata(snapshot),
+            "custom_fields": dict(snapshot.data),
+            "folders": [
+                {
+                    "id": folder.folder_id,
+                    "original_path": str(folder.original_path),
+                    "stored_name": folder.directory_name,
+                }
+                for folder in snapshot.directories
+            ],
+        }
+
+    def search(
+        self, query: str, mode: str, target: str, ids: list[str], offset: int, limit: int
+    ) -> dict:
+        if not query.strip():
+            raise ValueError("Enter a non-empty search query.")
+        if mode == "regex":
+            try:
+                regex.compile(query)
+            except regex.error:
+                raise ValueError("Invalid regular expression.") from None
+        if not self._search_lock.acquire(blocking=False):
+            raise ValueError("Another MCP search is running.")
+        try:
+            return self._search(query, mode, target, ids, offset, limit)
+        finally:
+            self._search_lock.release()
+
+    def _search(
+        self, query: str, mode: str, target: str, ids: list[str], offset: int, limit: int
+    ) -> dict:
+        context = self._active()
+        selected = set(ids)
+        if not selected <= {item.id for item in context.snapshots}:
+            raise ValueError("One or more selected snapshots are unavailable.")
+        if not context.path.is_dir():
+            raise ValueError("The active catalogue is unavailable.")
+        catalogue = SnapshotCatalogue(context.path, context.settings)
+        deadline = monotonic() + 30
+        limit = min(limit, context.max_results)
+        params = SnapshotSearchParams(
+            query=query,
+            query_type=QueryType(mode),
+            search_target=SearchTarget(target),
+            regex_timeout_seconds=context.regex_timeout,
+            max_line_preview_chars=500,
+        )
+        results = []
+        problems = (
+            []
+            if selected
+            else [{"snapshot_id": key, "reason": "unreadable"} for key in context.unreadable_ids]
+        )
+        remaining_skip = offset
+        stopped = False
+        for snapshot in context.snapshots:
+            if selected and snapshot.id not in selected:
+                continue
+            if monotonic() >= deadline:
+                stopped = True
+                break
+            try:
+                root = catalogue.get_snap_directory_path(snapshot)
+                if root is None:
+                    raise FileNotFoundError
+                page = catalogue.search_snapshot(
+                    snapshot.id,
+                    replace(params, max_results=remaining_skip + limit + 1 - len(results)),
+                    on_progress=lambda *_: monotonic() < deadline,
+                )
+            except (OSError, ValueError, TimeoutError, RuntimeError) as error:
+                problems.append({"snapshot_id": snapshot.id, "reason": type(error).__name__})
+                continue
+            matches = page.results[remaining_skip:]
+            remaining_skip = max(0, remaining_skip - len(page.results))
+            for match in matches:
+                if not match.file_path.is_relative_to(root):
+                    continue
+                results.append(
+                    {
+                        "snapshot_id": snapshot.id,
+                        "snapshot_name": snapshot.name,
+                        "relative_path": match.file_path.relative_to(root).as_posix(),
+                        "line": match.line_number,
+                        "preview": match.line_content,
+                    }
+                )
+            if page.file_limit_exceeded:
+                problems.append({"snapshot_id": snapshot.id, "reason": "file_limit"})
+            if page.cancelled:
+                stopped = True
+                break
+            if len(results) > limit:
+                break
+        page_limit_reached = len(results) > limit and offset + limit > MAX_SEARCH_OFFSET
+        if self._active().path != context.path:
+            raise ValueError("The catalogue changed during the search. Try again.")
+        return {
+            "matches": results[:limit],
+            "next_offset": offset + limit
+            if len(results) > limit and not page_limit_reached
+            else None,
+            "partial": bool(problems) or stopped or page_limit_reached,
+            "page_limit_reached": page_limit_reached,
+            "deadline_reached": stopped,
+            "issues": problems,
+        }

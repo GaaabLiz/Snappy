@@ -1,0 +1,85 @@
+"""Persist MCP client credentials and request metadata without tool payloads."""
+
+import hashlib
+import secrets
+import sqlite3
+from contextlib import closing, contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from uuid import uuid4
+
+
+class McpStore:
+    def __init__(self, path: Path):
+        self.path = path
+
+    @contextmanager
+    def _connection(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path, timeout=0.15)) as db, db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS clients (name TEXT PRIMARY KEY, digest TEXT UNIQUE)"
+            )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, date TEXT, "
+                "client TEXT, tool TEXT, status TEXT, elapsed_ms INTEGER)"
+            )
+            yield db
+
+    def clients(self) -> list[str]:
+        with self._connection() as db:
+            return [row[0] for row in db.execute("SELECT name FROM clients ORDER BY name")]
+
+    def issue(self, name: str) -> str:
+        token = secrets.token_urlsafe(32)
+        with self._connection() as db:
+            db.execute(
+                "INSERT INTO clients VALUES (?, ?) "
+                "ON CONFLICT(name) DO UPDATE SET digest=excluded.digest",
+                (name, self._digest(token)),
+            )
+        return token
+
+    def revoke(self, name: str):
+        with self._connection() as db:
+            db.execute("DELETE FROM clients WHERE name = ?", (name,))
+
+    @staticmethod
+    def _digest(token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    def authenticate(self, token: str) -> str | None:
+        with self._connection() as db:
+            row = db.execute(
+                "SELECT name FROM clients WHERE digest = ?", (self._digest(token),)
+            ).fetchone()
+            return row[0] if row else None
+
+    def start(self, client: str, tool: str) -> str:
+        now = datetime.now(timezone.utc)
+        identifier = uuid4().hex
+        with self._connection() as db:
+            db.execute(
+                "DELETE FROM requests WHERE date < ?", ((now - timedelta(days=90)).isoformat(),)
+            )
+            db.execute(
+                "INSERT INTO requests VALUES (?, ?, ?, ?, 'running', NULL)",
+                (identifier, now.isoformat(timespec="seconds"), client, tool),
+            )
+        return identifier
+
+    def finish(self, identifier: str, status: str, elapsed_ms: int):
+        with self._connection() as db:
+            db.execute(
+                "UPDATE requests SET status = ?, elapsed_ms = ? WHERE id = ?",
+                (status, elapsed_ms, identifier),
+            )
+
+    def requests(self) -> list[tuple]:
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat()
+        with self._connection() as db:
+            return db.execute(
+                "SELECT date, client, tool, status, elapsed_ms FROM requests "
+                "WHERE date >= ? ORDER BY rowid DESC LIMIT 500",
+                (cutoff,),
+            ).fetchall()
