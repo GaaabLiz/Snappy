@@ -773,7 +773,7 @@ def test_shell_discovery_keeps_custom_and_ignored_profiles(tmp_path, monkeypatch
 
 def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
     from snappy.model.script_management.shells import ShellProfile
-    from snappy.view import setting as shell_settings
+    from snappy.view import setting_custom as shell_settings
     from snappy.view.script_management import scripts_command_editor_dialog as command_editor
 
     profiles = [

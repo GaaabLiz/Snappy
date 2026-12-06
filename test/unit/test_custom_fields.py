@@ -11,7 +11,7 @@ from snappy.application.app import AppSettings
 from snappy.domain.custom_fields import CustomField
 from snappy.model import catalogue_commands, setting
 from snappy.view.catalogue_imp_tab_details import TabDetails
-from snappy.view.custom_fields import CustomFieldEditor, CustomFieldsDialog
+from snappy.view.setting_custom import CustomFieldEditor, CustomFieldsDialog
 
 
 def test_legacy_and_enum_settings_round_trip():
