@@ -56,7 +56,7 @@ from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.model.script_management.domain import Command, Shell, Variable
 from snappy.model.script_management.shells import ShellProfile, shell_profiles
-from snappy.view.scripts_variable_editor_dialog import VariableEditor
+from snappy.view.scripts_variables import VariableEditor
 
 
 class ShellComboBox(ComboBox):
