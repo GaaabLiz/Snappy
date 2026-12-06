@@ -13,7 +13,7 @@ from snappy.model.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.model.mcp.server import McpHttpServer
 
 
-def _reader(tmp_path):
+def _reader(tmp_path, *, include_second=False):
     source = tmp_path / "source"
     source.mkdir()
     (source / "notes.txt").write_text("match one\nmatch two\nthird line\n", encoding="utf-8")
@@ -22,9 +22,24 @@ def _reader(tmp_path):
     snapshot = catalogue.create_snapshot(
         snap_id="demo", name="Example", directory_paths=[source], data={"category": "test"}
     )
+    snapshots = [snapshot]
+    if include_second:
+        second_source = tmp_path / "second-source"
+        second_source.mkdir()
+        (second_source / "records.txt").write_text("match production\n", encoding="utf-8")
+        snapshots.append(
+            catalogue.create_snapshot(
+                snap_id="demo-two",
+                name="Production",
+                directory_paths=[second_source],
+                data={"category": "production"},
+            )
+        )
     reader = CatalogueReader()
     reader.update(
-        CatalogueContext(catalogue.path_catalogue, settings, (snapshot,), ("broken",), 0.1, 200)
+        CatalogueContext(
+            catalogue.path_catalogue, settings, tuple(snapshots), ("broken",), 0.1, 200
+        )
     )
     return reader
 
@@ -47,9 +62,28 @@ def test_catalogue_search_reuses_pylizlib_and_reports_partial_coverage(tmp_path)
     with pytest.raises(ValueError, match="Invalid regular expression"):
         reader.search("(", "regex", "content", [], 0, 10)
 
+    by_name = reader.search("notes", "text", "name", ["demo"], 0, 10)
+    assert by_name["matches"][0]["relative_path"].endswith("/notes.txt")
+    regex_matches = reader.search("match (one|two)", "regex", "content", ["demo"], 0, 10)
+    assert [item["line"] for item in regex_matches["matches"]] == [1, 2]
+    with pytest.raises(ValueError, match="non-empty"):
+        reader.search("  ", "text", "content", [], 0, 10)
+    with pytest.raises(ValueError, match="unavailable"):
+        reader.search("match", "text", "content", ["unknown"], 0, 10)
+
+
+def test_catalogue_reader_rejects_calls_before_it_has_an_active_catalogue():
+    reader = CatalogueReader()
+    with pytest.raises(ValueError, match="not ready"):
+        reader.list_snapshots(0, 10)
+    with pytest.raises(ValueError, match="not ready"):
+        reader.get_snapshot("demo")
+    with pytest.raises(ValueError, match="not ready"):
+        reader.search("query", "text", "content", [], 0, 10)
+
 
 def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
-    reader = _reader(tmp_path)
+    reader = _reader(tmp_path, include_second=True)
     store = McpStore(tmp_path / "audit.db")
     token = store.issue("test-client")
     with socket(AF_INET, SOCK_STREAM) as listener:
@@ -67,36 +101,143 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
 
         async def run():
             async with httpx.AsyncClient() as client:
-                assert (await client.post(url)).status_code == 401
+                unauthenticated = await client.post(url)
+                assert unauthenticated.status_code == 401
+                assert unauthenticated.headers["www-authenticate"] == "Bearer"
+                invalid_token = await client.post(url, headers={"Authorization": "Bearer invalid"})
+                assert invalid_token.status_code == 401
                 async with httpx.AsyncClient(headers=headers) as authenticated:
+                    assert (await authenticated.get(url)).status_code == 406
+                    assert (await authenticated.post(f"{url}/unknown", json={})).status_code == 404
                     async with streamable_http_client(url, http_client=authenticated) as streams:
                         async with ClientSession(*streams[:2]) as session:
                             await session.initialize()
                             tools = await session.list_tools()
-                            assert {tool.name for tool in tools.tools} == {
+                            exposed = {tool.name: tool for tool in tools.tools}
+                            assert set(exposed) == {
                                 "list_snapshots",
                                 "get_snapshot",
                                 "search_snapshots",
                             }
+                            assert all(tool.annotations.readOnlyHint for tool in exposed.values())
+                            assert all(
+                                not tool.annotations.destructiveHint for tool in exposed.values()
+                            )
+
+                            response = await session.call_tool(
+                                "list_snapshots", {"offset": 0, "limit": 1}
+                            )
+                            assert not response.isError, response.content
+                            first_page = response.structuredContent
+                            assert first_page["total"] == 2
+                            assert first_page["partial"] is True
+                            assert first_page["unreadable_snapshot_ids"] == ["broken"]
+                            assert first_page["snapshots"][0]["id"] == "demo"
+                            assert first_page["next_offset"] == 1
+                            response = await session.call_tool(
+                                "list_snapshots", {"offset": first_page["next_offset"], "limit": 1}
+                            )
+                            assert not response.isError, response.content
+                            assert response.structuredContent["snapshots"][0]["id"] == "demo-two"
+                            assert response.structuredContent["next_offset"] is None
+                            assert (await session.call_tool("list_snapshots", {"limit": 0})).isError
+
                             response = await session.call_tool(
                                 "get_snapshot", {"snapshot_id": "demo"}
                             )
                             assert not response.isError, response.content
                             assert response.structuredContent["name"] == "Example"
+                            assert response.structuredContent["custom_fields"] == {
+                                "category": "test"
+                            }
+                            assert response.structuredContent["folders"][0]["stored_name"]
+                            assert (
+                                await session.call_tool("get_snapshot", {"snapshot_id": "broken"})
+                            ).isError
+                            assert (
+                                await session.call_tool("get_snapshot", {"snapshot_id": "missing"})
+                            ).isError
+
                             response = await session.call_tool(
-                                "search_snapshots", {"query": "match", "snapshot_ids": ["demo"]}
+                                "search_snapshots",
+                                {"query": "match", "snapshot_ids": ["demo"], "limit": 1},
+                            )
+                            assert not response.isError, response.content
+                            first_match_page = response.structuredContent
+                            assert first_match_page["matches"][0]["preview"] == "match one"
+                            assert first_match_page["next_offset"] == 1
+                            response = await session.call_tool(
+                                "search_snapshots",
+                                {
+                                    "query": "match",
+                                    "snapshot_ids": ["demo"],
+                                    "offset": first_match_page["next_offset"],
+                                    "limit": 1,
+                                },
+                            )
+                            assert not response.isError, response.content
+                            assert response.structuredContent["matches"][0]["line"] == 2
+                            assert response.structuredContent["next_offset"] is None
+
+                            response = await session.call_tool(
+                                "search_snapshots",
+                                {
+                                    "query": "match (one|two)",
+                                    "mode": "regex",
+                                    "snapshot_ids": ["demo"],
+                                },
                             )
                             assert not response.isError, response.content
                             assert len(response.structuredContent["matches"]) == 2
+                            response = await session.call_tool(
+                                "search_snapshots",
+                                {
+                                    "query": "records",
+                                    "target": "name",
+                                    "snapshot_ids": ["demo-two"],
+                                },
+                            )
+                            assert not response.isError, response.content
+                            assert response.structuredContent["matches"][0][
+                                "relative_path"
+                            ].endswith("records.txt")
+
+                            response = await session.call_tool(
+                                "search_snapshots", {"query": "match", "limit": 2}
+                            )
+                            assert not response.isError, response.content
+                            assert response.structuredContent["partial"] is True
+                            assert response.structuredContent["issues"] == [
+                                {"snapshot_id": "broken", "reason": "unreadable"}
+                            ]
+                            assert (
+                                await session.call_tool(
+                                    "search_snapshots", {"query": "(", "mode": "regex"}
+                                )
+                            ).isError
+                            assert (
+                                await session.call_tool(
+                                    "search_snapshots",
+                                    {"query": "match", "snapshot_ids": ["missing"]},
+                                )
+                            ).isError
                 store.revoke("test-client")
                 assert (await client.post(url, headers=headers)).status_code == 401
 
         asyncio.run(run())
         rows = store.requests()
-        assert [(row[1], row[2], row[3]) for row in rows] == [
-            ("test-client", "search_snapshots", "completed"),
-            ("test-client", "get_snapshot", "completed"),
-        ]
+        history = {(row[2], row[3]) for row in rows}
+        assert {tool for tool, _ in history} == {
+            "list_snapshots",
+            "get_snapshot",
+            "search_snapshots",
+        }
+        assert ("list_snapshots", "partial") in history
+        assert ("get_snapshot", "completed") in history
+        assert ("get_snapshot", "failed") in history
+        assert ("search_snapshots", "completed") in history
+        assert ("search_snapshots", "partial") in history
+        assert ("search_snapshots", "failed") in history
         assert token.encode() not in store.path.read_bytes()
         assert b"match one" not in store.path.read_bytes()
     finally:
@@ -104,6 +245,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
         deadline = monotonic() + 5
         while server.active and monotonic() < deadline:
             sleep(0.01)
+        assert not server.active
 
 
 def test_mcp_settings_group_and_history_view(qtbot):
