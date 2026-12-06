@@ -34,6 +34,7 @@ from snappy.domain.scripts import (
     Variable,
 )
 from snappy.model.dashboard import DashboardModel
+from snappy.model.history import ActionCategory, ActionType, log_action, log_script_execution
 from snappy.model.script_management import bundle
 from snappy.model.script_management.actions import plan_replacement
 from snappy.model.script_management.service import ScriptService
@@ -206,13 +207,126 @@ class ScriptsController(QObject):
                 self._latest_execution_dates,
             )
 
-    def _save(self, config: ScriptConfiguration) -> None:
+    def _save(
+        self,
+        config: ScriptConfiguration,
+        *,
+        expected: ScriptConfiguration | None = None,
+        imported_script_id: str | None = None,
+    ) -> bool:
+        previous = expected if expected is not None else self.config
         try:
-            self.store.save(config, expected=self.config)
+            self.store.save(config, expected=previous)
         except _CONFIG_ERRORS as error:
             logger.error("Script configuration save failed error_type={}", type(error).__name__)
             self._error(tr("Could not save scripts: {error}", error=str(error)))
+            self._reload()
+            return False
+
+        self._log_configuration_changes(previous, config, imported_script_id=imported_script_id)
         self._reload()
+        return True
+
+    @staticmethod
+    def _definition_change_summary(
+        before: tuple[Variable, ...] | tuple[Command, ...],
+        after: tuple[Variable, ...] | tuple[Command, ...],
+        key_attribute: str,
+        label_attribute: str,
+    ) -> str:
+        before_by_key = {getattr(item, key_attribute): item for item in before}
+        after_by_key = {getattr(item, key_attribute): item for item in after}
+        common = before_by_key.keys() & after_by_key.keys()
+        added = [
+            getattr(after_by_key[key], label_attribute) for key in after_by_key.keys() - common
+        ]
+        removed = [
+            getattr(before_by_key[key], label_attribute) for key in before_by_key.keys() - common
+        ]
+        changed = [
+            getattr(after_by_key[key], label_attribute)
+            for key in common
+            if before_by_key[key] != after_by_key[key]
+        ]
+        details: list[str] = []
+        if added:
+            details.append(tr("Added: {items}", items=", ".join(sorted(added))))
+        if changed:
+            details.append(tr("Updated: {items}", items=", ".join(sorted(changed))))
+        if removed:
+            details.append(tr("Removed: {items}", items=", ".join(sorted(removed))))
+        if not details and tuple(before_by_key) != tuple(after_by_key):
+            return tr("Order changed")
+        return "; ".join(details)
+
+    @staticmethod
+    def _log_configuration_changes(
+        previous: ScriptConfiguration,
+        current: ScriptConfiguration,
+        *,
+        imported_script_id: str | None = None,
+    ) -> None:
+        old_scripts = {script.id: script for script in previous.scripts}
+        new_scripts = {script.id: script for script in current.scripts}
+        for script_id, script in new_scripts.items():
+            old_script = old_scripts.get(script_id)
+            if old_script is None:
+                action = (
+                    ActionType.SCRIPT_IMPORTED
+                    if script_id == imported_script_id
+                    else ActionType.SCRIPT_CREATED
+                )
+                log_action(ActionCategory.SCRIPTS, action, script.name)
+                continue
+            if replace(old_script, enabled=script.enabled) != script:
+                changed_fields = []
+                if old_script.name != script.name:
+                    changed_fields.append(tr("Name"))
+                if old_script.action != script.action:
+                    changed_fields.append(tr("Action"))
+                if old_script.trigger != script.trigger:
+                    changed_fields.append(tr("Trigger"))
+                if old_script.catalogue_path != script.catalogue_path:
+                    changed_fields.append(tr("Catalogue"))
+                if (
+                    old_script.snapshot_id != script.snapshot_id
+                    or old_script.snapshot_ids != script.snapshot_ids
+                ):
+                    changed_fields.append(tr("Snapshots"))
+                if old_script.snapshot_tags != script.snapshot_tags:
+                    changed_fields.append(tr("Tags"))
+                details = tr(
+                    "Script: {name} · Changed: {items}",
+                    name=script.name,
+                    items=", ".join(changed_fields),
+                )
+                log_action(ActionCategory.SCRIPTS, ActionType.SCRIPT_UPDATED, details)
+            if old_script.enabled != script.enabled:
+                action = ActionType.SCRIPT_ENABLED if script.enabled else ActionType.SCRIPT_DISABLED
+                log_action(ActionCategory.SCRIPTS, action, script.name)
+
+        for script_id, script in old_scripts.items():
+            if script_id not in new_scripts:
+                log_action(ActionCategory.SCRIPTS, ActionType.SCRIPT_DELETED, script.name)
+
+        if set(old_scripts) == set(new_scripts) and tuple(old_scripts) != tuple(new_scripts):
+            log_action(
+                ActionCategory.SCRIPTS,
+                ActionType.SCRIPT_ORDER_UPDATED,
+                tr("Script order changed"),
+            )
+
+        variables = ScriptsController._definition_change_summary(
+            previous.variables, current.variables, "key", "key"
+        )
+        if variables:
+            log_action(ActionCategory.SCRIPTS, ActionType.SCRIPT_VARIABLES_UPDATED, variables)
+
+        commands = ScriptsController._definition_change_summary(
+            previous.commands, current.commands, "id", "name"
+        )
+        if commands:
+            log_action(ActionCategory.SCRIPTS, ActionType.SCRIPT_COMMANDS_UPDATED, commands)
 
     def _find_script(self, script_id: str) -> Script | None:
         return next((item for item in self.config.scripts if item.id == script_id), None)
@@ -269,8 +383,10 @@ class ScriptsController(QObject):
             self._save(replace(self.config, scripts=remaining))
 
     def _create_variable(self, variable: Variable):
-        updated = replace(self.config, variables=(*self.config.variables, variable))
-        self.store.save(updated, expected=self.config)
+        previous = self.config
+        updated = replace(previous, variables=(*previous.variables, variable))
+        self.store.save(updated, expected=previous)
+        self._log_configuration_changes(previous, updated)
         self.config = updated
 
     def _manage_variables(self):
@@ -497,6 +613,7 @@ class ScriptsController(QObject):
         if active is None or active.script.id != script_id or active.stop_requested is None:
             return
         logger.info("Manual script stop requested script_id={}", script_id)
+        log_action(ActionCategory.SCRIPTS, ActionType.SCRIPT_STOP_REQUESTED, active.script.name)
         active.stop_requested.set()
         self._update_run_controls()
         if self._live_output is not None:
@@ -540,6 +657,9 @@ class ScriptsController(QObject):
         self._live_output = None
 
     def _notify_result(self, run: RunRecord):
+        # Service executions are recorded in _record_run; synthetic start failures have no date.
+        if not run.date:
+            log_script_execution(run)
         script_id = run.script_id
         if not script_id:
             matches = [
@@ -736,6 +856,7 @@ class ScriptsController(QObject):
             try:
                 bundle.export_script(destination, self.config, script)
                 logger.info("Exported script bundle script_id={}", script.id)
+                log_action(ActionCategory.SCRIPTS, ActionType.SCRIPT_EXPORTED, script.name)
             except _CONFIG_ERRORS as error:
                 logger.error(
                     "Script bundle export failed script_id={} error_type={}",
@@ -775,14 +896,5 @@ class ScriptsController(QObject):
             tr("Import"),
             [ConfirmationSection(tr("Script"), [script.name])],
         ):
-            try:
-                self.store.save(config, expected=expected)
+            if self._save(config, expected=expected, imported_script_id=script.id):
                 logger.info("Imported script bundle script_id={}", script.id)
-            except _CONFIG_ERRORS as error:
-                logger.error(
-                    "Script bundle save failed script_id={} error_type={}",
-                    script.id,
-                    type(error).__name__,
-                )
-                self._error(str(error))
-            self._reload()

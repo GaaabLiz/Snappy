@@ -26,6 +26,7 @@ from snappy.domain.scripts import (
     ScriptEvent,
     Trigger,
 )
+from snappy.model.history import log_script_execution
 from snappy.model.script_management.actions import (
     CommandCancelled,
     CommandError,
@@ -466,6 +467,7 @@ class ScriptService(QObject):
                 type(error).__name__,
             )
             self.warning.emit(tr("The script ran, but its history could not be saved."))
+        log_script_execution(run)
         if announce_finished:
             self.finished.emit(run)
 

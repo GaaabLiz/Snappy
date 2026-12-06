@@ -8,6 +8,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelInd
 
 from snappy.application.app import app
 from snappy.application.i18n import tr
+from snappy.domain.scripts import RunRecord, ScriptPresentation
 
 
 class ActionCategory(str, Enum):
@@ -22,6 +23,7 @@ class ActionCategory(str, Enum):
     SETTINGS = "Settings"
     HELP = "Help"
     HOME = "Home"
+    SCRIPTS = "Scripts"
 
 
 class ActionType(str, Enum):
@@ -64,6 +66,20 @@ class ActionType(str, Enum):
     SETTINGS_BACKUP_PATH_CHANGED = "settings.backup.path.changed"
     SETTINGS_BACKUP_CLEANED = "settings.backup.cleaned"
     HELP_CARD_OPENED = "help.card.opened"
+    SCRIPT_CREATED = "script.created"
+    SCRIPT_UPDATED = "script.updated"
+    SCRIPT_DELETED = "script.deleted"
+    SCRIPT_ENABLED = "script.enabled"
+    SCRIPT_DISABLED = "script.disabled"
+    SCRIPT_ORDER_UPDATED = "script.order.updated"
+    SCRIPT_VARIABLES_UPDATED = "script.variables.updated"
+    SCRIPT_COMMANDS_UPDATED = "script.commands.updated"
+    SCRIPT_EXECUTION_SUCCEEDED = "script.execution.succeeded"
+    SCRIPT_EXECUTION_FAILED = "script.execution.failed"
+    SCRIPT_EXECUTION_CANCELLED = "script.execution.cancelled"
+    SCRIPT_STOP_REQUESTED = "script.stop.requested"
+    SCRIPT_IMPORTED = "script.imported"
+    SCRIPT_EXPORTED = "script.exported"
     OPEN = "open"
     REFRESH = "refresh"
 
@@ -144,6 +160,26 @@ def log_action(screen_key: ActionCategory | str, action_key: ActionType | str, d
                 conn.commit()
     except (sqlite3.Error, OSError) as error:
         logger.warning("Unable to record action {} / {}: {}", screen_key, action_key, error)
+
+
+def log_script_execution(run: RunRecord) -> None:
+    """Record a script run outcome without storing command contents or output."""
+    if run.cancelled:
+        action = ActionType.SCRIPT_EXECUTION_CANCELLED
+    elif run.success:
+        action = ActionType.SCRIPT_EXECUTION_SUCCEEDED
+    else:
+        action = ActionType.SCRIPT_EXECUTION_FAILED
+
+    if run.trigger is None:
+        context = tr("Manual execution")
+    else:
+        trigger = ScriptPresentation.TRIGGER_NAMES.get(run.trigger, str(run.trigger))
+        context = tr("Automatic trigger: {trigger}", trigger=tr(trigger))
+    details = tr("Script: {name} · {context}", name=run.script_name, context=context)
+    if not run.success and run.code is not None:
+        details = f"{details} · {tr('Exit code: {code}', code=run.code)}"
+    log_action(ActionCategory.SCRIPTS, action, details)
 
 
 def list_actions() -> list[dict[str, str]] | None:
