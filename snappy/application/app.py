@@ -31,6 +31,8 @@ from qfluentwidgets import (
     OptionsConfigItem,
     OptionsValidator,
     QConfig,
+    RangeConfigItem,
+    RangeValidator,
     qconfig,
 )
 
@@ -175,6 +177,9 @@ class AppSettings(QConfig):
     qfluentwidgets configuration items. It covers configurations, scripts,
     favorites, backups, and general app settings.
     """
+
+    mcp_enabled = QtFwQConfigItem(True, "MCP", "Enabled", False, BoolValidator())
+    mcp_port = RangeConfigItem("MCP", "Port", 8765, RangeValidator(1024, 65535))
 
     script_font_size = OptionsConfigItem(
         "Scripts", "Font size", 15, OptionsValidator([10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24])

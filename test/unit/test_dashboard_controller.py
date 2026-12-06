@@ -144,6 +144,21 @@ def _import_dashboard_module(monkeypatch):
         def show_history(self):
             pass
 
+    class FakeMcpController:
+        def __init__(self, _view):
+            self.view = FakePageView("MCP")
+            self.started = False
+            self.catalogue_data = None
+
+        def start(self):
+            self.started = True
+
+        def update_catalogue(self, _catalogue, data):
+            self.catalogue_data = data
+
+        def clear_catalogue(self):
+            self.catalogue_data = None
+
     class FakeSettingController:
         def __init__(self, _model, *, cli_running=None):
             self.view = FakePageView("Settings")
@@ -177,6 +192,7 @@ def _import_dashboard_module(monkeypatch):
 
     class FakeFluentIcon:
         HOME = "HOME"
+        LINK = "LINK"
         BOOK_SHELF = "BOOK_SHELF"
         SEARCH = "SEARCH"
         HISTORY = "HISTORY"
@@ -290,6 +306,8 @@ def _import_dashboard_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "loguru", fake_logger_module)
 
     for module_name, cls_name, cls in [
+        ("snappy.controller.mcp", "McpController", FakeMcpController),
+        ("snappy.view.mcp_settings", "install_mcp_settings", lambda *_: None),
         ("snappy.controller.scripts", "ScriptsController", FakeScriptsController),
         ("snappy.controller.history", "ActionHistoryController", FakeActionHistoryController),
         (
@@ -319,11 +337,12 @@ def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
     dashboard_module, actions = _import_dashboard_module(monkeypatch)
     controller = dashboard_module.DashboardController()
 
-    assert len(controller.view.added_sub_interfaces) == 8
+    assert len(controller.view.added_sub_interfaces) == 9
 
     controller.start()
 
     assert controller.view.shown is True
+    assert controller.mcp.started is True
     assert controller.history.reload_count == 0
     assert controller.model.update_count == 1
     assert controller.catalogue.init_count == 1

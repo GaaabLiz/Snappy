@@ -12,6 +12,7 @@ from snappy.controller.catalogue_searcher import CatalogueSearcherController
 from snappy.controller.help import HelpController
 from snappy.controller.history import ActionHistoryController
 from snappy.controller.home import HomeController
+from snappy.controller.mcp import McpController
 from snappy.controller.scripts import ScriptsController
 from snappy.controller.setting import SettingController
 from snappy.domain.data import SnappyData, SnappySnapshotData
@@ -19,6 +20,7 @@ from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.operation import operation_status
 from snappy.view.dashboard import DashboardView
+from snappy.view.mcp_settings import install_mcp_settings
 
 
 class DashboardController:
@@ -66,6 +68,8 @@ class DashboardController:
         self.scripts.cli_finished.connect(self.view.finish_pending_close)
         self.settings = SettingController(self.model, cli_running=lambda: self.scripts.cli_running)
         self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)
+        self.mcp = McpController(self.view)
+        install_mcp_settings(self.settings.view, self.mcp)
         self._operation_views = (
             self.home.view,
             self.catalogue.view,
@@ -110,6 +114,9 @@ class DashboardController:
             NavigationItemPosition.TOP,
         )
         self.view.addSubInterface(
+            self.mcp.view, FluentIcon.LINK, self.mcp.view.window_name, NavigationItemPosition.BOTTOM
+        )
+        self.view.addSubInterface(
             self.help.view,
             FluentIcon.HELP,
             self.help.view.window_name,
@@ -143,6 +150,7 @@ class DashboardController:
             unreadable_snapshots=data.unreadable_snapshots,
         )
         self.cached_data = data
+        self.mcp.update_catalogue(self.model.snap_catalogue, data)
         self.catalogue.update_data(snap_data)
         self.home.update_data(snap_data)
         self.searcher.update_snapshots(data.snapshots)
@@ -153,6 +161,7 @@ class DashboardController:
     def __handle_catalogue_invalidated(self):
         """Clear every view that could still reference the previous catalogue."""
         self.cached_data = None
+        self.mcp.clear_catalogue()
         empty = SnappySnapshotData(snapshot_list=[])
         self.catalogue.update_data(empty)
         self.home.update_data(empty)
@@ -260,3 +269,4 @@ class DashboardController:
         self.__connect_signals()
         self.model.update()
         self.catalogue.init()
+        self.mcp.start()

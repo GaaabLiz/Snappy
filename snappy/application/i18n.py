@@ -8,6 +8,56 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Client": {"it": "Client"},
+    "Tool": {"it": "Strumento"},
+    "Partial": {"it": "Parziale"},
+    "Change": {"it": "Modifica"},
+    "Monitor requests to the snapshot MCP server.": {
+        "it": "Monitora le richieste al server MCP degli snapshot."
+    },
+    "No MCP tool requests recorded.": {"it": "Nessuna chiamata MCP registrata."},
+    "MCP server is disabled.": {"it": "Il server MCP è disattivato."},
+    "MCP server is unavailable.": {"it": "Il server MCP non è disponibile."},
+    "Waiting for the MCP server…": {"it": "In attesa del server MCP…"},
+    "Listening at {url}": {"it": "In ascolto su {url}"},
+    "Could not start MCP on port {port}.": {"it": "Impossibile avviare MCP sulla porta {port}."},
+    "The MCP request history is unavailable.": {
+        "it": "Lo storico delle richieste MCP non è disponibile."
+    },
+    "Could not open MCP client credentials.": {
+        "it": "Impossibile leggere le credenziali dei client MCP."
+    },
+    "Could not create an MCP client token.": {"it": "Impossibile creare il token del client MCP."},
+    "Could not revoke the MCP client token.": {
+        "it": "Impossibile revocare il token del client MCP."
+    },
+    "MCP client token": {"it": "Token del client MCP"},
+    "Save this token in your MCP client. Snappy shows it only once.": {
+        "it": "Salva questo token nel client MCP. Snappy lo mostra una volta sola."
+    },
+    "Copy token": {"it": "Copia token"},
+    "Enable MCP server": {"it": "Abilita server MCP"},
+    "Allow authenticated clients to read the active catalogue.": {
+        "it": "Consenti ai client autenticati di leggere il catalogo attivo."
+    },
+    "MCP port": {"it": "Porta MCP"},
+    "Local listening port": {"it": "Porta di ascolto locale"},
+    "Create token": {"it": "Crea token"},
+    "Client name": {"it": "Nome del client"},
+    "MCP client access": {"it": "Accesso client MCP"},
+    "Create a bearer token for an MCP client. Reusing the name replaces its token.": {
+        "it": "Crea un token bearer per un client MCP. Riutilizzando il nome sostituisci il token."
+    },
+    "Replace client token": {"it": "Sostituisci token del client"},
+    "The existing token for {name} will stop working.": {
+        "it": "Il token esistente per {name} verrà disattivato."
+    },
+    "Revoke token": {"it": "Revoca token"},
+    "Revoke MCP access": {"it": "Revoca accesso MCP"},
+    "Disable access for a previously authorized client.": {
+        "it": "Disabilita l’accesso per un client già autorizzato."
+    },
+    "No MCP clients configured.": {"it": "Nessun client MCP configurato."},
     "Reading backups...": {"it": "Lettura dei backup…"},
     "There are no managed backups to delete.": {"it": "Non ci sono backup gestiti da eliminare."},
     "Only the backup archives listed below will be deleted.": {

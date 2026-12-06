@@ -1,0 +1,23 @@
+# Snappy MCP
+
+In Snappy, open **Settings → MCP**, enable the server and create a token for the client.
+Use Streamable HTTP at `http://127.0.0.1:8765/mcp` with the header
+`Authorization: Bearer <token>`. Use the port shown in Settings if you changed it.
+Keep Snappy open with the catalogue you want to query.
+
+| Tool | Purpose |
+| --- | --- |
+| `list_snapshots` | Read the catalogue shown in Snappy, using `limit` and `offset` to page through it. |
+| `get_snapshot` | Read the details of a snapshot by ID, including its associated folders and custom fields. |
+| `search_snapshots` | Search stored file contents or names. Use `mode` for text or regex, `target` for content or name, and `snapshot_ids` to narrow the scope. |
+
+The snapshot list and metadata come from the last successful dashboard refresh. Press **F5**
+to pick up changes made by another Snappy instance. Search reads the stored contents through
+pylizlib, then returns matches with their snapshot ID, relative path, line and preview where available.
+A response marked `partial` includes the scan limits or snapshots that could not be read. Use
+`next_offset` when present. The MCP page shows up to 500 recent tool requests from the last 90 days.
+
+For a client on another computer, use an HTTPS reverse proxy on the same host as Snappy.
+Route only `/mcp` to the loopback address, restrict access to the intended LAN or VPN,
+forward the bearer authorization header, and set the upstream Host header to
+`127.0.0.1:8765` (or your configured port). The client uses the proxy's HTTPS URL with the same token.
