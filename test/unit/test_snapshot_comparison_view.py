@@ -131,7 +131,7 @@ def test_file_diff_shows_read_only_aligned_versions(qtbot):
 
 
 def test_non_text_comparison_shows_reason_without_opening_editor(qtbot, monkeypatch):
-    from snappy.view import snapshot_comparison
+    from snappy.view import catalogue_snapshot_comparison as snapshot_comparison
 
     parent = QWidget()
     qtbot.addWidget(parent)
