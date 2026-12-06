@@ -40,12 +40,12 @@ from snappy.domain.scripts import (
     RunCommands,
     Script,
     ScriptConfiguration,
+    ScriptPresentation,
     Trigger,
     Variable,
 )
 from snappy.model.script_management.storage import validate_configuration
 from snappy.view.scripts_commands import CommandEditor
-from snappy.view.util.scripts_presentation import ScriptPresentation
 
 _TRIGGER_ICONS = {
     Trigger.SNAPSHOT_INSTALLED: FluentIcon.DOWNLOAD,
@@ -693,7 +693,7 @@ class _ReviewStep:
         rows = [
             (tr("Name"), script.name),
             (tr("Run"), mode),
-            (tr("Action"), ScriptPresentation.action_name(script)),
+            (tr("Action"), tr(ScriptPresentation.action_name(script))),
         ]
         if script.trigger is not None:
             rows.append((tr("Status"), tr("Enabled") if script.enabled else tr("Disabled")))

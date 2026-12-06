@@ -30,6 +30,7 @@ from snappy.domain.scripts import (
     RunRecord,
     Script,
     ScriptConfiguration,
+    ScriptPresentation,
     Variable,
 )
 from snappy.model.dashboard import DashboardModel
@@ -42,7 +43,6 @@ from snappy.view.scripts import ScriptsPage
 from snappy.view.scripts_commands import CommandEditor, CommandsDialog
 from snappy.view.scripts_wizard_dialog import ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
-from snappy.view.util.scripts_presentation import ScriptPresentation
 
 _CONFIG_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError)
 

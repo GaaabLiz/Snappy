@@ -41,9 +41,9 @@ from snappy.domain.scripts import (
     ReplaceText,
     RunCommands,
     Script,
+    ScriptPresentation,
 )
 from snappy.view.util.scripts_appearance import ScriptAppearanceResolver, ScriptIconTile
-from snappy.view.util.scripts_presentation import ScriptPresentation
 
 
 class ScriptCard(SimpleCardWidget):
@@ -101,7 +101,7 @@ class ScriptCard(SimpleCardWidget):
         elif isinstance(script.action, RunCommands):
             subtitle = tr("Custom CLI script")
         else:
-            subtitle = ScriptPresentation.action_name(script)
+            subtitle = tr(ScriptPresentation.action_name(script))
         self.subtitle = CaptionLabel(subtitle, self)
         identity.addWidget(self.subtitle)
         row.addLayout(identity, 1)
@@ -171,7 +171,7 @@ class ScriptCard(SimpleCardWidget):
         grid.setVerticalSpacing(7)
         grid.setColumnStretch(1, 1)
         fields = [
-            (tr("Action"), ScriptPresentation.action_name(script)),
+            (tr("Action"), tr(ScriptPresentation.action_name(script))),
             *self._details(commands, snapshots),
             (tr("Last execution"), self._format_last_execution(last_execution)),
         ]

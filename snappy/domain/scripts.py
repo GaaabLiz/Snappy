@@ -209,3 +209,24 @@ class RunRecord:
     shells: tuple[str, ...] = ()
     command_runs: tuple[tuple[str, str, str, str], ...] = ()
     cancelled: bool = False
+
+
+class ScriptPresentation:
+    TRIGGER_NAMES = {
+        Trigger.SNAPSHOT_INSTALLED: "Snapshot installed",
+        Trigger.SNAPSHOT_CREATED: "Snapshot created",
+        Trigger.SNAPSHOT_EDITED: "Snapshot modified",
+        Trigger.SNAPSHOT_DELETED: "Snapshot deleted",
+        Trigger.SNAPSHOT_DUPLICATED: "Snapshot duplicated",
+        Trigger.LOCAL_FOLDERS_UPDATED: "Local folders updated",
+        Trigger.BACKUP_CREATED: "Manual backup created",
+        Trigger.BACKUP_DELETED: "Manual backup deleted",
+    }
+
+    @staticmethod
+    def action_name(script: Script) -> str:
+        if isinstance(script.action, ReplaceText):
+            return "Replace text in a file"
+        if isinstance(script.action, CreateBackup):
+            return "Create snapshot backup"
+        return "Shell commands"

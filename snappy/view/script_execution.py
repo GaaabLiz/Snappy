@@ -44,14 +44,13 @@ from qfluentwidgets import (
 from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
-from snappy.domain.scripts import RunRecord
+from snappy.domain.scripts import RunRecord, ScriptPresentation
 from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
 from snappy.view.common.metrics import MetricsPanel
 from snappy.view.common.script_font import script_text_font
 from snappy.view.common.table import SnappyTableWidget
 from snappy.view.util.scripts_appearance import ScriptAppearanceResolver, ScriptIconTile
-from snappy.view.util.scripts_presentation import ScriptPresentation
 
 
 class _Surface(QFrame):
