@@ -88,32 +88,97 @@ class ScriptWizard(WizardDialog):
         self.original = script
         self.script_id = script.id if script else uuid4().hex
         self.catalogue_path = catalogue_path
-        self.snapshots = {snapshot.id: snapshot for snapshot in snapshots}
-        self.snapshot_options = [
-            (snapshot.id, f"{snapshot.name}  ·  {snapshot.id}") for snapshot in snapshots
-        ]
+        snapshot_index = {snapshot.id: snapshot for snapshot in snapshots}
+        options = [(item.id, f"{item.name}  ·  {item.id}") for item in snapshots]
         self.result_config: ScriptConfiguration | None = None
 
-        self._build_identity()
-        self._build_launch()
-        self._build_action()
-        self._build_setup(config, save_variable)
-        self._build_review()
+        self.identity = _IdentityStep(self)
+        self.launch = _LaunchStep(self, options)
+        self.action_step = _ActionStep(self)
+        self.setup = _SetupStep(self, config, options, snapshot_index, script, save_variable)
+        self.review = _ReviewStep(self, snapshot_index, self.setup)
 
-        self.kind.changed.connect(self._refresh_mode)
-        self.mode.changed.connect(self._refresh_launch)
-        self.trigger.changed.connect(self._refresh_launch)
-        self.action.changed.connect(self._refresh_action)
-        self.kind.select("internal")
-        self.mode.select("manual")
-        self.trigger.select(Trigger.SNAPSHOT_INSTALLED)
-        self.backup_type.select("captured")
+        self.identity.kind.changed.connect(self._sync_kind)
+        self.launch.mode.changed.connect(self._sync_trigger)
+        self.launch.trigger.changed.connect(self._sync_trigger)
+        self.action_step.action.changed.connect(self._sync_action)
+        self.setup.text_panel.location.changed.connect(self._sync_scope)
+        self.setup.backup_panel.backup_snapshot.changed.connect(self._sync_scope)
+
+        self._sync_kind()
         if script is not None:
-            self._load_script(script)
+            self.identity.load(script)
+            self.launch.load(script)
+            self.action_step.load(script)
+            self.setup.load(script)
         self.start()
 
-    def _build_identity(self):
-        page, body = self.add_step_page(
+    def _sync_kind(self):
+        shell = self.identity.is_shell
+        self.launch.set_shell(shell)
+        self.action_step.set_shell(shell)
+        self._sync_action()
+
+    def _sync_trigger(self):
+        self.setup.set_trigger(self.launch.current_trigger())
+        self._sync_scope()
+
+    def _sync_action(self):
+        self.setup.show_action(self.action_step.selection)
+        self._sync_scope()
+
+    def _sync_scope(self):
+        restricted = self.launch.current_trigger() is not None and self.setup.has_fixed_target()
+        self.launch.filters.restrict_catalogue(restricted)
+        self.setup.catalogue_scope_note.setVisible(restricted)
+
+    def _make_script(self) -> Script:
+        trigger = self.launch.current_trigger()
+        ids, tags = self.launch.filters.selection() if trigger else ((), ())
+        scoped = self.setup.has_fixed_target() or (
+            trigger is not None and self.launch.filters.scope.value() == "current"
+        )
+        return Script(
+            self.script_id,
+            self.identity.name.text().strip(),
+            self.setup.make_action(),
+            trigger,
+            trigger is None or self.launch.enabled.value() == "enabled",
+            str(self.catalogue_path) if scoped else "",
+            snapshot_ids=ids,
+            snapshot_tags=tags,
+        )
+
+    def step_changed(self, step: int) -> None:
+        if step == 0:
+            self.identity.name.setFocus()
+
+    def validate_step(self, step: int) -> bool:
+        if step == 0:
+            return self.identity.validate()
+        if step < _SETUP_STEP:
+            return True
+        try:
+            script = self._make_script()
+            config = self.setup.sequence.config
+            scripts = tuple(script if item.id == script.id else item for item in config.scripts)
+            if self.original is None:
+                scripts = (*scripts, script)
+            candidate = replace(config, scripts=scripts)
+            validate_configuration(candidate)
+        except ValueError as error:
+            self.error.show_message(str(error))
+            return False
+        if step == _SETUP_STEP:
+            self.review.render(script)
+            return True
+        self.result_config = candidate
+        return True
+
+
+class _IdentityStep:
+    def __init__(self, wizard: ScriptWizard):
+        page, body = wizard.add_step_page(
             tr("Script details"), tr("Name the script and choose what it can do.")
         )
         self.name = LineEdit(page)
@@ -140,9 +205,27 @@ class ScriptWizard(WizardDialog):
             page,
         )
         field(body, tr("Script type"), self.kind)
+        self.kind.select("internal")
 
-    def _build_launch(self):
-        page, body = self.add_step_page(
+    @property
+    def is_shell(self) -> bool:
+        return self.kind.value() == "shell"
+
+    def load(self, script: Script):
+        self.name.setText(script.name)
+        self.kind.select("shell" if isinstance(script.action, RunCommands) else "internal")
+
+    def validate(self) -> bool:
+        if self.name.text().strip():
+            return True
+        self.name_error.show_message(tr("Enter a script name."))
+        self.name.setFocus()
+        return False
+
+
+class _LaunchStep:
+    def __init__(self, wizard: ScriptWizard, options: list[tuple[str, str]]):
+        page, body = wizard.add_step_page(
             tr("When should it run?"), tr("Choose how Snappy starts this script.")
         )
         self.mode = CardChoices(
@@ -196,12 +279,40 @@ class ScriptWizard(WizardDialog):
             columns=2,
         )
         field(settings, tr("Trigger"), self.trigger)
-        self.filters = _TriggerFilters(self.snapshot_options, self, self.trigger_settings)
+        self.filters = _TriggerFilters(options, wizard, self.trigger_settings)
         settings.addWidget(self.filters)
         body.addWidget(self.trigger_settings)
+        self.mode.select("manual")
+        self.trigger.select(Trigger.SNAPSHOT_INSTALLED)
+        self.mode.changed.connect(self._update_visibility)
+        self._update_visibility()
 
-    def _build_action(self):
-        page, body = self.add_step_page(
+    def _update_visibility(self):
+        self.trigger_settings.setVisible(self.mode.value() == "automatic")
+
+    def set_shell(self, shell: bool):
+        if shell:
+            self.mode.select("manual")
+        self.mode.cards["automatic"].setEnabled(not shell)
+        self.shell_note.setVisible(shell)
+
+    def current_trigger(self) -> Trigger | None:
+        if self.mode.value() == "automatic" and self.trigger.value():
+            return Trigger(self.trigger.value())
+        return None
+
+    def load(self, script: Script):
+        self.enabled.select("enabled" if script.enabled else "disabled")
+        if script.trigger is not None:
+            self.mode.select("automatic")
+            self.trigger.select(script.trigger)
+        ids = script.snapshot_ids or ((script.snapshot_id,) if script.snapshot_id else ())
+        self.filters.load(bool(script.catalogue_path), ids, script.snapshot_tags)
+
+
+class _ActionStep:
+    def __init__(self, wizard: ScriptWizard):
+        page, body = wizard.add_step_page(
             tr("Choose an action"), tr("Choose what the script will do.")
         )
         self.action = CardChoices(
@@ -218,19 +329,44 @@ class ScriptWizard(WizardDialog):
         )
         self.shell_action.select("shell")
         body.addWidget(self.shell_action)
+        self.action.select("replace")
+        self._shell = False
 
-    def _build_setup(
-        self, config: ScriptConfiguration, save_variable: Callable[[Variable], None] | None
+    @property
+    def selection(self) -> str:
+        return "shell" if self._shell else self.action.value()
+
+    def set_shell(self, shell: bool):
+        self._shell = shell
+        self.action.setVisible(not shell)
+        self.shell_action.setVisible(shell)
+
+    def load(self, script: Script):
+        if isinstance(script.action, CreateBackup):
+            self.action.select("backup")
+        elif isinstance(script.action, ReplaceText):
+            self.action.select("replace")
+
+
+class _SetupStep:
+    def __init__(
+        self,
+        wizard: ScriptWizard,
+        config: ScriptConfiguration,
+        options: list[tuple[str, str]],
+        snapshots: dict[str, Snapshot],
+        original: Script | None,
+        save_variable: Callable[[Variable], None] | None,
     ):
-        page, body = self.add_step_page(
+        page, body = wizard.add_step_page(
             tr("Configure the action"), tr("Set the target and what this script will do.")
         )
-        self.text_panel = self._build_text_panel(page)
-        self.backup_panel = self._build_backup_panel(page)
+        self.text_panel = _ReplaceTextPanel(wizard, page, options, snapshots, original)
+        self.backup_panel = _BackupPanel(wizard, page, options)
         self.command_panel = QWidget(page)
         commands = QVBoxLayout(self.command_panel)
         commands.setContentsMargins(0, 0, 0, 0)
-        self.sequence = _CommandSequence(config, self, self.command_panel, save_variable)
+        self.sequence = _CommandSequence(config, wizard, self.command_panel, save_variable)
         commands.addWidget(self.sequence)
         self.directory = LineEdit(self.command_panel)
         self.directory.setPlaceholderText(tr("Snappy Scripts folder"))
@@ -242,19 +378,68 @@ class ScriptWizard(WizardDialog):
         self.catalogue_scope_note = paragraph(
             tr(
                 "This script will run only for events in the destination catalogue ({path}).",
-                path=self.catalogue_path,
+                path=wizard.catalogue_path,
             ),
             page,
         )
         self.catalogue_scope_note.hide()
         body.addWidget(self.catalogue_scope_note)
-        self.backup_snapshot.changed.connect(self._refresh_catalogue_scope)
         for panel in (self.text_panel, self.backup_panel, self.command_panel):
             body.addWidget(panel)
+        self.panels = {
+            "replace": self.text_panel,
+            "backup": self.backup_panel,
+            "shell": self.command_panel,
+        }
+        self.selected = "replace"
 
-    def _build_text_panel(self, parent: QWidget):
-        panel = QWidget(parent)
-        layout = QVBoxLayout(panel)
+    def show_action(self, selected: str):
+        self.selected = selected
+        for key, panel in self.panels.items():
+            panel.setVisible(key == selected)
+
+    def set_trigger(self, trigger: Trigger | None):
+        self.text_panel.set_trigger(trigger)
+        self.backup_panel.set_trigger(trigger)
+
+    def has_fixed_target(self) -> bool:
+        if self.selected == "replace":
+            return self.text_panel.location.value() == ReplaceLocation.SNAPSHOT
+        return self.selected == "backup" and bool(self.backup_panel.backup_snapshot.value)
+
+    def load(self, script: Script):
+        action = script.action
+        if isinstance(action, ReplaceText):
+            self.text_panel.load(action, script.snapshot_id)
+        elif isinstance(action, CreateBackup):
+            self.backup_panel.load(action)
+        else:
+            self.sequence.ids = list(action.command_ids)
+            self.sequence.reload()
+            self.directory.setText(action.working_directory)
+
+    def make_action(self) -> ReplaceText | CreateBackup | RunCommands:
+        if self.selected == "shell":
+            return RunCommands(tuple(self.sequence.ids), self.directory.text().strip())
+        if self.selected == "replace":
+            return self.text_panel.make_action()
+        return self.backup_panel.make_action()
+
+
+class _ReplaceTextPanel(QWidget):
+    def __init__(
+        self,
+        wizard: ScriptWizard,
+        parent: QWidget,
+        options: list[tuple[str, str]],
+        snapshots: dict[str, Snapshot],
+        original: Script | None,
+    ):
+        super().__init__(parent)
+        self.snapshots = snapshots
+        self.original = original
+        self.trigger_available = False
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.location = CardChoices(
             (
@@ -264,34 +449,45 @@ class ScriptWizard(WizardDialog):
                 CardOption(ReplaceLocation.LOCAL, tr("Local file"), FluentIcon.DOCUMENT),
                 CardOption(ReplaceLocation.SNAPSHOT, tr("Specific snapshot"), FluentIcon.FOLDER),
             ),
-            panel,
+            self,
             columns=3,
         )
         self.location.select(ReplaceLocation.LOCAL)
         self.location.changed.connect(self._refresh_text_target)
         field(layout, tr("Where to apply changes"), self.location)
-        self.local_target = QWidget(panel)
+        self._build_local_target()
+        self._build_associated_target(wizard, options)
+        layout.addWidget(self.local_target)
+        layout.addWidget(self.trigger_target)
+        self.replacement_editor = _ReplacementEditor(self)
+        layout.addWidget(self.replacement_editor)
+        self.set_trigger(None)
+        self._refresh_folders()
+
+    def _build_local_target(self):
+        self.local_target = QWidget(self)
         local = QVBoxLayout(self.local_target)
         local.setContentsMargins(0, 0, 0, 0)
         self.file = LineEdit(self.local_target)
         field(local, tr("Local file"), path_picker(self.file, self.local_target, translate=tr))
 
-        self.trigger_target = QWidget(panel)
+    def _build_associated_target(self, wizard: ScriptWizard, options: list[tuple[str, str]]):
+        self.trigger_target = QWidget(self)
         automatic = QVBoxLayout(self.trigger_target)
         automatic.setContentsMargins(0, 0, 0, 0)
         self.target_snapshot = ReferencePicker(
             tr("Select snapshot"),
             tr("Choose a snapshot"),
-            self,
+            wizard,
             self.trigger_target,
             translate=tr,
         )
-        self.target_snapshot.set_options(self.snapshot_options)
+        self.target_snapshot.set_options(options)
         self.target_snapshot.changed.connect(self._refresh_folders)
         self.folder = ReferencePicker(
             tr("Select associated folder"),
             tr("Choose an associated folder"),
-            self,
+            wizard,
             self.trigger_target,
             translate=tr,
         )
@@ -337,123 +533,22 @@ class ScriptWizard(WizardDialog):
         automatic.addWidget(self.trigger_folders)
         field(automatic, tr("Relative file"), self.relative)
 
-        layout.addWidget(self.local_target)
-        layout.addWidget(self.trigger_target)
-        self.replacement_editor = _ReplacementEditor(panel)
-        layout.addWidget(self.replacement_editor)
-        return panel
-
-    def _build_backup_panel(self, parent: QWidget):
-        panel = QWidget(parent)
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(0, 0, 0, 0)
-        self.backup_snapshot = ReferencePicker(
-            tr("Select snapshot"),
-            tr("Choose a snapshot"),
-            self,
-            panel,
-            translate=tr,
-        )
-        field(layout, tr("Snapshot"), self.backup_snapshot)
-        self.backup_type = CardChoices(
-            (
-                CardOption(
-                    "captured",
-                    tr("Stored snapshot"),
-                    FluentIcon.ZIP_FOLDER,
-                    tr("Back up the captured copy in the catalogue."),
-                ),
-                CardOption(
-                    "local",
-                    tr("Local folders"),
-                    FluentIcon.FOLDER,
-                    tr("Back up the current files on this computer."),
-                ),
-            ),
-            panel,
-        )
-        field(layout, tr("Backup source"), self.backup_type)
-        return panel
-
-    def _build_review(self):
-        page, body = self.add_step_page(
-            tr("Review your script"), tr("Check the settings before saving.")
-        )
-        card = SimpleCardWidget(page)
-        card.setBorderRadius(8)
-        self.review_rows = QGridLayout(card)
-        self.review_rows.setContentsMargins(18, 16, 18, 16)
-        self.review_rows.setHorizontalSpacing(20)
-        self.review_rows.setVerticalSpacing(12)
-        self.review_rows.setColumnStretch(1, 1)
-        body.addWidget(card)
-
-    def _refresh_mode(self):
-        shell = self.kind.value() == "shell"
-        if shell:
-            self.mode.select("manual")
-        self.mode.cards["automatic"].setEnabled(not shell)
-        self.shell_note.setVisible(shell)
-        self._refresh_launch()
-
-    def _current_trigger(self) -> Trigger | None:
-        if self.mode.value() == "automatic" and self.trigger.value():
-            return Trigger(self.trigger.value())
-        return None
-
-    def _refresh_launch(self):
-        trigger = self._current_trigger()
-        self.trigger_settings.setVisible(self.mode.value() == "automatic")
-        dynamic = (
-            [("", tr("Snapshot from the trigger"))] if trigger in LIVE_SNAPSHOT_TRIGGERS else []
-        )
-        self.backup_snapshot.set_options([*dynamic, *self.snapshot_options], single_default=True)
-        if dynamic and self.backup_snapshot.value is None:
-            self.backup_snapshot.select("")
-
-        if not self.action.value():
-            self.action.select("replace")
-        self._refresh_action()
-
-    def _refresh_action(self):
-        shell = self.kind.value() == "shell"
-        selected = self.action.value()
-        self.action.setVisible(not shell)
-        self.shell_action.setVisible(shell)
-        self.text_panel.setVisible(not shell and selected == "replace")
-        self.backup_panel.setVisible(not shell and selected == "backup")
-        self.command_panel.setVisible(shell)
+    def set_trigger(self, trigger: Trigger | None):
+        self.trigger_available = trigger == Trigger.SNAPSHOT_INSTALLED
         self._refresh_text_target()
-        self._refresh_folders()
 
     def _refresh_text_target(self, _value: str = ""):
-        trigger_available = self._current_trigger() == Trigger.SNAPSHOT_INSTALLED
-        self.location.cards[ReplaceLocation.TRIGGER].setEnabled(trigger_available)
+        self.location.cards[ReplaceLocation.TRIGGER].setEnabled(self.trigger_available)
         location = self.location.value()
-        if location == ReplaceLocation.TRIGGER and not trigger_available:
+        if location == ReplaceLocation.TRIGGER and not self.trigger_available:
             self.location.select(ReplaceLocation.LOCAL)
             return
         self.local_target.setVisible(location == ReplaceLocation.LOCAL)
         self.trigger_target.setVisible(location != ReplaceLocation.LOCAL)
         self.specific_target.setVisible(location == ReplaceLocation.SNAPSHOT)
         self.trigger_folders.setVisible(location == ReplaceLocation.TRIGGER)
-        self._refresh_catalogue_scope()
-
-    def _has_fixed_target(self) -> bool:
-        if self.kind.value() == "shell":
-            return False
-        if self.action.value() == "replace":
-            return self.location.value() == ReplaceLocation.SNAPSHOT
-        return self.action.value() == "backup" and bool(self.backup_snapshot.value)
-
-    def _refresh_catalogue_scope(self):
-        restricted = self._current_trigger() is not None and self._has_fixed_target()
-        self.filters.restrict_catalogue(restricted)
-        self.catalogue_scope_note.setVisible(restricted)
 
     def _refresh_folders(self):
-        if not hasattr(self, "folder"):
-            return
         snapshot = self.snapshots.get(self.target_snapshot.value or "")
         folders = (
             [
@@ -476,116 +571,116 @@ class ScriptWizard(WizardDialog):
         if keep_unavailable and retained not in self.folder.options:
             self.folder.select(retained, unavailable=tr("{name} (unavailable)", name=retained))
 
-    def _load_script(self, script: Script):
-        self.name.setText(script.name)
-        self.enabled.select("enabled" if script.enabled else "disabled")
-        self.kind.select("shell" if isinstance(script.action, RunCommands) else "internal")
-        if script.trigger is not None:
-            self.mode.select("automatic")
-            self.trigger.select(script.trigger)
-        action = script.action
-        ids = script.snapshot_ids
-        if script.snapshot_id and not ids:
-            ids = (script.snapshot_id,)
-        self.filters.load(bool(script.catalogue_path), ids, script.snapshot_tags)
-        if isinstance(action, ReplaceText):
-            self.action.select("replace")
-            self.replacement_editor.load(action.rule)
-            location = action.location
-            target_id = action.snapshot_id
-            if location == ReplaceLocation.TRIGGER and script.snapshot_id and action.folder_id:
-                location = ReplaceLocation.SNAPSHOT
-                target_id = script.snapshot_id
-            self.location.select(location)
-            if location == ReplaceLocation.LOCAL:
-                self.file.setText(action.path)
-            else:
-                self.relative.setText(action.path)
-                if location == ReplaceLocation.SNAPSHOT:
-                    self.target_snapshot.select(target_id, unavailable=target_id)
-                    self.folder_scope.select("one" if action.folder_id else "all")
-                    self.folder.select(
-                        action.folder_id or None,
-                        unavailable=tr("{name} (unavailable)", name=action.folder_id),
-                    )
-        elif isinstance(action, CreateBackup):
-            self.action.select("backup")
-            self.backup_snapshot.select(
-                action.snapshot_id, unavailable=tr("{name} (unavailable)", name=action.snapshot_id)
-            )
-            self.backup_type.select("local" if action.local else "captured")
+    def load(self, action: ReplaceText, legacy_snapshot_id: str):
+        self.replacement_editor.load(action.rule)
+        location = action.location
+        target_id = action.snapshot_id
+        if location == ReplaceLocation.TRIGGER and legacy_snapshot_id and action.folder_id:
+            location = ReplaceLocation.SNAPSHOT
+            target_id = legacy_snapshot_id
+        self.location.select(location)
+        if location == ReplaceLocation.LOCAL:
+            self.file.setText(action.path)
         else:
-            self.sequence.ids = list(action.command_ids)
-            self.sequence.reload()
-            self.directory.setText(action.working_directory)
-
-    def _make_script(self) -> Script:
-        trigger = self._current_trigger()
-        snapshot_ids, snapshot_tags = self.filters.selection() if trigger else ((), ())
-        if self.kind.value() == "shell":
-            action = RunCommands(tuple(self.sequence.ids), self.directory.text().strip())
-        elif self.action.value() == "replace":
-            location = ReplaceLocation(self.location.value())
-            target_id = ""
-            folder_id = ""
+            self.relative.setText(action.path)
             if location == ReplaceLocation.SNAPSHOT:
-                target_id = self.target_snapshot.value or ""
-                if self.folder_scope.value() == "one":
-                    folder_id = self.folder.value or ""
-                    if not folder_id:
-                        raise ValueError(tr("Choose an associated folder."))
-            path = self.file.text() if location == ReplaceLocation.LOCAL else self.relative.text()
-            action = ReplaceText(
-                path.strip(), self.replacement_editor.rule(), folder_id, location, target_id
-            )
-        else:
-            if self.backup_snapshot.value is None:
-                raise ValueError(tr("Choose a snapshot to back up."))
-            action = CreateBackup(self.backup_snapshot.value, self.backup_type.value() == "local")
-        scoped = self._has_fixed_target() or (
-            trigger is not None and self.filters.scope.value() == "current"
-        )
-        return Script(
-            self.script_id,
-            self.name.text().strip(),
-            action,
-            trigger,
-            trigger is None or self.enabled.value() == "enabled",
-            str(self.catalogue_path) if scoped else "",
-            snapshot_ids=snapshot_ids,
-            snapshot_tags=snapshot_tags,
+                self.target_snapshot.select(
+                    target_id, unavailable=tr("{name} (unavailable)", name=target_id)
+                )
+                self.folder_scope.select("one" if action.folder_id else "all")
+                self.folder.select(
+                    action.folder_id or None,
+                    unavailable=tr("{name} (unavailable)", name=action.folder_id),
+                )
+
+    def make_action(self) -> ReplaceText:
+        location = ReplaceLocation(self.location.value())
+        target_id = ""
+        folder_id = ""
+        if location == ReplaceLocation.SNAPSHOT:
+            target_id = self.target_snapshot.value or ""
+            if self.folder_scope.value() == "one":
+                folder_id = self.folder.value or ""
+                if not folder_id:
+                    raise ValueError(tr("Choose an associated folder."))
+        path = self.file.text() if location == ReplaceLocation.LOCAL else self.relative.text()
+        return ReplaceText(
+            path.strip(), self.replacement_editor.rule(), folder_id, location, target_id
         )
 
-    def step_changed(self, step: int) -> None:
-        self.name_error.show_message("")
-        if step == 0:
-            self.name.setFocus()
 
-    def validate_step(self, step: int) -> bool:
-        if step == 0 and not self.name.text().strip():
-            self.name_error.show_message(tr("Enter a script name."))
-            self.name.setFocus()
-            return False
-        if step < _SETUP_STEP:
-            return True
-        try:
-            script = self._make_script()
-            config = self.sequence.config
-            scripts = tuple(script if item.id == script.id else item for item in config.scripts)
-            if self.original is None:
-                scripts = (*scripts, script)
-            candidate = replace(config, scripts=scripts)
-            validate_configuration(candidate)
-        except ValueError as error:
-            self.error.show_message(str(error))
-            return False
-        if step == _SETUP_STEP:
-            self._render_review(script)
-            return True
-        self.result_config = candidate
-        return True
+class _BackupPanel(QWidget):
+    def __init__(self, wizard: ScriptWizard, parent: QWidget, options: list[tuple[str, str]]):
+        super().__init__(parent)
+        self.options = options
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.backup_snapshot = ReferencePicker(
+            tr("Select snapshot"),
+            tr("Choose a snapshot"),
+            wizard,
+            self,
+            translate=tr,
+        )
+        field(layout, tr("Snapshot"), self.backup_snapshot)
+        self.backup_type = CardChoices(
+            (
+                CardOption(
+                    "captured",
+                    tr("Stored snapshot"),
+                    FluentIcon.ZIP_FOLDER,
+                    tr("Back up the captured copy in the catalogue."),
+                ),
+                CardOption(
+                    "local",
+                    tr("Local folders"),
+                    FluentIcon.FOLDER,
+                    tr("Back up the current files on this computer."),
+                ),
+            ),
+            self,
+        )
+        field(layout, tr("Backup source"), self.backup_type)
+        self.backup_type.select("captured")
+        self.set_trigger(None)
 
-    def _render_review(self, script: Script):
+    def set_trigger(self, trigger: Trigger | None):
+        dynamic = (
+            [("", tr("Snapshot from the trigger"))] if trigger in LIVE_SNAPSHOT_TRIGGERS else []
+        )
+        self.backup_snapshot.set_options([*dynamic, *self.options], single_default=True)
+        if dynamic and self.backup_snapshot.value is None:
+            self.backup_snapshot.select("")
+
+    def load(self, action: CreateBackup):
+        self.backup_snapshot.select(
+            action.snapshot_id, unavailable=tr("{name} (unavailable)", name=action.snapshot_id)
+        )
+        self.backup_type.select("local" if action.local else "captured")
+
+    def make_action(self) -> CreateBackup:
+        if self.backup_snapshot.value is None:
+            raise ValueError(tr("Choose a snapshot to back up."))
+        return CreateBackup(self.backup_snapshot.value, self.backup_type.value() == "local")
+
+
+class _ReviewStep:
+    def __init__(self, wizard: ScriptWizard, snapshots: dict[str, Snapshot], setup: _SetupStep):
+        self.snapshots = snapshots
+        self.setup = setup
+        page, body = wizard.add_step_page(
+            tr("Review your script"), tr("Check the settings before saving.")
+        )
+        self.card = SimpleCardWidget(page)
+        self.card.setBorderRadius(8)
+        self.review_rows = QGridLayout(self.card)
+        self.review_rows.setContentsMargins(18, 16, 18, 16)
+        self.review_rows.setHorizontalSpacing(20)
+        self.review_rows.setVerticalSpacing(12)
+        self.review_rows.setColumnStretch(1, 1)
+        body.addWidget(self.card)
+
+    def render(self, script: Script):
         while (item := self.review_rows.takeAt(0)) is not None:
             if (widget := item.widget()) is not None:
                 widget.hide()
@@ -609,12 +704,14 @@ class ScriptWizard(WizardDialog):
             if action.location == ReplaceLocation.TRIGGER:
                 rows.append((tr("Where to apply changes"), tr("Snapshot from the trigger")))
             elif action.location == ReplaceLocation.SNAPSHOT:
-                rows.append((tr("Snapshot"), self.target_snapshot.label()))
+                rows.append((tr("Snapshot"), self.setup.text_panel.target_snapshot.label()))
             if action.location != ReplaceLocation.LOCAL:
                 rows.append(
                     (
                         tr("Associated folders"),
-                        self.folder.label() if action.folder_id else tr("All associated folders"),
+                        self.setup.text_panel.folder.label()
+                        if action.folder_id
+                        else tr("All associated folders"),
                     )
                 )
             rows.append((tr("File"), action.path))
@@ -622,7 +719,7 @@ class ScriptWizard(WizardDialog):
         elif isinstance(action, CreateBackup):
             rows.extend(
                 (
-                    (tr("Snapshot"), self.backup_snapshot.label()),
+                    (tr("Snapshot"), self.setup.backup_panel.backup_snapshot.label()),
                     (
                         tr("Backup source"),
                         tr("Local folders") if action.local else tr("Stored snapshot"),
@@ -630,7 +727,7 @@ class ScriptWizard(WizardDialog):
                 )
             )
         else:
-            names = {command.id: command.name for command in self.sequence.config.commands}
+            names = {command.id: command.name for command in self.setup.sequence.config.commands}
             rows.extend(
                 (
                     (
@@ -663,9 +760,9 @@ class ScriptWizard(WizardDialog):
                 )
             )
         for index, (label, value) in enumerate(rows):
-            heading = StrongBodyLabel(label, self)
+            heading = StrongBodyLabel(label, self.card)
             heading.setWordWrap(True)
-            text = BodyLabel(value, self)
+            text = BodyLabel(value, self.card)
             text.setTextFormat(Qt.TextFormat.PlainText)
             text.setWordWrap(True)
             text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)

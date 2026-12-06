@@ -1279,6 +1279,8 @@ _translations: dict[str, dict[str, str]] = {
     "Scripts must have unique identifiers.": {
         "it": "Gli script devono avere identificativi univoci."
     },
+    "Choose an associated folder.": {"it": "Scegli una cartella associata."},
+    "File": {"it": "File"},
     "Select a file": {"it": "Seleziona un file"},
     "Select a folder": {"it": "Seleziona una cartella"},
     "Select at least one existing command.": {"it": "Seleziona almeno un comando esistente."},

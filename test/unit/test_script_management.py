@@ -196,7 +196,12 @@ def test_shell_output_variables_exit_and_timeout(qapp, tmp_path):
         )
 
 
-def test_fluent_wizard(qtbot, tmp_path):
+@pytest.mark.parametrize(
+    ("language", "next_label", "save_label"),
+    [("en", "Next", "Save"), ("it", "Avanti", "Salva")],
+)
+def test_fluent_wizard(qtbot, tmp_path, monkeypatch, language, next_label, save_label):
+    monkeypatch.setattr(i18n, "_current_language", language)
     parent = QWidget()
     parent.resize(900, 750)
     qtbot.addWidget(parent)
@@ -204,22 +209,28 @@ def test_fluent_wizard(qtbot, tmp_path):
     command = Command("one", "Print", Shell.POSIX, str(tmp_path / "sh"), "echo hi")
     wizard = ScriptWizard(ScriptConfiguration(commands=(command,)), tmp_path, [], parent)
     wizard.show()
-    wizard.name.setText("Manual script")
-    qtbot.mouseClick(wizard.kind.cards["shell"], Qt.MouseButton.LeftButton)
-    assert wizard.kind.value() == "shell"
-    assert not wizard.mode.cards["automatic"].isEnabled()
-    assert not wizard.enabled.isVisible()
+    assert wizard.yesButton.text() == next_label
+    wizard.identity.name.setText("Manual script")
+    qtbot.mouseClick(wizard.identity.kind.cards["shell"], Qt.MouseButton.LeftButton)
+    assert wizard.identity.kind.value() == "shell"
+    assert not wizard.launch.mode.cards["automatic"].isEnabled()
+    assert not wizard.launch.enabled.isVisible()
     wizard.yesButton.click()
-    assert not wizard.enabled.isVisible()
+    assert not wizard.launch.enabled.isVisible()
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 2
-    assert wizard.shell_action.isVisible() and not wizard.command_panel.isVisible()
+    assert (
+        wizard.action_step.shell_action.isVisible() and not wizard.setup.command_panel.isVisible()
+    )
     wizard.yesButton.click()
-    assert wizard.command_panel.isVisible() and not wizard.shell_action.isVisible()
-    wizard.sequence.ids.append(command.id)
-    wizard.sequence.reload()
+    assert (
+        wizard.setup.command_panel.isVisible() and not wizard.action_step.shell_action.isVisible()
+    )
+    wizard.setup.sequence.ids.append(command.id)
+    wizard.setup.sequence.reload()
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 4
+    assert wizard.yesButton.text() == save_label
     wizard.yesButton.click()
     assert wizard.result_config is not None
     assert wizard.result_config.scripts[0].enabled
@@ -311,52 +322,52 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     wizard.show()
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 0
-    assert wizard.name_error.isVisible()
-    assert wizard.name_error.text() == "Enter a script name."
+    assert wizard.identity.name_error.isVisible()
+    assert wizard.identity.name_error.text() == "Enter a script name."
 
-    wizard.name.setText("Replace configuration")
+    wizard.identity.name.setText("Replace configuration")
     wizard.yesButton.click()
-    qtbot.mouseClick(wizard.mode.cards["automatic"], Qt.MouseButton.LeftButton)
-    assert wizard.mode.value() == "automatic"
-    assert wizard.trigger_settings.isVisible() and wizard.enabled.isVisible()
-    wizard.enabled.select("disabled")
-    wizard.filters.scope.select("all")
+    qtbot.mouseClick(wizard.launch.mode.cards["automatic"], Qt.MouseButton.LeftButton)
+    assert wizard.launch.mode.value() == "automatic"
+    assert wizard.launch.trigger_settings.isVisible() and wizard.launch.enabled.isVisible()
+    wizard.launch.enabled.select("disabled")
+    wizard.launch.filters.scope.select("all")
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 2
-    assert wizard.action.isVisible() and not wizard.text_panel.isVisible()
-    wizard.action.select("backup")
-    assert not wizard.backup_panel.isVisible()
+    assert wizard.action_step.action.isVisible() and not wizard.setup.text_panel.isVisible()
+    wizard.action_step.action.select("backup")
+    assert not wizard.setup.backup_panel.isVisible()
     wizard.yesButton.click()
-    assert wizard.backup_panel.isVisible() and not wizard.action.isVisible()
+    assert wizard.setup.backup_panel.isVisible() and not wizard.action_step.action.isVisible()
     wizard.back.click()
-    wizard.action.select("replace")
+    wizard.action_step.action.select("replace")
     wizard.yesButton.click()
-    assert wizard.text_panel.isVisible()
-    wizard.location.select(ReplaceLocation.SNAPSHOT)
-    assert wizard.catalogue_scope_note.isVisible()
-    assert str(catalogue_path) in wizard.catalogue_scope_note.text()
-    assert wizard.filters.scope.value() == "current"
-    assert not wizard.filters.scope.cards["all"].isEnabled()
-    wizard.location.select(ReplaceLocation.TRIGGER)
-    assert wizard.catalogue_scope_note.isHidden()
-    assert wizard.filters.scope.value() == "all"
-    assert wizard.filters.scope.cards["all"].isEnabled()
-    wizard.location.select(ReplaceLocation.SNAPSHOT)
+    assert wizard.setup.text_panel.isVisible()
+    wizard.setup.text_panel.location.select(ReplaceLocation.SNAPSHOT)
+    assert wizard.setup.catalogue_scope_note.isVisible()
+    assert str(catalogue_path) in wizard.setup.catalogue_scope_note.text()
+    assert wizard.launch.filters.scope.value() == "current"
+    assert not wizard.launch.filters.scope.cards["all"].isEnabled()
+    wizard.setup.text_panel.location.select(ReplaceLocation.TRIGGER)
+    assert wizard.setup.catalogue_scope_note.isHidden()
+    assert wizard.launch.filters.scope.value() == "all"
+    assert wizard.launch.filters.scope.cards["all"].isEnabled()
+    wizard.setup.text_panel.location.select(ReplaceLocation.SNAPSHOT)
     wizard.back.click()
     wizard.back.click()
-    assert wizard.filters.scope_note.isVisible()
+    assert wizard.launch.filters.scope_note.isVisible()
     wizard.yesButton.click()
     wizard.yesButton.click()
-    wizard.target_snapshot.select(snapshot.id)
-    wizard.folder_scope.select("one")
-    assert wizard.folder.value is None
-    wizard.folder.select("folder-b")
-    wizard.relative.setText("settings.ini")
-    wizard.replacement_editor.load(LiteralReplacement("old", "new"))
+    wizard.setup.text_panel.target_snapshot.select(snapshot.id)
+    wizard.setup.text_panel.folder_scope.select("one")
+    assert wizard.setup.text_panel.folder.value is None
+    wizard.setup.text_panel.folder.select("folder-b")
+    wizard.setup.text_panel.relative.setText("settings.ini")
+    wizard.setup.text_panel.replacement_editor.load(LiteralReplacement("old", "new"))
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 4
     wizard.back.click()
-    assert wizard.stack.currentIndex() == 3 and wizard.folder.value == "folder-b"
+    assert wizard.stack.currentIndex() == 3 and wizard.setup.text_panel.folder.value == "folder-b"
     wizard.yesButton.click()
     wizard.yesButton.click()
 
@@ -378,10 +389,10 @@ def test_script_wizard_card_navigation_keeps_the_automatic_target(qtbot, tmp_pat
     )
 
     editor = ScriptWizard(wizard.result_config, catalogue_path, [snapshot], parent, script)
-    assert editor.name.text() == script.name
-    assert editor.mode.value() == "automatic"
-    assert editor.target_snapshot.value == snapshot.id
-    assert editor.folder.value == "folder-b"
+    assert editor.identity.name.text() == script.name
+    assert editor.launch.mode.value() == "automatic"
+    assert editor.setup.text_panel.target_snapshot.value == snapshot.id
+    assert editor.setup.text_panel.folder.value == "folder-b"
 
 
 def test_wizard_reference_picker_filters_and_selects_by_stable_id(qtbot):
@@ -517,14 +528,14 @@ def test_wizard_changes_replacement_fields_and_reopens_the_saved_configuration(q
     catalogue = tmp_path / "Catalogue"
     wizard = ScriptWizard(ScriptConfiguration(), catalogue, [], parent)
     wizard.show()
-    wizard.name.setText("Replace configuration")
+    wizard.identity.name.setText("Replace configuration")
     wizard.yesButton.click()
     wizard.yesButton.click()
-    wizard.action.select("replace")
+    wizard.action_step.action.select("replace")
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 3
 
-    editor = wizard.replacement_editor
+    editor = wizard.setup.text_panel.replacement_editor
     assert editor.literal.isVisible()
     qtbot.mouseClick(editor.modes.cards["regex"], Qt.MouseButton.LeftButton)
     assert editor.regex_panel.isVisible() and not editor.literal.isVisible()
@@ -547,12 +558,12 @@ def test_wizard_changes_replacement_fields_and_reopens_the_saved_configuration(q
     qtbot.mouseClick(formatter.formats.cards["json"], Qt.MouseButton.LeftButton)
     assert formatter.json_panel.isVisible() and not formatter.section_row.isVisible()
     formatter.json_value.setPlainText('"dark"')
-    wizard.file.setText(str(tmp_path / "settings.ini"))
+    wizard.setup.text_panel.file.setText(str(tmp_path / "settings.ini"))
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 3
     assert wizard.error.isVisible()
     target = tmp_path / "settings.json"
-    wizard.file.setText(str(target))
+    wizard.setup.text_panel.file.setText(str(target))
     wizard.yesButton.click()
     assert wizard.stack.currentIndex() == 4
     wizard.yesButton.click()
@@ -561,9 +572,9 @@ def test_wizard_changes_replacement_fields_and_reopens_the_saved_configuration(q
     assert script.action == ReplaceText(str(target), JsonReplacement("theme", '"dark"'))
 
     reopened = ScriptWizard(wizard.result_config, catalogue, [], parent, script)
-    assert reopened.replacement_editor.modes.value() == "formatter"
-    assert reopened.replacement_editor.formatter.formats.value() == "json"
-    assert reopened.replacement_editor.rule() == script.action.rule
+    assert reopened.setup.text_panel.replacement_editor.modes.value() == "formatter"
+    assert reopened.setup.text_panel.replacement_editor.formatter.formats.value() == "json"
+    assert reopened.setup.text_panel.replacement_editor.rule() == script.action.rule
 
 
 def test_automatic_filters_round_trip_and_dispatch(tmp_path):
