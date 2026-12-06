@@ -4,9 +4,7 @@ from collections.abc import Mapping
 
 from pylizlib.core.os.snap import Snapshot
 from PySide6.QtCore import (
-    QDateTime,
     QElapsedTimer,
-    QLocale,
     QPoint,
     QRectF,
     QSignalBlocker,
@@ -43,6 +41,7 @@ from snappy.domain.scripts import (
     Script,
     ScriptPresentation,
 )
+from snappy.view.common.formatting import format_long_datetime
 from snappy.view.util.scripts_appearance import ScriptAppearanceResolver, ScriptIconTile
 
 
@@ -196,8 +195,7 @@ class ScriptCard(SimpleCardWidget):
     def _format_last_execution(value: str | None) -> str:
         if not value:
             return "N/A"
-        date = QDateTime.fromString(value, Qt.DateFormat.ISODate)
-        return QLocale().toString(date, QLocale.FormatType.LongFormat) if date.isValid() else value
+        return format_long_datetime(value)
 
     def _show_details(self, expanded: bool):
         self.details.setVisible(expanded)

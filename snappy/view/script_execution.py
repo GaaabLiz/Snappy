@@ -8,7 +8,7 @@ from pathlib import Path
 from loguru import logger
 from pylizlib.qtfw.ui.forms import FormDialog
 from pylizlib.qtfw.ui.notifications import notify
-from PySide6.QtCore import QDateTime, QLocale, QRect, Qt, QThreadPool, QTimer, Signal, Slot
+from PySide6.QtCore import QRect, Qt, QThreadPool, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QPainter, QPalette, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -47,6 +47,7 @@ from snappy.application.palette import AppColor
 from snappy.domain.scripts import RunRecord, ScriptPresentation
 from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
+from snappy.view.common.formatting import format_long_datetime
 from snappy.view.common.metrics import MetricsPanel
 from snappy.view.common.script_font import script_text_font
 from snappy.view.common.table import SnappyTableWidget
@@ -464,10 +465,7 @@ class ScriptRunDetails(QDialog):
 
     def show_result(self, run: RunRecord):
         self.stop_button.hide()
-        date = QDateTime.fromString(run.date, Qt.DateFormat.ISODate)
-        self.date.setText(
-            QLocale().toString(date, QLocale.FormatType.LongFormat) if date.isValid() else run.date
-        )
+        self.date.setText(format_long_datetime(run.date))
         if run.cancelled:
             status = InfoBadge.custom(
                 tr("Cancelled"),

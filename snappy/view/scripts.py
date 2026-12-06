@@ -8,16 +8,15 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
-    CaptionLabel,
     CommandBar,
     FluentIcon,
-    SubtitleLabel,
 )
 
 from snappy.application.i18n import tr
 from snappy.domain.scripts import ScriptConfiguration, Variable
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.metrics import MetricsPanel
+from snappy.view.common.section import SectionWidget
 from snappy.view.scripts_card import ScriptCard
 from snappy.view.scripts_variables import VariableEditor, VariablesDialog
 
@@ -79,10 +78,12 @@ class ScriptsPage(SnappyQFrame):
         sections.setContentsMargins(0, 0, 12, 12)
         sections.setSpacing(20)
         sections.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.automatic = _ScriptSection(
-            tr("Automatic scripts"), tr("No automatic scripts yet."), self
+        self.automatic = SectionWidget(
+            tr("Automatic scripts"), self, empty_text=tr("No automatic scripts yet."), spacing=8
         )
-        self.custom = _ScriptSection(tr("Manual scripts"), tr("No manual scripts yet."), self)
+        self.custom = SectionWidget(
+            tr("Manual scripts"), self, empty_text=tr("No manual scripts yet."), spacing=8
+        )
         sections.addWidget(self.automatic)
         sections.addWidget(self.custom)
         self.cards: dict[str, ScriptCard] = {}
@@ -176,28 +177,3 @@ class ScriptsPage(SnappyQFrame):
             stoppable=self._stoppable,
             stopping=self._stopping,
         )
-
-
-class _ScriptSection(QWidget):
-    def __init__(self, title: str, empty_text: str, parent: QWidget):
-        super().__init__(parent)
-        self.layout_root = QVBoxLayout(self)
-        self.layout_root.setContentsMargins(0, 0, 0, 0)
-        self.layout_root.setSpacing(8)
-        self.layout_root.addWidget(SubtitleLabel(title, self))
-        self.empty = CaptionLabel(empty_text, self)
-        self.layout_root.addWidget(self.empty)
-        self.card_layout = QVBoxLayout()
-        self.card_layout.setSpacing(8)
-        self.layout_root.addLayout(self.card_layout)
-
-    def clear(self):
-        while (item := self.card_layout.takeAt(0)) is not None:
-            if (card := item.widget()) is not None:
-                card.hide()
-                card.deleteLater()
-        self.empty.show()
-
-    def add_card(self, card: ScriptCard):
-        self.empty.hide()
-        self.card_layout.addWidget(card)

@@ -35,6 +35,7 @@ from snappy.application.i18n import get_language, tr
 from snappy.application.palette import AppColor
 from snappy.model.home import HomeSnapshotSummary
 from snappy.view.common.frame import SnappyQFrame
+from snappy.view.common.section import SectionWidget
 
 _EMPTY = "—"
 
@@ -62,20 +63,6 @@ def _date(value: datetime | None, *, with_time: bool = False) -> str:
         return _EMPTY
     day = _locale().toString(QDate(value.year, value.month, value.day), "d MMM yyyy")
     return f"{day} · {value:%H:%M}" if with_time else day
-
-
-def _section(title: str, *cards: QWidget) -> QWidget:
-    section = QWidget()
-    layout = QVBoxLayout(section)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(10)
-    heading = SubtitleLabel(title, section)
-    heading.setWordWrap(True)
-    layout.addWidget(heading)
-    for card in cards:
-        layout.addWidget(card)
-    layout.addStretch()
-    return section
 
 
 class _CatalogueBanner(DashboardCard):
@@ -297,7 +284,11 @@ class HomeView(SnappyQFrame):
         ]
         self.overview_grid = ResponsiveGrid(self.catalogue_metrics, self)
         self.content.addWidget(
-            _section(tr("Catalogue summary"), self.catalogue, self.overview_grid)
+            SectionWidget(
+                tr("Catalogue summary"),
+                self,
+                cards=(self.catalogue, self.overview_grid),
+            )
         )
 
         self.storage = _StorageCard(self)
@@ -327,8 +318,12 @@ class HomeView(SnappyQFrame):
         latest_backup.body.addWidget(self.latest_backup_name)
         self.details_grid = ResponsiveGrid(
             (
-                _section(tr("Storage and contents"), self.storage, contents),
-                _section(tr("Timeline and activity"), self.timeline, installation, latest_backup),
+                SectionWidget(tr("Storage and contents"), self, cards=(self.storage, contents)),
+                SectionWidget(
+                    tr("Timeline and activity"),
+                    self,
+                    cards=(self.timeline, installation, latest_backup),
+                ),
             ),
             self,
             breakpoints=((780, 2),),
@@ -352,7 +347,7 @@ class HomeView(SnappyQFrame):
         history = PushButton(FluentIcon.HISTORY, tr("Execution history"), card)
         history.clicked.connect(self.script_history_requested)
         card.body.addWidget(ResponsiveGrid((scripts, history), card, breakpoints=((340, 2),)))
-        self.content.addWidget(_section(tr("Scripts"), card))
+        self.content.addWidget(SectionWidget(tr("Scripts"), self, cards=(card,)))
 
     @staticmethod
     def _metrics(parent: QWidget, captions: tuple[str, ...]) -> list[DashboardMetric]:
