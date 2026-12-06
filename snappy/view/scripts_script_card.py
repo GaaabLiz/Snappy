@@ -84,7 +84,7 @@ class ScriptCard(SimpleCardWidget):
         row.setContentsMargins(12, 0, 12, 0)
         row.setSpacing(9)
 
-        row.addWidget(ScriptIconTile(ScriptAppearanceResolver.resolve(script), 44, 23, self))
+        row.addWidget(ScriptIconTile(ScriptAppearanceResolver.resolve(script), 44, 20, self))
 
         identity = QVBoxLayout()
         identity.setSpacing(1)
