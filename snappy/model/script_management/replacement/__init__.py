@@ -8,7 +8,7 @@ from time import monotonic
 import regex
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     IniReplacement,
     JsonReplacement,
     LiteralReplacement,

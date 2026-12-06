@@ -4,7 +4,7 @@ import json
 import re
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import JsonReplacement
+from snappy.domain.scripts import JsonReplacement
 
 _WHITESPACE = re.compile(r"[ \t\r\n]*")
 

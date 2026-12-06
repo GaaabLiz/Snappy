@@ -26,16 +26,17 @@ from pylizlib.core.os.snap import BackupType, SnapshotCatalogue
 from PySide6.QtCore import QCoreApplication, QEventLoop, QProcess, QProcessEnvironment, QTimer
 
 from snappy.application.i18n import tr
-from snappy.model.catalogue_commands import create_manual_backup
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     Command,
     CreateBackup,
     ReplaceLocation,
+    ReplacementTarget,
     ReplaceText,
     ScriptEvent,
     Shell,
     Trigger,
 )
+from snappy.model.catalogue_commands import create_manual_backup
 from snappy.model.script_management.file_publication import exchange_file
 from snappy.model.script_management.replacement import (
     MAX_REPLACEMENT_SIZE,
@@ -58,13 +59,6 @@ class _PreparedReplacement:
     original: os.stat_result
     parent: os.stat_result
     digest: bytes
-
-
-@dataclass(frozen=True)
-class ReplacementTarget:
-    path: Path
-    original: os.stat_result
-    parent: os.stat_result
 
 
 def plan_replacement(

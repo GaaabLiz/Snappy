@@ -20,12 +20,10 @@ from shiboken6 import isValid
 
 from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
 from snappy.application.i18n import tr
-from snappy.model.dashboard import DashboardModel
-from snappy.model.script_management import bundle
-from snappy.model.script_management.actions import ReplacementTarget, plan_replacement
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     Command,
     CreateBackup,
+    ReplacementTarget,
     ReplaceText,
     RunCommands,
     RunRecord,
@@ -33,6 +31,9 @@ from snappy.model.script_management.domain import (
     ScriptConfiguration,
     Variable,
 )
+from snappy.model.dashboard import DashboardModel
+from snappy.model.script_management import bundle
+from snappy.model.script_management.actions import plan_replacement
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore, validate_configuration
 from snappy.view.script_execution import ExecutionHistoryDialog, ScriptRunDetails

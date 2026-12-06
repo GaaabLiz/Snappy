@@ -43,7 +43,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.model.script_management.actions import _ShellOutputDecoder
-from snappy.model.script_management.domain import RunRecord
+from snappy.domain.scripts import RunRecord
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
 from snappy.view.common.metrics import MetricsPanel
 from snappy.view.common.table import SnappyTableWidget

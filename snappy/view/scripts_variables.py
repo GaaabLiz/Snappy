@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QWidget
 from qfluentwidgets import LineEdit
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import Variable
+from snappy.domain.scripts import Variable
 
 
 class VariableEditor(FormDialog):

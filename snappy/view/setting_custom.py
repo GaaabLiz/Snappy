@@ -30,9 +30,8 @@ from qfluentwidgets import (
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.custom_fields import CustomField
-from snappy.model.script_management.domain import Shell
+from snappy.domain.scripts import Shell, ShellProfile
 from snappy.model.script_management.shells import (
-    ShellProfile,
     save_shells,
     shell_path_key,
     shell_profiles,

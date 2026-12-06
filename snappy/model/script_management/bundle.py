@@ -14,7 +14,7 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.snap import SnapshotCatalogue
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     CreateBackup,
     ReplaceLocation,
     ReplaceText,

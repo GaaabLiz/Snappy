@@ -14,6 +14,7 @@ from qfluentwidgets import MessageBox
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.data import DuplicateMode, SnappySnapshotData, SnapshotFormData
+from snappy.domain.scripts import ScriptEvent, Trigger
 from snappy.model import catalogue_commands, catalogue_transfer
 from snappy.model.associated_folders import (
     get_associated_folders_to_delete,
@@ -22,7 +23,6 @@ from snappy.model.associated_folders import (
 from snappy.model.catalogue import CatalogueModel
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
-from snappy.model.script_management.domain import ScriptEvent, Trigger
 from snappy.model.script_management.service import ScriptService, with_script_event
 from snappy.view.catalogue import SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig

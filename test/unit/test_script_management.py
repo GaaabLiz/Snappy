@@ -13,8 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
 from snappy.application import i18n
-from snappy.model.script_management.actions import CommandError, ShellRunner, replace_text
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     Command,
     CreateBackup,
     IniReplacement,
@@ -28,9 +27,11 @@ from snappy.model.script_management.domain import (
     ScriptConfiguration,
     ScriptEvent,
     Shell,
+    ShellProfile,
     Trigger,
     Variable,
 )
+from snappy.model.script_management.actions import CommandError, ShellRunner, replace_text
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore
 from snappy.view.scripts import ScriptsPage
@@ -763,11 +764,11 @@ def test_shell_discovery_keeps_custom_and_ignored_profiles(tmp_path, monkeypatch
     executable = tmp_path / "bash"
     executable.write_text("")
     executable.chmod(0o700)
-    ignored = shells.ShellProfile("Ignored", str(tmp_path / "ignored"), Shell.POSIX)
+    ignored = ShellProfile("Ignored", str(tmp_path / "ignored"), Shell.POSIX)
     Path(ignored.executable).write_text("")
     Path(ignored.executable).chmod(0o700)
-    custom = shells.ShellProfile("Custom", str(tmp_path / "custom"), Shell.POSIX)
-    discovered = shells.ShellProfile("Bash", str(executable), Shell.POSIX)
+    custom = ShellProfile("Custom", str(tmp_path / "custom"), Shell.POSIX)
+    discovered = ShellProfile("Bash", str(executable), Shell.POSIX)
     profiles = [custom]
 
     def save(updated):
@@ -783,7 +784,6 @@ def test_shell_discovery_keeps_custom_and_ignored_profiles(tmp_path, monkeypatch
 
 
 def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
-    from snappy.model.script_management.shells import ShellProfile
     from snappy.view import scripts_commands as command_editor
     from snappy.view import setting_custom as shell_settings
 
@@ -811,7 +811,6 @@ def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
 
 
 def test_command_editor_highlights_arguments_and_inserts_environment_reference(qtbot, monkeypatch):
-    from snappy.model.script_management.shells import ShellProfile
     from snappy.view import scripts_commands as command_editor
     from snappy.view import scripts_commands as command_input
 
@@ -986,7 +985,7 @@ def test_script_history_protects_new_and_existing_files(tmp_path):
     import os
     import stat
 
-    from snappy.model.script_management.domain import RunRecord
+    from snappy.domain.scripts import RunRecord
 
     if os.name != "posix":
         pytest.skip("Unix file permissions")
@@ -1004,7 +1003,7 @@ def test_history_reads_summaries_without_loading_output(tmp_path):
     import sqlite3
     from contextlib import closing
 
-    from snappy.model.script_management.domain import RunRecord
+    from snappy.domain.scripts import RunRecord
 
     store = ScriptStore(tmp_path)
     run = RunRecord("today", "CLI", None, 1, True, output="large" * 10_000)
@@ -1097,7 +1096,7 @@ def test_shell_discovery_survives_an_unwritable_settings_file(monkeypatch, tmp_p
     executable = tmp_path / "sh"
     executable.write_text("")
     executable.chmod(0o700)
-    profile = shells.ShellProfile("Shell", str(executable), Shell.POSIX)
+    profile = ShellProfile("Shell", str(executable), Shell.POSIX)
     monkeypatch.setattr(shells, "_known_shells", lambda: [profile])
     monkeypatch.setattr(shells.app_settings, "get", lambda _: [])
 
@@ -1574,7 +1573,6 @@ def test_script_bundle_round_trip_validates_dependencies(tmp_path, monkeypatch):
     import sys
 
     from snappy.model.script_management import bundle
-    from snappy.model.script_management.shells import ShellProfile
 
     executable = str(Path(sys.executable).absolute())
     monkeypatch.setattr(

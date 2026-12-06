@@ -35,7 +35,7 @@ from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     CreateBackup,
     ReplaceLocation,
     ReplaceText,

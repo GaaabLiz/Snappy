@@ -15,7 +15,7 @@ from loguru import logger
 from PySide6.QtCore import QLockFile
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     LIVE_SNAPSHOT_TRIGGERS,
     Command,
     CreateBackup,

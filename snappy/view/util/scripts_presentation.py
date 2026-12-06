@@ -1,7 +1,7 @@
 """Labels and icons shared by the scripts interface."""
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import CreateBackup, ReplaceText, Script, Trigger
+from snappy.domain.scripts import CreateBackup, ReplaceText, Script, Trigger
 
 
 class ScriptPresentation:

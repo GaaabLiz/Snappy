@@ -27,7 +27,7 @@ from qfluentwidgets import (
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     LIVE_SNAPSHOT_TRIGGERS,
     CreateBackup,
     IniReplacement,

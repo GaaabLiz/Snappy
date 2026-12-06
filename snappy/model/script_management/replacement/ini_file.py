@@ -5,7 +5,7 @@ import io
 import re
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import IniReplacement
+from snappy.domain.scripts import IniReplacement
 
 
 def _parse(text: str) -> configparser.ConfigParser:

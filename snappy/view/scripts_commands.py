@@ -54,8 +54,8 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
-from snappy.model.script_management.domain import Command, Shell, Variable
-from snappy.model.script_management.shells import ShellProfile, shell_profiles
+from snappy.domain.scripts import Command, Shell, ShellProfile, Variable
+from snappy.model.script_management.shells import shell_profiles
 from snappy.view.scripts_variables import VariableEditor
 
 

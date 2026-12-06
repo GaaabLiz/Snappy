@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QHBoxLayout, QWidget
 from qfluentwidgets import FluentIcon, IconWidget, qconfig
 
 from snappy.application.palette import AppColor
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     CreateBackup,
     IniReplacement,
     JsonReplacement,

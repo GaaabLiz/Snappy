@@ -1,7 +1,8 @@
-"""Configuration and event types for Snappy scripts."""
+"""Shared domain types for script configuration, actions, and execution history."""
 
 from dataclasses import dataclass
 from enum import StrEnum
+from os import stat_result
 from pathlib import Path
 
 from pylizlib.core.os.paths.identity import same_filesystem_entry
@@ -47,6 +48,13 @@ class Shell(StrEnum):
     POSIX = "sh"
     POWERSHELL = "powershell"
     CMD = "cmd"
+
+
+@dataclass(frozen=True)
+class ShellProfile:
+    name: str
+    executable: str
+    family: Shell
 
 
 @dataclass(frozen=True)
@@ -109,6 +117,13 @@ class ReplaceText:
     folder_id: str = ""
     location: ReplaceLocation = ReplaceLocation.LOCAL
     snapshot_id: str = ""
+
+
+@dataclass(frozen=True)
+class ReplacementTarget:
+    path: Path
+    original: stat_result
+    parent: stat_result
 
 
 @dataclass(frozen=True)

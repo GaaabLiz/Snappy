@@ -2,20 +2,13 @@
 
 import os
 import platform
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from pathlib import Path
 
 from loguru import logger
 
 from snappy.application.app import AppSettings, app_settings
-from snappy.model.script_management.domain import Shell
-
-
-@dataclass(frozen=True)
-class ShellProfile:
-    name: str
-    executable: str
-    family: Shell
+from snappy.domain.scripts import Shell, ShellProfile
 
 
 def shell_profiles() -> list[ShellProfile]:

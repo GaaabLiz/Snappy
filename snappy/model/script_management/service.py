@@ -15,17 +15,9 @@ from pylizlib.core.os.snap.storage.coordination import catalogue_access
 from PySide6.QtCore import QObject, Signal
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.actions import (
-    CommandCancelled,
-    CommandError,
-    CommandTimeout,
-    ReplacementTarget,
-    ShellRunner,
-    create_backup,
-    replace_text,
-)
-from snappy.model.script_management.domain import (
+from snappy.domain.scripts import (
     CreateBackup,
+    ReplacementTarget,
     ReplaceText,
     RunCommands,
     RunRecord,
@@ -33,6 +25,14 @@ from snappy.model.script_management.domain import (
     ScriptConfiguration,
     ScriptEvent,
     Trigger,
+)
+from snappy.model.script_management.actions import (
+    CommandCancelled,
+    CommandError,
+    CommandTimeout,
+    ShellRunner,
+    create_backup,
+    replace_text,
 )
 from snappy.model.script_management.run_logs import capture_logs, capture_streams
 from snappy.model.script_management.storage import ScriptStore

@@ -12,11 +12,11 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog
 
 from snappy.application.i18n import tr
+from snappy.domain.scripts import ScriptEvent, Trigger
 from snappy.model import backup_commands
 from snappy.model.backup import BackupModel
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
-from snappy.model.script_management.domain import ScriptEvent, Trigger
 from snappy.model.script_management.service import ScriptService, with_script_event
 from snappy.view.backup import BackupView
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
