@@ -18,7 +18,7 @@ from snappy.application.i18n import tr
 from snappy.model.script_management.domain import ScriptConfiguration, Variable
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.metrics import MetricsPanel
-from snappy.view.scripts_script_card import ScriptCard
+from snappy.view.scripts_card import ScriptCard
 from snappy.view.scripts_variable_editor_dialog import VariableEditor
 from snappy.view.scripts_variables_dialog import VariablesDialog
 
