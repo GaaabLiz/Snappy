@@ -1,6 +1,6 @@
 """Script list and history views."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
@@ -95,6 +95,7 @@ class ScriptsPage(SnappyQFrame):
         config: ScriptConfiguration,
         catalogue_path: Path,
         snapshots: Sequence[Snapshot],
+        latest_execution_dates: Mapping[str, str] | None = None,
     ):
         active_automations = sum(
             script.trigger is not None and script.enabled for script in config.scripts
@@ -109,10 +110,13 @@ class ScriptsPage(SnappyQFrame):
 
         commands = {command.id: command.name for command in config.commands}
         by_id = {snapshot.id: snapshot for snapshot in snapshots}
+        latest_execution_dates = latest_execution_dates or {}
         for script in config.scripts:
             section = self.automatic if script.trigger is not None else self.custom
             names = by_id if script.applies_to_catalogue(catalogue_path) else {}
-            card = ScriptCard(script, commands, names, section)
+            card = ScriptCard(
+                script, commands, names, section, latest_execution_dates.get(script.id)
+            )
             self.cards[script.id] = card
             card.run_requested.connect(self.run_requested)
             card.stop_requested.connect(self.stop_requested)

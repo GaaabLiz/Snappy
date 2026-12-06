@@ -3,7 +3,17 @@
 from collections.abc import Mapping
 
 from pylizlib.core.os.snap import Snapshot
-from PySide6.QtCore import QElapsedTimer, QPoint, QRectF, QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QDateTime,
+    QElapsedTimer,
+    QLocale,
+    QPoint,
+    QRectF,
+    QSignalBlocker,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtGui import QPainter, QPainterPath, QPen, QRegion
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
@@ -52,6 +62,7 @@ class ScriptCard(SimpleCardWidget):
         commands: Mapping[str, str],
         snapshots: Mapping[str, Snapshot],
         parent: QWidget,
+        last_execution: str | None = None,
     ):
         super().__init__(parent)
         self.script = script
@@ -158,6 +169,7 @@ class ScriptCard(SimpleCardWidget):
         fields = [
             (tr("Action"), ScriptPresentation.action_name(script)),
             *self._details(commands, snapshots),
+            (tr("Last execution"), self._format_last_execution(last_execution)),
         ]
         for index, (label, text) in enumerate(fields):
             heading = StrongBodyLabel(label, self.details)
@@ -173,6 +185,13 @@ class ScriptCard(SimpleCardWidget):
         layout.addWidget(self.details)
         self._show_details(False)
         self.set_running(False)
+
+    @staticmethod
+    def _format_last_execution(value: str | None) -> str:
+        if not value:
+            return "N/A"
+        date = QDateTime.fromString(value, Qt.DateFormat.ISODate)
+        return QLocale().toString(date, QLocale.FormatType.LongFormat) if date.isValid() else value
 
     def _show_details(self, expanded: bool):
         self.details.setVisible(expanded)

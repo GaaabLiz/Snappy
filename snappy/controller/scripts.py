@@ -71,6 +71,9 @@ class ScriptsController(QObject):
         self.store = ScriptStore(PATH_SCRIPTS)
         self.service = ScriptService(self.store, application_path=PATH_SCRIPTS.parent)
         self.config = ScriptConfiguration()
+        self._latest_execution_dates: dict[str, str] = {}
+        self._session_execution_dates: dict[str, str] = {}
+        self._history_generation = 0
         self._active_run: _ActiveRun | None = None
         self._cli_runner = OperationRunner(abort_all_on_error=True)
         self._cli_runner.setParent(self)
@@ -95,7 +98,7 @@ class ScriptsController(QObject):
         self.view.import_action.triggered.connect(self._import_script)
         self.view.export_requested.connect(self._export_script)
         self.view.latest_requested.connect(self._show_latest)
-        self.view.shown.connect(self._reload)
+        self.view.shown.connect(self._on_shown)
         self.dashboard.signal_on_updated_data_available.connect(self._render)
         self.dashboard.signal_on_catalogue_invalidated.connect(self._render)
 
@@ -112,25 +115,65 @@ class ScriptsController(QObject):
     def _error(self, message: str):
         notifications.notify(self.parent_window, InfoBarIcon.ERROR, tr("Scripts"), message)
 
-    def _reload(self) -> bool:
+    def _reload(self, *, refresh_history: bool = False) -> bool:
         try:
             config = self.store.load()
         except _CONFIG_ERRORS as error:
             logger.error("Script configuration load failed error_type={}", type(error).__name__)
             self._error(tr("Could not load scripts: {error}", error=str(error)))
             return False
+        config_changed = config != self.config
         self.config = config
+        if refresh_history or config_changed:
+            self._load_latest_execution_dates()
         self._render()
         return True
+
+    def _on_shown(self):
+        self._reload(refresh_history=True)
+
+    def _load_latest_execution_dates(self):
+        """Read the execution history off the GUI thread and map it to script IDs."""
+        self._history_generation += 1
+        generation = self._history_generation
+
+        def apply(history: list[tuple[int, RunRecord]]):
+            if generation != self._history_generation:
+                return
+            names = {script.id: script.name for script in self.config.scripts}
+            name_counts = Counter(names.values())
+            legacy_ids = {
+                name: script_id for script_id, name in names.items() if name_counts[name] == 1
+            }
+            latest: dict[str, str] = {}
+            for _, run in history:
+                script_id = run.script_id or legacy_ids.get(run.script_name)
+                if script_id and run.date and script_id not in latest:
+                    latest[script_id] = run.date
+            latest.update(self._session_execution_dates)
+            self._latest_execution_dates = latest
+            self._render()
+
+        self._read_history(self.store.history_summaries, apply)
 
     def _render(self):
         cached = self.dashboard.get_cached_data()
         catalogue_path = self.dashboard.snap_catalogue.path_catalogue
         snapshots = tuple(cached.snapshots) if cached is not None else ()
-        context = (self.config, catalogue_path, snapshots)
+        context = (
+            self.config,
+            catalogue_path,
+            snapshots,
+            tuple(sorted(self._latest_execution_dates.items())),
+        )
         if context != self._display_context:
             self._display_context = context
-            self.view.update_scripts(self.config, catalogue_path, snapshots)
+            self.view.update_scripts(
+                self.config,
+                catalogue_path,
+                snapshots,
+                self._latest_execution_dates,
+            )
 
     def _save(self, config: ScriptConfiguration) -> None:
         try:
@@ -473,6 +516,17 @@ class ScriptsController(QObject):
         self._live_output = None
 
     def _notify_result(self, run: RunRecord):
+        script_id = run.script_id
+        if not script_id:
+            matches = [
+                script.id for script in self.config.scripts if script.name == run.script_name
+            ]
+            script_id = matches[0] if len(matches) == 1 else ""
+        if script_id and run.date:
+            self._session_execution_dates[script_id] = run.date
+            self._latest_execution_dates[script_id] = run.date
+            self._render()
+
         active = self._active_run
         if run.trigger is None and active is not None and run.script_id == active.script.id:
             self._active_run = None
