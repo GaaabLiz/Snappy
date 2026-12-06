@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 import pytest
 from pylizlib.core.os.snap import SnapDirAssociation, Snapshot, SnapshotCatalogue, SnapshotSettings
+from pylizlib.qt.processes import CommandError, ShellRunner
 from pylizlib.qtfw.ui.selection import ReferenceDialog
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
@@ -31,8 +32,8 @@ from snappy.domain.scripts import (
     Trigger,
     Variable,
 )
-from snappy.model.script_management.actions import CommandError, ShellRunner, replace_text
-from snappy.model.script_management.service import ScriptService
+from snappy.model.script_management.actions import replace_text
+from snappy.model.script_management.service import ScriptService, _shell_command
 from snappy.model.script_management.storage import ScriptStore
 from snappy.view.scripts import ScriptsPage
 from snappy.view.scripts_wizard_dialog import ScriptWizard
@@ -183,16 +184,20 @@ def test_shell_output_variables_exit_and_timeout(qapp, tmp_path):
         ("NAME",),
     )
     output = []
-    shell.run(command, {"NAME": "a value; $(literal)"}, tmp_path, output.append)
+    shell.run(_shell_command(command, {"NAME": "a value; $(literal)"}, tmp_path), output.append)
     assert "".join(output) == "a value; $(literal)"
     with pytest.raises(CommandError) as failed:
-        shell.run(replace(command, text="exit 9"), {"NAME": ""}, tmp_path, output.append)
+        shell.run(
+            _shell_command(replace(command, text="exit 9"), {"NAME": ""}, tmp_path), output.append
+        )
     assert failed.value.code == 9
     with pytest.raises(CommandError, match="timeout"):
         shell.run(
-            replace(command, text="while :; do :; done", timeout_seconds=1),
-            {"NAME": ""},
-            tmp_path,
+            _shell_command(
+                replace(command, text="while :; do :; done", timeout_seconds=1),
+                {"NAME": ""},
+                tmp_path,
+            ),
             output.append,
         )
 
@@ -976,7 +981,7 @@ def test_shell_timeout_stops_processes_started_by_the_command(qapp, tmp_path):
         timeout_seconds=1,
     )
     with pytest.raises(CommandError, match="timeout"):
-        ShellRunner().run(command, {}, root, lambda _: None)
+        ShellRunner().run(_shell_command(command, {}, root))
     sleep(0.55)
     assert not (root / "child.txt").exists()
 
@@ -1068,7 +1073,7 @@ def test_cli_exposes_only_selected_snappy_variables(qapp, tmp_path, monkeypatch)
         'printf "%s/%s" "$SNAPPY_VAR_PASSED" "${SNAPPY_VAR_OMITTED-unset}"',
         ("PASSED",),
     )
-    ShellRunner().run(command, {"PASSED": "configured"}, tmp_path, output.append)
+    ShellRunner().run(_shell_command(command, {"PASSED": "configured"}, tmp_path), output.append)
     assert "".join(output) == "configured/unset"
 
 

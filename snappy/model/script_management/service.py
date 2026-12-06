@@ -1,7 +1,8 @@
 """Match script events, execute actions, and report script outcomes independently."""
 
-from collections.abc import Callable
-from contextlib import ExitStack
+import os
+from collections.abc import Callable, Mapping
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -10,12 +11,22 @@ from time import monotonic
 from typing import TypeVar
 
 from loguru import logger
+from pylizlib.core.os.shells import ShellFamily
 from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
 from pylizlib.core.os.snap.storage.coordination import catalogue_access
+from pylizlib.qt.processes import (
+    CommandCancelled,
+    CommandError,
+    CommandState,
+    CommandTimeout,
+    ShellCommand,
+    ShellRunner,
+)
 from PySide6.QtCore import QObject, Signal
 
 from snappy.application.i18n import tr
 from snappy.domain.scripts import (
+    Command,
     CreateBackup,
     ReplacementTarget,
     ReplaceText,
@@ -27,18 +38,29 @@ from snappy.domain.scripts import (
     Trigger,
 )
 from snappy.model.history import log_script_execution
-from snappy.model.script_management.actions import (
-    CommandCancelled,
-    CommandError,
-    CommandTimeout,
-    ShellRunner,
-    create_backup,
-    replace_text,
-)
+from snappy.model.script_management.actions import create_backup, replace_text
 from snappy.model.script_management.run_logs import capture_logs, capture_streams
 from snappy.model.script_management.storage import ScriptStore
 
 Result = TypeVar("Result")
+
+
+def _shell_command(command: Command, variables: Mapping[str, str], directory: Path) -> ShellCommand:
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.upper().startswith("SNAPPY_VAR_")
+    }
+    environment.update({f"SNAPPY_VAR_{key}": variables[key] for key in command.variables})
+    return ShellCommand(
+        command.executable,
+        ShellFamily(command.shell),
+        command.text,
+        directory,
+        command.timeout_seconds,
+        command.output_encoding,
+        environment,
+    )
 
 
 class ScriptService(QObject):
@@ -274,9 +296,13 @@ class ScriptService(QObject):
                 if key in definitions
             ]
 
-        def update_command(index, state):
+        def update_command(index: int, state: CommandState):
             name, executable, _, encoding = command_runs[index]
-            command_runs[index] = (name, executable, state, encoding)
+            command_runs[index] = (name, executable, state.value, encoding)
+            if state is CommandState.RUNNING:
+                command_details.append(f"{name} · {executable}")
+                if executable not in shells:
+                    shells.append(executable)
             logger.debug(
                 "Script command changed state run_id={} index={} state={}", log_id, index, state
             )
@@ -355,49 +381,35 @@ class ScriptService(QObject):
                     )
                     working_directory = str(directory)
                     self.store.path.mkdir(parents=True, exist_ok=True)
-                    for index, command_id in enumerate(action.command_ids):
-                        if is_cancelled is not None and is_cancelled():
-                            raise CommandCancelled(tr("Script cancelled."))
-                        command = commands[command_id]
-                        command_details.append(f"{command.name} · {command.executable}")
-                        shell = command.executable
-                        if shell not in shells:
-                            shells.append(shell)
+
+                    @contextmanager
+                    def open_command_stream(index: int):
                         command_dir = self.store.path / "Logs" / log_id / str(index)
                         command_dir.mkdir()
                         with capture_streams(command_dir) as command_streams:
 
-                            def capture_stream(name, buffer):
+                            def capture_stream(name: str, buffer: bytes):
                                 streams[name].write(buffer)
                                 command_streams[name].write(buffer)
 
-                            update_command(index, "running")
-                            try:
-                                self.shell.run(
-                                    command,
-                                    variables,
-                                    directory,
-                                    capture,
-                                    stream_output=capture_stream,
-                                    is_cancelled=is_cancelled,
-                                )
-                            except CommandCancelled:
-                                update_command(index, "cancelled")
-                                raise
-                            except CommandTimeout:
-                                update_command(index, "timeout")
-                                raise
-                            except Exception:
-                                update_command(index, "failed")
-                                raise
-                            else:
-                                update_command(index, "completed")
+                            yield capture_stream
+
+                    self.shell.run_sequence(
+                        [
+                            _shell_command(commands[key], variables, directory)
+                            for key in action.command_ids
+                        ],
+                        capture,
+                        on_state=update_command,
+                        open_stream=open_command_stream,
+                        is_cancelled=is_cancelled,
+                    )
                     code = 0
         except CommandCancelled as error:
-            reason, cancelled = str(error), True
+            reason, cancelled = tr(str(error)), True
         except CommandTimeout as error:
             logger.warning("Script command timed out script_id={} run_id={}", script.id, log_id)
-            reason, code = str(error), error.code
+            reason, code = tr(str(error)), error.code
         except CommandError as error:
             logger.error(
                 "Script command failed script_id={} run_id={} exit_code={}",
@@ -405,7 +417,7 @@ class ScriptService(QObject):
                 log_id,
                 error.code,
             )
-            reason, code = str(error), error.code
+            reason, code = tr(str(error)), error.code
         except Exception as error:
             logger.error(
                 "Script action failed script_id={} run_id={} error_type={}",

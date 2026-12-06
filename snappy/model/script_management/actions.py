@@ -4,36 +4,28 @@ import codecs
 import os
 import platform
 import shutil
-import signal
 import stat
-import subprocess
 from contextlib import ExitStack
 from dataclasses import dataclass
-from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile, mkdtemp
-from time import monotonic
 
 from loguru import logger
 from pylizlib.core.data.text.encoding import EncodingDetector
-from pylizlib.core.data.text.stream import StreamTextDecoder
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.durability import rename_and_sync, sync_directory
 from pylizlib.core.os.paths.identity import same_filesystem_entry
 from pylizlib.core.os.paths.safety import assert_no_link_components
 from pylizlib.core.os.snap import BackupType, SnapshotCatalogue
-from PySide6.QtCore import QCoreApplication, QEventLoop, QProcess, QProcessEnvironment, QTimer
 
 from snappy.application.i18n import tr
 from snappy.domain.scripts import (
-    Command,
     CreateBackup,
     ReplaceLocation,
     ReplacementTarget,
     ReplaceText,
     ScriptEvent,
-    Shell,
     Trigger,
 )
 from snappy.model.catalogue_commands import create_manual_backup
@@ -44,12 +36,6 @@ from snappy.model.script_management.replacement import (
     updated_text,
 )
 from snappy.model.script_management.storage import relative_file_path
-
-
-class CommandError(RuntimeError):
-    def __init__(self, message: str, code: int | None = None):
-        super().__init__(message)
-        self.code = code
 
 
 @dataclass(frozen=True)
@@ -368,202 +354,3 @@ def create_backup(
     create_manual_backup(
         catalogue, snapshot, backup_type, expected_backup_path=catalogue.settings.backup_path
     )
-
-
-class CommandCancelled(CommandError):
-    """The user stopped the execution."""
-
-
-class CommandTimeout(CommandError):
-    """The command reached its configured execution deadline."""
-
-
-class ShellRunner:
-    """Run a configured interpreter without invoking an intermediate shell."""
-
-    def run(
-        self,
-        command: Command,
-        variables: dict[str, str],
-        directory: Path,
-        output,
-        *,
-        stream_output=None,
-        is_cancelled=None,
-    ) -> None:
-        if QCoreApplication.instance() is None:
-            raise RuntimeError("The Qt application must be initialized before running a command.")
-        process = QProcess()
-        process.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
-        if os.name == "posix":
-            process.setUnixProcessParameters(QProcess.UnixProcessFlag.CreateNewSession)
-        process.setWorkingDirectory(str(directory))
-        environment = QProcessEnvironment.systemEnvironment()
-        for name in environment.keys():
-            if name.upper().startswith("SNAPPY_VAR_"):
-                environment.remove(name)
-        for key in command.variables:
-            environment.insert(f"SNAPPY_VAR_{key}", variables[key])
-        process.setProcessEnvironment(environment)
-        arguments = {
-            Shell.POSIX: ["-c", command.text],
-            Shell.POWERSHELL: [
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                command.text,
-            ],
-            Shell.CMD: [],
-        }
-        if command.shell is Shell.CMD:
-            if os.name != "nt":
-                raise CommandError(tr("Command Prompt is available on Windows only."))
-            process.setNativeArguments(f'/D /S /C "{command.text}"')
-        if is_cancelled is not None and is_cancelled():
-            raise CommandCancelled(tr("Script cancelled."))
-        deadline = monotonic() + min(5, command.timeout_seconds)
-        pid = 0
-        failure: Exception | None = None
-        force_stop_at: float | None = None
-        loop = QEventLoop()
-        timer = QTimer()
-        timer.setInterval(40)
-        channels = (
-            (process.readyReadStandardOutput, "stdout", process.readAllStandardOutput),
-            (process.readyReadStandardError, "stderr", process.readAllStandardError),
-        )
-
-        def force_stop():
-            nonlocal failure, force_stop_at
-            force_stop_at = None
-            logger.debug("Stopping script process command_id={} pid={}", command.id, pid)
-            try:
-                self._stop_tree(pid)
-            except Exception as error:
-                failure = error
-            finally:
-                if process.state() != QProcess.ProcessState.NotRunning:
-                    process.kill()
-
-        def drain(name, read, decoder, *, final=False):
-            nonlocal failure
-            try:
-                raw = bytes(read().data())
-                if raw and stream_output is not None:
-                    stream_output(name, raw)
-                chunk = decoder.decode(raw, final=final)
-                if chunk:
-                    output(chunk)
-            except Exception as error:
-                failure = error
-                force_stop()
-
-        drains = []
-        for ready, name, read in channels:
-            handler = partial(drain, name, read, StreamTextDecoder(command.output_encoding))
-            ready.connect(handler)
-            drains.append(handler)
-
-        def started():
-            nonlocal pid, deadline
-            pid = process.processId()
-            logger.debug(
-                "Script shell started command_id={} family={} pid={}",
-                command.id,
-                command.shell,
-                pid,
-            )
-            deadline = monotonic() + command.timeout_seconds
-            process.closeWriteChannel()
-
-        def check_deadline():
-            nonlocal failure, force_stop_at
-            now = monotonic()
-            if force_stop_at is not None and now >= force_stop_at:
-                force_stop()
-            elif failure is not None:
-                return
-            elif is_cancelled is not None and is_cancelled():
-                failure = CommandCancelled(tr("Script cancelled."))
-                if os.name == "posix" and pid:
-                    try:
-                        self._signal_process_group(pid, signal.SIGTERM)
-                    except OSError:
-                        force_stop()
-                    else:
-                        force_stop_at = now + 0.5
-                else:
-                    force_stop()
-            elif now >= deadline:
-                if pid:
-                    failure = CommandTimeout(tr("The command exceeded its timeout."))
-                else:
-                    failure = CommandError(tr("Could not start the configured shell."))
-                force_stop()
-
-        def on_error(error):
-            nonlocal failure
-            if error == QProcess.ProcessError.FailedToStart:
-                failure = failure or CommandError(tr("Could not start the configured shell."))
-                loop.quit()
-
-        def finished():
-            if force_stop_at is not None:
-                force_stop()
-            loop.quit()
-
-        process.started.connect(started)
-        process.errorOccurred.connect(on_error)
-        process.finished.connect(finished)
-        timer.timeout.connect(check_deadline)
-        try:
-            timer.start()
-            process.start(command.executable, arguments[command.shell])
-            if process.state() != QProcess.ProcessState.NotRunning:
-                # The worker waits on Qt events, leaving the GUI event loop free.
-                loop.exec()
-            for handler in drains:
-                handler(final=True)
-        finally:
-            timer.stop()
-            timer.timeout.disconnect(check_deadline)
-            for (ready, _, _), handler in zip(channels, drains, strict=True):
-                ready.disconnect(handler)
-            process.started.disconnect(started)
-            process.errorOccurred.disconnect(on_error)
-            process.finished.disconnect(finished)
-            if process.state() != QProcess.ProcessState.NotRunning:
-                force_stop()
-        if failure is not None:
-            raise failure
-        code = process.exitCode()
-        logger.debug("Script shell exited command_id={} exit_code={}", command.id, code)
-        if process.exitStatus() != QProcess.ExitStatus.NormalExit or code != 0:
-            raise CommandError(tr("The shell command failed."), code)
-
-    @staticmethod
-    def _stop_tree(pid: int):
-        if pid <= 0:
-            return
-        if os.name == "posix":
-            ShellRunner._signal_process_group(pid, signal.SIGKILL)
-        elif os.name == "nt":
-            system_root = Path(os.environ.get("SystemRoot", r"C:\Windows"))
-            result = subprocess.run(
-                [str(system_root / "System32/taskkill.exe"), "/PID", str(pid), "/T", "/F"],
-                capture_output=True,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-                timeout=5,
-                check=False,
-            )
-            if result.returncode:
-                raise CommandError(tr("The command process tree could not be stopped."))
-
-    @staticmethod
-    def _signal_process_group(pid: int, sig: int):
-        if pid > 0:
-            try:
-                os.killpg(pid, sig)
-            except ProcessLookupError:
-                pass
