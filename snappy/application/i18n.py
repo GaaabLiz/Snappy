@@ -1165,6 +1165,12 @@ _translations: dict[str, dict[str, str]] = {
     "Used in the execution console and shell command editor.": {
         "it": "Usato nella console di esecuzione e nell’editor dei comandi shell."
     },
+    "Choose a destination outside the execution logs.": {
+        "it": "Scegli una destinazione esterna alla cartella dei log di esecuzione."
+    },
+    "The requested execution logs are unavailable.": {
+        "it": "I log di esecuzione richiesti non sono disponibili."
+    },
     "Keep script logs": {"it": "Conserva i log degli script"},
     "Automatically delete expired console logs and keep execution summaries.": {
         "it": "Elimina i log della console scaduti e conserva i riepiloghi delle esecuzioni."

@@ -2,7 +2,6 @@
 
 import os
 from collections.abc import Callable, Mapping
-from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -11,6 +10,7 @@ from time import monotonic
 from typing import TypeVar
 
 from loguru import logger
+from pylizlib.core.log.run_logs import RunLogStore
 from pylizlib.core.os.shells import ShellFamily
 from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
 from pylizlib.core.os.snap.storage.coordination import catalogue_access
@@ -39,7 +39,6 @@ from snappy.domain.scripts import (
 )
 from snappy.model.history import log_script_execution
 from snappy.model.script_management.actions import create_backup, replace_text
-from snappy.model.script_management.run_logs import capture_logs, capture_streams
 from snappy.model.script_management.storage import ScriptStore
 
 Result = TypeVar("Result")
@@ -77,6 +76,7 @@ class ScriptService(QObject):
         self.store = store
         self.application_path = application_path
         self.shell = ShellRunner()
+        self.run_logs = RunLogStore(store.path / "Logs")
         self._active_runs = 0
         self._activity_lock = Lock()
 
@@ -330,8 +330,8 @@ class ScriptService(QObject):
                 self.output.emit(captured)
 
         try:
-            with ExitStack() as logs:
-                log_id, streams = logs.enter_context(capture_logs(self.store.path / "Logs"))
+            with self.run_logs.capture() as logs:
+                log_id = logs.identifier
                 logger.info(
                     "Script execution started script_id={} run_id={} action={} trigger={}",
                     script.id,
@@ -382,18 +382,6 @@ class ScriptService(QObject):
                     working_directory = str(directory)
                     self.store.path.mkdir(parents=True, exist_ok=True)
 
-                    @contextmanager
-                    def open_command_stream(index: int):
-                        command_dir = self.store.path / "Logs" / log_id / str(index)
-                        command_dir.mkdir()
-                        with capture_streams(command_dir) as command_streams:
-
-                            def capture_stream(name: str, buffer: bytes):
-                                streams[name].write(buffer)
-                                command_streams[name].write(buffer)
-
-                            yield capture_stream
-
                     self.shell.run_sequence(
                         [
                             _shell_command(commands[key], variables, directory)
@@ -401,7 +389,7 @@ class ScriptService(QObject):
                         ],
                         capture,
                         on_state=update_command,
-                        open_stream=open_command_stream,
+                        open_stream=logs.open_command,
                         is_cancelled=is_cancelled,
                     )
                     code = 0

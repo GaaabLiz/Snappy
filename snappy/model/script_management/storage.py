@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from tempfile import NamedTemporaryFile
 
 from loguru import logger
+from pylizlib.core.log.run_logs import RunLogStore
 from PySide6.QtCore import QLockFile
 
 from snappy.application.i18n import tr
@@ -37,7 +38,6 @@ from snappy.domain.scripts import (
     Variable,
 )
 from snappy.model.script_management.replacement import validate_replacement
-from snappy.model.script_management.run_logs import remove_run_logs
 
 _ACTION_TYPES: dict[str, type[ScriptAction]] = {
     "replace_text": ReplaceText,
@@ -308,7 +308,7 @@ class _ExecutionHistory:
 
     def __init__(self, directory: Path):
         self.database = directory / "history.db"
-        self.logs = directory / "Logs"
+        self.logs = RunLogStore(directory / "Logs")
 
     @staticmethod
     def _has_details(db: sqlite3.Connection) -> bool:
@@ -452,7 +452,7 @@ class _ExecutionHistory:
         expired = []
         for row_id, log_id in runs:
             try:
-                if remove_run_logs(self.logs, log_id):
+                if self.logs.remove(log_id):
                     expired.append((row_id, log_id))
             except OSError:
                 logger.warning("Could not remove expired script logs run_id={}", log_id)

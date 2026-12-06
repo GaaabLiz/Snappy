@@ -692,7 +692,8 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     from sqlite3 import connect
     from zipfile import ZipFile
 
-    from snappy.model.script_management.run_logs import export_logs, log_paths
+    from pylizlib.core.log.run_logs import RunLogStore
+
     from snappy.view.script_execution import ScriptRunDetails
 
     executable = which("sh")
@@ -747,18 +748,19 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     window.stream_selector.setCurrentIndex(0)
     assert window.console.toPlainText() == ""
     assert window.export.isEnabled()
-    logs = log_paths(root / "Logs", latest.log_id)
+    log_store = RunLogStore(root / "Logs")
+    logs = log_store.paths(latest.log_id)
     assert logs["stdout"].read_bytes() == b"firsthello"
     assert logs["stderr"].read_bytes() == b"diagnostic"
     assert logs["stdin"].read_bytes() == b""
     archive = root / "logs.zip"
-    export_logs(logs, archive, None)
+    log_store.export(latest.log_id, archive)
     with ZipFile(archive) as exported:
         assert set(exported.namelist()) == {"stdin.log", "stdout.log", "stderr.log"}
         assert exported.read("stdout.log") == b"firsthello"
         assert exported.read("stderr.log") == b"diagnostic"
     single_log = root / "error.log"
-    export_logs(logs, single_log, "stderr")
+    log_store.export(latest.log_id, single_log, "stderr")
     assert single_log.read_bytes() == b"diagnostic"
     window.close()
 
@@ -1753,16 +1755,19 @@ def test_script_appearance_distinguishes_action_modes_and_triggers():
 def test_script_log_retention_keeps_recent_runs_and_expired_summaries(tmp_path, qtbot):
     from datetime import datetime, timedelta, timezone
 
+    from pylizlib.core.log.run_logs import RunLogStore
+
     from snappy.domain.scripts import RunRecord
-    from snappy.model.script_management.run_logs import capture_logs
     from snappy.view.script_execution import ScriptRunDetails
 
     store = ScriptStore(tmp_path)
     root = tmp_path / "Logs"
+    log_store = RunLogStore(root)
     now = datetime.now(timezone.utc)
     for name, age in (("Expired", 31), ("Recent", 29)):
-        with capture_logs(root) as (log_id, streams):
-            streams["stdout"].write(b"console output")
+        with log_store.capture() as logs, logs.open_command(0) as write:
+            write("stdout", b"console output")
+            log_id = logs.identifier
         store.record(
             RunRecord(
                 (now - timedelta(days=age)).isoformat(),
@@ -1774,13 +1779,13 @@ def test_script_log_retention_keeps_recent_runs_and_expired_summaries(tmp_path, 
                 log_id=log_id,
             )
         )
-    with capture_logs(root) as (active_id, _):
+    with log_store.capture() as active:
         store.expire_logs(0)
         recent, expired = store.history()
         assert (root / expired.log_id / "stdout.log").is_file()
         store.expire_logs(30)
         assert not (root / expired.log_id).exists()
-        assert (root / active_id).is_dir()
+        assert (root / active.identifier).is_dir()
 
     assert (root / recent.log_id / "stdout.log").is_file()
     assert store.history() == [recent, replace(expired, output="")]

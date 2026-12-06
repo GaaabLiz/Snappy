@@ -7,6 +7,7 @@ from pathlib import Path
 
 from loguru import logger
 from pylizlib.core.data.text.stream import StreamTextDecoder
+from pylizlib.core.log.run_logs import STREAMS, RunLogStore, read_log_chunk
 from pylizlib.qtfw.ui.forms import FormDialog
 from pylizlib.qtfw.ui.notifications import notify
 from PySide6.QtCore import QRect, Qt, QThreadPool, QTimer, Signal, Slot
@@ -46,7 +47,6 @@ from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.domain.scripts import RunRecord, ScriptPresentation
-from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
 from snappy.view.common.formatting import format_long_datetime
 from snappy.view.common.metrics import MetricsPanel
 from snappy.view.common.script_font import script_text_font
@@ -259,8 +259,7 @@ class ScriptRunDetails(QDialog):
         self.setWindowTitle(tr("Script execution details"))
         self.setMinimumSize(520, 400)
         self.resize(820, 780)
-        self.logs_root = logs_root
-        self.logs: dict[str, Path] = {}
+        self.log_store = RunLogStore(logs_root) if logs_root is not None else None
         self.output_size = 0
         self.command_runs = ()
         self._follow_running_command = live
@@ -541,16 +540,17 @@ class ScriptRunDetails(QDialog):
         index = self.command_selector.currentIndex()
         entry = self.command_runs[index] if 0 <= index < len(self.command_runs) else None
         stream = self.stream_selector.currentData() or "stdout"
-        root = self.logs_root
-        self.logs = log_paths(root, self.log_id) if root is not None else {}
+        store = self.log_store
+        run_logs = store.paths(self.log_id) if store is not None else {}
         live = self.preview_timer.isActive()
-        if not live:
-            self.logs = {name: path for name, path in self.logs.items() if path.is_file()}
-        self.export.setEnabled(len(self.logs) == len(STREAMS))
+        self.export.setEnabled(
+            len(run_logs) == len(STREAMS)
+            and (live or all(path.is_file() for path in run_logs.values()))
+        )
         logs = (
-            log_paths(root, self.log_id, index)
-            if root is not None and entry is not None and self.separate_commands
-            else self.logs
+            store.paths(self.log_id, index)
+            if store is not None and entry is not None and self.separate_commands
+            else run_logs
         )
         path = logs.get(stream)
         if not live and path is not None and not path.is_file():
@@ -581,9 +581,7 @@ class ScriptRunDetails(QDialog):
 
         def read():
             try:
-                with path.open("rb") as source:
-                    source.seek(offset)
-                    raw = source.read(chunk_size)
+                raw = read_log_chunk(path, offset, chunk_size)
                 text = decoder.decode(raw, final=not live and len(raw) < chunk_size)
                 size = len(raw)
             except (OSError, UnicodeError, LookupError):
@@ -608,6 +606,10 @@ class ScriptRunDetails(QDialog):
             self._refresh_console()
 
     def _export(self, stream: str | None, _checked=False):
+        store = self.log_store
+        if store is None:
+            return
+        identifier = self.log_id
         suffix = ".zip" if stream is None else ".log"
         filename, _ = QFileDialog.getSaveFileName(
             self,
@@ -621,11 +623,11 @@ class ScriptRunDetails(QDialog):
 
         def write():
             try:
-                export_logs(self.logs, Path(filename), stream)
+                store.export(identifier, Path(filename), stream)
                 message = ""
             except OSError as error:
                 logger.error("Script log export failed error_type={}", type(error).__name__)
-                message = str(error)
+                message = tr(str(error))
             try:
                 self.export_finished.emit(message)
             except RuntimeError:
