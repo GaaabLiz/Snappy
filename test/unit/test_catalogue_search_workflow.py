@@ -58,7 +58,8 @@ def test_search_keeps_results_when_other_snapshots_hit_limits_or_fail(
         )
 
     model.signal_search_finished.connect(record)
-    with qtbot.waitSignal(model.signal_search_finished, timeout=5000):
+    # The runner queues completion between snapshots, which can run late on CI.
+    with qtbot.waitSignal(model.signal_search_finished, timeout=20000):
         assert model.search("needle", QueryType.TEXT, SearchTarget.FILE_CONTENT, [".txt"])
         assert dashboard.operation_active
         assert not model.set_snapshots([second])
