@@ -98,40 +98,20 @@ class WidgetSettings(SnappyQFrame):
         widget.installEventFilter(ToolTipFilter(widget, 2500, ToolTipPosition.TOP))
 
     def __add_groups(self, layout: QVBoxLayout):
-        """
-        Adds all setting groups to the main layout.
-
-        Args:
-            layout (QVBoxLayout): The target layout where setting groups will be appended.
-        """
+        """Add each settings section to the main layout."""
         self.__add_group_snapshot(layout)
         self.__add_group_backups(layout)
         self.__add_group_search(layout)
-        scripts = SettingGroupManager(tr("Scripts"), self)
-        live_output = AppSettings.script_live_output
-        self.card_script_live_output = SwitchSettingCard(
-            FluentIcon.COMMAND_PROMPT,
-            tr("Show CLI output while scripts run"),
-            tr("Open a separate window that stays open after execution."),
-            configItem=live_output,
-        )
-        scripts.add_widget(live_output, self.card_script_live_output, None)
-        scripts.add_widget(AppSettings.script_shells, _ScriptsShellSettingsCard(self), None)
-        scripts.install_group_on(layout)
+        self.__add_group_scripts(layout)
         self.__add_group_favorites(layout)
         self.__add_group_app(layout)
         self.__add_group_info(layout)
 
     def __add_group_snapshot(self, layout: QVBoxLayout):
-        """
-        Builds and adds the 'Snapshots' setting group to the layout.
-        This includes catalogue path, configuration tags, custom variables, and cleanup settings.
+        """Build and add the settings related to snapshots."""
+        group = SettingGroupManager(tr("Snapshots"), self)
 
-        Args:
-            layout (QVBoxLayout): The layout to append the group to.
-        """
-
-        # Percorso catalogo generale
+        # Percorso del catalogo
         setting_catalogue = AppSettings.catalogue_path
         self.card_general_catalogue = PushSettingCard(
             text=tr("Choose directory"),
@@ -139,8 +119,15 @@ class WidgetSettings(SnappyQFrame):
             title=tr("Catalogue path"),
             content=app_settings.get(setting_catalogue),
         )
+        self.__install_tooltip(
+            self.card_general_catalogue,
+            tr("Select the main catalogue directory for configurations"),
+        )
+        group.add_widget(
+            setting_catalogue, self.card_general_catalogue, self.signal_ask_catalogue_path
+        )
 
-        # Tag configurazioni
+        # Tag delle configurazioni
         setting_tags = AppSettings.config_tags
         self.card_fav_tags = MasterListSettingCard(
             config_item=setting_tags,
@@ -158,8 +145,12 @@ class WidgetSettings(SnappyQFrame):
             deletion_title=tr("Confirm deletion"),
             deletion_content=tr("Are you sure you want to delete this tag?"),
         )
+        self.__install_tooltip(
+            self.card_fav_tags, tr("Manage the tags available for your configurations")
+        )
+        group.add_widget(setting_tags, self.card_fav_tags, None)
 
-        # custom data snapshots
+        # Dati personalizzati degli snapshot
         setting_custom_data = AppSettings.snap_custom_data
         self.card_snap_custom_data = PushSettingCard(
             tr("Configure"),
@@ -168,8 +159,15 @@ class WidgetSettings(SnappyQFrame):
             tr("Define custom variables to be used within snapshots"),
             self,
         )
+        self.__install_tooltip(
+            self.card_snap_custom_data,
+            tr("Define custom variables to be used within snapshots"),
+        )
+        group.add_widget(
+            setting_custom_data, self.card_snap_custom_data, self.signal_configure_custom_fields
+        )
 
-        # Cancellazione cartelle allegate prima dell'installazione
+        # Pulizia delle cartelle associate prima dell'installazione
         setting_clear_snap_attached_folders_before_install = (
             AppSettings.clear_snap_attached_folders_before_install
         )
@@ -181,35 +179,17 @@ class WidgetSettings(SnappyQFrame):
             ),
             configItem=setting_clear_snap_attached_folders_before_install,
         )
-
-        self.__install_tooltip(
-            self.card_general_catalogue,
-            tr("Select the main catalogue directory for configurations"),
-        )
-        self.__install_tooltip(
-            self.card_fav_tags, tr("Manage the tags available for your configurations")
-        )
-        self.__install_tooltip(
-            self.card_snap_custom_data, tr("Define custom variables to be used within snapshots")
-        )
         self.__install_tooltip(
             self.card_clear_snap_attached_folders_before_install,
             tr("Automatically clean up local folders attached to a snapshot before installing it"),
         )
-
-        grp_manager = SettingGroupManager(tr("Snapshots"), self)
-        grp_manager.add_widget(
-            setting_catalogue, self.card_general_catalogue, self.signal_ask_catalogue_path
-        )
-        grp_manager.add_widget(setting_tags, self.card_fav_tags, None)
-        grp_manager.add_widget(
-            setting_custom_data, self.card_snap_custom_data, self.signal_configure_custom_fields
-        )
-        grp_manager.add_widget(
+        group.add_widget(
             setting_clear_snap_attached_folders_before_install,
             self.card_clear_snap_attached_folders_before_install,
             None,
         )
+
+        # Permessi delle cartelle installate
         setting_permissions = AppSettings.install_with_everyone_full_control
         self.card_install_with_everyone_full_control = SwitchSettingCard(
             icon=FluentIcon.SETTING,
@@ -219,9 +199,9 @@ class WidgetSettings(SnappyQFrame):
             ),
             configItem=setting_permissions,
         )
-        grp_manager.add_widget(
-            setting_permissions, self.card_install_with_everyone_full_control, None
-        )
+        group.add_widget(setting_permissions, self.card_install_with_everyone_full_control, None)
+
+        # Strategia di copia
         self.card_copy_strategy = ComboSettingCard(
             AppSettings.copy_strategy,
             FluentIcon.COPY,
@@ -229,6 +209,9 @@ class WidgetSettings(SnappyQFrame):
             tr("Verified copies retry when the source changes during copying."),
             {"standard": tr("Standard"), "verified": tr("Verified")}.__getitem__,
         )
+        group.add_widget(None, self.card_copy_strategy, None)
+
+        # Metadati da preservare durante la copia
         self.card_copy_metadata = ComboSettingCard(
             AppSettings.copy_metadata_mode,
             FluentIcon.COPY,
@@ -236,17 +219,18 @@ class WidgetSettings(SnappyQFrame):
             tr("Extended mode also preserves additional filesystem metadata where supported."),
             {"basic": tr("Basic"), "extended": tr("Extended")}.__getitem__,
         )
+        group.add_widget(None, self.card_copy_metadata, None)
+
+        # Compatibilità con gli snapshot precedenti
         self.card_allow_legacy_snapshots = SwitchSettingCard(
             icon=FluentIcon.FOLDER,
             title=tr("Allow legacy snapshots"),
             content=tr("Allow installation of older snapshots that lack an integrity manifest."),
             configItem=AppSettings.allow_legacy_snapshots,
         )
-        grp_manager.add_widget(None, self.card_copy_strategy, None)
-        grp_manager.add_widget(None, self.card_copy_metadata, None)
-        grp_manager.add_widget(
-            AppSettings.allow_legacy_snapshots, self.card_allow_legacy_snapshots, None
-        )
+        group.add_widget(AppSettings.allow_legacy_snapshots, self.card_allow_legacy_snapshots, None)
+
+        # Verifica del backup prima di rimuovere le cartelle associate
         setting_verification = AppSettings.verify_backup_before_removal
         self.card_verify_backup_before_removal = SwitchSettingCard(
             icon=FluentIcon.SAVE,
@@ -256,20 +240,35 @@ class WidgetSettings(SnappyQFrame):
             ),
             configItem=setting_verification,
         )
-        grp_manager.add_widget(setting_verification, self.card_verify_backup_before_removal, None)
-        grp_manager.install_group_on(layout)
+        group.add_widget(setting_verification, self.card_verify_backup_before_removal, None)
+
+        group.install_group_on(layout)
+
+    def __add_group_scripts(self, layout: QVBoxLayout):
+        """Build and add settings for script execution."""
+        group = SettingGroupManager(tr("Scripts"), self)
+
+        # Output della riga di comando durante l'esecuzione
+        setting_live_output = AppSettings.script_live_output
+        self.card_script_live_output = SwitchSettingCard(
+            FluentIcon.COMMAND_PROMPT,
+            tr("Show CLI output while scripts run"),
+            tr("Open a separate window that stays open after execution."),
+            configItem=setting_live_output,
+        )
+        group.add_widget(setting_live_output, self.card_script_live_output, None)
+
+        # Interpreti disponibili per i comandi
+        setting_shells = AppSettings.script_shells
+        group.add_widget(setting_shells, _ScriptsShellSettingsCard(self), None)
+
+        group.install_group_on(layout)
 
     def __add_group_backups(self, layout: QVBoxLayout):
-        """
-        Builds and adds the 'Backups' setting group to the layout.
-        This includes the backup path, toggles for various automatic backups, and a clear backups
-        action.
+        """Build and add backup and archive settings to the layout."""
+        group = SettingGroupManager(tr("Backups"), self)
 
-        Args:
-            layout (QVBoxLayout): The layout to append the group to.
-        """
-
-        # Percorso backup
+        # Percorso dei backup
         setting_backup_path = AppSettings.backup_path
         self.card_backup_path = PushSettingCard(
             text=tr("Choose directory"),
@@ -277,84 +276,18 @@ class WidgetSettings(SnappyQFrame):
             title=tr("Backup path"),
             content=app_settings.get(setting_backup_path),
         )
-
-        # Backup pre-installazione
-        setting_backup_before_install = AppSettings.backup_before_install
-        self.card_backup_before_install = SwitchSettingCard(
-            icon=FluentIcon.SAVE,
-            title=tr("Enable pre-installation backup"),
-            content=tr(
-                (
-                    "Back up the contents of existing local destination folders before "
-                    "installing the snapshot"
-                )
-            ),
-            configItem=setting_backup_before_install,
-        )
-
-        # Backup pre-modifica
-        setting_backup_before_edit = AppSettings.backup_before_edit
-        self.card_backup_before_edit = SwitchSettingCard(
-            icon=FluentIcon.SAVE,
-            title=tr("Enable pre-edit backup"),
-            content=tr(
-                (
-                    "Back up the current snapshot version stored in the catalogue before "
-                    "editing or updating it"
-                )
-            ),
-            configItem=setting_backup_before_edit,
-        )
-
-        # Backup pre-eliminazione
-        setting_backup_before_delete = AppSettings.backup_before_delete
-        self.card_backup_before_delete = SwitchSettingCard(
-            icon=FluentIcon.SAVE,
-            title=tr("Enable pre-deletion backup"),
-            content=tr(
-                ("Back up the current snapshot version stored in the catalogue before deleting it")
-            ),
-            configItem=setting_backup_before_delete,
-        )
-
-        # Cancella backups
-        self.card_clear_backups = PushSettingCard(
-            text=tr("Clear backups"),
-            icon=FluentIcon.DELETE,
-            title=tr("Clear Backups of {name}", name=app.name),
-            content=tr("This operation will delete all backup files created by the application."),
-        )
-
         self.__install_tooltip(
             self.card_backup_path, tr("Choose the directory where your backups will be saved")
         )
-        self.__install_tooltip(
-            self.card_backup_before_install,
-            tr("Enable or disable automatic backup before installing a configuration"),
-        )
-        self.__install_tooltip(
-            self.card_backup_before_edit,
-            tr("Enable or disable automatic backup before editing a configuration"),
-        )
-        self.__install_tooltip(
-            self.card_backup_before_delete,
-            tr("Enable or disable automatic backup before deleting a configuration"),
-        )
-        self.__install_tooltip(
-            self.card_clear_backups,
-            tr("Permanently delete all application backups to free up space"),
-        )
+        group.add_widget(setting_backup_path, self.card_backup_path, self.signal_ask_backup_path)
 
-        grp_manager = SettingGroupManager(tr("Backups"), self)
-        grp_manager.add_widget(
-            setting_backup_path, self.card_backup_path, self.signal_ask_backup_path
-        )
+        # Cartella temporanea degli archivi
+        setting_archive_temp_directory = AppSettings.archive_temp_directory
         self.card_archive_temp = PushSettingCard(
             text=tr("Choose directory"),
             icon=FluentIcon.FOLDER,
             title=tr("Temporary archive directory"),
-            content=app_settings.get(AppSettings.archive_temp_directory)
-            or tr("Automatic location"),
+            content=app_settings.get(setting_archive_temp_directory) or tr("Automatic location"),
         )
         self.reset_archive_temp = PushButton(tr("Use automatic location"), self.card_archive_temp)
         self.card_archive_temp.hBoxLayout.insertWidget(
@@ -363,15 +296,15 @@ class WidgetSettings(SnappyQFrame):
         self.card_archive_temp.hBoxLayout.insertSpacing(
             self.card_archive_temp.hBoxLayout.count() - 1, 16
         )
-        self.reset_archive_temp.setEnabled(
-            bool(app_settings.get(AppSettings.archive_temp_directory))
-        )
+        self.reset_archive_temp.setEnabled(bool(app_settings.get(setting_archive_temp_directory)))
         self.reset_archive_temp.clicked.connect(
-            lambda: app_settings.set(AppSettings.archive_temp_directory, "")
+            lambda: app_settings.set(setting_archive_temp_directory, "")
         )
         self.card_archive_temp.clicked.connect(self.__choose_archive_temp_directory)
-        AppSettings.archive_temp_directory.valueChanged.connect(self.__show_archive_temp_directory)
+        setting_archive_temp_directory.valueChanged.connect(self.__show_archive_temp_directory)
+        group.add_widget(setting_archive_temp_directory, self.card_archive_temp, None)
 
+        # Limite alla dimensione espansa degli archivi
         self.card_archive_size = ComboSettingCard(
             AppSettings.max_archive_gib,
             FluentIcon.SAVE,
@@ -379,6 +312,9 @@ class WidgetSettings(SnappyQFrame):
             tr("Maximum total uncompressed size in a snapshot archive."),
             lambda value: f"{value} GiB",
         )
+        group.add_widget(None, self.card_archive_size, None)
+
+        # Limite al numero di elementi negli archivi
         self.card_archive_entries = ComboSettingCard(
             AppSettings.max_archive_entries,
             FluentIcon.SAVE,
@@ -386,16 +322,75 @@ class WidgetSettings(SnappyQFrame):
             tr("Maximum number of files, folders and metadata entries in a snapshot archive."),
             lambda value: f"{value:,}",
         )
-        grp_manager.add_widget(AppSettings.archive_temp_directory, self.card_archive_temp, None)
-        grp_manager.add_widget(None, self.card_archive_size, None)
-        grp_manager.add_widget(None, self.card_archive_entries, None)
-        grp_manager.add_widget(setting_backup_before_install, self.card_backup_before_install, None)
-        grp_manager.add_widget(setting_backup_before_edit, self.card_backup_before_edit, None)
-        grp_manager.add_widget(setting_backup_before_delete, self.card_backup_before_delete, None)
-        grp_manager.add_widget(None, self.card_clear_backups, self.signal_clear_backups_request)
-        grp_manager.install_group_on(layout)
+        group.add_widget(None, self.card_archive_entries, None)
+
+        # Backup prima dell'installazione
+        setting_backup_before_install = AppSettings.backup_before_install
+        self.card_backup_before_install = SwitchSettingCard(
+            icon=FluentIcon.SAVE,
+            title=tr("Enable pre-installation backup"),
+            content=tr(
+                "Back up the contents of existing local destination folders before "
+                "installing the snapshot"
+            ),
+            configItem=setting_backup_before_install,
+        )
+        self.__install_tooltip(
+            self.card_backup_before_install,
+            tr("Enable or disable automatic backup before installing a configuration"),
+        )
+        group.add_widget(setting_backup_before_install, self.card_backup_before_install, None)
+
+        # Backup prima della modifica
+        setting_backup_before_edit = AppSettings.backup_before_edit
+        self.card_backup_before_edit = SwitchSettingCard(
+            icon=FluentIcon.SAVE,
+            title=tr("Enable pre-edit backup"),
+            content=tr(
+                "Back up the current snapshot version stored in the catalogue before "
+                "editing or updating it"
+            ),
+            configItem=setting_backup_before_edit,
+        )
+        self.__install_tooltip(
+            self.card_backup_before_edit,
+            tr("Enable or disable automatic backup before editing a configuration"),
+        )
+        group.add_widget(setting_backup_before_edit, self.card_backup_before_edit, None)
+
+        # Backup prima dell'eliminazione
+        setting_backup_before_delete = AppSettings.backup_before_delete
+        self.card_backup_before_delete = SwitchSettingCard(
+            icon=FluentIcon.SAVE,
+            title=tr("Enable pre-deletion backup"),
+            content=tr(
+                "Back up the current snapshot version stored in the catalogue before deleting it"
+            ),
+            configItem=setting_backup_before_delete,
+        )
+        self.__install_tooltip(
+            self.card_backup_before_delete,
+            tr("Enable or disable automatic backup before deleting a configuration"),
+        )
+        group.add_widget(setting_backup_before_delete, self.card_backup_before_delete, None)
+
+        # Cancellazione dei backup
+        self.card_clear_backups = PushSettingCard(
+            text=tr("Clear backups"),
+            icon=FluentIcon.DELETE,
+            title=tr("Clear Backups of {name}", name=app.name),
+            content=tr("This operation will delete all backup files created by the application."),
+        )
+        self.__install_tooltip(
+            self.card_clear_backups,
+            tr("Permanently delete all application backups to free up space"),
+        )
+        group.add_widget(None, self.card_clear_backups, self.signal_clear_backups_request)
+
+        group.install_group_on(layout)
 
     def __choose_archive_temp_directory(self):
+        """Open the folder picker used to choose the temporary archive directory."""
         current = app_settings.get(AppSettings.archive_temp_directory)
         directory = QFileDialog.getExistingDirectory(
             self, tr("Select the temporary archive directory"), current
@@ -404,11 +399,15 @@ class WidgetSettings(SnappyQFrame):
             app_settings.set(AppSettings.archive_temp_directory, directory)
 
     def __show_archive_temp_directory(self, directory: str):
+        """Reflect the configured archive directory on its card."""
         self.card_archive_temp.setContent(directory or tr("Automatic location"))
         self.reset_archive_temp.setEnabled(bool(directory))
 
     def __add_group_search(self, layout: QVBoxLayout):
+        """Build and add catalogue search settings to the layout."""
         group = SettingGroupManager(tr("Search settings"), self)
+
+        # Numero massimo di risultati per snapshot
         self.card_search_max_results = ComboSettingCard(
             AppSettings.search_max_results,
             FluentIcon.SEARCH,
@@ -416,6 +415,9 @@ class WidgetSettings(SnappyQFrame):
             tr("Maximum number of matches displayed for each snapshot."),
             lambda value: f"{value:,}",
         )
+        group.add_widget(None, self.card_search_max_results, None)
+
+        # Tempo massimo per le espressioni regolari
         self.card_search_regex_timeout = ComboSettingCard(
             AppSettings.search_regex_timeout,
             FluentIcon.SEARCH,
@@ -423,18 +425,13 @@ class WidgetSettings(SnappyQFrame):
             tr("Time allowed for each regular-expression match operation."),
             lambda value: f"{value:g} s",
         )
-        group.add_widget(None, self.card_search_max_results, None)
         group.add_widget(None, self.card_search_regex_timeout, None)
+
         group.install_group_on(layout)
 
     def __add_group_favorites(self, layout: QVBoxLayout):
-        """
-        Builds and adds the 'Favorites' setting group to the layout.
-        This allows users to manage their starred folders and files.
-
-        Args:
-            layout (QVBoxLayout): The layout to append the group to.
-        """
+        """Build and add favorite folders and files to the layout."""
+        group = SettingGroupManager(tr("Favorites"), self)
 
         # Cartelle preferite
         setting_fav_dirs = AppSettings.starred_dirs
@@ -448,8 +445,12 @@ class WidgetSettings(SnappyQFrame):
             parent=cast(QWidget, self if setting_fav_dirs.enabled else None),
             dialog_title=tr("Select folder"),
         )
+        self.__install_tooltip(
+            self.card_fav_dirs, tr("Manage your favorite folders for quick access")
+        )
+        group.add_widget(setting_fav_dirs, self.card_fav_dirs, None)
 
-        # File preferite
+        # File preferiti
         setting_fav_files = AppSettings.starred_files
         self.card_fav_files = MasterListSettingCard(
             config_item=setting_fav_files,
@@ -462,74 +463,30 @@ class WidgetSettings(SnappyQFrame):
             dialog_title=tr("Select file"),
             dialog_file_filter=tr("All Files (*.*)"),
         )
-
-        # Eseguibili e servizi sono disabilitati nell'interfaccia.
-        # setting_fav_exe = AppSettings.starred_exes
-        # self.card_fav_exes = MasterListSettingCard(
-        #     config_item=setting_fav_exe,
-        #     item_type=MasterListSettingCard.Type.FILE,
-        #     card_title=tr("Starred executables"),
-        #     card_icon=FluentIcon.APPLICATION,
-        #     main_btn=PushButton(tr("Choose an executable"), self),
-        #     card_content=tr("Add one or more starred executables to monitor on the home screen"),
-        #     parent=cast(QWidget, self if setting_fav_exe.enabled else None),
-        #     dialog_title=tr("Select executable"),
-        #     dialog_file_filter=tr("Executable Files (*.exe);;All Files (*.*)"),
-        # )
-        # setting_fav_services = AppSettings.starred_services
-        # self.card_fav_services = MasterListSettingCard(
-        #     config_item=setting_fav_services,
-        #     item_type=MasterListSettingCard.Type.TEXT,
-        #     card_title=tr("Starred services"),
-        #     card_icon=FluentIcon.SETTING,
-        #     main_btn=PushButton(tr("Add service"), self),
-        #     card_content=tr("Add one or more Windows services to monitor on the home screen"),
-        #     parent=cast(QWidget, self if setting_fav_services.enabled else None),
-        #     dialog_title=tr("Add service"),
-        #     dialog_content=tr("Enter the Windows service name (e.g. Spooler)"),
-        #     dialog_button_yes=tr("Add"),
-        #     dialog_button_no=tr("Cancel"),
-        #     dialog_error=tr("The service name cannot be empty or already existing"),
-        #     deletion_title=tr("Confirm deletion"),
-        #     deletion_content=tr("Are you sure you want to delete this service?"),
-        # )
-
-        self.__install_tooltip(
-            self.card_fav_dirs, tr("Manage your favorite folders for quick access")
-        )
         self.__install_tooltip(
             self.card_fav_files, tr("Manage your favorite files for quick access")
         )
-        # self.__install_tooltip(self.card_fav_exes, tr("Manage your favorite executables to monitor
-        # their status"))
-        # self.__install_tooltip(self.card_fav_services, tr("Manage the Windows services you want to
-        # monitor"))
+        group.add_widget(setting_fav_files, self.card_fav_files, None)
 
-        grp_manager = SettingGroupManager(tr("Favorites"), self)
-        grp_manager.add_widget(setting_fav_dirs, self.card_fav_dirs, None)
-        grp_manager.add_widget(setting_fav_files, self.card_fav_files, None)
-        # grp_manager.add_widget(setting_fav_exe, self.card_fav_exes, None)
-        # grp_manager.add_widget(setting_fav_services, self.card_fav_services, None)
-        grp_manager.install_group_on(layout)
+        group.install_group_on(layout)
 
     def __add_group_app(self, layout: QVBoxLayout):
-        """
-        Builds and adds the 'Application' setting group to the layout.
-        This includes UI themes, language selection, and an action to open the working folder.
+        """Build and add general application settings to the layout."""
+        group = SettingGroupManager(tr("Application"), self)
 
-        Args:
-            layout (QVBoxLayout): The layout to append the group to.
-        """
-
-        # Directory di lavoro
+        # Cartella di lavoro
         self.card_working_folder = PushSettingCard(
             text=tr("Open Folder"),
             icon=FluentIcon.FOLDER,
             title=tr("Working folder of {name}", name=app.name),
             content=app.path.__str__(),
         )
+        self.__install_tooltip(
+            self.card_working_folder, tr("Open the current working folder of the application")
+        )
+        group.add_widget(None, self.card_working_folder, self.signal_open_dir_request)
 
-        # Tema applicazione
+        # Tema dell'applicazione
         self.card_theme = OptionsSettingCard(
             AppSettings.themeMode,
             icon=FluentIcon.BRUSH,
@@ -538,8 +495,12 @@ class WidgetSettings(SnappyQFrame):
             texts=[tr(mode.value) for mode in AppSettings.themeMode.options],
         )
         self.card_theme.optionChanged.connect(lambda: self.signal_theme_changed.emit())
+        self.__install_tooltip(
+            self.card_theme, tr("Change the visual appearance of the application")
+        )
+        group.add_widget(None, self.card_theme, None)
 
-        # Lingua applicazione
+        # Lingua dell'applicazione
         self.card_language = OptionsSettingCard(
             AppSettings.language,
             icon=FluentIcon.LANGUAGE,
@@ -548,47 +509,30 @@ class WidgetSettings(SnappyQFrame):
             texts=[tr("English"), tr("Italian")],
         )
         self.card_language.optionChanged.connect(lambda: self.signal_language_changed.emit())
-
-        self.__install_tooltip(
-            self.card_working_folder, tr("Open the current working folder of the application")
-        )
-        self.__install_tooltip(
-            self.card_theme, tr("Change the visual appearance of the application")
-        )
         self.__install_tooltip(
             self.card_language, tr("Change the display language of the application")
         )
+        group.add_widget(None, self.card_language, None)
 
-        grp_manager = SettingGroupManager(tr("Application"), self)
-        grp_manager.add_widget(None, self.card_working_folder, self.signal_open_dir_request)
-        grp_manager.add_widget(None, self.card_theme, None)
-        grp_manager.add_widget(None, self.card_language, None)
-        grp_manager.install_group_on(layout)
+        group.install_group_on(layout)
 
     def __add_group_info(self, layout: QVBoxLayout):
-        """
-        Builds and adds the 'Information' setting group to the layout.
-        This includes a card that triggers the application's About dialog.
+        """Build and add application information to the layout."""
+        group = SettingGroupManager(tr("Information"), self)
 
-        Args:
-            layout (QVBoxLayout): The layout to append the group to.
-        """
-
-        # Informazioni applicazione
+        # Informazioni sull'applicazione
         self.card_info_app = PushSettingCard(
             text=tr("Information"),
             icon=FluentIcon.APPLICATION,
             title=tr("About {name}", name=app.name),
             content=app.version,
         )
-
         self.__install_tooltip(
             self.card_info_app, tr("View information about the application version")
         )
+        group.add_widget(None, self.card_info_app, self.signal_open_about_dialog_request)
 
-        grp_manager = SettingGroupManager(tr("Information"), self)
-        grp_manager.add_widget(None, self.card_info_app, self.signal_open_about_dialog_request)
-        grp_manager.install_group_on(layout)
+        group.install_group_on(layout)
 
 
 class _ScriptsShellSettingsCard(ExpandGroupSettingCard):
