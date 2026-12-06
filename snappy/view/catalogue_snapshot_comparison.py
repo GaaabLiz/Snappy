@@ -32,8 +32,8 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
-from snappy.view.common.table import SnappyTableWidget
 from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffDialog
+from snappy.view.common.table import SnappyTableWidget
 
 
 class SnapshotComparisonDialog(QDialog):
