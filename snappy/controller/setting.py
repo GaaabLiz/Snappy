@@ -15,7 +15,7 @@ from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
 from snappy.model.setting import SettingModel
 from snappy.view.setting import WidgetSettings
-from snappy.view.setting_custom_fields import CustomFieldsDialog
+from snappy.view.setting_custom import CustomFieldsDialog
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
