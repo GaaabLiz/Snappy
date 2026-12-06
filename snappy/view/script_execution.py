@@ -7,6 +7,7 @@ from pathlib import Path
 
 from loguru import logger
 from pylizlib.qtfw.ui.forms import FormDialog
+from pylizlib.qtfw.ui.notifications import notify
 from PySide6.QtCore import QDateTime, QLocale, QRect, Qt, QThreadPool, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QPainter, QPalette, QTextCursor
 from PySide6.QtWidgets import (
@@ -50,7 +51,6 @@ from snappy.view.common.metrics import MetricsPanel
 from snappy.view.common.script_font import script_text_font
 from snappy.view.common.table import SnappyTableWidget
 from snappy.view.util.scripts_appearance import ScriptAppearanceResolver, ScriptIconTile
-from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
 from snappy.view.util.scripts_presentation import ScriptPresentation
 
 
@@ -638,11 +638,12 @@ class ScriptRunDetails(QDialog):
 
     def _report_export(self, error: str):
         self.export.setEnabled(True)
-        notifications.notify(
+        notify(
             self,
             InfoBarIcon.ERROR if error else InfoBarIcon.SUCCESS,
             tr("Export logs"),
             error or tr("Logs exported."),
+            duration=-1 if error else 6000,
         )
 
 

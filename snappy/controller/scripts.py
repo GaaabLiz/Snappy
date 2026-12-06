@@ -13,6 +13,7 @@ from pylizlib.core.os.snap import SnapshotCatalogue
 from pylizlib.qt.handler.operation_core import GenericTask, Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
+from pylizlib.qtfw.ui.notifications import notify
 from PySide6.QtCore import QObject, QThreadPool, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 from qfluentwidgets import InfoBarIcon
@@ -41,7 +42,6 @@ from snappy.view.scripts import ScriptsPage
 from snappy.view.scripts_commands import CommandEditor, CommandsDialog
 from snappy.view.scripts_wizard_dialog import ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
-from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
 from snappy.view.util.scripts_presentation import ScriptPresentation
 
 _CONFIG_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError)
@@ -126,10 +126,22 @@ class ScriptsController(QObject):
         QThreadPool.globalInstance().start(clean)
 
     def _warn(self, message: str):
-        notifications.notify(self.parent_window, InfoBarIcon.WARNING, tr("Scripts"), message)
+        notify(
+            self.parent_window,
+            InfoBarIcon.WARNING,
+            tr("Scripts"),
+            message,
+            duration=6000,
+        )
 
     def _error(self, message: str):
-        notifications.notify(self.parent_window, InfoBarIcon.ERROR, tr("Scripts"), message)
+        notify(
+            self.parent_window,
+            InfoBarIcon.ERROR,
+            tr("Scripts"),
+            message,
+            duration=-1,
+        )
 
     def _reload(self, *, refresh_history: bool = False) -> bool:
         try:
@@ -548,11 +560,12 @@ class ScriptsController(QObject):
                 self.cli_finished.emit()
 
         if run.cancelled:
-            notifications.notify(
+            notify(
                 self.parent_window,
                 InfoBarIcon.INFORMATION,
                 tr("Script cancelled."),
                 run.script_name,
+                duration=6000,
             )
             return
         if run.success:
@@ -560,15 +573,20 @@ class ScriptsController(QObject):
                 AppSettings.script_notify_automatic_success
             ):
                 return
-            notifications.notify(
-                self.parent_window, InfoBarIcon.SUCCESS, tr("Script completed"), run.script_name
+            notify(
+                self.parent_window,
+                InfoBarIcon.SUCCESS,
+                tr("Script completed"),
+                run.script_name,
+                duration=6000,
             )
         else:
-            notifications.notify(
+            notify(
                 self.parent_window,
                 InfoBarIcon.ERROR,
                 tr("Script failed"),
                 f"{run.script_name}\n{run.reason}",
+                duration=-1,
             )
 
     def _read_history[T](self, read: Callable[[], T], show: Callable[[T], None]):
