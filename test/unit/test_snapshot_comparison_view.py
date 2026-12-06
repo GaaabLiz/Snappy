@@ -13,8 +13,8 @@ from PySide6.QtWidgets import QDialog, QHeaderView, QStackedWidget, QWidget
 from qfluentwidgets import BodyLabel, PlainTextEdit, PrimaryPushButton, PushButton, SegmentedWidget
 
 from snappy.application.i18n import tr
-from snappy.view.snapshot_comparison import SnapshotComparisonDialog
-from snappy.view.snapshot_file_diff import SnapshotFileDiffDialog
+from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
+from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffDialog
 from snappy.view.util.table import SnappyTableWidget
 
 
