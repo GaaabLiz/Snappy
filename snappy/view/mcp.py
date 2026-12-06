@@ -1,29 +1,261 @@
 """Fluent view for the MCP server and its recent tool requests."""
 
+import json
 from datetime import datetime
 
-from PySide6.QtWidgets import QTableWidgetItem
-from qfluentwidgets import BodyLabel
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QStackedWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+from qfluentwidgets import (
+    BodyLabel,
+    CaptionLabel,
+    FluentIcon,
+    IconWidget,
+    PushButton,
+    ScrollArea,
+    SegmentedWidget,
+    SimpleCardWidget,
+    StrongBodyLabel,
+    TextEdit,
+    ToolButton,
+    qconfig,
+)
 
 from snappy.application.i18n import tr
+from snappy.application.palette import AppColor
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableWidget
 
+SERVER_STATES = {
+    "disabled": ("Disabled", "The server is disabled in Settings.", AppColor.ERROR),
+    "starting": ("Starting…", "The server is initializing.", AppColor.SCRIPT_BLUE),
+    "ready": ("Running", "The server accepts authenticated clients.", AppColor.SUCCESS),
+    "failed": (
+        "Server error",
+        "The server could not listen on the configured port.",
+        AppColor.ERROR,
+    ),
+}
+
+REQUEST_STATES = {
+    "running": ("◌", "In progress", AppColor.SCRIPT_BLUE),
+    "completed": ("✓", "OK", AppColor.SUCCESS),
+    "failed": ("×", "Error", AppColor.ERROR),
+    "partial": ("!", "Partial", AppColor.SCRIPT_AMBER),
+}
+
+TOOLS = {
+    "list_snapshots": (
+        "List snapshots in the active catalogue.",
+        "Returns snapshot metadata, total count, unreadable IDs and the next offset.",
+        {"limit": 50},
+    ),
+    "get_snapshot": (
+        "Read details for a snapshot by ID.",
+        "Returns metadata, custom fields and associated folders.",
+        {"snapshot_id": "replace-with-snapshot-id"},
+    ),
+    "search_snapshots": (
+        "Search file contents or names in stored snapshots.",
+        "Returns matches with paths, line numbers and previews, plus pagination and scan issues.",
+        {"query": "example", "target": "content"},
+    ),
+}
+
+PARAMETERS = {
+    "offset": "Number of results to skip.",
+    "limit": "Maximum number of results to return.",
+    "snapshot_id": "ID of the snapshot to read.",
+    "query": "Text or regular expression to match.",
+    "mode": "Interpret the query as plain text or a regular expression.",
+    "target": "Search file contents or names.",
+    "snapshot_ids": "Optional snapshot IDs. Omit to search the active catalogue.",
+}
+
+
+class McpToolCard(SimpleCardWidget):
+    def __init__(self, tool, parent):
+        super().__init__(parent)
+        description, result, arguments = TOOLS[tool.name]
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(10)
+        header = QHBoxLayout()
+        icon = IconWidget(FluentIcon.CODE, self)
+        icon.setFixedSize(20, 20)
+        header.addWidget(icon)
+        heading = QVBoxLayout()
+        heading.addWidget(StrongBodyLabel(tool.name, self))
+        heading.addWidget(CaptionLabel("MCP · tools/call", self))
+        header.addLayout(heading, 1)
+        toggle = ToolButton(FluentIcon.CHEVRON_DOWN_MED, self)
+        toggle.setToolTip(tr("Show details"))
+        toggle.setAccessibleName(tr("Show details"))
+        toggle.setCheckable(True)
+        header.addWidget(toggle)
+        layout.addLayout(header)
+        summary = BodyLabel(tr(description), self)
+        summary.setWordWrap(True)
+        layout.addWidget(summary)
+
+        details = QWidget(self)
+        detail_layout = QVBoxLayout(details)
+        detail_layout.setContentsMargins(0, 8, 0, 0)
+        detail_layout.addWidget(StrongBodyLabel(tr("Parameters"), details))
+        schema = tool.inputSchema
+        required = schema.get("required", [])
+        for name, spec in schema.get("properties", {}).items():
+            parameter = SimpleCardWidget(details)
+            fields = QVBoxLayout(parameter)
+            fields.setContentsMargins(12, 8, 12, 8)
+            field = QHBoxLayout()
+            field.addWidget(StrongBodyLabel(name, parameter))
+            types = spec.get("anyOf", [spec])
+            field.addWidget(
+                CaptionLabel(" | ".join(item.get("type", "—") for item in types), parameter)
+            )
+            field.addStretch()
+            field.addWidget(
+                CaptionLabel(tr("Required" if name in required else "Optional"), parameter)
+            )
+            fields.addLayout(field)
+            explanation = CaptionLabel(tr(PARAMETERS[name]), parameter)
+            explanation.setWordWrap(True)
+            fields.addWidget(explanation)
+            detail_layout.addWidget(parameter)
+        detail_layout.addWidget(StrongBodyLabel(tr("Response"), details))
+        response = BodyLabel(tr(result), details)
+        response.setWordWrap(True)
+        detail_layout.addWidget(response)
+        detail_layout.addWidget(StrongBodyLabel("JSON Schema", details))
+        editor = TextEdit(details)
+        editor.setReadOnly(True)
+        editor.setPlainText(json.dumps(schema, indent=2, ensure_ascii=False))
+        editor.setFixedHeight(180)
+        detail_layout.addWidget(editor)
+        request = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": tool.name, "arguments": arguments},
+            },
+            indent=2,
+        )
+        copy = PushButton(FluentIcon.COPY, tr("Copy request example"), details)
+        copy.clicked.connect(lambda: QApplication.clipboard().setText(request))
+        detail_layout.addWidget(copy, alignment=Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(details)
+        details.hide()
+
+        def set_expanded(expanded):
+            details.setVisible(expanded)
+            toggle.setIcon(FluentIcon.UP if expanded else FluentIcon.CHEVRON_DOWN_MED)
+            text = tr("Hide details" if expanded else "Show details")
+            toggle.setToolTip(text)
+            toggle.setAccessibleName(text)
+
+        toggle.toggled.connect(set_expanded)
+
 
 class McpView(SnappyQFrame):
-    def __init__(self):
+    def __init__(self, tools):
         super().__init__(name="MCP", subtitle=tr("Monitor requests to the snapshot MCP server."))
         self.install_label_title()
-        self.status = BodyLabel(self)
-        self.master_layout.addWidget(self.status)
-        self.empty = BodyLabel(tr("No MCP tool requests recorded."), self)
-        self.master_layout.addWidget(self.empty)
+        self._status = "disabled"
+        self._endpoint = ""
+        self._add_server_card()
+        self.tabs = SegmentedWidget(self)
+        self.pages = QStackedWidget(self)
+        history = QWidget(self)
+        history_layout = QVBoxLayout(history)
+        history_layout.setContentsMargins(0, 0, 0, 0)
+        self.empty = BodyLabel(tr("No MCP tool requests recorded."), history)
+        history_layout.addWidget(self.empty)
         self.table = SnappyTableWidget(self, column_weights=(0.24, 0.19, 0.26, 0.17, 0.14))
         headers = [tr("Date and time"), tr("Client"), tr("Tool"), tr("Status"), tr("Duration")]
         self.table.setColumnCount(len(headers))
         self.table.setHorizontalHeaderLabels(headers)
-        self.master_layout.addWidget(self.table, 1)
+        history_layout.addWidget(self.table, 1)
+        scroll = ScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.enableTransparentBackground()
+        tools_page = QWidget(scroll)
+        tools_page.setObjectName("mcpToolsPage")
+        tools_page.setStyleSheet("#mcpToolsPage { background: transparent; }")
+        cards = QVBoxLayout(tools_page)
+        cards.setContentsMargins(0, 0, 12, 0)
+        cards.setSpacing(10)
+        for tool in tools:
+            cards.addWidget(McpToolCard(tool, tools_page))
+        cards.addStretch()
+        scroll.setWidget(tools_page)
+        pages = {"history": history, "tools": scroll}
+        for key, title in (("history", tr("Request history")), ("tools", tr("Tools"))):
+            self.pages.addWidget(pages[key])
+            self.tabs.addItem(key, title)
+        self.tabs.currentItemChanged.connect(lambda key: self.pages.setCurrentWidget(pages[key]))
+        self.tabs.setCurrentItem("history")
+        self.master_layout.addWidget(self.tabs)
+        self.master_layout.addWidget(self.pages, 1)
+        qconfig.themeChangedFinished.connect(self._apply_colors)
         self._rows: list[tuple] = []
+
+    def _add_server_card(self):
+        card = SimpleCardWidget(self)
+        row = QHBoxLayout(card)
+        row.setContentsMargins(16, 14, 16, 14)
+        row.setSpacing(14)
+        icon = IconWidget(FluentIcon.LINK, card)
+        icon.setFixedSize(24, 24)
+        row.addWidget(icon)
+        server = QVBoxLayout()
+        server.setSpacing(4)
+        server.addWidget(StrongBodyLabel(tr("MCP server"), card))
+        self.status = StrongBodyLabel(card)
+        server.addWidget(self.status)
+        self.status_detail = CaptionLabel(card)
+        self.status_detail.setWordWrap(True)
+        server.addWidget(self.status_detail)
+        row.addLayout(server, 1)
+
+        endpoint = QVBoxLayout()
+        endpoint.setSpacing(4)
+        endpoint.addWidget(CaptionLabel(tr("HTTP endpoint"), card))
+        self.endpoint_label = StrongBodyLabel(card)
+        self.endpoint_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        endpoint.addWidget(self.endpoint_label)
+        row.addLayout(endpoint)
+        copy = ToolButton(FluentIcon.COPY, card)
+        copy.setToolTip(tr("Copy endpoint"))
+        copy.setAccessibleName(tr("Copy endpoint"))
+        copy.clicked.connect(lambda: QApplication.clipboard().setText(self._endpoint))
+        row.addWidget(copy)
+        self.master_layout.addWidget(card)
+
+    def show_server(self, status: str, endpoint: str):
+        self._status = status
+        self._endpoint = endpoint
+        label, detail, color = SERVER_STATES[status]
+        self.status.setText(f"● {tr(label)}")
+        self.status.setTextColor(*color.pair())
+        self.status_detail.setText(tr(detail))
+        self.endpoint_label.setText(endpoint)
+
+    def _apply_colors(self):
+        for index, row in enumerate(self._rows):
+            self._color_status(self.table.item(index, 3), row[3])
+
+    @staticmethod
+    def _color_status(item, status):
+        if status in REQUEST_STATES:
+            item.setForeground(REQUEST_STATES[status][2].color())
 
     def show_requests(self, rows: list[tuple] | None):
         self.empty.setText(
@@ -39,12 +271,8 @@ class McpView(SnappyQFrame):
         self.table.setRowCount(len(rows))
         for index, (date, client, tool, status, elapsed) in enumerate(rows):
             timestamp = datetime.fromisoformat(date).astimezone().strftime("%Y-%m-%d %H:%M:%S")
-            status_label = {
-                "running": tr("In progress"),
-                "completed": tr("Completed"),
-                "failed": tr("Failed"),
-                "partial": tr("Partial"),
-            }.get(status, status)
+            marker, label, _ = REQUEST_STATES.get(status, ("", status, AppColor.MUTED_LABEL))
+            status_label = f"{marker}  {tr(label)}" if marker else label
             values = (
                 timestamp,
                 client,
@@ -55,4 +283,6 @@ class McpView(SnappyQFrame):
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 item.setToolTip(value)
+                if column == 3:
+                    self._color_status(item, status)
                 self.table.setItem(index, column, item)

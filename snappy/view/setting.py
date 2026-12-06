@@ -2,9 +2,10 @@ from typing import cast
 
 from pylizlib.qtfw.widgets.card import MasterListSettingCard
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFileDialog, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QVBoxLayout, QWidget
 from qfluentwidgets import (
     FluentIcon,
+    MessageBox,
     OptionsSettingCard,
     PushButton,
     PushSettingCard,
@@ -53,6 +54,7 @@ class WidgetSettings(SnappyQFrame):
             parent=parent,
             subtitle=tr("Configure the application preferences and default behaviors."),
         )
+        self.mcp_controller = None
         self.install_label_title()
 
         # Aggiungo i widgets
@@ -96,9 +98,107 @@ class WidgetSettings(SnappyQFrame):
         self.__add_group_backups(layout)
         self.__add_group_search(layout)
         self.__add_group_scripts(layout)
+        self.__add_group_mcp(layout)
         self.__add_group_favorites(layout)
         self.__add_group_app(layout)
         self.__add_group_info(layout)
+
+    def __add_group_mcp(self, layout: QVBoxLayout):
+        group = SettingGroupManager("MCP", self)
+
+        enabled = SwitchSettingCard(
+            FluentIcon.LINK,
+            tr("Enable MCP server"),
+            tr("Allow authenticated clients to read the active catalogue."),
+            configItem=AppSettings.mcp_enabled,
+        )
+        group.add_widget(AppSettings.mcp_enabled, enabled, None)
+
+        port = PushSettingCard(
+            tr("Change"),
+            FluentIcon.GLOBE,
+            tr("MCP port"),
+            f"http://127.0.0.1:{app_settings.get(AppSettings.mcp_port)}/mcp",
+            self,
+        )
+
+        def update_endpoint():
+            port.setContent(f"http://127.0.0.1:{app_settings.get(AppSettings.mcp_port)}/mcp")
+
+        def change_port():
+            value, accepted = QInputDialog.getInt(
+                self,
+                tr("MCP port"),
+                tr("Local listening port"),
+                app_settings.get(AppSettings.mcp_port),
+                1024,
+                65535,
+            )
+            if accepted:
+                app_settings.set(AppSettings.mcp_port, value)
+                update_endpoint()
+
+        update_endpoint()
+        port.clicked.connect(change_port)
+        group.add_widget(None, port, None)
+
+        add = PushSettingCard(
+            tr("Create token"),
+            FluentIcon.ADD,
+            tr("MCP client access"),
+            tr("Create a bearer token for an MCP client. Reusing the name replaces its token."),
+            self,
+        )
+
+        def add_client():
+            if self.mcp_controller is None:
+                return
+            name, accepted = QInputDialog.getText(self, tr("Create token"), tr("Client name"))
+            name = name.strip()[:100]
+            if accepted and name:
+                if name in self.mcp_controller.clients():
+                    box = MessageBox(
+                        tr("Replace client token"),
+                        tr("The existing token for {name} will stop working.", name=name),
+                        self.window(),
+                    )
+                    if not box.exec():
+                        return
+                self.mcp_controller.issue_token(name)
+
+        add.clicked.connect(add_client)
+        group.add_widget(None, add, None)
+
+        revoke = PushSettingCard(
+            tr("Revoke token"),
+            FluentIcon.DELETE,
+            tr("Revoke MCP access"),
+            tr("Disable access for a previously authorized client."),
+            self,
+        )
+
+        def revoke_client():
+            if self.mcp_controller is None:
+                return
+            clients = self.mcp_controller.clients()
+            if not clients:
+                MessageBox(
+                    tr("Revoke token"), tr("No MCP clients configured."), self.window()
+                ).exec()
+                return
+            name, accepted = QInputDialog.getItem(
+                self,
+                tr("Revoke token"),
+                tr("Client name"),
+                clients,
+                editable=False,
+            )
+            if accepted:
+                self.mcp_controller.revoke_token(name)
+
+        revoke.clicked.connect(revoke_client)
+        group.add_widget(None, revoke, None)
+        group.install_group_on(layout)
 
     def __add_group_snapshot(self, layout: QVBoxLayout):
         """Build and add the settings related to snapshots."""

@@ -20,7 +20,6 @@ from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.operation import operation_status
 from snappy.view.dashboard import DashboardView
-from snappy.view.mcp_settings import install_mcp_settings
 
 
 class DashboardController:
@@ -69,7 +68,7 @@ class DashboardController:
         self.settings = SettingController(self.model, cli_running=lambda: self.scripts.cli_running)
         self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)
         self.mcp = McpController(self.view)
-        install_mcp_settings(self.settings.view, self.mcp)
+        self.settings.view.mcp_controller = self.mcp
         self._operation_views = (
             self.home.view,
             self.catalogue.view,

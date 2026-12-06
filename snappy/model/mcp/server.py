@@ -26,7 +26,7 @@ _client = ContextVar("snappy_mcp_client")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
 
 
-def create_app(reader: CatalogueReader, store: McpStore, port: int):
+def create_protocol(reader: CatalogueReader, store: McpStore, port: int):
     mcp = FastMCP("Snappy", host=HOST, port=port, stateless_http=True, json_response=True)
 
     def invoke(tool: str, action: Callable, *args) -> dict[str, Any]:
@@ -84,7 +84,11 @@ def create_app(reader: CatalogueReader, store: McpStore, port: int):
             limit,
         )
 
-    app = mcp.streamable_http_app()
+    return mcp
+
+
+def create_app(reader: CatalogueReader, store: McpStore, port: int):
+    app = create_protocol(reader, store, port).streamable_http_app()
 
     async def authenticated(scope, receive, send):
         if scope["type"] != "http":

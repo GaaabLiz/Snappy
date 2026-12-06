@@ -107,11 +107,17 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
 
 
 def test_mcp_settings_group_and_history_view(qtbot):
-    from PySide6.QtWidgets import QWidget
-    from qfluentwidgets import SwitchSettingCard
+    from PySide6.QtWidgets import QApplication, QWidget
+    from qfluentwidgets import (
+        SettingCard,
+        SettingCardGroup,
+        SwitchSettingCard,
+        TextEdit,
+        ToolButton,
+    )
 
     from snappy.controller.mcp import McpController
-    from snappy.view.mcp_settings import install_mcp_settings
+    from snappy.view.mcp import McpToolCard
     from snappy.view.setting import WidgetSettings
 
     dashboard = QWidget()
@@ -119,7 +125,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     controller = McpController(dashboard)
     qtbot.addWidget(dashboard)
     qtbot.addWidget(controller.view)
-    install_mcp_settings(settings, controller)
+    settings.mcp_controller = controller
     assert any("MCP" in card.titleLabel.text() for card in settings.findChildren(SwitchSettingCard))
     controller.view.show_requests(
         [("2026-01-01T10:00:00+00:00", "agent", "list_snapshots", "completed", 8)]
@@ -127,3 +133,28 @@ def test_mcp_settings_group_and_history_view(qtbot):
     table = controller.view.table
     assert table.rowCount() == 1
     assert table.item(0, 2).text() == "list_snapshots"
+
+    group = next(
+        group
+        for group in settings.findChildren(SettingCardGroup)
+        if group.titleLabel.text() == "MCP"
+    )
+    assert len({card.height() for card in group.findChildren(SettingCard)}) == 1
+    view = controller.view
+    view.show_server("ready", "http://127.0.0.1:8765/mcp")
+    copy = next(
+        button
+        for button in view.findChildren(ToolButton)
+        if button.accessibleName() == "Copy endpoint"
+    )
+    copy.click()
+    assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
+    view.tabs.setCurrentItem("tools")
+    cards = view.pages.currentWidget().findChildren(McpToolCard)
+    assert len(cards) == 3
+    toggle = cards[0].findChild(ToolButton)
+    schema = cards[0].findChild(TextEdit)
+    assert schema.parentWidget().isHidden()
+    toggle.click()
+    assert not schema.parentWidget().isHidden()
+    assert "offset" in schema.toPlainText()

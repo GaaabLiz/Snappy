@@ -12,6 +12,52 @@ _translations: dict[str, dict[str, str]] = {
     "Tool": {"it": "Strumento"},
     "Partial": {"it": "Parziale"},
     "Change": {"it": "Modifica"},
+    "Starting…": {"it": "Avvio in corso"},
+    "The server is disabled in Settings.": {"it": "Il server è disattivato nelle impostazioni."},
+    "The server is initializing.": {"it": "Inizializzazione del server."},
+    "The server accepts authenticated clients.": {"it": "Il server accetta client autenticati."},
+    "Server error": {"it": "Errore del server"},
+    "The server could not listen on the configured port.": {
+        "it": "Impossibile avviare il server sulla porta configurata."
+    },
+    "List snapshots in the active catalogue.": {"it": "Elenca gli snapshot del catalogo attivo."},
+    "Returns snapshot metadata, total count, unreadable IDs and the next offset.": {
+        "it": "Restituisce metadati, totale, ID illeggibili e posizione della pagina successiva."
+    },
+    "Read details for a snapshot by ID.": {
+        "it": "Mostra i dettagli di uno snapshot tramite il suo ID."
+    },
+    "Returns metadata, custom fields and associated folders.": {
+        "it": "Restituisce metadati, campi personalizzati e cartelle associate."
+    },
+    "Search file contents or names in stored snapshots.": {
+        "it": "Cerca nei nomi o nei contenuti dei file archiviati."
+    },
+    "Returns matches with paths, line numbers and previews, plus pagination and scan issues.": {
+        "it": "Restituisce percorsi, righe, anteprime, paginazione ed errori di scansione."
+    },
+    "Number of results to skip.": {"it": "Numero di risultati da saltare."},
+    "Maximum number of results to return.": {"it": "Numero massimo di risultati da restituire."},
+    "ID of the snapshot to read.": {"it": "ID dello snapshot da consultare."},
+    "Text or regular expression to match.": {"it": "Testo o espressione regolare da cercare."},
+    "Interpret the query as plain text or a regular expression.": {
+        "it": "Interpreta la ricerca come testo semplice o espressione regolare."
+    },
+    "Search file contents or names.": {"it": "Cerca nel contenuto o nel nome dei file."},
+    "Optional snapshot IDs. Omit to search the active catalogue.": {
+        "it": "ID facoltativi. Se omessi, cerca nel catalogo attivo."
+    },
+    "Show details": {"it": "Mostra dettagli"},
+    "Hide details": {"it": "Nascondi dettagli"},
+    "Required": {"it": "Obbligatorio"},
+    "Optional": {"it": "Facoltativo"},
+    "Response": {"it": "Risposta"},
+    "Copy request example": {"it": "Copia esempio richiesta"},
+    "Request history": {"it": "Storico"},
+    "Tools": {"it": "Strumenti"},
+    "MCP server": {"it": "Server MCP"},
+    "HTTP endpoint": {"it": "Endpoint HTTP"},
+    "Copy endpoint": {"it": "Copia endpoint"},
     "Monitor requests to the snapshot MCP server.": {
         "it": "Monitora le richieste al server MCP degli snapshot."
     },

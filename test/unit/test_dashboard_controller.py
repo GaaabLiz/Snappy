@@ -307,7 +307,6 @@ def _import_dashboard_module(monkeypatch):
 
     for module_name, cls_name, cls in [
         ("snappy.controller.mcp", "McpController", FakeMcpController),
-        ("snappy.view.mcp_settings", "install_mcp_settings", lambda *_: None),
         ("snappy.controller.scripts", "ScriptsController", FakeScriptsController),
         ("snappy.controller.history", "ActionHistoryController", FakeActionHistoryController),
         (

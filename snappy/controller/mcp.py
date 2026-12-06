@@ -1,5 +1,6 @@
 """Connect the MCP listener and its request history to the Snappy dashboard."""
 
+from asyncio import run
 from copy import copy
 from pathlib import Path
 from sqlite3 import Error as DatabaseError
@@ -13,17 +14,18 @@ from snappy.application.i18n import tr
 from snappy.domain.data import SnappyData
 from snappy.model.mcp.audit import McpStore
 from snappy.model.mcp.catalogue import CatalogueContext, CatalogueReader
-from snappy.model.mcp.server import HOST, McpHttpServer
+from snappy.model.mcp.server import HOST, McpHttpServer, create_protocol
 from snappy.view.mcp import McpView
 
 
 class McpController(QObject):
     def __init__(self, dashboard):
         super().__init__(dashboard)
-        self.view = McpView()
         self._reader = CatalogueReader()
         self._store = McpStore(Path(app.get_path()) / "MCP" / "requests.sqlite3")
         self._server = McpHttpServer(self._reader, self._store)
+        port = app_settings.get(AppSettings.mcp_port)
+        self.view = McpView(run(create_protocol(self._reader, self._store, port).list_tools()))
         self._port = None
         self._start_pending = True
         self._timer = QTimer(self, interval=1000)
@@ -69,14 +71,14 @@ class McpController(QObject):
             except (OSError, RuntimeError) as error:
                 self.show_error(tr("Could not start MCP on port {port}.", port=port), error)
         if not enabled:
-            status = tr("MCP server is disabled.")
+            status = "disabled"
         elif not self._server.active:
-            status = tr("MCP server is unavailable.")
+            status = "failed"
         elif self._start_pending or not self._server.ready or self._port != port:
-            status = tr("Waiting for the MCP server…")
+            status = "starting"
         else:
-            status = tr("Listening at {url}", url=f"http://{HOST}:{self._port}/mcp")
-        self.view.status.setText(status)
+            status = "ready"
+        self.view.show_server(status, f"http://{HOST}:{port}/mcp")
         if self.view.isVisible():
             try:
                 self.view.show_requests(self._store.requests())
