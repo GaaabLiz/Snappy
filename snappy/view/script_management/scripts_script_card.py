@@ -32,7 +32,7 @@ from snappy.model.script_management.domain import (
     RunCommands,
     Script,
 )
-from snappy.view.script_management.wizard import TRIGGER_NAMES, action_name
+from snappy.view.script_management.scripts_wizard_dialog import TRIGGER_NAMES, action_name
 
 
 def script_icon(action) -> FluentIcon:

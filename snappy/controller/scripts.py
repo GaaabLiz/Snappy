@@ -35,12 +35,13 @@ from snappy.model.script_management.domain import (
 )
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore, validate_configuration
-from snappy.view.script_management.command_editor import CommandEditor
 from snappy.view.script_management.editors import DefinitionsDialog, VariableEditor
 from snappy.view.script_management.notifications import notify
-from snappy.view.script_management.page import ScriptsPage, show_table
-from snappy.view.script_management.run_details import RunDetails
-from snappy.view.script_management.wizard import TRIGGER_NAMES, ScriptWizard
+from snappy.view.script_management.scripts_command_editor_dialog import CommandEditor
+from snappy.view.script_management.scripts_execution_details_window import RunDetails
+from snappy.view.script_management.scripts_execution_history_dialog import ExecutionHistoryDialog
+from snappy.view.script_management.scripts_page import ScriptsPage
+from snappy.view.script_management.scripts_wizard_dialog import TRIGGER_NAMES, ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 _CONFIG_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError)
@@ -545,7 +546,7 @@ class ScriptsController(QObject):
             key = script_id or f"legacy:{run.script_name}"
             groups.append((key, names.get(key, run.script_name)))
 
-        show_table(
+        ExecutionHistoryDialog(
             self.view.window(),
             tr("Execution history"),
             [
@@ -573,7 +574,7 @@ class ScriptsController(QObject):
             ],
             groups=groups,
             open_row=open_run,
-        )
+        ).exec()
 
     def _show_latest(self, script_id: str):
         script = self._find_script(script_id)

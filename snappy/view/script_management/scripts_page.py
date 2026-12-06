@@ -1,15 +1,14 @@
 """Script list and history views."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QTableWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     CaptionLabel,
-    ComboBox,
     CommandBar,
     FluentIcon,
     SubtitleLabel,
@@ -18,9 +17,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import ScriptConfiguration
 from snappy.view.common.frame import SnappyQFrame
-from snappy.view.common.table import SnappyTableWidget
-from snappy.view.script_management.editors import ScriptDialog
-from snappy.view.script_management.script_card import ScriptCard
+from snappy.view.script_management.scripts_script_card import ScriptCard
 
 
 class ScriptsPage(SnappyQFrame):
@@ -156,46 +153,3 @@ class _ScriptSection(QWidget):
     def add_card(self, card: ScriptCard):
         self.empty.hide()
         self.card_layout.addWidget(card)
-
-
-def show_table(
-    parent: QWidget,
-    title: str,
-    headers: list[str],
-    rows: Sequence[Sequence[str]],
-    *,
-    groups: Sequence[tuple[str, str]] = (),
-    open_row: Callable[[int, QWidget], None] | None = None,
-):
-    dialog = ScriptDialog(title, parent)
-    dialog.widget.setMinimumWidth(min(850, max(530, parent.width() - 50)))
-    table = SnappyTableWidget(dialog, column_weights=(1,) * len(headers))
-    table.setColumnCount(len(headers))
-    table.setHorizontalHeaderLabels(headers)
-    table.setMinimumHeight(285)
-    visible_rows = []
-
-    def populate(group=None):
-        visible_rows[:] = [i for i in range(len(rows)) if group is None or groups[i][0] == group]
-        table.setRowCount(len(visible_rows))
-        for row, source_row in enumerate(visible_rows):
-            for column, value in enumerate(rows[source_row]):
-                item = QTableWidgetItem(value)
-                item.setData(Qt.ItemDataRole.ToolTipRole, value)
-                table.setItem(row, column, item)
-
-    if groups:
-        selection = ComboBox(dialog)
-        selection.setAccessibleName(tr("Filter by script"))
-        selection.addItem(tr("All scripts"), userData=None)
-        for key, name in dict(reversed(groups)).items():
-            selection.addItem(name, userData=key)
-        selection.currentIndexChanged.connect(lambda _: populate(selection.currentData()))
-        dialog.form().addRow(tr("Filter by script"), selection)
-    populate()
-    if open_row is not None:
-        table.cellDoubleClicked.connect(lambda row, _: open_row(visible_rows[row], dialog))
-    dialog.form().addRow(table)
-    dialog.yesButton.hide()
-    dialog.cancelButton.setText(tr("Close"))
-    dialog.exec()
