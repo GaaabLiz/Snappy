@@ -15,7 +15,6 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QFont,
-    QFontDatabase,
     QFontMetrics,
     QPalette,
     QStandardItem,
@@ -52,10 +51,12 @@ from qfluentwidgets import (
     qconfig,
 )
 
+from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.domain.scripts import Command, Shell, ShellProfile, Variable
 from snappy.model.script_management.shells import shell_profiles
+from snappy.view.common.script_font import script_text_font
 from snappy.view.scripts_variables import VariableEditor
 
 
@@ -434,12 +435,14 @@ class ShellCommandInput(PlainTextEdit):
         self.variables = variables
         self.profile = profile
         self.show_error = show_error
-        font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-        font.setPointSize(15)
-        self.setFont(font)
+        AppSettings.script_font_size.valueChanged.connect(self._update_font)
+        self._update_font()
         self.setMinimumHeight(155)
         self.highlighter = ArgumentHighlighter(self.document())
         qconfig.themeChanged.connect(self.highlighter.rehighlight)
+
+    def _update_font(self):
+        self.setFont(script_text_font())
 
     def contextMenuEvent(self, e):
         menu = RoundMenu(parent=self)

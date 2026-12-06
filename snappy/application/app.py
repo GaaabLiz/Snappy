@@ -176,6 +176,9 @@ class AppSettings(QConfig):
     favorites, backups, and general app settings.
     """
 
+    script_font_size = OptionsConfigItem(
+        "Scripts", "Font size", 15, OptionsValidator([10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24])
+    )
     script_live_output = QtFwQConfigItem(True, "Scripts", "Live output", False, BoolValidator())
     script_log_retention_days = OptionsConfigItem(
         "Scripts", "Log retention days", 0, OptionsValidator([0, 30, 90, 365])

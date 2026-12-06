@@ -1093,6 +1093,10 @@ _translations: dict[str, dict[str, str]] = {
     "No command output available.": {"it": "Nessun output disponibile."},
     "Output": {"it": "Output"},
     "Output was truncated.": {"it": "L’output ha superato il limite di visualizzazione."},
+    "Script text size": {"it": "Dimensione del testo degli script"},
+    "Used in the execution console and shell command editor.": {
+        "it": "Usato nella console di esecuzione e nell’editor dei comandi shell."
+    },
     "Keep script logs": {"it": "Conserva i log degli script"},
     "Automatically delete expired console logs and keep execution summaries.": {
         "it": "Elimina i log della console scaduti e conserva i riepiloghi delle esecuzioni."

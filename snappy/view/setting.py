@@ -241,6 +241,8 @@ class WidgetSettings(SnappyQFrame):
         """Build and add settings for script execution."""
         group = SettingGroupManager(tr("Scripts"), self)
 
+        group.add_widget(AppSettings.script_shells, _ScriptsShellSettingsCard(self), None)
+
         # Output della riga di comando durante l'esecuzione
         setting_live_output = AppSettings.script_live_output
         self.card_script_live_output = SwitchSettingCard(
@@ -250,8 +252,6 @@ class WidgetSettings(SnappyQFrame):
             configItem=setting_live_output,
         )
         group.add_widget(setting_live_output, self.card_script_live_output, None)
-
-        group.add_widget(AppSettings.script_shells, _ScriptsShellSettingsCard(self), None)
 
         retention = AppSettings.script_log_retention_days
         retention_labels = {0: "Forever", 30: "30 days", 90: "90 days", 365: "1 year"}
@@ -272,6 +272,15 @@ class WidgetSettings(SnappyQFrame):
             configItem=notify_success,
         )
         group.add_widget(notify_success, notification_card, None)
+
+        font_size_card = ComboSettingCard(
+            AppSettings.script_font_size,
+            FluentIcon.FONT,
+            tr("Script text size"),
+            tr("Used in the execution console and shell command editor."),
+            label=lambda size: f"{size} pt",
+        )
+        group.add_widget(None, font_size_card, None)
 
         group.install_group_on(layout)
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from loguru import logger
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import QDateTime, QLocale, QRect, Qt, QThreadPool, QTimer, Signal, Slot
-from PySide6.QtGui import QColor, QFontDatabase, QPainter, QPalette, QTextCursor
+from PySide6.QtGui import QColor, QPainter, QPalette, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -40,12 +40,14 @@ from qfluentwidgets import (
     qconfig,
 )
 
+from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.domain.scripts import RunRecord
 from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
 from snappy.view.common.metrics import MetricsPanel
+from snappy.view.common.script_font import script_text_font
 from snappy.view.common.table import SnappyTableWidget
 from snappy.view.util.scripts_appearance import ScriptAppearanceResolver, ScriptIconTile
 from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
@@ -106,6 +108,11 @@ class _Console(QPlainTextEdit):
         self.numbers = _LineNumbers(self)
         self.blockCountChanged.connect(self._layout_numbers)
         self.updateRequest.connect(lambda *_: self.numbers.update())
+        AppSettings.script_font_size.valueChanged.connect(self._update_font)
+        self._update_font()
+
+    def _update_font(self):
+        self.setFont(script_text_font())
         self._layout_numbers()
 
     def resizeEvent(self, event):
@@ -348,8 +355,6 @@ class ScriptRunDetails(QDialog):
         self.console.setReadOnly(True)
         self.console.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.console.setMinimumHeight(190)
-        self.console.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
-        self.console._layout_numbers()
         self.console.setPlaceholderText(tr("No command output available."))
         self.console.textChanged.connect(self._update_line_count)
         console_layout.addWidget(self.console, 1)
