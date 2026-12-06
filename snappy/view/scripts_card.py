@@ -78,8 +78,8 @@ class ScriptCard(SimpleCardWidget):
         self.setBorderRadius(8)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 9, 0, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(0, 10, 0, 10)
+        layout.setSpacing(0)
         row = QHBoxLayout()
         row.setContentsMargins(12, 0, 12, 0)
         row.setSpacing(9)
@@ -87,6 +87,7 @@ class ScriptCard(SimpleCardWidget):
         row.addWidget(ScriptIconTile(ScriptAppearanceResolver.resolve(script), 44, 20, self))
 
         identity = QVBoxLayout()
+        identity.setContentsMargins(0, 0, 0, 0)
         identity.setSpacing(1)
         self.title = StrongBodyLabel(script.name, self)
         self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -159,7 +160,7 @@ class ScriptCard(SimpleCardWidget):
 
         self.details = QWidget(self)
         vertical = QVBoxLayout(self.details)
-        vertical.setContentsMargins(0, 0, 0, 1)
+        vertical.setContentsMargins(0, 8, 0, 1)
         vertical.setSpacing(9)
         vertical.addWidget(HorizontalSeparator(self.details))
         grid = QGridLayout()
