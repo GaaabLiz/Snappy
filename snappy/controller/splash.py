@@ -4,6 +4,7 @@ from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import QEventLoop, QTimer
 
 from snappy.application.i18n import tr
+from snappy.model.script_management.shells import discover_shells
 from snappy.model.splash import SplashModel
 from snappy.view.splash import SplashWindow
 
@@ -30,12 +31,13 @@ class SplashController:
         """
         Starts the splash screen logic:
         1. Shows the splash window.
-        2. Waits for 1 second to display the logo.
+        2. Discovers shell profiles during the splash display (at least one second).
         3. Checks the existence of the catalogue path.
         4. Shows an error MessageBox if it does not exist.
         5. Closes the splash screen and allows the caller to continue.
         """
         self.view.show_splash()
+        QTimer.singleShot(0, discover_shells)
 
         # Wait for 1 second (same logic as the original view)
         loop = QEventLoop()

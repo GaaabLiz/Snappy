@@ -8,7 +8,6 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import set_language
 from snappy.controller.dashboard import DashboardController
 from snappy.controller.splash import SplashController
-from snappy.model.script_management.shells import discover_shells
 
 
 def main():
@@ -37,8 +36,6 @@ def main():
     )
     translator = FluentTranslator(locale)
     qt_app.installTranslator(translator)
-
-    discover_shells()
 
     splash_controller = SplashController()
     splash_controller.start()
