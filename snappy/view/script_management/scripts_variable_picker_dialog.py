@@ -2,18 +2,18 @@
 
 from collections.abc import Iterable
 
+from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import QProcessEnvironment, QSortFilterProxyModel, Qt
 from PySide6.QtGui import QColor, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import QStackedWidget, QWidget
 from qfluentwidgets import FluentIcon, ListView, SearchLineEdit, SegmentedWidget, isDarkTheme
 
 from snappy.application.i18n import tr
-from snappy.view.script_management.editors import ScriptDialog
 
 
-class VariablePicker(ScriptDialog):
+class VariablePicker(FormDialog):
     def __init__(self, available: Iterable[str], passed: Iterable[str], parent: QWidget):
-        super().__init__(tr("Insert variable"), parent)
+        super().__init__(tr("Insert variable"), parent, translate=tr)
         self.yesButton.setText(tr("Insert"))
         self.yesButton.setEnabled(False)
         self.selected: str | None = None

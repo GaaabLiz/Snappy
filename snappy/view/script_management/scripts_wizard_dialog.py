@@ -1,32 +1,41 @@
 """Guided Fluent dialog for creating or editing a script."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
 from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.ui import CardChoices, CardOption, WizardDialog
+from pylizlib.qtfw.ui.forms import ValidationMessage, field, paragraph, path_picker
+from pylizlib.qtfw.ui.selection import ReferenceDialog, ReferencePicker
+from pylizlib.qtfw.widgets.input import MultiSelectionComboBox
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QGridLayout,
-    QSizePolicy,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel,
+    CaptionLabel,
+    CheckBox,
     FluentIcon,
     LineEdit,
+    ListWidget,
+    PlainTextEdit,
+    PushButton,
     SimpleCardWidget,
     StrongBodyLabel,
 )
 
+from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import (
     LIVE_SNAPSHOT_TRIGGERS,
     CreateBackup,
+    IniReplacement,
+    JsonReplacement,
+    LiteralReplacement,
+    RegexReplacement,
     ReplaceLocation,
+    ReplacementRule,
     ReplaceText,
     RunCommands,
     Script,
@@ -35,22 +44,8 @@ from snappy.model.script_management.domain import (
     Variable,
 )
 from snappy.model.script_management.storage import validate_configuration
-from snappy.view.script_management.command_sequence import CommandSequence
-from snappy.view.script_management.editors import ValidationMessage, field, paragraph, path_picker
-from snappy.view.script_management.replacement_editor import ReplacementEditor, replacement_details
-from snappy.view.script_management.selection import ReferencePicker
-from snappy.view.script_management.trigger_filters import TriggerFilters
-
-TRIGGER_NAMES = {
-    Trigger.SNAPSHOT_INSTALLED: "Snapshot installed",
-    Trigger.SNAPSHOT_CREATED: "Snapshot created",
-    Trigger.SNAPSHOT_EDITED: "Snapshot modified",
-    Trigger.SNAPSHOT_DELETED: "Snapshot deleted",
-    Trigger.SNAPSHOT_DUPLICATED: "Snapshot duplicated",
-    Trigger.LOCAL_FOLDERS_UPDATED: "Local folders updated",
-    Trigger.BACKUP_CREATED: "Manual backup created",
-    Trigger.BACKUP_DELETED: "Manual backup deleted",
-}
+from snappy.view.script_management.scripts_command_editor_dialog import CommandEditor
+from snappy.view.util.scripts_presentation import ScriptPresentation
 
 _TRIGGER_ICONS = {
     Trigger.SNAPSHOT_INSTALLED: FluentIcon.DOWNLOAD,
@@ -65,14 +60,6 @@ _TRIGGER_ICONS = {
 
 _STEPS = ("Script", "Launch", "Action", "Setup", "Review")
 _SETUP_STEP = _STEPS.index("Setup")
-
-
-def action_name(script: Script) -> str:
-    if isinstance(script.action, ReplaceText):
-        return tr("Replace text in a file")
-    if isinstance(script.action, CreateBackup):
-        return tr("Create snapshot backup")
-    return tr("Shell commands")
 
 
 class ScriptWizard(WizardDialog):
@@ -201,12 +188,15 @@ class ScriptWizard(WizardDialog):
         self.enabled.select("enabled")
         field(settings, tr("Script activation status"), self.enabled)
         self.trigger = CardChoices(
-            (CardOption(key, tr(name), _TRIGGER_ICONS[key]) for key, name in TRIGGER_NAMES.items()),
+            (
+                CardOption(key, tr(name), _TRIGGER_ICONS[key])
+                for key, name in ScriptPresentation.TRIGGER_NAMES.items()
+            ),
             self.trigger_settings,
             columns=2,
         )
         field(settings, tr("Trigger"), self.trigger)
-        self.filters = TriggerFilters(self.snapshot_options, self, self.trigger_settings)
+        self.filters = _TriggerFilters(self.snapshot_options, self, self.trigger_settings)
         settings.addWidget(self.filters)
         body.addWidget(self.trigger_settings)
 
@@ -240,14 +230,14 @@ class ScriptWizard(WizardDialog):
         self.command_panel = QWidget(page)
         commands = QVBoxLayout(self.command_panel)
         commands.setContentsMargins(0, 0, 0, 0)
-        self.sequence = CommandSequence(config, self, self.command_panel, save_variable)
+        self.sequence = _CommandSequence(config, self, self.command_panel, save_variable)
         commands.addWidget(self.sequence)
         self.directory = LineEdit(self.command_panel)
         self.directory.setPlaceholderText(tr("Snappy Scripts folder"))
         field(
             commands,
             tr("Working directory"),
-            path_picker(self.directory, self.command_panel, directory=True),
+            path_picker(self.directory, self.command_panel, directory=True, translate=tr),
         )
         self.catalogue_scope_note = paragraph(
             tr(
@@ -284,13 +274,17 @@ class ScriptWizard(WizardDialog):
         local = QVBoxLayout(self.local_target)
         local.setContentsMargins(0, 0, 0, 0)
         self.file = LineEdit(self.local_target)
-        field(local, tr("Local file"), path_picker(self.file, self.local_target))
+        field(local, tr("Local file"), path_picker(self.file, self.local_target, translate=tr))
 
         self.trigger_target = QWidget(panel)
         automatic = QVBoxLayout(self.trigger_target)
         automatic.setContentsMargins(0, 0, 0, 0)
         self.target_snapshot = ReferencePicker(
-            tr("Select snapshot"), tr("Choose a snapshot"), self, self.trigger_target
+            tr("Select snapshot"),
+            tr("Choose a snapshot"),
+            self,
+            self.trigger_target,
+            translate=tr,
         )
         self.target_snapshot.set_options(self.snapshot_options)
         self.target_snapshot.changed.connect(self._refresh_folders)
@@ -299,6 +293,7 @@ class ScriptWizard(WizardDialog):
             tr("Choose an associated folder"),
             self,
             self.trigger_target,
+            translate=tr,
         )
         self.relative = LineEdit(self.trigger_target)
         self.relative.setPlaceholderText("config/settings.json")
@@ -344,7 +339,7 @@ class ScriptWizard(WizardDialog):
 
         layout.addWidget(self.local_target)
         layout.addWidget(self.trigger_target)
-        self.replacement_editor = ReplacementEditor(panel)
+        self.replacement_editor = _ReplacementEditor(panel)
         layout.addWidget(self.replacement_editor)
         return panel
 
@@ -353,7 +348,11 @@ class ScriptWizard(WizardDialog):
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
         self.backup_snapshot = ReferencePicker(
-            tr("Select snapshot"), tr("Choose a snapshot"), self, panel
+            tr("Select snapshot"),
+            tr("Choose a snapshot"),
+            self,
+            panel,
+            translate=tr,
         )
         field(layout, tr("Snapshot"), self.backup_snapshot)
         self.backup_type = CardChoices(
@@ -591,11 +590,15 @@ class ScriptWizard(WizardDialog):
             if (widget := item.widget()) is not None:
                 widget.hide()
                 widget.deleteLater()
-        mode = tr(TRIGGER_NAMES[script.trigger]) if script.trigger else tr("Manually")
+        mode = (
+            tr(ScriptPresentation.TRIGGER_NAMES[script.trigger])
+            if script.trigger
+            else tr("Manually")
+        )
         rows = [
             (tr("Name"), script.name),
             (tr("Run"), mode),
-            (tr("Action"), action_name(script)),
+            (tr("Action"), ScriptPresentation.action_name(script)),
         ]
         if script.trigger is not None:
             rows.append((tr("Status"), tr("Enabled") if script.enabled else tr("Disabled")))
@@ -615,7 +618,7 @@ class ScriptWizard(WizardDialog):
                     )
                 )
             rows.append((tr("File"), action.path))
-            rows.extend(replacement_details(action.rule))
+            rows.extend(_ReplacementEditor.replacement_details(action.rule))
         elif isinstance(action, CreateBackup):
             rows.extend(
                 (
@@ -668,3 +671,412 @@ class ScriptWizard(WizardDialog):
             text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             self.review_rows.addWidget(heading, index, 0, Qt.AlignmentFlag.AlignTop)
             self.review_rows.addWidget(text, index, 1)
+
+
+class _CommandSequence(QWidget):
+    """Choose, create and arrange the shell commands of a manual script."""
+
+    def __init__(
+        self,
+        config: ScriptConfiguration,
+        wizard: QWidget,
+        parent: QWidget,
+        save_variable: Callable[[Variable], None] | None = None,
+    ):
+        super().__init__(parent)
+        self.config = config
+        self.wizard = wizard
+        self.save_variable = save_variable
+        self.ids: list[str] = []
+        self.list = ListWidget(self)
+        self.list.setFixedHeight(132)
+        self.empty = CaptionLabel(tr("Add commands in the order they should run."), self)
+        self.empty.setWordWrap(True)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(StrongBodyLabel(tr("Command sequence"), self))
+        add_bar = QHBoxLayout()
+        self.add = PushButton(tr("Add command"), self, FluentIcon.ADD)
+        self.add.clicked.connect(self._choose)
+        new = PushButton(tr("New command"), self)
+        new.clicked.connect(self._create)
+        add_bar.addWidget(self.add)
+        add_bar.addWidget(new)
+        add_bar.addStretch()
+        layout.addLayout(add_bar)
+        layout.addWidget(self.empty)
+        layout.addWidget(self.list)
+
+        self.reorder = QWidget(self)
+        buttons = QHBoxLayout(self.reorder)
+        buttons.setContentsMargins(0, 0, 0, 0)
+        self.up = PushButton(tr("Move up"), self, FluentIcon.UP)
+        self.down = PushButton(tr("Move down"), self, FluentIcon.DOWN)
+        self.remove = PushButton(tr("Remove"), self, FluentIcon.REMOVE)
+        self.up.clicked.connect(lambda: self._move(-1))
+        self.down.clicked.connect(lambda: self._move(1))
+        self.remove.clicked.connect(self._remove)
+        buttons.addStretch()
+        for button in (self.up, self.down, self.remove):
+            buttons.addWidget(button)
+        layout.addWidget(self.reorder)
+        self.list.currentRowChanged.connect(self._update_buttons)
+        self.reload()
+
+    def reload(self, row: int = -1):
+        labels = {command.id: command.name for command in self.config.commands}
+        self.list.clear()
+        for i, command_id in enumerate(self.ids, 1):
+            self.list.addItem(f"{i}.  {labels[command_id]}")
+        self.list.setCurrentRow(row)
+        self.empty.setVisible(not self.ids)
+        self.list.setVisible(bool(self.ids))
+        self.reorder.setVisible(bool(self.ids))
+        self._update_buttons()
+
+    def _update_buttons(self):
+        row = self.list.currentRow()
+        self.add.setEnabled(bool(self.config.commands))
+        self.up.setEnabled(row > 0)
+        self.down.setEnabled(0 <= row < len(self.ids) - 1)
+        self.remove.setEnabled(row >= 0)
+
+    def _choose(self):
+        dialog = ReferenceDialog(
+            tr("Add command"),
+            ((item.id, item.name) for item in self.config.commands),
+            self.wizard,
+            translate=tr,
+        )
+        if dialog.exec() and dialog.selected is not None:
+            self.ids.append(dialog.selected)
+            self.reload(len(self.ids) - 1)
+
+    def _remove(self):
+        row = self.list.currentRow()
+        if row >= 0:
+            self.ids.pop(row)
+            self.reload(min(row, len(self.ids) - 1))
+
+    def _move(self, direction: int):
+        row = self.list.currentRow()
+        target = row + direction
+        if row >= 0 and 0 <= target < len(self.ids):
+            self.ids[row], self.ids[target] = self.ids[target], self.ids[row]
+            self.reload(target)
+
+    def _create(self):
+        def save(variable: Variable):
+            assert self.save_variable is not None
+            self.save_variable(variable)
+            self.config = replace(self.config, variables=(*self.config.variables, variable))
+
+        dialog = CommandEditor(
+            self.wizard,
+            self.config.variables,
+            save_variable=save if self.save_variable is not None else None,
+        )
+        while dialog.exec():
+            command = dialog.get_command()
+            candidate = replace(self.config, commands=(*self.config.commands, command))
+            try:
+                validate_configuration(candidate)
+            except ValueError as error:
+                dialog.show_error(str(error))
+                continue
+            self.config = candidate
+            self.ids.append(command.id)
+            self.reload(len(self.ids) - 1)
+            return
+
+
+class _TriggerFilters(QWidget):
+    def __init__(self, snapshots: list[tuple[str, str]], dialog: QWidget, parent: QWidget):
+        super().__init__(parent)
+        self.options = dict(snapshots)
+        self.dialog = dialog
+        self.snapshot_ids: tuple[str, ...] = ()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        self.scope = CardChoices(
+            (
+                CardOption("current", tr("Current catalogue only"), FluentIcon.FOLDER),
+                CardOption("all", tr("All catalogues"), FluentIcon.GLOBE),
+            ),
+            self,
+            columns=2,
+        )
+        self.scope.select("current")
+        field(layout, tr("Catalogue filter"), self.scope)
+        self._scope_before_lock: str | None = None
+        self.scope_note = paragraph(
+            tr("The destination selected in Configuration requires the current catalogue."), self
+        )
+        self.scope_note.hide()
+        layout.addWidget(self.scope_note)
+        self.mode = CardChoices(
+            (
+                CardOption("any", tr("Any snapshot"), FluentIcon.LIBRARY),
+                CardOption("selected", tr("Selected snapshots"), FluentIcon.CHECKBOX),
+                CardOption("tags", tr("Snapshots with tags"), FluentIcon.TAG),
+            ),
+            self,
+            columns=3,
+        )
+        field(layout, tr("Snapshot filter"), self.mode)
+
+        self.snapshots = PushButton(tr("Select snapshots"), self)
+        self.snapshots.clicked.connect(self._choose_snapshots)
+        layout.addWidget(self.snapshots)
+        self.tags = MultiSelectionComboBox(self)
+        self.tags.setPlaceholderText(tr("Select tags"))
+        self.tags.addItems(app_settings.get(AppSettings.config_tags))
+        layout.addWidget(self.tags)
+        self.mode.changed.connect(self._show_picker)
+        self.mode.select("any")
+
+    def restrict_catalogue(self, restricted: bool):
+        if restricted and self._scope_before_lock is None:
+            self._scope_before_lock = self.scope.value()
+        if restricted:
+            self.scope.select("current")
+        self.scope.cards["all"].setEnabled(not restricted)
+        self.scope_note.setVisible(restricted)
+        if not restricted and self._scope_before_lock is not None:
+            self.scope.select(self._scope_before_lock)
+            self._scope_before_lock = None
+
+    def _show_picker(self, mode: str):
+        self.snapshots.setVisible(mode == "selected")
+        self.tags.setVisible(mode == "tags")
+
+    def _choose_snapshots(self):
+        items = self.options.copy()
+        for key in self.snapshot_ids:
+            items.setdefault(key, key)
+        dialog = ReferenceDialog(
+            tr("Select snapshots"),
+            items.items(),
+            self.dialog,
+            checked=self.snapshot_ids,
+            translate=tr,
+        )
+        if dialog.exec() and dialog.checked is not None:
+            self._set_snapshots(dialog.checked)
+
+    def _set_snapshots(self, keys: tuple[str, ...]):
+        self.snapshot_ids = keys
+        names = ", ".join(self.options.get(key, key) for key in keys)
+        self.snapshots.setText(
+            tr("{count} snapshots selected", count=len(keys)) if keys else tr("Select snapshots")
+        )
+        self.snapshots.setToolTip(names)
+
+    def load(self, current_catalogue: bool, ids: tuple[str, ...], tags: tuple[str, ...]):
+        self.scope.select("current" if current_catalogue else "all")
+        self._set_snapshots(ids)
+        if tags:
+            self.tags.addItems([tag for tag in tags if self.tags.findText(tag) < 0])
+            self.tags.setCheckedItems(list(tags))
+        self.mode.select("tags" if tags else "selected" if ids else "any")
+
+    def selection(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        if self.mode.value() == "selected":
+            if not self.snapshot_ids:
+                raise ValueError(tr("Select at least one snapshot."))
+            return self.snapshot_ids, ()
+        if self.mode.value() == "tags":
+            tags = tuple(self.tags.get_items())
+            if not tags:
+                raise ValueError(tr("Select at least one tag."))
+            return (), tags
+        return (), ()
+
+
+class _TextFields(QWidget):
+    def __init__(self, labels: Sequence[str], parent: QWidget):
+        super().__init__(parent)
+        self.fields: list[PlainTextEdit] = []
+        columns = QHBoxLayout(self)
+        columns.setContentsMargins(0, 0, 0, 0)
+        columns.setSpacing(12)
+        for label in labels:
+            editor = PlainTextEdit(self)
+            editor.setFixedHeight(120)
+            column = QVBoxLayout()
+            field(column, label, editor)
+            column.addStretch()
+            columns.addLayout(column, 1)
+            self.fields.append(editor)
+
+
+class _FormatterFields(QWidget):
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.layout_root = QVBoxLayout(self)
+        self.layout_root.setContentsMargins(0, 0, 0, 0)
+        self.layout_root.setSpacing(9)
+        self.formats = CardChoices(
+            (
+                CardOption("ini", "INI (.ini)", FluentIcon.DOCUMENT),
+                CardOption("json", "JSON (.json)", FluentIcon.CODE),
+            ),
+            self,
+            columns=2,
+        )
+        field(self.layout_root, tr("File format"), self.formats)
+        self.section = LineEdit(self)
+        self.section_row = QWidget(self)
+        section_layout = QVBoxLayout(self.section_row)
+        section_layout.setContentsMargins(0, 0, 0, 0)
+        field(section_layout, tr("INI section"), self.section)
+        self.layout_root.addWidget(self.section_row)
+        self.key = LineEdit(self)
+        field(self.layout_root, tr("Key"), self.key)
+        self.ini_value = LineEdit(self)
+        self.ini_panel = QWidget(self)
+        ini_layout = QVBoxLayout(self.ini_panel)
+        ini_layout.setContentsMargins(0, 0, 0, 0)
+        field(ini_layout, tr("Replacement value"), self.ini_value)
+        self.layout_root.addWidget(self.ini_panel)
+
+        self.json_panel = QWidget(self)
+        json_layout = QVBoxLayout(self.json_panel)
+        json_layout.setContentsMargins(0, 0, 0, 0)
+        self.json_value = PlainTextEdit(self.json_panel)
+        self.json_value.setFixedHeight(105)
+        field(json_layout, tr("JSON value"), self.json_value)
+        json_layout.addWidget(
+            paragraph(
+                tr('Use a root-level key and a JSON value, such as "text", 42 or true.'), self
+            )
+        )
+        self.layout_root.addWidget(self.json_panel)
+        self.formats.changed.connect(self._show_fields)
+        self.formats.select("ini")
+
+    def _show_fields(self, format_key: str):
+        ini = format_key == "ini"
+        self.section_row.setVisible(ini)
+        self.ini_panel.setVisible(ini)
+        self.json_panel.setVisible(not ini)
+
+    def rule(self) -> IniReplacement | JsonReplacement:
+        if self.formats.value() == "ini":
+            return IniReplacement(
+                self.section.text().strip(), self.key.text().strip(), self.ini_value.text()
+            )
+        return JsonReplacement(self.key.text(), self.json_value.toPlainText())
+
+    def load(self, rule: IniReplacement | JsonReplacement):
+        self.key.setText(rule.key)
+        if isinstance(rule, IniReplacement):
+            self.formats.select("ini")
+            self.section.setText(rule.section)
+            self.ini_value.setText(rule.value)
+        else:
+            self.formats.select("json")
+            self.json_value.setPlainText(rule.value)
+
+
+class _ReplacementEditor(QWidget):
+    @staticmethod
+    def replacement_details(rule: ReplacementRule) -> list[tuple[str, str]]:
+        if isinstance(rule, IniReplacement):
+            return [
+                (tr("File format"), "INI"),
+                (tr("INI section"), rule.section),
+                (tr("Key"), rule.key),
+                (tr("Replacement value"), rule.value),
+            ]
+        if isinstance(rule, JsonReplacement):
+            return [
+                (tr("File format"), "JSON"),
+                (tr("Key"), rule.key),
+                (tr("JSON value"), rule.value),
+            ]
+        replacement = rule.replacement or tr("Remove the matching text")
+        if isinstance(rule, RegexReplacement):
+            count = tr("First match") if rule.first_only else tr("All matches")
+            return [
+                (tr("Replacement mode"), tr("Regular expression")),
+                (tr("Search pattern"), rule.pattern),
+                (tr("Replacement template"), replacement),
+                (tr("Occurrences"), count),
+            ]
+        return [(tr("Text to find"), rule.find), (tr("Replacement"), replacement)]
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(9)
+        self.modes = CardChoices(
+            (
+                CardOption("literal", tr("Simple replacement"), FluentIcon.FONT),
+                CardOption("regex", tr("Regular expression"), FluentIcon.CODE),
+                CardOption("formatter", tr("Custom formatter"), FluentIcon.DOCUMENT),
+            ),
+            self,
+            columns=3,
+        )
+        field(layout, tr("Replacement mode"), self.modes)
+        self.literal = _TextFields((tr("Text to find"), tr("Replacement")), self)
+        layout.addWidget(self.literal)
+        self.literal_note = paragraph(tr("The text to replace must appear exactly once."), self)
+        layout.addWidget(self.literal_note)
+        self.regex_panel = QWidget(self)
+        regex_layout = QVBoxLayout(self.regex_panel)
+        regex_layout.setContentsMargins(0, 0, 0, 0)
+        self.regex = _TextFields(
+            (tr("Search pattern"), tr("Replacement template")), self.regex_panel
+        )
+        regex_layout.addWidget(self.regex)
+        self.first_only = CheckBox(tr("Replace the first match only"), self.regex_panel)
+        self.first_only.setChecked(True)
+        regex_layout.addWidget(self.first_only)
+        regex_layout.addWidget(
+            paragraph(
+                tr(r"Use \1 or \g<name> to reuse captured text. Uncheck to replace all matches."),
+                self.regex_panel,
+            )
+        )
+        layout.addWidget(self.regex_panel)
+        self.formatter = _FormatterFields(self)
+        layout.addWidget(self.formatter)
+        self.modes.changed.connect(self._show_mode)
+        self.modes.select("literal")
+
+    def _show_mode(self, mode: str):
+        self.literal.setVisible(mode == "literal")
+        self.literal_note.setVisible(mode == "literal")
+        self.regex_panel.setVisible(mode == "regex")
+        self.formatter.setVisible(mode == "formatter")
+
+    def rule(self) -> ReplacementRule:
+        mode = self.modes.value()
+        if mode == "formatter":
+            return self.formatter.rule()
+        if mode == "regex":
+            pattern, template = self.regex.fields
+            return RegexReplacement(
+                pattern.toPlainText(), template.toPlainText(), self.first_only.isChecked()
+            )
+        find, replacement = self.literal.fields
+        return LiteralReplacement(find.toPlainText(), replacement.toPlainText())
+
+    def load(self, rule: ReplacementRule):
+        if isinstance(rule, (IniReplacement, JsonReplacement)):
+            self.modes.select("formatter")
+            self.formatter.load(rule)
+        elif isinstance(rule, RegexReplacement):
+            self.modes.select("regex")
+            self.regex.fields[0].setPlainText(rule.pattern)
+            self.regex.fields[1].setPlainText(rule.replacement)
+            self.first_only.setChecked(rule.first_only)
+        else:
+            self.modes.select("literal")
+            self.literal.fields[0].setPlainText(rule.find)
+            self.literal.fields[1].setPlainText(rule.replacement)
