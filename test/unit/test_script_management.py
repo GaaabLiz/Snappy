@@ -1657,7 +1657,7 @@ def test_cli_card_monitors_and_stops_an_active_execution(
 
     monkeypatch.setattr(scripts, "PATH_SCRIPTS", store.path)
     monkeypatch.setattr(scripts, "confirm_operation", lambda *_: True)
-    monkeypatch.setattr(scripts, "notify", lambda *_: None)
+    monkeypatch.setattr(scripts.notifications, "notify", lambda *_: None)
     monkeypatch.setattr(scripts, "app_settings", SimpleNamespace(get=lambda _: False))
 
     parent = QWidget()
