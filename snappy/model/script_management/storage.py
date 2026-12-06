@@ -73,19 +73,35 @@ def _unique(values: list[str]) -> bool:
     return all(values) and len(values) == len(set(values))
 
 
-def validate_configuration(config: ScriptConfiguration) -> None:
-    variable_keys = [item.key for item in config.variables]
-    command_ids = [item.id for item in config.commands]
-    if not _unique(variable_keys) or not _unique(command_ids):
-        raise ValueError(tr("Variables and commands must have unique identifiers."))
-    if not _unique([item.id for item in config.scripts]):
-        raise ValueError(tr("Scripts must have unique identifiers."))
-    for variable in config.variables:
+class _ConfigurationValidator:
+    def __init__(self, config: ScriptConfiguration):
+        self.config = config
+        self.variable_keys = {item.key for item in config.variables}
+        self.command_ids = {item.id for item in config.commands}
+
+    def validate(self) -> None:
+        config = self.config
+        if not _unique([item.key for item in config.variables]) or not _unique(
+            [item.id for item in config.commands]
+        ):
+            raise ValueError(tr("Variables and commands must have unique identifiers."))
+        if not _unique([item.id for item in config.scripts]):
+            raise ValueError(tr("Scripts must have unique identifiers."))
+        for variable in config.variables:
+            self._validate_variable(variable)
+        for command in config.commands:
+            self._validate_command(command)
+        for script in config.scripts:
+            self._validate_script(script)
+
+    @staticmethod
+    def _validate_variable(variable: Variable) -> None:
         if not re.fullmatch(r"[A-Z_][A-Z_0-9]*", variable.key) or "\x00" in variable.value:
             raise ValueError(
                 tr("Use uppercase letters, digits and underscores for variable names.")
             )
-    for command in config.commands:
+
+    def _validate_command(self, command: Command) -> None:
         executable = Path(command.executable)
         if (
             not command.name.strip()
@@ -100,44 +116,53 @@ def validate_configuration(config: ScriptConfiguration) -> None:
                 codecs.getincrementaldecoder(command.output_encoding)
             except (LookupError, TypeError) as error:
                 raise ValueError(tr("Enter a valid text encoding.")) from error
-        if set(command.variables) - set(variable_keys):
+        if set(command.variables) - self.variable_keys:
             raise ValueError(tr("A command uses a variable that does not exist."))
-    for script in config.scripts:
+
+    def _validate_script(self, script: Script) -> None:
         if not script.name.strip():
             raise ValueError(tr("Enter a script name."))
         action = script.action
         if isinstance(action, RunCommands):
-            if script.trigger is not None:
-                raise ValueError(tr("Shell scripts can only run manually."))
-            if not action.command_ids or set(action.command_ids) - set(command_ids):
-                raise ValueError(tr("Select at least one existing command."))
-            if action.working_directory and not Path(action.working_directory).is_absolute():
-                raise ValueError(tr("Enter an absolute working directory."))
+            self._validate_sequence(action, script.trigger)
         elif isinstance(action, ReplaceText):
-            if not action.path:
-                raise ValueError(tr("Choose a file for the replacement."))
-            validate_replacement(action)
-            if action.location == ReplaceLocation.LOCAL:
-                if not Path(action.path).is_absolute():
-                    raise ValueError(tr("Enter an absolute file path."))
-            else:
-                relative_file_path(action.path)
-                if action.location == ReplaceLocation.TRIGGER:
-                    if script.trigger != Trigger.SNAPSHOT_INSTALLED:
-                        raise ValueError(tr("Choose the snapshot installed trigger."))
-                elif not action.snapshot_id or not script.catalogue_path:
-                    raise ValueError(tr("Choose a snapshot."))
+            self._validate_replacement(action, script)
         elif not action.snapshot_id and script.trigger not in LIVE_SNAPSHOT_TRIGGERS:
             raise ValueError(tr("Choose a snapshot to back up."))
 
+    def _validate_sequence(self, action: RunCommands, trigger: Trigger | None) -> None:
+        if trigger is not None:
+            raise ValueError(tr("Shell scripts can only run manually."))
+        if not action.command_ids or set(action.command_ids) - self.command_ids:
+            raise ValueError(tr("Select at least one existing command."))
+        if action.working_directory and not Path(action.working_directory).is_absolute():
+            raise ValueError(tr("Enter an absolute working directory."))
 
-def decode_configuration(data: dict) -> ScriptConfiguration:
-    version = data.get("version")
-    if version not in (1, 2):
-        raise ValueError(tr("Unsupported script configuration version."))
-    scripts = []
-    for record in data["scripts"]:
-        action = record.pop("action")
+    @staticmethod
+    def _validate_replacement(action: ReplaceText, script: Script) -> None:
+        if not action.path:
+            raise ValueError(tr("Choose a file for the replacement."))
+        validate_replacement(action)
+        if action.location == ReplaceLocation.LOCAL:
+            if not Path(action.path).is_absolute():
+                raise ValueError(tr("Enter an absolute file path."))
+            return
+        relative_file_path(action.path)
+        if action.location == ReplaceLocation.TRIGGER:
+            if script.trigger != Trigger.SNAPSHOT_INSTALLED:
+                raise ValueError(tr("Choose the snapshot installed trigger."))
+        elif not action.snapshot_id or not script.catalogue_path:
+            raise ValueError(tr("Choose a snapshot."))
+
+
+def validate_configuration(config: ScriptConfiguration) -> None:
+    _ConfigurationValidator(config).validate()
+
+
+class _ConfigurationCodec:
+    @staticmethod
+    def _decode_action(data: dict, version: int) -> ScriptAction:
+        action = dict(data)
         action_type = _ACTION_TYPES[action.pop("type")]
         if action_type is RunCommands:
             action["command_ids"] = tuple(action["command_ids"])
@@ -145,55 +170,78 @@ def decode_configuration(data: dict) -> ScriptConfiguration:
             if version == 1:
                 action["rule"] = LiteralReplacement(action.pop("find"), action.pop("replacement"))
             else:
-                rule = action["rule"]
+                rule = dict(action["rule"])
                 action["rule"] = _REPLACEMENT_TYPES[rule.pop("type")](**rule)
             if "location" in action:
                 action["location"] = ReplaceLocation(action["location"])
             elif action.get("folder_id"):
                 # Older scripts use the destination confirmed by installation.
                 action["location"] = ReplaceLocation.TRIGGER
+        return action_type(**action)
+
+    @classmethod
+    def _decode_script(cls, data: dict, version: int) -> Script:
+        record = dict(data)
+        record["action"] = cls._decode_action(record["action"], version)
         record["trigger"] = Trigger(record["trigger"]) if record["trigger"] else None
         for field in ("snapshot_ids", "snapshot_tags"):
             record[field] = tuple(record.get(field, ()))
-        scripts.append(Script(**record, action=action_type(**action)))
-    config = ScriptConfiguration(
-        tuple(Variable(**record) for record in data["variables"]),
-        tuple(
-            Command(
-                record["id"],
-                record["name"],
-                Shell(record["shell"]),
-                record["executable"],
-                record["text"],
-                tuple(record["variables"]),
-                record["timeout_seconds"],
-                record.get("output_encoding", ""),
-            )
-            for record in data["commands"]
-        ),
-        tuple(scripts),
-    )
-    validate_configuration(config)
-    return config
+        return Script(**record)
+
+    @staticmethod
+    def _decode_command(record: dict) -> Command:
+        return Command(
+            record["id"],
+            record["name"],
+            Shell(record["shell"]),
+            record["executable"],
+            record["text"],
+            tuple(record["variables"]),
+            record["timeout_seconds"],
+            record.get("output_encoding", ""),
+        )
+
+    @classmethod
+    def decode(cls, data: dict) -> ScriptConfiguration:
+        version = data.get("version")
+        if version not in (1, 2):
+            raise ValueError(tr("Unsupported script configuration version."))
+        scripts = tuple(cls._decode_script(record, version) for record in data["scripts"])
+        config = ScriptConfiguration(
+            tuple(Variable(**record) for record in data["variables"]),
+            tuple(cls._decode_command(record) for record in data["commands"]),
+            scripts,
+        )
+        validate_configuration(config)
+        return config
+
+    @staticmethod
+    def encode(config: ScriptConfiguration) -> dict:
+        data = asdict(config)
+        action_names = {model: key for key, model in _ACTION_TYPES.items()}
+        rule_names = {model: key for key, model in _REPLACEMENT_TYPES.items()}
+        for record, script in zip(data["scripts"], config.scripts, strict=True):
+            record["action"]["type"] = action_names[type(script.action)]
+            if isinstance(script.action, ReplaceText):
+                record["action"]["rule"]["type"] = rule_names[type(script.action.rule)]
+        return {"version": 2, **data}
+
+
+def decode_configuration(data: dict) -> ScriptConfiguration:
+    return _ConfigurationCodec.decode(data)
 
 
 def encode_configuration(config: ScriptConfiguration) -> dict:
-    data = asdict(config)
-    action_names = {model: key for key, model in _ACTION_TYPES.items()}
-    rule_names = {model: key for key, model in _REPLACEMENT_TYPES.items()}
-    for record, script in zip(data["scripts"], config.scripts, strict=True):
-        record["action"]["type"] = action_names[type(script.action)]
-        if isinstance(script.action, ReplaceText):
-            record["action"]["rule"]["type"] = rule_names[type(script.action.rule)]
-    return {"version": 2, **data}
+    return _ConfigurationCodec.encode(config)
 
 
 class ScriptStore:
-    """Keep local settings atomic and prevent stale editors from overwriting changes."""
+    """Access local script definitions and their execution history."""
 
     def __init__(self, path: Path):
         self.path = path
         self.config_path = path / "scripts.json"
+        self._runs = _ExecutionHistory(path)
 
     def load(self) -> ScriptConfiguration:
         try:
@@ -237,13 +285,42 @@ class ScriptStore:
             if temporary:
                 temporary.unlink(missing_ok=True)
 
-    def _protect_history(self, path: Path, *, create: bool) -> None:
+    def record(self, run: RunRecord) -> None:
+        self._runs.record(run)
+
+    def expire_logs(self, retention_days: int) -> None:
+        self._runs.expire_logs(retention_days)
+
+    def history_summaries(self) -> list[tuple[int, RunRecord]]:
+        return self._runs.summaries()
+
+    def history_details(self, run_id: int) -> RunRecord | None:
+        return self._runs.details(run_id)
+
+    def history(self) -> list[RunRecord]:
+        return self._runs.records()
+
+
+class _ExecutionHistory:
+    """Store execution summaries and details in SQLite, and expire attached logs."""
+
+    _COLUMNS = "date, script_name, trigger, duration, success, code, reason"
+
+    def __init__(self, directory: Path):
+        self.database = directory / "history.db"
+        self.logs = directory / "Logs"
+
+    @staticmethod
+    def _has_details(db: sqlite3.Connection) -> bool:
+        return any(column[1] == "details" for column in db.execute("PRAGMA table_info(runs)"))
+
+    def _protect_database(self, *, create: bool) -> None:
         if os.name != "posix":
             return
         flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
         if create:
             flags |= os.O_CREAT
-        fd = os.open(path, flags, 0o600)
+        fd = os.open(self.database, flags, 0o600)
         try:
             mode = os.fstat(fd).st_mode
             if not stat.S_ISREG(mode):
@@ -253,11 +330,10 @@ class ScriptStore:
         finally:
             os.close(fd)
 
-    def _history(self) -> sqlite3.Connection:
-        self.path.mkdir(parents=True, mode=0o700, exist_ok=True)
-        path = self.path / "history.db"
-        self._protect_history(path, create=True)
-        db = sqlite3.connect(path)
+    def _open_writer(self) -> sqlite3.Connection:
+        self.database.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+        self._protect_database(create=True)
+        db = sqlite3.connect(self.database)
         try:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS runs (date TEXT, script_name TEXT, trigger TEXT, "
@@ -265,8 +341,7 @@ class ScriptStore:
             )
             with db:
                 db.execute("BEGIN IMMEDIATE")
-                columns = {row[1] for row in db.execute("PRAGMA table_info(runs)")}
-                if "details" not in columns:
+                if not self._has_details(db):
                     logger.debug("Migrating script history details column")
                     db.execute("ALTER TABLE runs ADD COLUMN details TEXT NOT NULL DEFAULT '{}'")
         except sqlite3.Error:
@@ -274,8 +349,22 @@ class ScriptStore:
             raise
         return db
 
+    def _open_reader(self) -> sqlite3.Connection | None:
+        if not self.database.exists():
+            return None
+        self._protect_database(create=False)
+        db = sqlite3.connect(f"{self.database.absolute().as_uri()}?mode=ro", uri=True)
+        try:
+            if db.execute("PRAGMA table_info(runs)").fetchone():
+                return db
+        except sqlite3.Error:
+            db.close()
+            raise
+        db.close()
+        return None
+
     def record(self, run: RunRecord) -> None:
-        with closing(self._history()) as db, db:
+        with closing(self._open_writer()) as db, db:
             db.execute(
                 "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
@@ -309,21 +398,9 @@ class ScriptStore:
                 ),
             )
 
-    def _history_reader(self) -> sqlite3.Connection | None:
-        path = self.path / "history.db"
-        if not path.exists():
-            return None
-        self._protect_history(path, create=False)
-        db = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True)
-        if not db.execute("PRAGMA table_info(runs)").fetchone():
-            db.close()
-            return None
-        return db
-
     @staticmethod
-    def _decode_run(row: tuple, details: str = "{}") -> RunRecord:
+    def _decode_run(row: tuple, data: dict) -> RunRecord:
         date, name, trigger, duration, ok, code, reason = row
-        data = json.loads(details)
         return RunRecord(
             date,
             name,
@@ -353,13 +430,12 @@ class ScriptStore:
     def expire_logs(self, retention_days: int) -> None:
         if retention_days <= 0:
             return
-        reader = self._history_reader()
+        reader = self._open_reader()
         if reader is None:
             return
         cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
         with closing(reader):
-            columns = {row[1] for row in reader.execute("PRAGMA table_info(runs)")}
-            if "details" not in columns:
+            if not self._has_details(reader):
                 return
             # Only completed executions have a row. Never sweep live or untracked directories.
             runs = reader.execute(
@@ -376,12 +452,12 @@ class ScriptStore:
         expired = []
         for row_id, log_id in runs:
             try:
-                if remove_run_logs(self.path / "Logs", log_id):
+                if remove_run_logs(self.logs, log_id):
                     expired.append((row_id, log_id))
             except OSError:
                 logger.warning("Could not remove expired script logs run_id={}", log_id)
         if expired:
-            with closing(self._history()) as db, db:
+            with closing(self._open_writer()) as db, db:
                 db.executemany(
                     """
                     UPDATE runs SET details = json_set(
@@ -392,13 +468,13 @@ class ScriptStore:
                     expired,
                 )
 
-    def history_summaries(self) -> list[tuple[int, RunRecord]]:
+    def summaries(self) -> list[tuple[int, RunRecord]]:
         logger.debug("Loading script history summaries")
-        db = self._history_reader()
+        db = self._open_reader()
         if db is None:
             return []
         with closing(db):
-            has_details = any(row[1] == "details" for row in db.execute("PRAGMA table_info(runs)"))
+            has_details = self._has_details(db)
             script_id = (
                 "CASE WHEN json_valid(details) THEN json_extract(details, '$.script_id') END"
                 if has_details
@@ -413,30 +489,30 @@ class ScriptStore:
                 (
                     row[0],
                     self._decode_run(
-                        row[1:8], json.dumps({"script_id": row[8] or "", "cancelled": bool(row[9])})
+                        row[1:8], {"script_id": row[8] or "", "cancelled": bool(row[9])}
                     ),
                 )
                 for row in db.execute(
-                    "SELECT rowid, date, script_name, trigger, duration, success, code, reason, "
-                    f"{script_id}, {cancelled} FROM runs ORDER BY rowid DESC"
+                    f"SELECT rowid, {self._COLUMNS}, {script_id}, {cancelled} "
+                    "FROM runs ORDER BY rowid DESC"
                 )
             ]
 
-    def history_details(self, run_id: int) -> RunRecord | None:
-        logger.debug("Loading script history row_id={}", run_id)
-        db = self._history_reader()
-        if db is None:
-            return None
-        with closing(db):
-            row = db.execute("SELECT * FROM runs WHERE rowid = ?", (run_id,)).fetchone()
-            return self._decode_run(row[:7], *row[7:]) if row is not None else None
-
-    def history(self) -> list[RunRecord]:
-        db = self._history_reader()
+    def _records(self, where: str = "", parameters: tuple = ()) -> list[RunRecord]:
+        db = self._open_reader()
         if db is None:
             return []
         with closing(db):
-            return [
-                self._decode_run(row[:7], *row[7:])
-                for row in db.execute("SELECT * FROM runs ORDER BY rowid DESC")
-            ]
+            details = "details" if self._has_details(db) else "'{}'"
+            rows = db.execute(
+                f"SELECT {self._COLUMNS}, {details} FROM runs {where} ORDER BY rowid DESC",
+                parameters,
+            )
+            return [self._decode_run(row[:7], json.loads(row[7])) for row in rows]
+
+    def details(self, run_id: int) -> RunRecord | None:
+        logger.debug("Loading script history row_id={}", run_id)
+        return next(iter(self._records("WHERE rowid = ?", (run_id,))), None)
+
+    def records(self) -> list[RunRecord]:
+        return self._records()
