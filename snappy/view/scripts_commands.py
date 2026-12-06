@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from uuid import uuid4
 
-from pylizlib.qtfw.ui.forms import FormDialog, field, paragraph
+from pylizlib.qtfw.ui.forms import DefinitionsDialog, FormDialog, field, paragraph
 from PySide6.QtCore import (
     QProcessEnvironment,
     QRectF,
@@ -482,3 +482,16 @@ class ShellCommandInput(PlainTextEdit):
             cursor.insertText(reference)
             self.setTextCursor(cursor)
             self.show_error("")
+
+
+class CommandsDialog(DefinitionsDialog[Command]):
+    def __init__(self, parent, items, edit, validate):
+        super().__init__(
+            tr("Manage commands"),
+            parent,
+            items,
+            lambda item: item.name,
+            edit,
+            validate,
+            translate=tr,
+        )

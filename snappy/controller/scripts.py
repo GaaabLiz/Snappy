@@ -35,8 +35,7 @@ from snappy.model.script_management.domain import (
 )
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore, validate_configuration
-from snappy.view.scripts_command_editor_dialog import CommandEditor
-from snappy.view.scripts_commands_dialog import CommandsDialog
+from snappy.view.scripts_commands import CommandEditor, CommandsDialog
 from snappy.view.script_execution import ExecutionHistoryDialog, ScriptRunDetails
 from snappy.view.scripts import ScriptsPage
 from snappy.view.scripts_wizard_dialog import ScriptWizard
