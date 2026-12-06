@@ -37,23 +37,45 @@ from snappy.view.snapshot_file_diff import SnapshotFileDiffDialog
 
 
 class SnapshotComparisonDialog(QDialog):
+    """Review a local snapshot comparison and return the update decision."""
+
     file_diff_requested = Signal(str, object)
 
     def __init__(self, report: SnapshotComparisonReport, parent: QWidget, *, snapshot_path: Path):
         super().__init__(parent)
-        title = tr("Update / Compare")
-        self.setWindowTitle(title)
+        self.setWindowTitle(tr("Update / Compare"))
         self.resize(900, 600)
         FluentStyleSheet.DIALOG.apply(self)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
+        self._modified_files: list[tuple[str, SnapshotModifiedFile]] = []
+        self._diff_loading = False
+
+        self._add_summary(layout, report, snapshot_path)
+        self._add_warnings(layout, report)
+        self._add_change_tabs(layout, report)
+        self._add_action_buttons(layout)
+
+        self._modified_table.doubleClicked.connect(self._open_file)
+        self._modified_table.itemSelectionChanged.connect(self._refresh_details_button)
+        self._tabs.currentItemChanged.connect(self._refresh_details_button)
+        self._refresh_details_button()
+
+    def _add_summary(
+        self,
+        layout: QVBoxLayout,
+        report: SnapshotComparisonReport,
+        snapshot_path: Path,
+    ) -> None:
         name = TitleLabel(report.snapshot_name, self)
         name.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(name)
         margins = layout.contentsMargins()
         summary_width = self.width() - margins.left() - margins.right()
         layout.addWidget(self._comparison_paths(report, snapshot_path, summary_width))
+
+    def _add_warnings(self, layout: QVBoxLayout, report: SnapshotComparisonReport) -> None:
         errors = [
             f"{folder.local_path}\n{folder.error}" for folder in report.associations if folder.error
         ]
@@ -66,12 +88,11 @@ class SnapshotComparisonDialog(QDialog):
             )
             layout.addWidget(warning)
 
+    def _add_change_tabs(self, layout: QVBoxLayout, report: SnapshotComparisonReport) -> None:
         layout.addSpacing(12)
         self._tabs = SegmentedWidget(self)
-        self._modified_files: list[tuple[str, SnapshotModifiedFile]] = []
-        self._diff_loading = False
         pages = QStackedWidget(self)
-        pages_by_key = {}
+        pages_by_key: dict[str, QWidget] = {}
         for key, label in (
             ("added", tr("Added files")),
             ("modified", tr("Modified files")),
@@ -112,6 +133,8 @@ class SnapshotComparisonDialog(QDialog):
         self._tabs.setCurrentItem("added")
         layout.addWidget(self._tabs)
         layout.addWidget(pages, 1)
+
+    def _add_action_buttons(self, layout: QVBoxLayout) -> None:
         buttons = QHBoxLayout()
         buttons.addStretch()
         close = PushButton(tr("Close"), self)
@@ -128,10 +151,6 @@ class SnapshotComparisonDialog(QDialog):
         buttons.addWidget(self.details_button)
         buttons.addWidget(self.update_button)
         layout.addLayout(buttons)
-        self._modified_table.doubleClicked.connect(self._open_file)
-        self._modified_table.itemSelectionChanged.connect(self._refresh_details_button)
-        self._tabs.currentItemChanged.connect(self._refresh_details_button)
-        self._refresh_details_button()
 
     def _comparison_paths(
         self, report: SnapshotComparisonReport, snapshot_path: Path, width: int
