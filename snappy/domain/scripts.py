@@ -2,10 +2,12 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from os import stat_result
 from pathlib import Path
 
+from pylizlib.core.os.filesystem.text_replacement import ReplacementTarget as ReplacementTarget
 from pylizlib.core.os.paths.identity import same_filesystem_entry
+from pylizlib.core.os.shells import Shell as Shell
+from pylizlib.core.os.shells import ShellProfile as ShellProfile
 
 
 class Trigger(StrEnum):
@@ -42,19 +44,6 @@ class ScriptEvent:
     successful: bool = True
     tags: tuple[str, ...] = ()
     source_snapshot_id: str | None = None
-
-
-class Shell(StrEnum):
-    POSIX = "sh"
-    POWERSHELL = "powershell"
-    CMD = "cmd"
-
-
-@dataclass(frozen=True)
-class ShellProfile:
-    name: str
-    executable: str
-    family: Shell
 
 
 @dataclass(frozen=True)
@@ -117,13 +106,6 @@ class ReplaceText:
     folder_id: str = ""
     location: ReplaceLocation = ReplaceLocation.LOCAL
     snapshot_id: str = ""
-
-
-@dataclass(frozen=True)
-class ReplacementTarget:
-    path: Path
-    original: stat_result
-    parent: stat_result
 
 
 @dataclass(frozen=True)

@@ -911,17 +911,17 @@ def test_command_editor_creates_and_passes_a_global_variable(qtbot, monkeypatch,
 
 
 def test_replacement_preserves_save_during_metadata_copy(tmp_path, monkeypatch):
-    from snappy.model.script_management import actions
+    from pylizlib.core.os.filesystem import text_replacement
 
     target = tmp_path.resolve() / "settings.txt"
     target.write_text("old")
-    original_copystat = actions.shutil.copystat
+    original_copystat = text_replacement.shutil.copystat
 
     def save_then_copy(*args, **kwargs):
         target.write_text("external save")
         return original_copystat(*args, **kwargs)
 
-    monkeypatch.setattr(actions.shutil, "copystat", save_then_copy)
+    monkeypatch.setattr(text_replacement.shutil, "copystat", save_then_copy)
     with pytest.raises(ValueError, match="The target file changed"):
         replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
     assert target.read_text() == "external save"
@@ -930,18 +930,18 @@ def test_replacement_preserves_save_during_metadata_copy(tmp_path, monkeypatch):
 def test_replacement_keeps_destination_and_original_if_interrupted_at_publication(
     tmp_path, monkeypatch
 ):
-    from snappy.model.script_management import actions
+    from pylizlib.core.os.filesystem import text_replacement
 
     target = tmp_path.resolve() / "settings.txt"
     target.write_text("old")
-    exchange = actions.exchange_file
+    exchange = text_replacement.exchange_file
 
     def stop_after_exchange(path, pending, previous):
         assert path.read_text() == "old"
         exchange(path, pending, previous)
         raise SystemExit(47)
 
-    monkeypatch.setattr(actions, "exchange_file", stop_after_exchange)
+    monkeypatch.setattr(text_replacement, "exchange_file", stop_after_exchange)
     with pytest.raises(SystemExit):
         replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
     assert target.read_text() == "new"
@@ -1107,21 +1107,21 @@ def test_shell_discovery_survives_an_unwritable_settings_file(monkeypatch, tmp_p
 def test_replacement_does_not_publish_when_another_file_changes_during_preparation(
     tmp_path, monkeypatch
 ):
-    from snappy.model.script_management import actions
+    from pylizlib.core.os.filesystem import text_replacement
 
     root = tmp_path.resolve()
     first, second = root / "a", root / "b"
     for folder in (first, second):
         folder.mkdir()
         (folder / "test.txt").write_text("old")
-    original_copystat = actions.shutil.copystat
+    original_copystat = text_replacement.shutil.copystat
 
     def change_second(source, *args, **kwargs):
         original_copystat(source, *args, **kwargs)
         if source == second / "test.txt":
             source.write_text("external save")
 
-    monkeypatch.setattr(actions.shutil, "copystat", change_second)
+    monkeypatch.setattr(text_replacement.shutil, "copystat", change_second)
     event = ScriptEvent(
         Trigger.SNAPSHOT_INSTALLED, root, associations=(("first", first), ("second", second))
     )
@@ -1294,17 +1294,17 @@ def test_scoped_script_accepts_an_alias_of_its_catalogue(tmp_path):
 
 
 def test_replacement_reports_when_a_conflict_is_found_after_publication(tmp_path, monkeypatch):
-    from snappy.model.script_management import actions
+    from pylizlib.core.os.filesystem import text_replacement
 
     target = tmp_path.resolve() / "settings.txt"
     target.write_text("old")
-    original_exchange = actions.exchange_file
+    original_exchange = text_replacement.exchange_file
 
     def save_at_exchange(path, pending, previous):
         path.write_text("external save")
         original_exchange(path, pending, previous)
 
-    monkeypatch.setattr(actions, "exchange_file", save_at_exchange)
+    monkeypatch.setattr(text_replacement, "exchange_file", save_at_exchange)
     with pytest.raises(ValueError, match="The replacement was already published"):
         replace_text(ReplaceText(str(target), LiteralReplacement("old", "new")), None)
     assert target.read_text() == "new"
@@ -1348,14 +1348,14 @@ def test_replacement_restores_directory_created_during_publication(
 ):
     import os
 
-    from snappy.model.script_management import actions
+    from pylizlib.core.os.filesystem import text_replacement
 
     target = tmp_path.resolve() / "settings.txt"
     target.write_text("old")
-    original_exchange = actions.exchange_file
+    original_exchange = text_replacement.exchange_file
 
     def replace_with_directory(path, pending, previous):
-        monkeypatch.setattr(actions, "exchange_file", original_exchange)
+        monkeypatch.setattr(text_replacement, "exchange_file", original_exchange)
         path.rename(path.with_suffix(".old"))
         path.mkdir()
         (path / "local.txt").write_text("local data")
@@ -1365,11 +1365,11 @@ def test_replacement_restores_directory_created_during_publication(
             def failed_sync(_path):
                 raise OSError("directory flush failed")
 
-            monkeypatch.setattr(actions, "sync_directory", failed_sync)
+            monkeypatch.setattr(text_replacement, "sync_directory", failed_sync)
 
     if os.name == "nt":
         pytest.skip("This test exercises POSIX exchange of different entry types.")
-    monkeypatch.setattr(actions, "exchange_file", replace_with_directory)
+    monkeypatch.setattr(text_replacement, "exchange_file", replace_with_directory)
     error = (
         (OSError, "directory flush failed")
         if flush_fails

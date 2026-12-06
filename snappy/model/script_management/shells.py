@@ -4,11 +4,11 @@ from dataclasses import asdict
 from pathlib import Path
 
 from loguru import logger
+from pylizlib.core.os.shells import Shell, ShellProfile
 from pylizlib.core.os.shells import discover_shells as discover_installed_shells
 from pylizlib.core.os.shells import shell_path_key as shell_path_key
 
 from snappy.application.app import AppSettings, app_settings
-from snappy.domain.scripts import Shell, ShellProfile
 
 
 def shell_profiles() -> list[ShellProfile]:

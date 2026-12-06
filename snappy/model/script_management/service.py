@@ -11,7 +11,6 @@ from typing import TypeVar
 
 from loguru import logger
 from pylizlib.core.log.run_logs import RunLogStore
-from pylizlib.core.os.shells import ShellFamily
 from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
 from pylizlib.core.os.snap.storage.coordination import catalogue_access
 from pylizlib.qt.processes import (
@@ -53,7 +52,7 @@ def _shell_command(command: Command, variables: Mapping[str, str], directory: Pa
     environment.update({f"SNAPPY_VAR_{key}": variables[key] for key in command.variables})
     return ShellCommand(
         command.executable,
-        ShellFamily(command.shell),
+        command.shell,
         command.text,
         directory,
         command.timeout_seconds,
