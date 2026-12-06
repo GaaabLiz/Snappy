@@ -18,7 +18,7 @@ from snappy.application.i18n import tr
 from snappy.model.script_management.domain import ScriptConfiguration
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.metrics import MetricsPanel
-from snappy.view.script_management.scripts_script_card import ScriptCard
+from snappy.view.scripts_script_card import ScriptCard
 
 
 class ScriptsPage(SnappyQFrame):

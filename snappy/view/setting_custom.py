@@ -34,7 +34,7 @@ from snappy.model.script_management.shells import (
     shell_profiles,
 )
 from snappy.view.common.table import SnappyTableWidget
-from snappy.view.script_management.scripts_shell_editor_dialog import ShellEditor
+from snappy.view.scripts_shell_editor_dialog import ShellEditor
 
 
 def _dialog_layout(dialog: QDialog) -> QVBoxLayout:

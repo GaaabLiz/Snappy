@@ -35,14 +35,14 @@ from snappy.model.script_management.domain import (
 )
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore, validate_configuration
-from snappy.view.script_management.scripts_command_editor_dialog import CommandEditor
-from snappy.view.script_management.scripts_commands_dialog import CommandsDialog
-from snappy.view.script_management.scripts_execution_details_window import RunDetails
-from snappy.view.script_management.scripts_execution_history_dialog import ExecutionHistoryDialog
-from snappy.view.script_management.scripts_page import ScriptsPage
-from snappy.view.script_management.scripts_variable_editor_dialog import VariableEditor
-from snappy.view.script_management.scripts_variables_dialog import VariablesDialog
-from snappy.view.script_management.scripts_wizard_dialog import ScriptWizard
+from snappy.view.scripts_command_editor_dialog import CommandEditor
+from snappy.view.scripts_commands_dialog import CommandsDialog
+from snappy.view.scripts_execution_details_window import RunDetails
+from snappy.view.scripts_execution_history_dialog import ExecutionHistoryDialog
+from snappy.view.scripts_page import ScriptsPage
+from snappy.view.scripts_variable_editor_dialog import VariableEditor
+from snappy.view.scripts_variables_dialog import VariablesDialog
+from snappy.view.scripts_wizard_dialog import ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
 from snappy.view.util.scripts_presentation import ScriptPresentation

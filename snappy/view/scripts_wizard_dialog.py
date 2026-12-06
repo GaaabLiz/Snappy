@@ -44,7 +44,7 @@ from snappy.model.script_management.domain import (
     Variable,
 )
 from snappy.model.script_management.storage import validate_configuration
-from snappy.view.script_management.scripts_command_editor_dialog import CommandEditor
+from snappy.view.scripts_command_editor_dialog import CommandEditor
 from snappy.view.util.scripts_presentation import ScriptPresentation
 
 _TRIGGER_ICONS = {

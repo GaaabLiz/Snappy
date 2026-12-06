@@ -33,8 +33,8 @@ from snappy.model.script_management.domain import (
 )
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore
-from snappy.view.script_management.scripts_page import ScriptsPage
-from snappy.view.script_management.scripts_wizard_dialog import ScriptWizard
+from snappy.view.scripts_page import ScriptsPage
+from snappy.view.scripts_wizard_dialog import ScriptWizard
 
 
 @pytest.fixture(autouse=True)
@@ -676,7 +676,7 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     from zipfile import ZipFile
 
     from snappy.model.script_management.run_logs import export_logs, log_paths
-    from snappy.view.script_management.scripts_execution_details_window import RunDetails
+    from snappy.view.scripts_execution_details_window import RunDetails
 
     executable = which("sh")
     if executable is None:
@@ -774,7 +774,7 @@ def test_shell_discovery_keeps_custom_and_ignored_profiles(tmp_path, monkeypatch
 def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
     from snappy.model.script_management.shells import ShellProfile
     from snappy.view import setting_custom as shell_settings
-    from snappy.view.script_management import scripts_command_editor_dialog as command_editor
+    from snappy.view import scripts_command_editor_dialog as command_editor
 
     profiles = [
         ShellProfile("My shell", "/bin/sh", Shell.POSIX),
@@ -801,8 +801,8 @@ def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
 
 def test_command_editor_highlights_arguments_and_inserts_environment_reference(qtbot, monkeypatch):
     from snappy.model.script_management.shells import ShellProfile
-    from snappy.view.script_management import scripts_command_editor_dialog as command_editor
-    from snappy.view.script_management import scripts_command_editor_dialog as command_input
+    from snappy.view import scripts_command_editor_dialog as command_editor
+    from snappy.view import scripts_command_editor_dialog as command_input
 
     profiles = [
         ShellProfile("Bash", "/bin/bash", Shell.POSIX),
@@ -868,7 +868,7 @@ def test_command_editor_highlights_arguments_and_inserts_environment_reference(q
 
 def test_command_editor_creates_and_passes_a_global_variable(qtbot, monkeypatch, tmp_path):
     from snappy.controller.scripts import ScriptsController
-    from snappy.view.script_management import scripts_command_editor_dialog as command_editor
+    from snappy.view import scripts_command_editor_dialog as command_editor
 
     store = ScriptStore(tmp_path)
     controller = ScriptsController.__new__(ScriptsController)
@@ -1038,7 +1038,7 @@ def test_duplicate_trigger_matches_source_and_receives_new_snapshot(tmp_path, mo
 
 
 def test_command_highlighting_handles_unfinished_arguments():
-    from snappy.view.script_management.scripts_command_editor_dialog import ArgumentHighlighter
+    from snappy.view.scripts_command_editor_dialog import ArgumentHighlighter
 
     unfinished = "x" * 8000 + '"'
     assert list(ArgumentHighlighter._argument_spans(unfinished)) == [(0, len(unfinished))]
@@ -1593,7 +1593,7 @@ def test_execution_history_filters_and_opens_original_row(qtbot, monkeypatch):
     from PySide6.QtWidgets import QWidget
     from qfluentwidgets import ComboBox
 
-    from snappy.view.script_management import scripts_execution_history_dialog as page
+    from snappy.view import scripts_execution_history_dialog as page
     from snappy.view.util.table import SnappyTableWidget
 
     parent = QWidget()
