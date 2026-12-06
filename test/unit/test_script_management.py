@@ -33,7 +33,7 @@ from snappy.model.script_management.domain import (
 )
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore
-from snappy.view.scripts_page import ScriptsPage
+from snappy.view.scripts import ScriptsPage
 from snappy.view.scripts_wizard_dialog import ScriptWizard
 
 
