@@ -776,7 +776,7 @@ def test_shell_discovery_keeps_custom_and_ignored_profiles(tmp_path, monkeypatch
 
     monkeypatch.setattr(shells, "shell_profiles", lambda: profiles.copy())
     monkeypatch.setattr(shells, "save_shells", save)
-    monkeypatch.setattr(shells, "_known_shells", lambda: [discovered, ignored])
+    monkeypatch.setattr(shells, "discover_installed_shells", lambda: [discovered, ignored])
     monkeypatch.setattr(shells.app_settings, "get", lambda _: [ignored.executable])
     shells.discover_shells()
     shells.discover_shells()
@@ -1080,16 +1080,6 @@ def test_regex_can_match_a_literal_crlf(tmp_path):
     assert target.read_bytes() == b"first | second\r\n"
 
 
-def test_shell_output_preserves_utf8_and_legacy_bytes(monkeypatch):
-    from snappy.model.script_management.actions import _ShellOutputDecoder
-
-    decoder = _ShellOutputDecoder()
-    monkeypatch.setattr(decoder, "fallback", "cp1252")
-    first = decoder.decode(b"caf\xc3")
-    second = decoder.decode(b"\xa9, caf\xe9", final=True)
-    assert first + second == "café, café"
-
-
 def test_shell_discovery_survives_an_unwritable_settings_file(monkeypatch, tmp_path):
     from snappy.model.script_management import shells
 
@@ -1097,7 +1087,7 @@ def test_shell_discovery_survives_an_unwritable_settings_file(monkeypatch, tmp_p
     executable.write_text("")
     executable.chmod(0o700)
     profile = ShellProfile("Shell", str(executable), Shell.POSIX)
-    monkeypatch.setattr(shells, "_known_shells", lambda: [profile])
+    monkeypatch.setattr(shells, "discover_installed_shells", lambda: [profile])
     monkeypatch.setattr(shells.app_settings, "get", lambda _: [])
 
     def readonly(_):
@@ -1242,16 +1232,6 @@ def test_regex_preserves_crlf_when_replacing_lines():
 
     action = ReplaceText("settings.txt", RegexReplacement(r"(?m)^item=.*$", "item=new"))
     assert updated_text("item=old\r\nother=keep\r\n", action) == "item=new\r\nother=keep\r\n"
-
-
-def test_shell_output_handles_bom_and_explicit_encoding():
-    from snappy.model.script_management.actions import _ShellOutputDecoder
-
-    decoder = _ShellOutputDecoder()
-    data = "Café".encode("utf-16")
-    assert decoder.decode(data[:1]) + decoder.decode(data[1:], final=True) == "Café"
-    explicit = _ShellOutputDecoder("cp1252")
-    assert explicit.decode("Â£".encode("cp1252"), final=True) == "Â£"
 
 
 def test_manual_archive_excludes_recovery_but_safety_backup_retains_it(tmp_path):

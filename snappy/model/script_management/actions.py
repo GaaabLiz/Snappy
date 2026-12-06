@@ -3,7 +3,6 @@
 import codecs
 import os
 import platform
-import re
 import shutil
 import signal
 import stat
@@ -18,6 +17,7 @@ from time import monotonic
 
 from loguru import logger
 from pylizlib.core.data.text.encoding import EncodingDetector
+from pylizlib.core.data.text.stream import StreamTextDecoder
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.durability import rename_and_sync, sync_directory
 from pylizlib.core.os.paths.identity import same_filesystem_entry
@@ -370,51 +370,6 @@ def create_backup(
     )
 
 
-class _ShellOutputDecoder:
-    """Keep UTF-8 output intact and decode legacy console bytes when needed."""
-
-    def __init__(self, encoding: str = ""):
-        self.decoder = (
-            codecs.getincrementaldecoder(encoding)(errors="replace") if encoding else None
-        )
-        self.auto = not encoding
-        self.prefix = b""
-        self.fallback = "oem" if os.name == "nt" else "cp1252"
-
-    def decode(self, contents: bytes, *, final: bool = False) -> str:
-        if self.decoder is None:
-            self.prefix += contents
-            if len(self.prefix) < 4 and not final:
-                return ""
-            contents, self.prefix = self.prefix, b""
-            for bom, encoding in (
-                (codecs.BOM_UTF32_LE, "utf-32"),
-                (codecs.BOM_UTF32_BE, "utf-32"),
-                (codecs.BOM_UTF16_LE, "utf-16"),
-                (codecs.BOM_UTF16_BE, "utf-16"),
-                (codecs.BOM_UTF8, "utf-8-sig"),
-            ):
-                if contents.startswith(bom):
-                    self.decoder = codecs.getincrementaldecoder(encoding)(errors="replace")
-                    self.auto = False
-                    break
-            else:
-                self.decoder = codecs.getincrementaldecoder("utf-8")(errors="surrogateescape")
-
-        text = self.decoder.decode(contents, final=final)
-        if not self.auto:
-            return text
-
-        def decode_legacy(match: re.Match[str]) -> str:
-            original = match.group().encode("utf-8", errors="surrogateescape")
-            try:
-                return original.decode(self.fallback)
-            except UnicodeDecodeError:
-                return original.decode("latin-1")
-
-        return re.sub(r"[\udc80-\udcff]+", decode_legacy, text)
-
-
 class CommandCancelled(CommandError):
     """The user stopped the execution."""
 
@@ -506,7 +461,7 @@ class ShellRunner:
 
         drains = []
         for ready, name, read in channels:
-            handler = partial(drain, name, read, _ShellOutputDecoder(command.output_encoding))
+            handler = partial(drain, name, read, StreamTextDecoder(command.output_encoding))
             ready.connect(handler)
             drains.append(handler)
 

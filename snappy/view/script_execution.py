@@ -6,6 +6,7 @@ from functools import partial
 from pathlib import Path
 
 from loguru import logger
+from pylizlib.core.data.text.stream import StreamTextDecoder
 from pylizlib.qtfw.ui.forms import FormDialog
 from pylizlib.qtfw.ui.notifications import notify
 from PySide6.QtCore import QRect, Qt, QThreadPool, QTimer, Signal, Slot
@@ -45,7 +46,6 @@ from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.domain.scripts import RunRecord, ScriptPresentation
-from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
 from snappy.view.common.formatting import format_long_datetime
 from snappy.view.common.metrics import MetricsPanel
@@ -271,7 +271,7 @@ class ScriptRunDetails(QDialog):
         self._preview_generation = 0
         self._preview_offset = 0
         self._preview_pending = False
-        self._preview_decoder = _ShellOutputDecoder()
+        self._preview_decoder = StreamTextDecoder()
         self.preview_timer = QTimer(self)
         self.preview_timer.setInterval(300)
         self.preview_timer.timeout.connect(self._refresh_console)
@@ -567,7 +567,7 @@ class ScriptRunDetails(QDialog):
             self._preview_generation += 1
             self._preview_offset = 0
             self.output_size = 0
-            self._preview_decoder = _ShellOutputDecoder(encoding)
+            self._preview_decoder = StreamTextDecoder(encoding)
             fallback = self.legacy_output if not self.log_id and stream == "stdout" else ""
             self.console.setPlainText(fallback)
         if path is None or self._preview_pending or self._preview_offset >= 1_000_000:
