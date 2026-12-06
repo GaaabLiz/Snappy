@@ -288,7 +288,7 @@ class ScriptCard(SimpleCardWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(AppColor.STOP.color())
-        painter.drawRect(QRectF(4, 4, 8, 8))
+        painter.drawRect(QRectF(3, 3, 10, 10))
         painter.end()
         return QIcon(pixmap)
 
