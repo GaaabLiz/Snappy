@@ -5,7 +5,9 @@ from PySide6.QtWidgets import QWidget
 from qfluentwidgets import InfoBar, InfoBarIcon
 
 
-def notify(parent: QWidget, icon: InfoBarIcon, title: str, message: str) -> InfoBar:
-    return fluent_notify(
-        parent, icon, title, message, duration=-1 if icon == InfoBarIcon.ERROR else 6000
-    )
+class ScriptNotifications:
+    @staticmethod
+    def notify(parent: QWidget, icon: InfoBarIcon, title: str, message: str) -> InfoBar:
+        return fluent_notify(
+            parent, icon, title, message, duration=-1 if icon == InfoBarIcon.ERROR else 6000
+        )
