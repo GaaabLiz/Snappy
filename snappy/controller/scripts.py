@@ -40,8 +40,6 @@ from snappy.view.scripts_commands_dialog import CommandsDialog
 from snappy.view.scripts_execution_details_window import RunDetails
 from snappy.view.scripts_execution_history_dialog import ExecutionHistoryDialog
 from snappy.view.scripts_page import ScriptsPage
-from snappy.view.scripts_variable_editor_dialog import VariableEditor
-from snappy.view.scripts_variables_dialog import VariablesDialog
 from snappy.view.scripts_wizard_dialog import ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
@@ -246,10 +244,6 @@ class ScriptsController(QObject):
         if not self._reload():
             return
 
-        def edit(parent: QWidget, item: Variable | None):
-            dialog = VariableEditor(parent, item)
-            return dialog.get_variable() if dialog.exec() else None
-
         def validate(items: tuple[Variable, ...]):
             used = {name for command in self.config.commands for name in command.variables}
             missing = used - {item.key for item in items}
@@ -262,14 +256,9 @@ class ScriptsController(QObject):
                 raise ValueError(tr("Variables still used by: {names}", names=", ".join(commands)))
             validate_configuration(replace(self.config, variables=items))
 
-        dialog = VariablesDialog(
-            self.view.window(),
-            self.config.variables,
-            edit,
-            validate,
-        )
-        if dialog.exec():
-            self._save(replace(self.config, variables=tuple(dialog.items)))
+        variables = self.view.manage_variables(self.config.variables, validate)
+        if variables is not None:
+            self._save(replace(self.config, variables=variables))
 
     def _manage_commands(self):
         if not self._reload():

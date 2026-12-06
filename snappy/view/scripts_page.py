@@ -1,6 +1,6 @@
 """Script list and history views."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
@@ -15,10 +15,12 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
-from snappy.model.script_management.domain import ScriptConfiguration
+from snappy.model.script_management.domain import ScriptConfiguration, Variable
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.metrics import MetricsPanel
 from snappy.view.scripts_script_card import ScriptCard
+from snappy.view.scripts_variable_editor_dialog import VariableEditor
+from snappy.view.scripts_variables_dialog import VariablesDialog
 
 
 class ScriptsPage(SnappyQFrame):
@@ -138,6 +140,20 @@ class ScriptsPage(SnappyQFrame):
     def set_active_run_count(self, count: int):
         self._active_run_count = max(0, count)
         self.metrics.value_labels[2].setText(str(self._active_run_count))
+
+    def manage_variables(
+        self,
+        variables: Sequence[Variable],
+        validate: Callable[[tuple[Variable, ...]], None],
+    ) -> tuple[Variable, ...] | None:
+        """Show the variable editor and return the confirmed variable list."""
+
+        def edit(parent: QWidget, item: Variable | None):
+            dialog = VariableEditor(parent, item)
+            return dialog.get_variable() if dialog.exec() else None
+
+        dialog = VariablesDialog(self.window(), variables, edit, validate)
+        return tuple(dialog.items) if dialog.exec() else None
 
     def set_running(
         self,
