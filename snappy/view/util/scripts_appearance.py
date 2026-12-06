@@ -24,6 +24,7 @@ from snappy.model.script_management.domain import (
 class ScriptAppearance:
     icon: FluentIcon
     color: AppColor
+    background: AppColor
 
 
 class ScriptAppearanceResolver:
@@ -37,6 +38,18 @@ class ScriptAppearanceResolver:
         Trigger.LOCAL_FOLDERS_UPDATED: AppColor.SCRIPT_GREEN,
         Trigger.BACKUP_CREATED: AppColor.SCRIPT_CYAN,
         Trigger.BACKUP_DELETED: AppColor.SCRIPT_ROSE,
+    }
+    _BACKGROUNDS = {
+        AppColor.SCRIPT_PURPLE: AppColor.SCRIPT_PURPLE_TILE,
+        AppColor.SCRIPT_BLUE: AppColor.SCRIPT_BLUE_TILE,
+        AppColor.SCRIPT_AMBER: AppColor.SCRIPT_AMBER_TILE,
+        AppColor.SCRIPT_TEAL: AppColor.SCRIPT_TEAL_TILE,
+        AppColor.SCRIPT_RED: AppColor.SCRIPT_RED_TILE,
+        AppColor.SCRIPT_INDIGO: AppColor.SCRIPT_INDIGO_TILE,
+        AppColor.SCRIPT_GREEN: AppColor.SCRIPT_GREEN_TILE,
+        AppColor.SCRIPT_CYAN: AppColor.SCRIPT_CYAN_TILE,
+        AppColor.SCRIPT_ROSE: AppColor.SCRIPT_ROSE_TILE,
+        AppColor.SCRIPT_NEUTRAL: AppColor.SCRIPT_NEUTRAL_TILE,
     }
     _REPLACEMENT_ICONS = {
         LiteralReplacement: (FluentIcon.FONT, FluentIcon.PENCIL_INK, FluentIcon.EDIT),
@@ -69,22 +82,27 @@ class ScriptAppearanceResolver:
                 else cls._REPLACEMENT_ICONS[type(action.rule)]
             )
             icon = icons[cls._LOCATION_INDEX[action.location]]
-            return ScriptAppearance(icon, accent)
+            return cls._appearance(icon, accent)
         if isinstance(action, CreateBackup):
-            return ScriptAppearance(
+            return cls._appearance(
                 cls._BACKUP_ICONS[action.local, bool(action.snapshot_id)], accent
             )
         if action == "Replace text in a file":
-            return ScriptAppearance(FluentIcon.FONT, accent)
+            return cls._appearance(FluentIcon.FONT, accent)
         if action == "Create snapshot backup":
-            return ScriptAppearance(FluentIcon.ZIP_FOLDER, accent)
-        return ScriptAppearance(FluentIcon.COMMAND_PROMPT, AppColor.SCRIPT_PURPLE)
+            return cls._appearance(FluentIcon.ZIP_FOLDER, accent)
+        return cls._appearance(FluentIcon.COMMAND_PROMPT, AppColor.SCRIPT_PURPLE)
+
+    @classmethod
+    def _appearance(cls, icon: FluentIcon, color: AppColor) -> ScriptAppearance:
+        return ScriptAppearance(icon, color, cls._BACKGROUNDS[color])
 
 
 class ScriptIconTile(QWidget):
     def __init__(self, appearance: ScriptAppearance, size: int, glyph_size: int, parent: QWidget):
         super().__init__(parent)
         self.setObjectName("scriptIconTile")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setFixedSize(size, size)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -102,6 +120,6 @@ class ScriptIconTile(QWidget):
         color = self.appearance.color.color()
         self.glyph.setIcon(self.appearance.icon.icon(color=color))
         self.setStyleSheet(
-            "QWidget#scriptIconTile { border-radius: 8px; "
-            f"background: rgba({color.red()}, {color.green()}, {color.blue()}, 38); }}"
+            "QWidget#scriptIconTile { border-radius: 10px; "
+            f"background-color: {self.appearance.background.css()}; }}"
         )

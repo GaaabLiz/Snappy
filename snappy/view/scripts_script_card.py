@@ -72,7 +72,7 @@ class ScriptCard(SimpleCardWidget):
         row = QHBoxLayout()
         row.setSpacing(9)
 
-        row.addWidget(ScriptIconTile(ScriptAppearanceResolver.resolve(script), 34, 19, self))
+        row.addWidget(ScriptIconTile(ScriptAppearanceResolver.resolve(script), 44, 23, self))
 
         identity = QVBoxLayout()
         identity.setSpacing(1)

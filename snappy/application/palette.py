@@ -33,6 +33,17 @@ class AppColor(Enum):
     SCRIPT_ROSE = ("#923871", "#eaa4d2")
     SCRIPT_NEUTRAL = ("#525b70", "#c0c9df")
 
+    SCRIPT_PURPLE_TILE = ("#eee4fc", "#342c46")
+    SCRIPT_BLUE_TILE = ("#e2effb", "#283746")
+    SCRIPT_AMBER_TILE = ("#f9edd8", "#403829")
+    SCRIPT_TEAL_TILE = ("#dcf3ee", "#233b37")
+    SCRIPT_RED_TILE = ("#fbe7ec", "#482c35")
+    SCRIPT_INDIGO_TILE = ("#e9ecff", "#303650")
+    SCRIPT_GREEN_TILE = ("#e5f2df", "#2f3c29")
+    SCRIPT_CYAN_TILE = ("#dff3fa", "#263b44")
+    SCRIPT_ROSE_TILE = ("#fae7f2", "#452f40")
+    SCRIPT_NEUTRAL_TILE = ("#e9edf4", "#343946")
+
     def css(self) -> str:
         return self.value[isDarkTheme()]
 
