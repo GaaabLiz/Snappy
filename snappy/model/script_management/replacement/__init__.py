@@ -6,6 +6,9 @@ from pathlib import Path
 from time import monotonic
 
 import regex
+from pylizlib.core.data.ini import IniFileReplacer
+from pylizlib.core.data.json import JsonFileReplacer
+from pylizlib.core.data.structured_text import StructuredTextError
 
 from snappy.application.i18n import tr
 from snappy.domain.scripts import (
@@ -15,8 +18,6 @@ from snappy.domain.scripts import (
     RegexReplacement,
     ReplaceText,
 )
-from snappy.model.script_management.replacement.ini_file import IniFileReplacer
-from snappy.model.script_management.replacement.json_file import JsonFileReplacer
 
 _REGEX_TIMEOUT_SECONDS = 2
 MAX_REPLACEMENT_SIZE = 8 * 1024 * 1024
@@ -92,12 +93,29 @@ def validate_replacement(action: ReplaceText) -> None:
         if "\x00" in rule.pattern + rule.replacement:
             raise ValueError(tr("The script requires a text file."))
         RegexReplacer.validate(rule)
-    elif isinstance(rule, IniReplacement):
-        _require_extension(action.path, ".ini")
-        IniFileReplacer.validate(rule)
     else:
-        _require_extension(action.path, ".json")
-        JsonFileReplacer.validate(rule)
+        _validate_structured_replacement(action.path, rule)
+
+
+def _validate_structured_replacement(path: str, rule: IniReplacement | JsonReplacement) -> None:
+    try:
+        if isinstance(rule, IniReplacement):
+            _require_extension(path, ".ini")
+            IniFileReplacer.validate(rule.section, rule.key, rule.value)
+        else:
+            _require_extension(path, ".json")
+            JsonFileReplacer.validate(rule.key, rule.value)
+    except StructuredTextError as error:
+        raise ValueError(tr(error.template, **error.values)) from error
+
+
+def _replace_structured_text(text: str, rule: IniReplacement | JsonReplacement) -> str:
+    try:
+        if isinstance(rule, IniReplacement):
+            return IniFileReplacer.replace(text, rule.section, rule.key, rule.value)
+        return JsonFileReplacer.replace(text, rule.key, rule.value)
+    except StructuredTextError as error:
+        raise ValueError(tr(error.template, **error.values)) from error
 
 
 def _require_extension(path: str, suffix: str) -> None:
@@ -109,10 +127,8 @@ def updated_text(text: str, action: ReplaceText) -> str:
     require_replacement_size(len(text))
     validate_replacement(action)
     rule = action.rule
-    if isinstance(rule, IniReplacement):
-        return IniFileReplacer().replace(text, rule)
-    if isinstance(rule, JsonReplacement):
-        return JsonFileReplacer().replace(text, rule)
+    if isinstance(rule, (IniReplacement, JsonReplacement)):
+        return _replace_structured_text(text, rule)
 
     # Keep CRLF for legacy patterns. Patterns that explicitly match CR can
     # intentionally change the original line endings.
