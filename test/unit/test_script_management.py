@@ -63,6 +63,22 @@ def test_script_storage_preserves_references_and_rejects_stale_edits(tmp_path):
         )
 
 
+@pytest.mark.parametrize(
+    ("path", "rule", "message"),
+    [
+        ("settings.txt", RegexReplacement("[", "new"), "Invalid regular expression"),
+        ("settings.txt", IniReplacement("One", "key", "value"), "Choose a .ini file"),
+    ],
+)
+def test_script_storage_validates_replacement_rules(tmp_path, path, rule, message):
+    store = ScriptStore(tmp_path / "Scripts")
+    script = Script("replace", "Replace", ReplaceText(str((tmp_path / path).resolve()), rule))
+
+    with pytest.raises(ValueError, match=message):
+        store.save(ScriptConfiguration(scripts=(script,)), expected=store.load())
+    assert not store.config_path.exists()
+
+
 def test_literal_replacement_preserves_bom_and_rejects_ambiguous_or_protected_files(tmp_path):
     root = tmp_path.resolve()
     target = root / "file.ini"
@@ -1235,10 +1251,48 @@ def test_replacement_retains_late_writes_to_the_previous_file(tmp_path):
 
 
 def test_regex_preserves_crlf_when_replacing_lines():
-    from snappy.model.script_management.replacement import updated_text
+    from snappy.model.script_management.replacement_rules import updated_text
 
     action = ReplaceText("settings.txt", RegexReplacement(r"(?m)^item=.*$", "item=new"))
     assert updated_text("item=old\r\nother=keep\r\n", action) == "item=new\r\nother=keep\r\n"
+
+
+def test_shell_profiles_round_trip_through_library_domain(monkeypatch, tmp_path):
+    from snappy.model.script_management import shells
+
+    stored = []
+    monkeypatch.setattr(shells.app_settings, "get", lambda _: stored)
+    monkeypatch.setattr(
+        shells.app_settings,
+        "set",
+        lambda _, value: stored.__setitem__(slice(None), value),
+    )
+    profiles = [ShellProfile("Local shell", str(tmp_path / "sh"), Shell.POSIX)]
+
+    shells.save_shells(profiles)
+
+    assert shells.shell_profiles() == profiles
+    assert stored == [
+        {"name": "Local shell", "executable": str(tmp_path / "sh"), "family": Shell.POSIX}
+    ]
+
+
+def test_shell_profiles_skip_invalid_saved_entries(monkeypatch, tmp_path):
+    from snappy.model.script_management import shells
+
+    valid = {"name": "Shell", "executable": str(tmp_path / "sh"), "family": Shell.POSIX}
+    monkeypatch.setattr(
+        shells.app_settings,
+        "get",
+        lambda _: [
+            {"name": "", "executable": valid["executable"], "family": "sh"},
+            {"name": "Relative", "executable": "sh", "family": "sh"},
+            {"name": "Unknown", "executable": valid["executable"], "family": "unknown"},
+            valid,
+        ],
+    )
+
+    assert shells.shell_profiles() == [ShellProfile("Shell", valid["executable"], Shell.POSIX)]
 
 
 def test_manual_archive_excludes_recovery_but_safety_backup_retains_it(tmp_path):
@@ -1382,9 +1436,9 @@ def test_replacement_restores_directory_created_during_publication(
 
 
 def test_replacement_rejects_output_over_the_limit(tmp_path, monkeypatch):
-    from snappy.model.script_management import actions, replacement
+    from snappy.model.script_management import actions, replacement_rules
 
-    monkeypatch.setattr(replacement, "MAX_REPLACEMENT_SIZE", 32)
+    monkeypatch.setattr(replacement_rules, "MAX_REPLACEMENT_SIZE", 32)
     monkeypatch.setattr(actions, "MAX_REPLACEMENT_SIZE", 32)
     target = tmp_path.resolve() / "settings.txt"
     target.write_text("x" * 16)

@@ -1,4 +1,4 @@
-"""Translate Snappy rules into reusable pylizlib transformations."""
+"""Translate Snappy replacement rules into pylizlib text transformations."""
 
 from pathlib import Path
 
@@ -26,6 +26,7 @@ MAX_REPLACEMENT_SIZE = 8 * 1024 * 1024
 
 
 def validate_replacement(action: ReplaceText) -> None:
+    """Validate the rule shape and structured-document requirements."""
     rule = action.rule
     if isinstance(rule, LiteralReplacement):
         if not rule.find or "\x00" in rule.find + rule.replacement:
@@ -68,6 +69,7 @@ def _require_extension(path: str, suffix: str) -> None:
 
 
 def updated_text(text: str, action: ReplaceText) -> str:
+    """Apply one Snappy rule, translating library errors for the UI."""
     validate_replacement(action)
     rule = action.rule
     try:

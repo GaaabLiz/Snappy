@@ -37,7 +37,7 @@ from snappy.domain.scripts import (
     Trigger,
     Variable,
 )
-from snappy.model.script_management.replacement import validate_replacement
+from snappy.model.script_management.replacement_rules import validate_replacement
 
 _ACTION_TYPES: dict[str, type[ScriptAction]] = {
     "replace_text": ReplaceText,

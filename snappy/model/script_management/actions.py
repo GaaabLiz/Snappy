@@ -18,7 +18,7 @@ from pylizlib.core.os.snap import BackupType, SnapshotCatalogue
 from snappy.application.i18n import tr
 from snappy.domain.scripts import CreateBackup, ReplaceLocation, ReplaceText, ScriptEvent, Trigger
 from snappy.model.catalogue_commands import create_manual_backup
-from snappy.model.script_management.replacement import MAX_REPLACEMENT_SIZE, updated_text
+from snappy.model.script_management.replacement_rules import MAX_REPLACEMENT_SIZE, updated_text
 from snappy.model.script_management.storage import relative_file_path
 
 _RECOVERY_PREFIX = ".snappy-replacement-"
