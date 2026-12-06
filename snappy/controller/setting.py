@@ -14,8 +14,8 @@ from snappy.application.app import RESOURCE_ID_LOGO, AppSettings, app, app_setti
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
 from snappy.model.setting import SettingModel
-from snappy.view.custom_fields import CustomFieldsDialog
 from snappy.view.setting import WidgetSettings
+from snappy.view.setting_custom_fields import CustomFieldsDialog
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
