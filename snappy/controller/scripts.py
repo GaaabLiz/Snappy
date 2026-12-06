@@ -44,7 +44,7 @@ from snappy.view.script_management.scripts_variable_editor_dialog import Variabl
 from snappy.view.script_management.scripts_variables_dialog import VariablesDialog
 from snappy.view.script_management.scripts_wizard_dialog import ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
-from snappy.view.util.scripts_notifications import notify
+from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
 from snappy.view.util.scripts_presentation import ScriptPresentation
 
 _CONFIG_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError)
@@ -106,10 +106,10 @@ class ScriptsController(QObject):
         self._reload()
 
     def _warn(self, message: str):
-        notify(self.parent_window, InfoBarIcon.WARNING, tr("Scripts"), message)
+        notifications.notify(self.parent_window, InfoBarIcon.WARNING, tr("Scripts"), message)
 
     def _error(self, message: str):
-        notify(self.parent_window, InfoBarIcon.ERROR, tr("Scripts"), message)
+        notifications.notify(self.parent_window, InfoBarIcon.ERROR, tr("Scripts"), message)
 
     def _reload(self) -> bool:
         try:
@@ -484,7 +484,7 @@ class ScriptsController(QObject):
                 self.cli_finished.emit()
 
         if run.cancelled:
-            notify(
+            notifications.notify(
                 self.parent_window,
                 InfoBarIcon.INFORMATION,
                 tr("Script cancelled."),
@@ -492,9 +492,11 @@ class ScriptsController(QObject):
             )
             return
         if run.success:
-            notify(self.parent_window, InfoBarIcon.SUCCESS, tr("Script completed"), run.script_name)
+            notifications.notify(
+                self.parent_window, InfoBarIcon.SUCCESS, tr("Script completed"), run.script_name
+            )
         else:
-            notify(
+            notifications.notify(
                 self.parent_window,
                 InfoBarIcon.ERROR,
                 tr("Script failed"),

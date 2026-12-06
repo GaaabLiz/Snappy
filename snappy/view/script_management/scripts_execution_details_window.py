@@ -43,14 +43,8 @@ from snappy.application.i18n import tr
 from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.domain import RunRecord
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
-from snappy.view.util.scripts_notifications import notify
+from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
 from snappy.view.util.scripts_presentation import ScriptPresentation
-
-
-def _label(widget, text, parent):
-    label = widget(text, parent)
-    label.setTextFormat(Qt.TextFormat.PlainText)
-    return label
 
 
 class _Surface(QFrame):
@@ -61,13 +55,19 @@ class _Surface(QFrame):
         self.setObjectName("executionSurface")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
 
+    @staticmethod
+    def _label(widget, text, parent):
+        label = widget(text, parent)
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        return label
 
-def _fill(widget: QWidget, color: str) -> None:
-    palette = widget.palette()
-    widget.setBackgroundRole(QPalette.ColorRole.Window)
-    palette.setColor(QPalette.ColorRole.Window, QColor(color))
-    widget.setPalette(palette)
-    widget.setAutoFillBackground(True)
+    @staticmethod
+    def _fill(widget: QWidget, color: str) -> None:
+        palette = widget.palette()
+        widget.setBackgroundRole(QPalette.ColorRole.Window)
+        palette.setColor(QPalette.ColorRole.Window, QColor(color))
+        widget.setPalette(palette)
+        widget.setAutoFillBackground(True)
 
 
 class _LineNumbers(QWidget):
@@ -115,6 +115,115 @@ class _Console(QPlainTextEdit):
         viewport = self.viewport().geometry()
         self.numbers.setGeometry(viewport.x() - width, viewport.y(), width, viewport.height())
         self.numbers.update()
+
+
+class _CommandSequence(QWidget):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.sequence = QVBoxLayout(self)
+        self.sequence.setContentsMargins(0, 0, 0, 0)
+        self.hide()
+
+    def show_commands(self, command_runs):
+        while (item := self.sequence.takeAt(0)) is not None:
+            if (widget := item.widget()) is not None:
+                widget.hide()
+                widget.deleteLater()
+        self.setVisible(bool(command_runs))
+        if not command_runs:
+            return
+        heading_widget = QWidget(self)
+        heading = QHBoxLayout(heading_widget)
+        heading.setContentsMargins(0, 0, 0, 0)
+        heading.addWidget(SubtitleLabel(tr("Command sequence"), self))
+        heading.addStretch()
+        completed = sum(state == "completed" for _, _, state, _ in command_runs)
+        heading.addWidget(
+            CaptionLabel(
+                tr(
+                    "{done} of {total} completed",
+                    done=completed,
+                    total=len(command_runs),
+                ),
+                self,
+            )
+        )
+        self.sequence.addWidget(heading_widget)
+        states = {
+            "completed": (InfoBadge.success, "Completed", "Process finished successfully"),
+            "failed": (InfoBadge.error, "Failed", "Process finished with an error"),
+            "running": (InfoBadge.info, "Running", "Process is still active"),
+            "timeout": (InfoBadge.warning, "Timeout", "Maximum execution time exceeded"),
+            "cancelled": (InfoBadge.attension, "Cancelled", "Execution interrupted"),
+            "pending": (InfoBadge.attension, "Pending", "Waiting to run"),
+        }
+        for name, executable, state, _ in command_runs:
+            card = _Surface(self)
+            row = QHBoxLayout(card)
+            text = QVBoxLayout()
+            text.addWidget(_Surface._label(StrongBodyLabel, name, card))
+            if executable:
+                text.addWidget(_Surface._label(CaptionLabel, executable, card))
+            row.addLayout(text, 1)
+            badge, label, description = states[state]
+            text.addWidget(_Surface._label(CaptionLabel, tr(description), card))
+            if state in {"cancelled", "pending"}:
+                row.addWidget(
+                    InfoBadge.custom(tr(label), QColor("#e5e5e9"), QColor("#4b4b55"), parent=card)
+                )
+            else:
+                row.addWidget(badge(tr(label), parent=card))
+            self.sequence.addWidget(card)
+        self.show()
+
+
+class _AdditionalDetails(QWidget):
+    def __init__(self, parent):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(SubtitleLabel(tr("Additional details"), self))
+        details = _Surface(self)
+        self.fields = QGridLayout(details)
+        self.fields.setContentsMargins(14, 12, 14, 12)
+        self.fields.setHorizontalSpacing(18)
+        self.fields.setColumnStretch(1, 1)
+        layout.addWidget(details)
+        self.hide()
+
+    def show_run_details(self, run: RunRecord):
+        while (item := self.fields.takeAt(0)) is not None:
+            if (widget := item.widget()) is not None:
+                widget.hide()
+                widget.deleteLater()
+        try:
+            timezone = run.timezone or datetime.fromisoformat(run.date).tzname()
+        except ValueError:
+            timezone = run.timezone
+        rows = [
+            (tr("Action"), tr(run.action) if run.action else ""),
+            (tr("Catalogue"), run.catalogue),
+            (tr("Snapshot"), run.snapshot),
+            (tr("Working directory"), run.working_directory),
+            (
+                tr("Shell"),
+                "\n".join(run.shells)
+                or "\n".join(command.partition(" · ")[2] for command in run.commands).strip(),
+            ),
+            (tr("Time zone"), timezone),
+            (tr("Target"), run.target),
+            (tr("Recovery copies"), "\n".join(run.recovery_paths)),
+            (tr("Error"), run.reason),
+            (tr("Output"), tr("Output was truncated.") if run.output_truncated else ""),
+        ]
+        for row, (name, value) in enumerate((name, value) for name, value in rows if value):
+            label = StrongBodyLabel(name, self)
+            text = _Surface._label(BodyLabel, value, self)
+            text.setWordWrap(True)
+            text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            self.fields.addWidget(label, row, 0, Qt.AlignmentFlag.AlignTop)
+            self.fields.addWidget(text, row, 1)
+        self.show()
 
 
 class RunDetails(QDialog):
@@ -181,7 +290,7 @@ class RunDetails(QDialog):
         header.addWidget(icon_tile)
         title = QVBoxLayout()
         title.setSpacing(2)
-        title.addWidget(_label(TitleLabel, name, page))
+        title.addWidget(_Surface._label(TitleLabel, name, page))
         self.date = CaptionLabel("", page)
         title.addWidget(self.date)
         header.addLayout(title, 1)
@@ -203,11 +312,8 @@ class RunDetails(QDialog):
             self.metrics.append(value)
         layout.addWidget(metrics)
 
-        self.commands = QWidget(page)
-        self.sequence = QVBoxLayout(self.commands)
-        self.sequence.setContentsMargins(0, 0, 0, 0)
+        self.commands = _CommandSequence(page)
         layout.addWidget(self.commands)
-        self.commands.hide()
 
         layout.addSpacing(8)
         output_header = QHBoxLayout()
@@ -257,18 +363,8 @@ class RunDetails(QDialog):
         console_layout.addLayout(footer)
         layout.addWidget(panel, 1)
 
-        self.additional = QWidget(page)
-        additional = QVBoxLayout(self.additional)
-        additional.setContentsMargins(0, 0, 0, 0)
-        additional.addWidget(SubtitleLabel(tr("Additional details"), page))
-        details = _Surface(page)
-        self.fields = QGridLayout(details)
-        self.fields.setContentsMargins(14, 12, 14, 12)
-        self.fields.setHorizontalSpacing(18)
-        self.fields.setColumnStretch(1, 1)
-        additional.addWidget(details)
+        self.additional = _AdditionalDetails(page)
         layout.addWidget(self.additional)
-        self.additional.hide()
 
         buttons = QHBoxLayout()
         buttons.setContentsMargins(22, 0, 22, 0)
@@ -314,7 +410,7 @@ class RunDetails(QDialog):
                 "#595963",
             )
         for widget in (self, self.scroll_area.viewport(), self.page):
-            _fill(widget, page)
+            _Surface._fill(widget, page)
             widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setStyleSheet(
             "#executionDialog, #executionPage, #executionViewport {"
@@ -342,8 +438,8 @@ class RunDetails(QDialog):
         palette.setColor(QPalette.ColorRole.Text, QColor(text))
         palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(muted))
         self.console.setPalette(palette)
-        _fill(self.console.viewport(), console)
-        _fill(self.console.numbers, console)
+        _Surface._fill(self.console.viewport(), console)
+        _Surface._fill(self.console.numbers, console)
 
     def _set_wrap(self, enabled: bool):
         mode = (
@@ -416,7 +512,7 @@ class RunDetails(QDialog):
             if run.code is not None
             else self.status.text()
         )
-        self._show_details(run)
+        self.additional.show_run_details(run)
 
     def _stop_following_command(self, _index: int):
         self._follow_running_command = False
@@ -440,7 +536,7 @@ class RunDetails(QDialog):
             )
             if running is not None:
                 self.command_selector.setCurrentIndex(running)
-        self._show_sequence()
+        self.commands.show_commands(self.command_runs)
         self._refresh_console()
 
     def _refresh_console(self):
@@ -504,92 +600,6 @@ class RunDetails(QDialog):
         if not self.preview_timer.isActive() and size == 16 * 1024:
             self._refresh_console()
 
-    def _show_sequence(self):
-        while (item := self.sequence.takeAt(0)) is not None:
-            if (widget := item.widget()) is not None:
-                widget.hide()
-                widget.deleteLater()
-        self.commands.setVisible(bool(self.command_runs))
-        if not self.command_runs:
-            return
-        heading_widget = QWidget(self.commands)
-        heading = QHBoxLayout(heading_widget)
-        heading.setContentsMargins(0, 0, 0, 0)
-        heading.addWidget(SubtitleLabel(tr("Command sequence"), self.commands))
-        heading.addStretch()
-        completed = sum(state == "completed" for _, _, state, _ in self.command_runs)
-        heading.addWidget(
-            CaptionLabel(
-                tr(
-                    "{done} of {total} completed",
-                    done=completed,
-                    total=len(self.command_runs),
-                ),
-                self.commands,
-            )
-        )
-        self.sequence.addWidget(heading_widget)
-        states = {
-            "completed": (InfoBadge.success, "Completed", "Process finished successfully"),
-            "failed": (InfoBadge.error, "Failed", "Process finished with an error"),
-            "running": (InfoBadge.info, "Running", "Process is still active"),
-            "timeout": (InfoBadge.warning, "Timeout", "Maximum execution time exceeded"),
-            "cancelled": (InfoBadge.attension, "Cancelled", "Execution interrupted"),
-            "pending": (InfoBadge.attension, "Pending", "Waiting to run"),
-        }
-        for name, executable, state, _ in self.command_runs:
-            card = _Surface(self.commands)
-            row = QHBoxLayout(card)
-            text = QVBoxLayout()
-            text.addWidget(_label(StrongBodyLabel, name, card))
-            if executable:
-                text.addWidget(_label(CaptionLabel, executable, card))
-            row.addLayout(text, 1)
-            badge, label, description = states[state]
-            text.addWidget(_label(CaptionLabel, tr(description), card))
-            if state in {"cancelled", "pending"}:
-                row.addWidget(
-                    InfoBadge.custom(tr(label), QColor("#e5e5e9"), QColor("#4b4b55"), parent=card)
-                )
-            else:
-                row.addWidget(badge(tr(label), parent=card))
-            self.sequence.addWidget(card)
-        self.commands.show()
-
-    def _show_details(self, run: RunRecord):
-        while (item := self.fields.takeAt(0)) is not None:
-            if (widget := item.widget()) is not None:
-                widget.hide()
-                widget.deleteLater()
-        try:
-            timezone = run.timezone or datetime.fromisoformat(run.date).tzname()
-        except ValueError:
-            timezone = run.timezone
-        rows = [
-            (tr("Action"), tr(run.action) if run.action else ""),
-            (tr("Catalogue"), run.catalogue),
-            (tr("Snapshot"), run.snapshot),
-            (tr("Working directory"), run.working_directory),
-            (
-                tr("Shell"),
-                "\n".join(run.shells)
-                or "\n".join(command.partition(" · ")[2] for command in run.commands).strip(),
-            ),
-            (tr("Time zone"), timezone),
-            (tr("Target"), run.target),
-            (tr("Recovery copies"), "\n".join(run.recovery_paths)),
-            (tr("Error"), run.reason),
-            (tr("Output"), tr("Output was truncated.") if run.output_truncated else ""),
-        ]
-        for row, (name, value) in enumerate((name, value) for name, value in rows if value):
-            label = StrongBodyLabel(name, self.additional)
-            text = _label(BodyLabel, value, self.additional)
-            text.setWordWrap(True)
-            text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            self.fields.addWidget(label, row, 0, Qt.AlignmentFlag.AlignTop)
-            self.fields.addWidget(text, row, 1)
-        self.additional.show()
-
     def _export(self, stream: str | None, _checked=False):
         suffix = ".zip" if stream is None else ".log"
         filename, _ = QFileDialog.getSaveFileName(
@@ -618,7 +628,7 @@ class RunDetails(QDialog):
 
     def _report_export(self, error: str):
         self.export.setEnabled(True)
-        notify(
+        notifications.notify(
             self,
             InfoBarIcon.ERROR if error else InfoBarIcon.SUCCESS,
             tr("Export logs"),
