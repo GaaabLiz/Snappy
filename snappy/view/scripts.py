@@ -52,7 +52,7 @@ class ScriptsPage(SnappyQFrame):
         self.master_layout.addWidget(self.metrics)
         bar_container = QWidget(self)
         bar_layout = QVBoxLayout(bar_container)
-        bar_layout.setContentsMargins(0, 8, 0, 0)
+        bar_layout.setContentsMargins(0, 16, 0, 0)
         bar_layout.setSpacing(0)
         self.bar = CommandBar(bar_container)
         self.bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
