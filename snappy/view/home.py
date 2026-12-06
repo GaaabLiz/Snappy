@@ -1,146 +1,353 @@
-from pathlib import PurePosixPath
+"""Responsive overview of the catalogue and local script automation."""
+
+from datetime import datetime
+from pathlib import Path, PurePosixPath
 
 from pylizlib.core.data.unit import get_normalized_gb_mb_str
 from pylizlib.core.os.snap import SnapshotCatalogueStatistics
-from pylizlib.qtfw.ui import StatisticCard
-from PySide6.QtWidgets import QGridLayout
-from qfluentwidgets import FluentIcon
+from pylizlib.qtfw.ui.dashboard import (
+    AccentIcon,
+    DashboardCard,
+    DashboardMetric,
+    DashboardMetricCard,
+    DashboardTimeline,
+    ResponsiveGrid,
+)
+from PySide6.QtCore import QDate, QLocale, Qt, Signal
+from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from qfluentwidgets import (
+    CaptionLabel,
+    FluentIcon,
+    ProgressBar,
+    PushButton,
+    StrongBodyLabel,
+    SubtitleLabel,
+    TitleLabel,
+)
 
-from snappy.application.i18n import tr
+from snappy.application.i18n import get_language, tr
+from snappy.application.palette import AppColor
 from snappy.model.home import HomeSnapshotSummary
 from snappy.view.common.frame import SnappyQFrame
 
+_EMPTY = "—"
+
+
+def _secondary(text: str, parent: QWidget) -> CaptionLabel:
+    label = CaptionLabel(text, parent)
+    label.setTextColor(*AppColor.MUTED_LABEL.pair())
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setWordWrap(True)
+    label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+    return label
+
+
+def _locale() -> QLocale:
+    return QLocale("it_IT" if get_language() == "it" else "en_US")
+
+
+def _size(size: int | float) -> str:
+    value, unit = get_normalized_gb_mb_str(size).split()
+    return f"{_locale().toString(float(value), 'f', 2)} {unit}"
+
+
+def _date(value: datetime | None, *, with_time: bool = False) -> str:
+    if value is None:
+        return _EMPTY
+    day = _locale().toString(QDate(value.year, value.month, value.day), "d MMM yyyy")
+    return f"{day} · {value:%H:%M}" if with_time else day
+
+
+def _section(title: str, *cards: QWidget) -> QWidget:
+    section = QWidget()
+    layout = QVBoxLayout(section)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(10)
+    heading = SubtitleLabel(title, section)
+    heading.setWordWrap(True)
+    layout.addWidget(heading)
+    for card in cards:
+        layout.addWidget(card)
+    layout.addStretch()
+    return section
+
+
+class _CatalogueBanner(DashboardCard):
+    open_requested = Signal()
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent=parent)
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        row.addWidget(
+            AccentIcon(
+                FluentIcon.BOOK_SHELF,
+                self,
+                colors=AppColor.SCRIPT_BLUE.pair(),
+                background=AppColor.SCRIPT_BLUE_TILE.pair(),
+                size=44,
+            )
+        )
+        labels = QVBoxLayout()
+        labels.setSpacing(3)
+        self.name_label = SubtitleLabel(tr("Catalogue"), self)
+        self.name_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.name_label.setWordWrap(True)
+        self.name_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.path_label = _secondary(_EMPTY, self)
+        labels.addWidget(self.name_label)
+        labels.addWidget(self.path_label)
+        row.addLayout(labels, 1)
+        self.header = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self.header.setSpacing(10)
+        self.header.addLayout(row, 1)
+        self.open_button = PushButton(FluentIcon.FOLDER, tr("Open Folder"), self)
+        self.open_button.clicked.connect(self.open_requested)
+        self.header.addWidget(self.open_button, alignment=Qt.AlignmentFlag.AlignRight)
+        self.body.addLayout(self.header)
+        self.set_path("")
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        direction = (
+            QBoxLayout.Direction.TopToBottom
+            if event.size().width() < 370
+            else QBoxLayout.Direction.LeftToRight
+        )
+        self.header.setDirection(direction)
+
+    def set_path(self, path: str):
+        self.name_label.setText((Path(path).name or path) if path else tr("Catalogue"))
+        self.path_label.setText(path or _EMPTY)
+        self.path_label.setToolTip(path)
+        self.open_button.setEnabled(bool(path))
+
+
+class _StorageCard(DashboardCard):
+    def __init__(self, parent: QWidget):
+        super().__init__(
+            tr("Size distribution"),
+            parent,
+            icon=FluentIcon.PIE_SINGLE,
+            colors=AppColor.SCRIPT_BLUE.pair(),
+        )
+        self.total = DashboardMetric("", self, value_size=29)
+        self.body.addWidget(self.total)
+        self.bar = ProgressBar(self, useAni=False)
+        self.bar.setFixedHeight(10)
+        self.bar.setCustomBarColor(*AppColor.SCRIPT_BLUE.pair())
+        self.bar.setCustomBackgroundColor(*AppColor.INACTIVE_BADGE.pair())
+        self.bar.setAccessibleName(tr("Share of the largest file"))
+        self.body.addWidget(self.bar)
+        self.largest_value = self._add_legend(
+            FluentIcon.DOCUMENT, tr("Heaviest File"), AppColor.SCRIPT_BLUE
+        )
+        self.remaining_value = self._add_legend(
+            FluentIcon.FOLDER, tr("Other contents"), AppColor.MUTED_LABEL
+        )
+        self.file_name = _secondary("", self)
+        self.body.addWidget(self.file_name)
+
+    def _add_legend(self, icon: FluentIcon, title: str, color: AppColor) -> StrongBodyLabel:
+        row = QHBoxLayout()
+        row.addWidget(AccentIcon(icon, self, colors=color.pair(), size=14))
+        row.addWidget(_secondary(title, self), 1)
+        value = StrongBodyLabel(_EMPTY, self)
+        row.addWidget(value)
+        self.body.addLayout(row)
+        return value
+
+    def update_storage(self, stats: SnapshotCatalogueStatistics | None, snapshot_name: str | None):
+        largest = stats.largest_file if stats else None
+        total = stats.total_size_bytes if stats else 0
+        size = largest.size_bytes if largest else 0
+        percent = min(100, round(100 * size / total)) if total else 0
+        self.total.set_value(_size(total) if stats else _EMPTY)
+        self.bar.setValue(percent)
+        self.largest_value.setText(f"{_size(size)}  ·  {percent}%" if largest else _EMPTY)
+        self.remaining_value.setText(_size(max(0, total - size)) if stats else _EMPTY)
+        self.file_name.setText(
+            PurePosixPath(largest.relative_path).name
+            if largest
+            else tr("No file found")
+            if stats
+            else tr("Unavailable")
+        )
+        self.file_name.setToolTip(
+            tr(
+                "Snapshot {snapshot} · Association {folder}\n{path}",
+                snapshot=snapshot_name or largest.snapshot_id,
+                folder=largest.folder_id,
+                path=largest.relative_path,
+            )
+            if largest
+            else ""
+        )
+
+
+class _TimelineCard(DashboardCard):
+    def __init__(self, parent: QWidget):
+        super().__init__(
+            tr("Snapshot timeline"),
+            parent,
+            icon=FluentIcon.CALENDAR,
+            colors=AppColor.SCRIPT_BLUE.pair(),
+        )
+        dates = QHBoxLayout()
+        self.first = self._add_date(dates, tr("First snapshot"), Qt.AlignmentFlag.AlignLeft)
+        dates.addStretch()
+        self.latest = self._add_date(dates, tr("Latest Snapshot"), Qt.AlignmentFlag.AlignRight)
+        self.body.addLayout(dates)
+        self.timeline = DashboardTimeline(self, colors=AppColor.SCRIPT_BLUE.pair())
+        self.body.addWidget(self.timeline)
+        self.interval = _secondary("", self)
+        self.body.addWidget(self.interval)
+
+    def _add_date(
+        self, row: QHBoxLayout, title: str, alignment: Qt.AlignmentFlag
+    ) -> StrongBodyLabel:
+        column = QVBoxLayout()
+        column.setSpacing(4)
+        label = _secondary(title, self)
+        label.setAlignment(alignment)
+        value = StrongBodyLabel(_EMPTY, self)
+        value.setAlignment(alignment)
+        column.addWidget(label)
+        column.addWidget(value)
+        row.addLayout(column, 1)
+        return value
+
+    def set_dates(self, first: datetime | None, latest: datetime | None, *, available: bool):
+        self.first.setText(_date(first))
+        self.latest.setText(_date(latest))
+        self.timeline.setVisible(first is not None and latest is not None)
+        if first and latest:
+            days = (latest.date() - first.date()).days
+            status = (
+                tr("First and latest snapshots are on the same day.")
+                if days == 0
+                else (
+                    tr("1 day between first and latest snapshot.")
+                    if days == 1
+                    else tr("{days} days between first and latest snapshot.", days=days)
+                )
+            )
+        else:
+            status = tr("No snapshots in the catalogue") if available else tr("Unavailable")
+        self.interval.setText(status)
+
 
 class HomeView(SnappyQFrame):
-    """
-    The main home view frame that displays a dashboard of various statistics
-    regarding the application, catalogue, and snapshots.
-    """
+    refresh_requested = Signal()
+    open_catalogue_requested = Signal()
+    scripts_requested = Signal()
+    script_history_requested = Signal()
 
     def __init__(self, parent=None):
-        """
-        Initializes the HomeView dashboard.
-
-        Args:
-            parent (QWidget, optional): The parent widget. Defaults to None.
-        """
-        super().__init__(
-            name=tr("Home"),
-            parent=parent,
-            subtitle=tr("Overview of your application statistics and quick data."),
-        )
-        self.__setup_ui()
-
-    def __setup_ui(self):
-        """
-        Sets up the user interface elements for the dashboard, including instantiating
-        and laying out the various statistical cards in a scrollable grid.
-        """
-        self.install_label_title()
-
-        self.card_snap_count = StatisticCard(
-            FluentIcon.PHOTO,
-            tr("Snapshot Count"),
-            tr("Shows the total number of snapshots in the catalogue."),
-            parent=self,
-        )
-        self.card_total_size = StatisticCard(
-            FluentIcon.CLOUD,
-            tr("Total Size"),
-            tr("Shows the combined size of all snapshots."),
-            parent=self,
-        )
-        self.card_total_files = StatisticCard(
-            FluentIcon.DOCUMENT,
-            tr("Total Files"),
-            tr("Shows the total number of files across all snapshots."),
-            parent=self,
-        )
-        self.card_total_dirs = StatisticCard(
-            FluentIcon.FOLDER,
-            tr("Total Folders"),
-            tr("Shows the total number of folders across all snapshots."),
-            parent=self,
-        )
-        self.card_heaviest_file = StatisticCard(
-            FluentIcon.CALORIES,
-            tr("Heaviest File"),
-            tr("Displays the largest file found in the catalogue."),
-            parent=self,
-        )
-        self.card_backup_count = StatisticCard(
-            FluentIcon.SAVE,
-            tr("Backup Count"),
-            tr("Shows the number of ZIP archives in the configured backup folder."),
-            parent=self,
-        )
-        self.card_last_snap_date = StatisticCard(
-            FluentIcon.CALENDAR,
-            tr("Latest Snapshot"),
-            tr("Displays the date of the most recently created snapshot."),
-            parent=self,
-        )
-        self.card_oldest_snap_date = StatisticCard(
-            FluentIcon.HISTORY,
-            tr("Oldest Snapshot"),
-            tr("Displays the date of the oldest snapshot in the catalogue."),
-            parent=self,
-        )
-        self.card_avg_size = StatisticCard(
-            FluentIcon.PIE_SINGLE,
-            tr("Average Snap Size"),
-            tr("Shows the average size of a snapshot."),
-            parent=self,
-        )
-        self.card_catalogue_path = StatisticCard(
-            FluentIcon.BOOK_SHELF,
-            tr("Catalogue Path"),
-            tr("Displays the current location of the catalogue folder."),
-            parent=self,
-        )
-
-        self.card_association_count = StatisticCard(
-            FluentIcon.FOLDER,
-            tr("Folder Associations"),
-            tr("Counts the folders configured as sources across all snapshots."),
-            parent=self,
-        )
-        self.card_last_installation = StatisticCard(
-            FluentIcon.HISTORY,
-            tr("Latest Recorded Installation"),
-            tr("Shows the latest installation date recorded on a snapshot in this catalogue."),
-            parent=self,
-        )
-
-        grid = QGridLayout()
-        grid.setSpacing(16)
-        grid.setContentsMargins(16, 16, 16, 16)
-
-        grid.addWidget(self.card_snap_count, 0, 0)
-        grid.addWidget(self.card_total_size, 0, 1)
-        grid.addWidget(self.card_total_files, 0, 2)
-
-        grid.addWidget(self.card_total_dirs, 1, 0)
-        grid.addWidget(self.card_heaviest_file, 1, 1)
-        grid.addWidget(self.card_avg_size, 1, 2)
-
-        grid.addWidget(self.card_last_snap_date, 2, 0)
-        grid.addWidget(self.card_oldest_snap_date, 2, 1)
-        grid.addWidget(self.card_backup_count, 2, 2)
-
-        grid.addWidget(self.card_association_count, 3, 0)
-        grid.addWidget(self.card_last_installation, 3, 1, 1, 2)
-        grid.addWidget(self.card_catalogue_path, 4, 0, 1, 3)
-
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(2, 1)
-
-        scroll_layout = self.get_scroll_layout()
-        scroll_layout.setContentsMargins(0, 0, 0, 0)
-        scroll_layout.addLayout(grid)
-        scroll_layout.addStretch(1)
+        super().__init__(name=tr("Home"), parent=parent)
+        self.master_layout.setContentsMargins(0, 0, 0, 0)
+        scroll = self.get_scroll_layout()
+        scroll.setContentsMargins(20, 16, 20, 24)
+        page = QWidget(self)
+        page.setMaximumWidth(1320)
+        self.content = QVBoxLayout(page)
+        self.content.setContentsMargins(0, 0, 0, 0)
+        self.content.setSpacing(16)
+        scroll.addWidget(page)
+        scroll.addStretch()
+        page.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self._build_header()
+        self._build_catalogue()
+        self._build_scripts()
+        self.update_statistics(None)
         self.install_scroll_on(self.master_layout)
+
+    def _build_header(self):
+        heading = QHBoxLayout()
+        titles = QVBoxLayout()
+        titles.setSpacing(4)
+        title = TitleLabel(tr("Overview"), self)
+        title.setWordWrap(True)
+        titles.addWidget(title)
+        titles.addWidget(_secondary(tr("Catalogue statistics and recent activity."), self))
+        heading.addLayout(titles, 1)
+        refresh = PushButton(FluentIcon.SYNC, tr("Refresh"), self)
+        refresh.clicked.connect(self.refresh_requested)
+        heading.addWidget(refresh, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self.content.addLayout(heading)
+
+        self.catalogue = _CatalogueBanner(self)
+        self.catalogue.open_requested.connect(self.open_catalogue_requested)
+        self.content.addWidget(self.catalogue)
+
+    def _build_catalogue(self):
+        overview = (
+            ("Snapshot", FluentIcon.PHOTO, AppColor.SCRIPT_BLUE),
+            ("Total Size", FluentIcon.CLOUD, AppColor.SCRIPT_BLUE),
+            ("Backup", FluentIcon.SAVE, AppColor.SCRIPT_PURPLE),
+            ("Folder Associations", FluentIcon.FOLDER, AppColor.SCRIPT_AMBER),
+        )
+        self.catalogue_metrics = [
+            DashboardMetricCard(tr(title), self, icon=icon, colors=color.pair())
+            for title, icon, color in overview
+        ]
+        self.overview_grid = ResponsiveGrid(self.catalogue_metrics, self)
+        self.content.addWidget(_section(tr("Catalogue summary"), self.overview_grid))
+
+        self.storage = _StorageCard(self)
+        contents = DashboardCard(tr("Catalogue contents"), self)
+        self.content_metrics = self._metrics(contents, ("Files", "Folders", "Average per snapshot"))
+        contents.body.addWidget(
+            ResponsiveGrid(self.content_metrics, contents, breakpoints=((420, 3), (280, 2)))
+        )
+        self.timeline = _TimelineCard(self)
+        installation = DashboardCard(
+            tr("Latest Recorded Installation"),
+            self,
+            icon=FluentIcon.HISTORY,
+            colors=AppColor.SCRIPT_TEAL.pair(),
+        )
+        self.last_installation = StrongBodyLabel(_EMPTY, installation)
+        self.last_installation.setWordWrap(True)
+        installation.body.addWidget(self.last_installation)
+        self.details_grid = ResponsiveGrid(
+            (
+                _section(tr("Storage and contents"), self.storage, contents),
+                _section(tr("Timeline and activity"), self.timeline, installation),
+            ),
+            self,
+            breakpoints=((780, 2),),
+        )
+        self.content.addWidget(self.details_grid)
+
+    def _build_scripts(self):
+        card = DashboardCard(
+            tr("Script activity"),
+            self,
+            icon=FluentIcon.COMMAND_PROMPT,
+            colors=AppColor.SCRIPT_PURPLE.pair(),
+        )
+        self.script_metrics = self._metrics(
+            card, ("Enabled automations", "Manual scripts", "Running")
+        )
+        card.body.addWidget(ResponsiveGrid(self.script_metrics, card, breakpoints=((340, 3),)))
+        scripts = PushButton(FluentIcon.COMMAND_PROMPT, tr("Open scripts"), card)
+        scripts.clicked.connect(self.scripts_requested)
+        history = PushButton(FluentIcon.HISTORY, tr("Execution history"), card)
+        history.clicked.connect(self.script_history_requested)
+        card.body.addWidget(ResponsiveGrid((scripts, history), card, breakpoints=((340, 2),)))
+        self.content.addWidget(_section(tr("Scripts"), card))
+
+    @staticmethod
+    def _metrics(parent: QWidget, captions: tuple[str, ...]) -> list[DashboardMetric]:
+        return [DashboardMetric(tr(caption), parent) for caption in captions]
+
+    def set_script_counts(self, automatic: int, manual: int):
+        self.script_metrics[0].set_value(_locale().toString(automatic))
+        self.script_metrics[1].set_value(_locale().toString(manual))
+
+    def set_running_scripts(self, count: int):
+        self.script_metrics[2].set_value(_locale().toString(count))
 
     def update_statistics(
         self,
@@ -149,69 +356,36 @@ class HomeView(SnappyQFrame):
         catalogue_path: str = "",
         summary: HomeSnapshotSummary | None = None,
     ):
-        """
-        Updates the values displayed on all the stat cards in the home view.
+        def count(value: int | None) -> str:
+            return _locale().toString(value) if value is not None else _EMPTY
 
-        Args:
-            stats (SnapshotCatalogueStatistics | None): Counts and sizes, or None when unavailable.
-            backup_count (int | None, optional): The current number of managed backups, or None when
-            unavailable.
-            catalogue_path (str, optional): The path to the current catalogue. Defaults to "".
-            summary (HomeSnapshotSummary | None): Statistics derived from the loaded snapshot list.
-        """
-        if backup_count is None:
-            self.card_backup_count.update_value("—", subtitle=tr("Unavailable"))
-        else:
-            self.card_backup_count.update_value(str(backup_count))
-        self.card_catalogue_path.update_value(catalogue_path or "—")
-        self.card_association_count.update_value(str(summary.association_count) if summary else "—")
-        last_installation = summary.last_installation if summary else None
-        self.card_last_installation.update_value(
-            last_installation.strftime("%Y-%m-%d %H:%M") if last_installation else "—",
-            subtitle=tr("No installation recorded") if summary and not last_installation else "",
+        self.catalogue.set_path(catalogue_path)
+        overview = (
+            count(stats.snapshot_count if stats else None),
+            _size(stats.total_size_bytes) if stats else _EMPTY,
+            count(backup_count),
+            count(summary.association_count if summary else None),
         )
-        self.card_heaviest_file.subtitle_label.setToolTip("")
-
-        if stats is None:
-            for card in (
-                self.card_snap_count,
-                self.card_total_size,
-                self.card_total_files,
-                self.card_total_dirs,
-                self.card_last_snap_date,
-                self.card_oldest_snap_date,
-                self.card_avg_size,
-            ):
-                card.update_value("—")
-            self.card_heaviest_file.update_value("—", subtitle=tr("Unavailable"))
-            return
-
-        self.card_snap_count.update_value(str(stats.snapshot_count))
-        self.card_total_size.update_value(get_normalized_gb_mb_str(stats.total_size_bytes))
-        self.card_total_files.update_value(f"{stats.file_count:,}".replace(",", "."))
-        self.card_total_dirs.update_value(f"{stats.directory_count:,}".replace(",", "."))
-        self.card_last_snap_date.update_value(
-            stats.newest_snapshot_date.strftime("%Y-%m-%d") if stats.newest_snapshot_date else "—"
+        for metric, value in zip(self.catalogue_metrics, overview, strict=True):
+            metric.set_value(value)
+        contents = (
+            count(stats.file_count if stats else None),
+            count(stats.directory_count if stats else None),
+            _size(stats.average_snapshot_size_bytes) if stats else _EMPTY,
         )
-        self.card_oldest_snap_date.update_value(
-            stats.oldest_snapshot_date.strftime("%Y-%m-%d") if stats.oldest_snapshot_date else "—"
+        for metric, value in zip(self.content_metrics, contents, strict=True):
+            metric.set_value(value)
+        self.storage.update_storage(stats, summary.largest_file_snapshot if summary else None)
+        self.timeline.set_dates(
+            stats.oldest_snapshot_date if stats else None,
+            stats.newest_snapshot_date if stats else None,
+            available=stats is not None,
         )
-        self.card_avg_size.update_value(get_normalized_gb_mb_str(stats.average_snapshot_size_bytes))
-
-        if stats.largest_file is None:
-            self.card_heaviest_file.update_value("—", subtitle=tr("No file found"))
-        else:
-            self.card_heaviest_file.update_value(
-                get_normalized_gb_mb_str(stats.largest_file.size_bytes),
-                subtitle=PurePosixPath(stats.largest_file.relative_path).name,
-            )
-
-            snapshot_name = summary.largest_file_snapshot if summary else None
-            self.card_heaviest_file.subtitle_label.setToolTip(
-                tr(
-                    "Snapshot {snapshot} · Association {folder}\n{path}",
-                    snapshot=snapshot_name or stats.largest_file.snapshot_id,
-                    folder=stats.largest_file.folder_id,
-                    path=stats.largest_file.relative_path,
-                )
-            )
+        installed = summary.last_installation if summary else None
+        self.last_installation.setText(
+            _date(installed, with_time=True)
+            if installed
+            else tr("No installation recorded")
+            if summary
+            else tr("Unavailable")
+        )

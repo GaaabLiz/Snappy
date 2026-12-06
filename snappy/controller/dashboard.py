@@ -53,6 +53,16 @@ class DashboardController:
         self.scripts = ScriptsController(self.model, self.view)
         self.catalogue.scripts = self.scripts.service
         self.backup.scripts = self.scripts.service
+        self.home.update_scripts(self.scripts.config)
+        self.home.view.set_running_scripts(0)
+        self.scripts.configuration_changed.connect(self.home.update_scripts)
+        self.scripts.service.activity_changed.connect(self.home.view.set_running_scripts)
+        self.home.view.refresh_requested.connect(self.model.update)
+        self.home.view.open_catalogue_requested.connect(
+            self.catalogue.view.signal_open_catalogue_folder_requested.emit
+        )
+        self.home.view.scripts_requested.connect(lambda: self.view.switchTo(self.scripts.view))
+        self.home.view.script_history_requested.connect(self.scripts.show_history)
         self.view.cli_running = lambda: self.scripts.cli_running
         self.scripts.cli_finished.connect(self.view.finish_pending_close)
         self.settings = SettingController(self.model, cli_running=lambda: self.scripts.cli_running)

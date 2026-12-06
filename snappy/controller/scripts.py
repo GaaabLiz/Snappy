@@ -57,6 +57,7 @@ class _ActiveRun:
 
 class ScriptsController(QObject):
     cli_finished = Signal()
+    configuration_changed = Signal(object)
     _history_ready = Signal(object, object)
     _history_error = Signal(str)
 
@@ -91,7 +92,7 @@ class ScriptsController(QObject):
         self.view.enabled_requested.connect(self._set_enabled)
         self.view.variables.triggered.connect(self._manage_variables)
         self.view.commands.triggered.connect(self._manage_commands)
-        self.view.history.triggered.connect(self._show_history)
+        self.view.history.triggered.connect(self.show_history)
         self.view.import_action.triggered.connect(self._import_script)
         self.view.export_requested.connect(self._export_script)
         self.view.latest_requested.connect(self._show_latest)
@@ -152,6 +153,8 @@ class ScriptsController(QObject):
             return False
         config_changed = config != self.config
         self.config = config
+        if config_changed:
+            self.configuration_changed.emit(config)
         if refresh_history or config_changed:
             self._load_latest_execution_dates()
         self._render()
@@ -607,7 +610,7 @@ class ScriptsController(QObject):
     def _display_history_result(self, show: Callable, result):
         show(result)
 
-    def _show_history(self):
+    def show_history(self):
         self._read_history(self.store.history_summaries, self._display_history)
 
     def _display_history(self, history: list[tuple[int, RunRecord]]):

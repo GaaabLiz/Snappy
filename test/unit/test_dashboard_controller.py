@@ -74,7 +74,15 @@ def _import_dashboard_module(monkeypatch):
     class FakeHomeController:
         def __init__(self):
             self.view = FakePageView("Home")
+            self.view.refresh_requested = FakeSignal()
+            self.view.open_catalogue_requested = FakeSignal()
+            self.view.scripts_requested = FakeSignal()
+            self.view.script_history_requested = FakeSignal()
+            self.view.set_running_scripts = lambda count: None
             self.update_data_calls = []
+
+        def update_scripts(self, config):
+            pass
 
         def update_data(self, data):
             self.update_data_calls.append(data)
@@ -111,6 +119,7 @@ def _import_dashboard_module(monkeypatch):
         def __init__(self, _model, _open_search_page):
             self.view = FakePageView("Catalogue")
             self.view.reload_data = lambda: None
+            self.view.signal_open_catalogue_folder_requested = FakeSignal()
             self.update_data_calls = []
             self.init_count = 0
 
@@ -129,7 +138,12 @@ def _import_dashboard_module(monkeypatch):
 
         def __init__(self, _model, _view):
             self.view = FakePageView("Scripts")
-            self.service = object()
+            self.config = object()
+            self.configuration_changed = FakeSignal()
+            self.service = types.SimpleNamespace(activity_changed=FakeSignal())
+
+        def show_history(self):
+            pass
 
     class FakeSettingController:
         def __init__(self, _model, *, cli_running=None):

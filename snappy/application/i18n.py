@@ -798,6 +798,32 @@ _translations: dict[str, dict[str, str]] = {
             "lavoro consigliato."
         )
     },
+    "Catalogue statistics and recent activity.": {"it": "Statistiche e attività del catalogo."},
+    "Refresh": {"it": "Aggiorna"},
+    "Catalogue summary": {"it": "Riepilogo del catalogo"},
+    "Size distribution": {"it": "Distribuzione delle dimensioni"},
+    "Share of the largest file": {"it": "Quota del file più pesante"},
+    "Other contents": {"it": "Altri contenuti"},
+    "Snapshot timeline": {"it": "Cronologia degli snapshot"},
+    "First snapshot": {"it": "Primo snapshot"},
+    "First and latest snapshots are on the same day.": {
+        "it": "Il primo e l’ultimo snapshot risalgono allo stesso giorno."
+    },
+    "1 day between first and latest snapshot.": {
+        "it": "1 giorno tra il primo e l’ultimo snapshot."
+    },
+    "{days} days between first and latest snapshot.": {
+        "it": "{days} giorni tra il primo e l’ultimo snapshot."
+    },
+    "No snapshots in the catalogue": {"it": "Nessuno snapshot nel catalogo"},
+    "Average per snapshot": {"it": "Media per snapshot"},
+    "Catalogue contents": {"it": "Contenuti del catalogo"},
+    "Files": {"it": "File"},
+    "Storage and contents": {"it": "Archiviazione e contenuti"},
+    "Timeline and activity": {"it": "Cronologia e attività"},
+    "Script activity": {"it": "Attività degli script"},
+    "Enabled automations": {"it": "Automazioni attive"},
+    "Open scripts": {"it": "Apri Script"},
     "Overview": {"it": "Panoramica"},
     "What Snappy is for": {"it": "A cosa serve Snappy"},
     (
