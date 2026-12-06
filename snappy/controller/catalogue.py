@@ -26,7 +26,7 @@ from snappy.model.script_management.domain import ScriptEvent, Trigger
 from snappy.model.script_management.service import ScriptService, with_script_event
 from snappy.view.catalogue import SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig
-from snappy.view.snapshot_comparison import SnapshotComparisonDialog
+from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
