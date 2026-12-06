@@ -281,10 +281,10 @@ def test_scripts_page_groups_cards_and_routes_actions_by_id(qtbot, tmp_path):
         page.cards["custom"].run_button.click()
     assert run.args == ["custom"]
     with qtbot.waitSignal(page.edit_requested) as edit:
-        page.cards["auto"].edit_button.click()
+        page.cards["auto"].edit_action.trigger()
     assert edit.args == ["auto"]
     with qtbot.waitSignal(page.remove_requested) as remove:
-        page.cards["manual"].remove_button.click()
+        page.cards["manual"].remove_action.trigger()
     assert remove.args == ["manual"]
 
     page.set_running(True)
@@ -1664,7 +1664,7 @@ def test_cli_card_monitors_and_stops_an_active_execution(qtbot, monkeypatch, tmp
 
     monkeypatch.setattr(scripts, "PATH_SCRIPTS", store.path)
     monkeypatch.setattr(scripts, "confirm_operation", lambda *_: True)
-    monkeypatch.setattr(scripts.notifications, "notify", lambda *_: None)
+    monkeypatch.setattr(scripts, "notify", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(scripts, "app_settings", SimpleNamespace(get=lambda _: False))
 
     parent = QWidget()
@@ -1818,8 +1818,8 @@ def test_script_notification_setting_only_hides_automatic_success(monkeypatch):
     controller = SimpleNamespace(config=ScriptConfiguration(), _active_run=None, parent_window=None)
     icons = []
     monkeypatch.setattr(scripts.app_settings, "get", lambda _: False)
-    monkeypatch.setattr(scripts.notifications, "notify", lambda _, icon, *args: icons.append(icon))
-    automatic = RunRecord("", "Auto", Trigger.SNAPSHOT_INSTALLED, 1, True)
+    monkeypatch.setattr(scripts, "notify", lambda _, icon, *args, **kwargs: icons.append(icon))
+    automatic = RunRecord("2026-01-01T12:00:00+00:00", "Auto", Trigger.SNAPSHOT_INSTALLED, 1, True)
 
     for run in (automatic, replace(automatic, success=False), replace(automatic, trigger=None)):
         scripts.ScriptsController._notify_result(controller, run)
