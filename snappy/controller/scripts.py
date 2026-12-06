@@ -449,7 +449,7 @@ class ScriptsController(QObject):
                 self.parent_window,
                 live=True,
                 logs_root=self.store.path / "Logs",
-                action=active.script.action,
+                action=active.script,
             )
             self._live_output = window
             window.finished.connect(self._close_live_output)
@@ -530,7 +530,10 @@ class ScriptsController(QObject):
             def show(run: RunRecord | None):
                 if run is not None and isValid(parent) and parent.isVisible():
                     details = RunDetails(
-                        run.script_name, parent, logs_root=self.store.path / "Logs"
+                        run.script_name,
+                        parent,
+                        logs_root=self.store.path / "Logs",
+                        action=self._find_script(run.script_id),
                     )
                     details.show_result(run)
                     details.show()
@@ -606,7 +609,10 @@ class ScriptsController(QObject):
                 self._warn(tr("This script has no recorded executions."))
                 return
             details = RunDetails(
-                run.script_name, self.parent_window, logs_root=self.store.path / "Logs"
+                run.script_name,
+                self.parent_window,
+                logs_root=self.store.path / "Logs",
+                action=self._find_script(run.script_id),
             )
             details.show_result(run)
             details.show()

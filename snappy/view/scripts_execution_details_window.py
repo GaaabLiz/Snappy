@@ -26,7 +26,6 @@ from qfluentwidgets import (
     ComboBox,
     DropDownPushButton,
     FluentIcon,
-    IconWidget,
     InfoBadge,
     InfoBarIcon,
     PushButton,
@@ -35,15 +34,16 @@ from qfluentwidgets import (
     SubtitleLabel,
     TitleLabel,
     TransparentToolButton,
-    isDarkTheme,
     qconfig,
 )
 
 from snappy.application.i18n import tr
+from snappy.application.palette import AppColor
 from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.domain import RunRecord
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
 from snappy.view.common.metrics import MetricsPanel
+from snappy.view.util.scripts_appearance import ScriptAppearanceResolver, ScriptIconTile
 from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
 from snappy.view.util.scripts_presentation import ScriptPresentation
 
@@ -170,7 +170,7 @@ class _CommandSequence(QWidget):
             text.addWidget(_Surface._label(CaptionLabel, tr(description), card))
             if state in {"cancelled", "pending"}:
                 row.addWidget(
-                    InfoBadge.custom(tr(label), QColor("#e5e5e9"), QColor("#4b4b55"), parent=card)
+                    InfoBadge.custom(tr(label), *AppColor.INACTIVE_BADGE.pair(), parent=card)
                 )
             else:
                 row.addWidget(badge(tr(label), parent=card))
@@ -282,13 +282,9 @@ class RunDetails(QDialog):
         layout.setSpacing(18)
 
         header = QHBoxLayout()
-        icon_tile = _Surface(page)
-        icon_tile.setFixedSize(48, 48)
-        tile = QHBoxLayout(icon_tile)
-        self.icon = icon = IconWidget(ScriptPresentation.script_icon(action), icon_tile)
-        icon.setFixedSize(22, 22)
-        tile.addWidget(icon)
-        header.addWidget(icon_tile)
+        self._icon_action = action
+        self.icon_tile = ScriptIconTile(ScriptAppearanceResolver.resolve(action), 48, 22, page)
+        header.addWidget(self.icon_tile)
         title = QVBoxLayout()
         title.setSpacing(2)
         title.addWidget(_Surface._label(TitleLabel, name, page))
@@ -386,24 +382,12 @@ class RunDetails(QDialog):
         self._apply_theme()
 
     def _apply_theme(self):
-        if isDarkTheme():
-            page, surface, border, console, text, muted = (
-                "#1c1c1e",
-                "#252527",
-                "#3b3b40",
-                "#141416",
-                "#f4f4f5",
-                "#a4a4ab",
-            )
-        else:
-            page, surface, border, console, text, muted = (
-                "#f7f7f8",
-                "#ffffff",
-                "#d9d9df",
-                "#f2f2f5",
-                "#202026",
-                "#595963",
-            )
+        page = AppColor.EXECUTION_BACKGROUND.css()
+        surface = AppColor.CARD_SURFACE.css()
+        border = AppColor.CARD_BORDER.css()
+        console = AppColor.CONSOLE_BACKGROUND.css()
+        text = AppColor.CONSOLE_TEXT.css()
+        muted = AppColor.CONSOLE_MUTED.css()
         for widget in (self, self.scroll_area.viewport(), self.page):
             _Surface._fill(widget, page)
             widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -467,8 +451,7 @@ class RunDetails(QDialog):
         if run.cancelled:
             status = InfoBadge.custom(
                 tr("Cancelled"),
-                QColor("#e5e5e9"),
-                QColor("#4b4b55"),
+                *AppColor.INACTIVE_BADGE.pair(),
                 parent=self.status.parentWidget(),
             )
         else:
@@ -491,7 +474,9 @@ class RunDetails(QDialog):
             tr(ScriptPresentation.TRIGGER_NAMES[run.trigger]) if run.trigger else tr("Manually")
         )
         self.preview_timer.stop()
-        self.icon.setIcon(ScriptPresentation.script_icon(run.action))
+        self.icon_tile.set_appearance(
+            ScriptAppearanceResolver.resolve(self._icon_action or run.action, run.trigger)
+        )
         self.legacy_output = run.output
         entries = run.command_runs or tuple(
             (

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 from pylizlib.core.os.snap import Snapshot
 from PySide6.QtCore import QElapsedTimer, QPoint, QRectF, QSignalBlocker, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QRegion
+from PySide6.QtGui import QPainter, QPainterPath, QPen, QRegion
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
@@ -12,7 +12,6 @@ from qfluentwidgets import (
     CaptionLabel,
     FluentIcon,
     HorizontalSeparator,
-    IconWidget,
     InfoBadge,
     PushButton,
     RoundMenu,
@@ -25,6 +24,7 @@ from qfluentwidgets import (
 from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
 
 from snappy.application.i18n import tr
+from snappy.application.palette import AppColor
 from snappy.model.script_management.domain import (
     CreateBackup,
     ReplaceLocation,
@@ -32,6 +32,7 @@ from snappy.model.script_management.domain import (
     RunCommands,
     Script,
 )
+from snappy.view.util.scripts_appearance import ScriptAppearanceResolver, ScriptIconTile
 from snappy.view.util.scripts_presentation import ScriptPresentation
 
 
@@ -71,15 +72,7 @@ class ScriptCard(SimpleCardWidget):
         row = QHBoxLayout()
         row.setSpacing(9)
 
-        icon_tile = SimpleCardWidget(self)
-        icon_tile.setBorderRadius(6)
-        icon_tile.setFixedSize(34, 34)
-        icon_layout = QHBoxLayout(icon_tile)
-        icon_layout.setContentsMargins(0, 0, 0, 0)
-        icon = IconWidget(ScriptPresentation.script_icon(self.script.action), icon_tile)
-        icon.setFixedSize(19, 19)
-        icon_layout.addWidget(icon, alignment=Qt.AlignmentFlag.AlignCenter)
-        row.addWidget(icon_tile)
+        row.addWidget(ScriptIconTile(ScriptAppearanceResolver.resolve(script), 34, 19, self))
 
         identity = QVBoxLayout()
         identity.setSpacing(1)
@@ -121,7 +114,7 @@ class ScriptCard(SimpleCardWidget):
         self.monitor_button.clicked.connect(lambda: self.monitor_requested.emit(script.id))
         row.addWidget(self.monitor_button)
         self.stop_button = self._button(FluentIcon.CANCEL, tr("Stop script"), self.stop_requested)
-        self.stop_button.setIcon(FluentIcon.CANCEL.icon(color=QColor("#e5484d")))
+        self.stop_button.setIcon(FluentIcon.CANCEL.icon(color=AppColor.STOP.color()))
         row.addWidget(self.stop_button)
         self.run_button = self._button(FluentIcon.PLAY, tr("Run script"), self.run_requested)
         self.run_button.pressed.connect(lambda: self.expand_button.setChecked(False))
@@ -167,7 +160,7 @@ class ScriptCard(SimpleCardWidget):
         ]
         for index, (label, text) in enumerate(fields):
             heading = StrongBodyLabel(label, self.details)
-            heading.setTextColor(QColor("#5c5c5c"), QColor("#c8c8c8"))
+            heading.setTextColor(*AppColor.MUTED_LABEL.pair())
             value = BodyLabel(text, self.details)
             value.setTextFormat(Qt.TextFormat.PlainText)
             value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)

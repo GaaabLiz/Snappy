@@ -8,7 +8,6 @@ from uuid import uuid4
 from pylizlib.qtfw.ui.forms import FormDialog, field, paragraph
 from PySide6.QtCore import QRectF, QStringListModel, Qt
 from PySide6.QtGui import (
-    QColor,
     QFont,
     QFontDatabase,
     QFontMetrics,
@@ -42,6 +41,7 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
+from snappy.application.palette import AppColor
 from snappy.model.script_management.domain import Command, Shell, Variable
 from snappy.model.script_management.shells import ShellProfile, shell_profiles
 from snappy.view.scripts_variable_editor_dialog import VariableEditor
@@ -249,7 +249,7 @@ class ArgumentHighlighter(QSyntaxHighlighter):
 
     def highlightBlock(self, text: str):
         style = QTextCharFormat()
-        style.setBackground(QColor("#3a3836" if isDarkTheme() else "#e5e9ef"))
+        style.setBackground(AppColor.COMMAND_ARGUMENT.color())
         for offset, length in self._argument_spans(text):
             self.setFormat(offset, length, style)
 

@@ -1,7 +1,5 @@
 """Labels and icons shared by the scripts interface."""
 
-from qfluentwidgets import FluentIcon
-
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import CreateBackup, ReplaceText, Script, Trigger
 
@@ -25,11 +23,3 @@ class ScriptPresentation:
         if isinstance(script.action, CreateBackup):
             return tr("Create snapshot backup")
         return tr("Shell commands")
-
-    @staticmethod
-    def script_icon(action) -> FluentIcon:
-        if isinstance(action, ReplaceText) or action == "Replace text in a file":
-            return FluentIcon.FONT
-        if isinstance(action, CreateBackup) or action == "Create snapshot backup":
-            return FluentIcon.ZIP_FOLDER
-        return FluentIcon.CODE

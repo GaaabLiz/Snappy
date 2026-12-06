@@ -1,6 +1,6 @@
 from pylizlib.core.os.snap import QueryType, SearchTarget
 from PySide6.QtCore import QAbstractItemModel, QModelIndex, Qt, Signal
-from PySide6.QtGui import QActionGroup, QColor, QPalette
+from PySide6.QtGui import QActionGroup, QPalette
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
@@ -15,11 +15,11 @@ from qfluentwidgets import (
     SubtitleLabel,
     TransparentDropDownPushButton,
     TreeView,
-    isDarkTheme,
     qconfig,
 )
 
 from snappy.application.i18n import tr
+from snappy.application.palette import AppColor
 from snappy.model.search_results import RESULT_FILE_PATH_ROLE, SearchResultsTreeModel
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableView
@@ -466,9 +466,7 @@ class SearchResultsWindow(QWidget):
 
     def _apply_background(self):
         palette = self.palette()
-        palette.setColor(
-            QPalette.ColorRole.Window, QColor("#272727" if isDarkTheme() else "#f9f9f9")
-        )
+        palette.setColor(QPalette.ColorRole.Window, AppColor.DOCUMENT_BACKGROUND.color())
         self.setPalette(palette)
 
     def _on_tree_view_double_clicked(self, index: QModelIndex):

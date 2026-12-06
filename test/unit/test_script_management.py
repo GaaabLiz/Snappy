@@ -773,8 +773,8 @@ def test_shell_discovery_keeps_custom_and_ignored_profiles(tmp_path, monkeypatch
 
 def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
     from snappy.model.script_management.shells import ShellProfile
-    from snappy.view import setting_custom as shell_settings
     from snappy.view import scripts_command_editor_dialog as command_editor
+    from snappy.view import setting_custom as shell_settings
 
     profiles = [
         ShellProfile("My shell", "/bin/sh", Shell.POSIX),
@@ -1718,3 +1718,35 @@ def test_cli_card_monitors_and_stops_an_active_execution(
     assert card.run_button.isVisible()
     assert card.stop_button.isHidden() and card.monitor_button.isHidden()
     monitor.close()
+
+
+def test_script_appearance_distinguishes_action_modes_and_triggers():
+    from qfluentwidgets import FluentIcon
+
+    from snappy.application.palette import AppColor
+    from snappy.view.util.scripts_appearance import ScriptAppearanceResolver
+
+    actions = [
+        ReplaceText("settings", rule, location=location)
+        for rule in (
+            LiteralReplacement("a", "b"),
+            RegexReplacement("a", "b"),
+            RegexReplacement("a", "b", first_only=False),
+            IniReplacement("section", "key", "value"),
+            JsonReplacement("key", "1"),
+        )
+        for location in ReplaceLocation
+    ]
+    actions.extend(
+        CreateBackup(snapshot_id, local) for snapshot_id in ("", "id") for local in (False, True)
+    )
+    appearances = [
+        ScriptAppearanceResolver.resolve(action, trigger)
+        for action in actions
+        for trigger in (None, *Trigger)
+    ]
+    shell = ScriptAppearanceResolver.resolve(RunCommands(("shell",)))
+    assert shell.icon is FluentIcon.COMMAND_PROMPT
+    assert shell.color is AppColor.SCRIPT_PURPLE
+    assert shell not in appearances
+    assert len(set(appearances)) == len(appearances)

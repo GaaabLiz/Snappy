@@ -4,11 +4,12 @@ from collections.abc import Iterable
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import QProcessEnvironment, QSortFilterProxyModel, Qt
-from PySide6.QtGui import QColor, QStandardItem, QStandardItemModel
+from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import QStackedWidget, QWidget
-from qfluentwidgets import FluentIcon, ListView, SearchLineEdit, SegmentedWidget, isDarkTheme
+from qfluentwidgets import FluentIcon, ListView, SearchLineEdit, SegmentedWidget
 
 from snappy.application.i18n import tr
+from snappy.application.palette import AppColor
 
 
 class VariablePicker(FormDialog):
@@ -53,13 +54,9 @@ class VariablePicker(FormDialog):
             item = QStandardItem(name)
             item.setEditable(False)
             if passed is not None:
-                color = (
-                    ("#6ccb80" if isDarkTheme() else "#167831")
-                    if passed
-                    else ("#ff99a4" if isDarkTheme() else "#b42335")
-                )
+                color = AppColor.SUCCESS.color() if passed else AppColor.ERROR.color()
                 icon = FluentIcon.ACCEPT if passed else FluentIcon.CLOSE
-                item.setIcon(icon.icon(color=QColor(color)))
+                item.setIcon(icon.icon(color=color))
                 status = tr("Passed to the command") if passed else tr("Not passed to the command")
                 item.setToolTip(status)
                 item.setAccessibleDescription(status)

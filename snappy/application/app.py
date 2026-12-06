@@ -34,6 +34,7 @@ from qfluentwidgets import (
     qconfig,
 )
 
+from snappy.application.palette import AppColor
 from snappy.domain.custom_fields import decode_custom_fields, encode_custom_fields
 from snappy.project import authors, name, version
 
@@ -68,7 +69,7 @@ DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_EDIT = False
 DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_DELETE = True
 DEFAULT_SETTING_CLEAR_SNAP_ATTACHED_FOLDERS_BEFORE_INSTALL = True
 DEFAULT_SETTING_LANGUAGE = "en"
-DEFAULT_SETTING_THEME_COLOR = "#2acdb8"
+DEFAULT_SETTING_THEME_COLOR = AppColor.ACCENT.value[0]
 EXIT_CODE_RESTART = 1000
 
 # DEFINIZIONE DEI GRUPPI DI IMPOSTAZIONI

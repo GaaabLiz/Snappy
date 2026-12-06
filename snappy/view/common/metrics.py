@@ -4,7 +4,9 @@ from collections.abc import Sequence
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
-from qfluentwidgets import CaptionLabel, SubtitleLabel, isDarkTheme, qconfig, setFont
+from qfluentwidgets import CaptionLabel, SubtitleLabel, qconfig, setFont
+
+from snappy.application.palette import AppColor
 
 
 class MetricsPanel(QFrame):
@@ -63,10 +65,7 @@ class MetricsPanel(QFrame):
             label.setText(value)
 
     def _apply_theme(self, *_):
-        if isDarkTheme():
-            surface, border = "#252527", "#3b3b40"
-        else:
-            surface, border = "#ffffff", "#d9d9df"
+        surface, border = AppColor.CARD_SURFACE.css(), AppColor.CARD_BORDER.css()
         self.setStyleSheet(
             "QFrame#snappyMetricsPanel {"
             f"background-color: {surface}; border: 1px solid {border}; border-radius: 12px;"
