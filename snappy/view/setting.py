@@ -17,7 +17,7 @@ from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.setting import ComboSettingCard
-from snappy.view.setting_script_shell import _ScriptsShellSettingsCard
+from snappy.view.setting_custom import _ScriptsShellSettingsCard
 from snappy.view.util.setting import SettingGroupManager
 
 
