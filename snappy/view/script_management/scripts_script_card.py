@@ -32,15 +32,7 @@ from snappy.model.script_management.domain import (
     RunCommands,
     Script,
 )
-from snappy.view.script_management.scripts_wizard_dialog import TRIGGER_NAMES, action_name
-
-
-def script_icon(action) -> FluentIcon:
-    if isinstance(action, ReplaceText) or action == "Replace text in a file":
-        return FluentIcon.FONT
-    if isinstance(action, CreateBackup) or action == "Create snapshot backup":
-        return FluentIcon.ZIP_FOLDER
-    return FluentIcon.CODE
+from snappy.view.util.scripts_presentation import ScriptPresentation
 
 
 class ScriptCard(SimpleCardWidget):
@@ -84,7 +76,7 @@ class ScriptCard(SimpleCardWidget):
         icon_tile.setFixedSize(34, 34)
         icon_layout = QHBoxLayout(icon_tile)
         icon_layout.setContentsMargins(0, 0, 0, 0)
-        icon = IconWidget(script_icon(self.script.action), icon_tile)
+        icon = IconWidget(ScriptPresentation.script_icon(self.script.action), icon_tile)
         icon.setFixedSize(19, 19)
         icon_layout.addWidget(icon, alignment=Qt.AlignmentFlag.AlignCenter)
         row.addWidget(icon_tile)
@@ -97,11 +89,11 @@ class ScriptCard(SimpleCardWidget):
         self.title.setWordWrap(True)
         identity.addWidget(self.title)
         if script.trigger is not None:
-            subtitle = tr(TRIGGER_NAMES[script.trigger])
+            subtitle = tr(ScriptPresentation.TRIGGER_NAMES[script.trigger])
         elif isinstance(script.action, RunCommands):
             subtitle = tr("Custom CLI script")
         else:
-            subtitle = action_name(script)
+            subtitle = ScriptPresentation.action_name(script)
         self.subtitle = CaptionLabel(subtitle, self)
         identity.addWidget(self.subtitle)
         row.addLayout(identity, 1)
@@ -169,7 +161,10 @@ class ScriptCard(SimpleCardWidget):
         grid.setHorizontalSpacing(18)
         grid.setVerticalSpacing(7)
         grid.setColumnStretch(1, 1)
-        fields = [(tr("Action"), action_name(script)), *self._details(commands, snapshots)]
+        fields = [
+            (tr("Action"), ScriptPresentation.action_name(script)),
+            *self._details(commands, snapshots),
+        ]
         for index, (label, text) in enumerate(fields):
             heading = StrongBodyLabel(label, self.details)
             heading.setTextColor(QColor("#5c5c5c"), QColor("#c8c8c8"))
