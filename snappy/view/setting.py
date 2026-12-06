@@ -2,8 +2,9 @@ from typing import cast
 
 from pylizlib.qtfw.widgets.card import MasterListSettingCard
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFileDialog, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
+    ExpandGroupSettingCard,
     FluentIcon,
     OptionsSettingCard,
     PushButton,
@@ -15,9 +16,15 @@ from qfluentwidgets import (
 
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
+from snappy.model.script_management.shells import (
+    ShellProfile,
+    save_shells,
+    shell_path_key,
+    shell_profiles,
+)
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.setting import ComboSettingCard
-from snappy.view.script_management.shell_settings import ShellSettingsCard
+from snappy.view.script_management.scripts_shell_editor_dialog import ShellEditor
 from snappy.view.util.setting import SettingGroupManager
 
 
@@ -109,7 +116,7 @@ class WidgetSettings(SnappyQFrame):
             configItem=live_output,
         )
         scripts.add_widget(live_output, self.card_script_live_output, None)
-        scripts.add_widget(AppSettings.script_shells, ShellSettingsCard(self), None)
+        scripts.add_widget(AppSettings.script_shells, _ScriptsShellSettingsCard(self), None)
         scripts.install_group_on(layout)
         self.__add_group_favorites(layout)
         self.__add_group_app(layout)
@@ -582,3 +589,45 @@ class WidgetSettings(SnappyQFrame):
         grp_manager = SettingGroupManager(tr("Information"), self)
         grp_manager.add_widget(None, self.card_info_app, self.signal_open_about_dialog_request)
         grp_manager.install_group_on(layout)
+
+
+class _ScriptsShellSettingsCard(ExpandGroupSettingCard):
+    def __init__(self, parent: QWidget):
+        super().__init__(
+            FluentIcon.COMMAND_PROMPT,
+            tr("Shells"),
+            tr("Interpreters available when creating CLI commands."),
+            parent,
+        )
+        self.add_row = QWidget(self)
+        layout = QHBoxLayout(self.add_row)
+        layout.addStretch()
+        add = PushButton(tr("Add shell"), self.add_row)
+        add.clicked.connect(self._add)
+        layout.addWidget(add)
+        AppSettings.script_shells.valueChanged.connect(self._reload)
+        self._reload()
+
+    def _reload(self):
+        for widget in tuple(self.widgets):
+            self.removeGroupWidget(widget)
+            if widget is not self.add_row:
+                widget.deleteLater()
+        for profile in shell_profiles():
+            remove = PushButton(tr("Remove"), self)
+            remove.clicked.connect(lambda _, item=profile: self._remove(item))
+            self.addGroup(FluentIcon.COMMAND_PROMPT, profile.name, profile.executable, remove)
+        self.addGroupWidget(self.add_row)
+
+    def _add(self):
+        dialog = ShellEditor(self.window())
+        if dialog.exec() and dialog.profile is not None:
+            save_shells([*shell_profiles(), dialog.profile])
+
+    def _remove(self, profile: ShellProfile):
+        setting = AppSettings.ignored_script_shells
+        ignored = app_settings.get(setting)
+        key = shell_path_key(profile.executable)
+        if key not in ignored:
+            app_settings.set(setting, [*ignored, key])
+        save_shells([item for item in shell_profiles() if item != profile])

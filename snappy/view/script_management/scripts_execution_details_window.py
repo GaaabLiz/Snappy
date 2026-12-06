@@ -43,9 +43,8 @@ from snappy.application.i18n import tr
 from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.domain import RunRecord
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
-from snappy.view.script_management.notifications import notify
-from snappy.view.script_management.scripts_script_card import script_icon
-from snappy.view.script_management.scripts_wizard_dialog import TRIGGER_NAMES
+from snappy.view.util.scripts_notifications import notify
+from snappy.view.util.scripts_presentation import ScriptPresentation
 
 
 def _label(widget, text, parent):
@@ -176,7 +175,7 @@ class RunDetails(QDialog):
         icon_tile = _Surface(page)
         icon_tile.setFixedSize(48, 48)
         tile = QHBoxLayout(icon_tile)
-        self.icon = icon = IconWidget(script_icon(action), icon_tile)
+        self.icon = icon = IconWidget(ScriptPresentation.script_icon(action), icon_tile)
         icon.setFixedSize(22, 22)
         tile.addWidget(icon)
         header.addWidget(icon_tile)
@@ -397,9 +396,11 @@ class RunDetails(QDialog):
         )
         self.metrics[0].setText(duration)
         self.metrics[1].setText(str(run.code) if run.code is not None else "—")
-        self.metrics[2].setText(tr(TRIGGER_NAMES[run.trigger]) if run.trigger else tr("Manually"))
+        self.metrics[2].setText(
+            tr(ScriptPresentation.TRIGGER_NAMES[run.trigger]) if run.trigger else tr("Manually")
+        )
         self.preview_timer.stop()
-        self.icon.setIcon(script_icon(run.action))
+        self.icon.setIcon(ScriptPresentation.script_icon(run.action))
         self.legacy_output = run.output
         entries = run.command_runs or tuple(
             (

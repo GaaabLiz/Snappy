@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 import pytest
 from pylizlib.core.os.snap import SnapDirAssociation, Snapshot, SnapshotCatalogue, SnapshotSettings
+from pylizlib.qtfw.ui.selection import ReferenceDialog
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
@@ -34,7 +35,6 @@ from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore
 from snappy.view.script_management.scripts_page import ScriptsPage
 from snappy.view.script_management.scripts_wizard_dialog import ScriptWizard
-from snappy.view.script_management.selection import ReferenceDialog
 
 
 @pytest.fixture(autouse=True)
@@ -773,8 +773,8 @@ def test_shell_discovery_keeps_custom_and_ignored_profiles(tmp_path, monkeypatch
 
 def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
     from snappy.model.script_management.shells import ShellProfile
+    from snappy.view import setting as shell_settings
     from snappy.view.script_management import scripts_command_editor_dialog as command_editor
-    from snappy.view.script_management import shell_settings
 
     profiles = [
         ShellProfile("My shell", "/bin/sh", Shell.POSIX),
@@ -784,7 +784,7 @@ def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
     monkeypatch.setattr(shell_settings, "shell_profiles", lambda: profiles)
     parent = QWidget()
     qtbot.addWidget(parent)
-    card = shell_settings.ShellSettingsCard(parent)
+    card = shell_settings._ScriptsShellSettingsCard(parent)
     dialog = command_editor.CommandEditor(parent, [])
     assert len(card.widgets) == 3
     parent.show()
@@ -801,8 +801,8 @@ def test_command_editor_uses_configured_shells(qtbot, monkeypatch):
 
 def test_command_editor_highlights_arguments_and_inserts_environment_reference(qtbot, monkeypatch):
     from snappy.model.script_management.shells import ShellProfile
-    from snappy.view.script_management import command_input
     from snappy.view.script_management import scripts_command_editor_dialog as command_editor
+    from snappy.view.script_management import scripts_command_editor_dialog as command_input
 
     profiles = [
         ShellProfile("Bash", "/bin/bash", Shell.POSIX),
@@ -861,9 +861,9 @@ def test_command_editor_highlights_arguments_and_inserts_environment_reference(q
 
     dialog.variables.chips.itemAt(0).widget().click()
     assert dialog.variables.selected == []
-    assert command_input.variable_reference("HOME", profiles[0]) == "${HOME}"
+    assert command_input.ShellCommandInput.variable_reference("HOME", profiles[0]) == "${HOME}"
     cmd = ShellProfile("CMD", "cmd.exe", Shell.CMD)
-    assert command_input.variable_reference("TEMP", cmd) == "%TEMP%"
+    assert command_input.ShellCommandInput.variable_reference("TEMP", cmd) == "%TEMP%"
 
 
 def test_command_editor_creates_and_passes_a_global_variable(qtbot, monkeypatch, tmp_path):
@@ -1038,11 +1038,11 @@ def test_duplicate_trigger_matches_source_and_receives_new_snapshot(tmp_path, mo
 
 
 def test_command_highlighting_handles_unfinished_arguments():
-    from snappy.view.script_management.command_input import _argument_spans
+    from snappy.view.script_management.scripts_command_editor_dialog import ArgumentHighlighter
 
     unfinished = "x" * 8000 + '"'
-    assert list(_argument_spans(unfinished)) == [(0, len(unfinished))]
-    assert list(_argument_spans('echo "😀 text"')) == [(0, 4), (5, 9)]
+    assert list(ArgumentHighlighter._argument_spans(unfinished)) == [(0, len(unfinished))]
+    assert list(ArgumentHighlighter._argument_spans('echo "😀 text"')) == [(0, 4), (5, 9)]
 
 
 @pytest.mark.skipif(which("sh") is None, reason="POSIX shell is unavailable")
