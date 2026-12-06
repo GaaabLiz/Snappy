@@ -14,7 +14,7 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QPainter, QPainterPath, QPen, QRegion
+from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
@@ -126,7 +126,7 @@ class ScriptCard(SimpleCardWidget):
         self.monitor_button.clicked.connect(lambda: self.monitor_requested.emit(script.id))
         row.addWidget(self.monitor_button)
         self.stop_button = self._button(FluentIcon.CANCEL, tr("Stop script"), self.stop_requested)
-        self.stop_button.setIcon(FluentIcon.CANCEL.icon(color=AppColor.STOP.color()))
+        self.stop_button.setIcon(self._stop_icon())
         row.addWidget(self.stop_button)
         self.run_button = self._button(FluentIcon.PLAY, tr("Run script"), self.run_requested)
         self.run_button.pressed.connect(lambda: self.expand_button.setChecked(False))
@@ -278,6 +278,19 @@ class ScriptCard(SimpleCardWidget):
         button.setToolTip(title)
         button.clicked.connect(lambda: signal.emit(self.script.id))
         return button
+
+    @staticmethod
+    def _stop_icon() -> QIcon:
+        pixmap = QPixmap(32, 32)
+        pixmap.setDevicePixelRatio(2)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(AppColor.STOP.color())
+        painter.drawRect(QRectF(4, 4, 8, 8))
+        painter.end()
+        return QIcon(pixmap)
 
     def sync_switch(self):
         if self.enable_switch is not None:
