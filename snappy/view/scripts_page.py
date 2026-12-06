@@ -49,7 +49,11 @@ class ScriptsPage(SnappyQFrame):
             value_size=28,
         )
         self.master_layout.addWidget(self.metrics)
-        self.bar = CommandBar(self)
+        bar_container = QWidget(self)
+        bar_layout = QVBoxLayout(bar_container)
+        bar_layout.setContentsMargins(0, 8, 0, 0)
+        bar_layout.setSpacing(0)
+        self.bar = CommandBar(bar_container)
         self.bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.create_action = Action(FluentIcon.ADD, tr("Create script"), self)
         self.variables = Action(FluentIcon.EDIT, tr("Manage variables"), self)
@@ -65,7 +69,8 @@ class ScriptsPage(SnappyQFrame):
                 self.import_action,
             ]
         )
-        self.master_layout.addWidget(self.bar)
+        bar_layout.addWidget(self.bar)
+        self.master_layout.addWidget(bar_container)
 
         self.master_layout.addSpacing(10)
         self.install_scroll_on(self.master_layout)
