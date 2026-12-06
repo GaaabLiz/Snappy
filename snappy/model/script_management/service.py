@@ -5,6 +5,7 @@ from contextlib import ExitStack
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from threading import Lock
 from time import monotonic
 from typing import TypeVar
 
@@ -46,12 +47,20 @@ class ScriptService(QObject):
     command_update = Signal(str, object)
     finished = Signal(object)
     warning = Signal(str)
+    activity_changed = Signal(int)
 
     def __init__(self, store: ScriptStore, *, application_path: Path | None = None):
         super().__init__()
         self.store = store
         self.application_path = application_path
         self.shell = ShellRunner()
+        self._active_runs = 0
+        self._activity_lock = Lock()
+
+    def _change_active_runs(self, change: int) -> None:
+        with self._activity_lock:
+            self._active_runs += change
+            self.activity_changed.emit(self._active_runs)
 
     def perform(
         self,
@@ -194,6 +203,36 @@ class ScriptService(QObject):
         return tuple(snapshot.tags) if snapshot else None
 
     def run(
+        self,
+        catalogue: SnapshotCatalogue,
+        config: ScriptConfiguration,
+        script: Script,
+        event: ScriptEvent | None = None,
+        *,
+        confirmed_paths: tuple[Path, ...] | None = None,
+        confirmed_targets: tuple[ReplacementTarget, ...] | None = None,
+        record: bool = True,
+        announce_finished: bool = True,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> RunRecord:
+        """Track and execute one script, including event-triggered executions."""
+        self._change_active_runs(1)
+        try:
+            return self._run(
+                catalogue,
+                config,
+                script,
+                event,
+                confirmed_paths=confirmed_paths,
+                confirmed_targets=confirmed_targets,
+                record=record,
+                announce_finished=announce_finished,
+                is_cancelled=is_cancelled,
+            )
+        finally:
+            self._change_active_runs(-1)
+
+    def _run(
         self,
         catalogue: SnapshotCatalogue,
         config: ScriptConfiguration,

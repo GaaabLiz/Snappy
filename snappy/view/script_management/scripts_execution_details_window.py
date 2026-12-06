@@ -43,6 +43,7 @@ from snappy.application.i18n import tr
 from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.domain import RunRecord
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
+from snappy.view.common.metrics import MetricsPanel
 from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
 from snappy.view.util.scripts_presentation import ScriptPresentation
 
@@ -299,17 +300,11 @@ class RunDetails(QDialog):
         self.header = header
         layout.addLayout(header)
 
-        metrics = _Surface(page)
-        metric_row = QHBoxLayout(metrics)
-        metric_row.setContentsMargins(14, 12, 14, 12)
-        self.metrics = []
-        for label in (tr("Duration"), tr("Exit code"), tr("Run")):
-            column = QVBoxLayout()
-            column.addWidget(CaptionLabel(label, metrics))
-            value = SubtitleLabel("—", metrics)
-            column.addWidget(value)
-            metric_row.addLayout(column, 1)
-            self.metrics.append(value)
+        metrics = MetricsPanel(
+            [(tr("Duration"), "—"), (tr("Exit code"), "—"), (tr("Run"), "—")],
+            page,
+        )
+        self.metrics = metrics.value_labels
         layout.addWidget(metrics)
 
         self.commands = _CommandSequence(page)

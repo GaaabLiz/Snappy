@@ -1030,6 +1030,7 @@ _translations: dict[str, dict[str, str]] = {
     "Show script details": {"it": "Mostra dettagli dello script"},
     "Hide script details": {"it": "Nascondi dettagli dello script"},
     "Automatic scripts": {"it": "Script automatici"},
+    "Active automations": {"it": "Automazioni attive"},
     "Manual scripts": {"it": "Script manuali"},
     "Custom CLI script": {"it": "Personalizzato da CLI"},
     "No automatic scripts yet.": {"it": "Non ci sono ancora script automatici."},
@@ -1273,6 +1274,7 @@ _translations: dict[str, dict[str, str]] = {
     "Script type": {"it": "Tipo di script"},
     "Script variable": {"it": "Variabile dello script"},
     "Scripts": {"it": "Script"},
+    "Total scripts": {"it": "Script totali"},
     "Scripts must have unique identifiers.": {
         "it": "Gli script devono avere identificativi univoci."
     },

@@ -80,6 +80,7 @@ class ScriptsController(QObject):
             application.aboutToQuit.connect(self._stop_cli_on_quit)
         self._live_output: RunDetails | None = None
         self._display_context = None
+        self.service.activity_changed.connect(self.view.set_active_run_count)
 
         self.view.create_action.triggered.connect(lambda: self._edit_script(None))
         self.view.edit_requested.connect(self._edit_script)
