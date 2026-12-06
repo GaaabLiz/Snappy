@@ -37,8 +37,7 @@ from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore, validate_configuration
 from snappy.view.scripts_command_editor_dialog import CommandEditor
 from snappy.view.scripts_commands_dialog import CommandsDialog
-from snappy.view.scripts_execution_details_window import RunDetails
-from snappy.view.scripts_execution_history_dialog import ExecutionHistoryDialog
+from snappy.view.script_execution import ExecutionHistoryDialog, ScriptRunDetails
 from snappy.view.scripts import ScriptsPage
 from snappy.view.scripts_wizard_dialog import ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
@@ -79,7 +78,7 @@ class ScriptsController(QObject):
         application = QApplication.instance()
         if application is not None:
             application.aboutToQuit.connect(self._stop_cli_on_quit)
-        self._live_output: RunDetails | None = None
+        self._live_output: ScriptRunDetails | None = None
         self._display_context = None
         self.service.activity_changed.connect(self.view.set_active_run_count)
 
@@ -476,7 +475,7 @@ class ScriptsController(QObject):
         window = self._live_output
         logger.debug("Opening script monitor script_id={} reuse={}", script_id, window is not None)
         if window is None:
-            window = RunDetails(
+            window = ScriptRunDetails(
                 active.script.name,
                 self.parent_window,
                 live=True,
@@ -572,7 +571,7 @@ class ScriptsController(QObject):
         def open_run(row: int, parent: QWidget):
             def show(run: RunRecord | None):
                 if run is not None and isValid(parent) and parent.isVisible():
-                    details = RunDetails(
+                    details = ScriptRunDetails(
                         run.script_name,
                         parent,
                         logs_root=self.store.path / "Logs",
@@ -651,7 +650,7 @@ class ScriptsController(QObject):
             if run is None:
                 self._warn(tr("This script has no recorded executions."))
                 return
-            details = RunDetails(
+            details = ScriptRunDetails(
                 run.script_name,
                 self.parent_window,
                 logs_root=self.store.path / "Logs",

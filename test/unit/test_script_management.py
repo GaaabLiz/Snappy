@@ -687,7 +687,7 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     from zipfile import ZipFile
 
     from snappy.model.script_management.run_logs import export_logs, log_paths
-    from snappy.view.scripts_execution_details_window import RunDetails
+    from snappy.view.script_execution import ScriptRunDetails
 
     executable = which("sh")
     if executable is None:
@@ -710,7 +710,7 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     service = ScriptService(store)
     parent = QWidget()
     qtbot.addWidget(parent)
-    window = RunDetails(script.name, parent, live=True, logs_root=root / "Logs")
+    window = ScriptRunDetails(script.name, parent, live=True, logs_root=root / "Logs")
     window.show()
     service.output.connect(window.append_output)
     run = service.run(
@@ -1604,7 +1604,7 @@ def test_execution_history_filters_and_opens_original_row(qtbot, monkeypatch):
     from PySide6.QtWidgets import QWidget
     from qfluentwidgets import ComboBox
 
-    from snappy.view import scripts_execution_history_dialog as page
+    from snappy.view import script_execution as page
     from snappy.view.util.table import SnappyTableWidget
 
     parent = QWidget()
