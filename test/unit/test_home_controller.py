@@ -124,3 +124,41 @@ def test_home_shows_enabled_automations_and_running_scripts(qtbot):
         "1",
         "2",
     ]
+
+
+def test_home_latest_backup_uses_loaded_inventory(qtbot, monkeypatch, tmp_path):
+    from pylizlib.core.os.snap import BackupType, SnapshotBackupInfo
+
+    monkeypatch.setattr("snappy.view.home.get_language", lambda: "en")
+    controller = HomeController()
+    view = controller.view
+    qtbot.addWidget(view)
+
+    def backup(name, day, *, is_export=False):
+        return SnapshotBackupInfo(
+            tmp_path / name,
+            name,
+            "id",
+            BackupType.SNAPSHOT_DIRECTORY,
+            "",
+            datetime(2026, 2, day, 10, 30),
+            is_export,
+        )
+
+    controller.update_data(
+        SnappySnapshotData(
+            [],
+            backups=[
+                backup("older.zip", 3),
+                backup("export.zip", 8, is_export=True),
+                backup("latest.zip", 7),
+            ],
+        )
+    )
+    assert view.latest_backup_date.text() == "7 Feb 2026 · 10:30"
+    assert view.latest_backup_name.text() == "latest.zip"
+    controller.update_data(SnappySnapshotData([], backups=[]))
+    assert view.latest_backup_date.text() == "No backups available"
+    assert view.latest_backup_name.isHidden()
+    controller.update_data(SnappySnapshotData([]))
+    assert view.latest_backup_date.text() == "Unavailable"

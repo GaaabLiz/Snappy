@@ -74,7 +74,6 @@ def _import_dashboard_module(monkeypatch):
     class FakeHomeController:
         def __init__(self):
             self.view = FakePageView("Home")
-            self.view.refresh_requested = FakeSignal()
             self.view.open_catalogue_requested = FakeSignal()
             self.view.scripts_requested = FakeSignal()
             self.view.script_history_requested = FakeSignal()

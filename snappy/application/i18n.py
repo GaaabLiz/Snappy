@@ -798,8 +798,6 @@ _translations: dict[str, dict[str, str]] = {
             "lavoro consigliato."
         )
     },
-    "Catalogue statistics and recent activity.": {"it": "Statistiche e attività del catalogo."},
-    "Refresh": {"it": "Aggiorna"},
     "Catalogue summary": {"it": "Riepilogo del catalogo"},
     "Size distribution": {"it": "Distribuzione delle dimensioni"},
     "Share of the largest file": {"it": "Quota del file più pesante"},
@@ -820,6 +818,8 @@ _translations: dict[str, dict[str, str]] = {
     "Catalogue contents": {"it": "Contenuti del catalogo"},
     "Files": {"it": "File"},
     "Storage and contents": {"it": "Archiviazione e contenuti"},
+    "Latest backup": {"it": "Ultimo backup"},
+    "No backups available": {"it": "Nessun backup disponibile"},
     "Timeline and activity": {"it": "Cronologia e attività"},
     "Script activity": {"it": "Attività degli script"},
     "Enabled automations": {"it": "Automazioni attive"},

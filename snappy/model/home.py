@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from pylizlib.core.os.snap import BackupType
 from pylizlib.core.os.snap.sorting import chronological_key
 from PySide6.QtCore import QObject, Signal
 
@@ -21,6 +22,7 @@ class HomeModel(QObject):
     """Publish dashboard refresh results to the Home view."""
 
     statistics_updated = Signal(object, object, str, object)
+    latest_backup_updated = Signal(object, bool)
 
     def emit_statistics(self, snapshot_data: SnappySnapshotData):
         stats = snapshot_data.home_statistics
@@ -54,3 +56,15 @@ class HomeModel(QObject):
                 ),
             )
         self.statistics_updated.emit(stats, backup_count, str(catalogue_path), summary)
+        backups = snapshot_data.backups
+        dated_backups = (
+            (created_at, backup)
+            for backup in backups or ()
+            if not backup.is_export
+            and backup.backup_type
+            in (BackupType.ASSOCIATED_DIRECTORIES, BackupType.SNAPSHOT_DIRECTORY)
+            and backup.snapshot_id
+            and (created_at := backup.created_at) is not None
+        )
+        latest = max(dated_backups, key=lambda item: chronological_key(item[0]), default=None)
+        self.latest_backup_updated.emit(latest[1] if latest else None, backups is not None)

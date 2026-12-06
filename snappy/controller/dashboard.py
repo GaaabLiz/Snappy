@@ -57,7 +57,6 @@ class DashboardController:
         self.home.view.set_running_scripts(0)
         self.scripts.configuration_changed.connect(self.home.update_scripts)
         self.scripts.service.activity_changed.connect(self.home.view.set_running_scripts)
-        self.home.view.refresh_requested.connect(self.model.update)
         self.home.view.open_catalogue_requested.connect(
             self.catalogue.view.signal_open_catalogue_folder_requested.emit
         )

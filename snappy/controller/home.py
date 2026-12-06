@@ -24,6 +24,7 @@ class HomeController:
 
         # MVC: Connect model signals to view slots
         self.model.statistics_updated.connect(self.view.update_statistics)
+        self.model.latest_backup_updated.connect(self.view.update_latest_backup)
 
     def update_data(self, snapshot_data: SnappySnapshotData):
         """Publish the statistics loaded by the latest dashboard refresh."""

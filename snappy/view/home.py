@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from pylizlib.core.data.unit import get_normalized_gb_mb_str
-from pylizlib.core.os.snap import SnapshotCatalogueStatistics
+from pylizlib.core.os.snap import SnapshotBackupInfo, SnapshotCatalogueStatistics
 from pylizlib.qtfw.ui.dashboard import (
     AccentIcon,
     DashboardCard,
@@ -14,15 +14,21 @@ from pylizlib.qtfw.ui.dashboard import (
     ResponsiveGrid,
 )
 from PySide6.QtCore import QDate, QLocale, Qt, Signal
-from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QHBoxLayout,
+    QProgressBar,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 from qfluentwidgets import (
     CaptionLabel,
     FluentIcon,
-    ProgressBar,
     PushButton,
     StrongBodyLabel,
     SubtitleLabel,
-    TitleLabel,
+    qconfig,
 )
 
 from snappy.application.i18n import get_language, tr
@@ -133,10 +139,11 @@ class _StorageCard(DashboardCard):
         )
         self.total = DashboardMetric("", self, value_size=29)
         self.body.addWidget(self.total)
-        self.bar = ProgressBar(self, useAni=False)
-        self.bar.setFixedHeight(10)
-        self.bar.setCustomBarColor(*AppColor.SCRIPT_BLUE.pair())
-        self.bar.setCustomBackgroundColor(*AppColor.INACTIVE_BADGE.pair())
+        self.bar = QProgressBar(self)
+        self.bar.setFixedHeight(12)
+        self.bar.setTextVisible(False)
+        qconfig.themeChanged.connect(self._style_bar)
+        self._style_bar()
         self.bar.setAccessibleName(tr("Share of the largest file"))
         self.body.addWidget(self.bar)
         self.largest_value = self._add_legend(
@@ -147,6 +154,14 @@ class _StorageCard(DashboardCard):
         )
         self.file_name = _secondary("", self)
         self.body.addWidget(self.file_name)
+
+    def _style_bar(self):
+        track = AppColor.INACTIVE_BADGE.css()
+        fill = AppColor.SCRIPT_BLUE.css()
+        self.bar.setStyleSheet(
+            f"QProgressBar {{ border: none; border-radius: 6px; background: {track}; }}"
+            f"QProgressBar::chunk {{ border-radius: 6px; background: {fill}; }}"
+        )
 
     def _add_legend(self, icon: FluentIcon, title: str, color: AppColor) -> StrongBodyLabel:
         row = QHBoxLayout()
@@ -165,7 +180,10 @@ class _StorageCard(DashboardCard):
         self.total.set_value(_size(total) if stats else _EMPTY)
         self.bar.setValue(percent)
         self.largest_value.setText(f"{_size(size)}  ·  {percent}%" if largest else _EMPTY)
-        self.remaining_value.setText(_size(max(0, total - size)) if stats else _EMPTY)
+        remaining = _size(max(0, total - size))
+        if total:
+            remaining = f"{remaining}  ·  {100 - percent}%"
+        self.remaining_value.setText(remaining if stats else _EMPTY)
         self.file_name.setText(
             PurePosixPath(largest.relative_path).name
             if largest
@@ -238,49 +256,35 @@ class _TimelineCard(DashboardCard):
 
 
 class HomeView(SnappyQFrame):
-    refresh_requested = Signal()
     open_catalogue_requested = Signal()
     scripts_requested = Signal()
     script_history_requested = Signal()
 
     def __init__(self, parent=None):
-        super().__init__(name=tr("Home"), parent=parent)
-        self.master_layout.setContentsMargins(0, 0, 0, 0)
+        super().__init__(
+            name=tr("Home"),
+            parent=parent,
+            subtitle=tr("Overview of your application statistics and quick data."),
+        )
+        self.install_label_title()
         scroll = self.get_scroll_layout()
         scroll.setContentsMargins(20, 16, 20, 24)
         page = QWidget(self)
         page.setMaximumWidth(1320)
         self.content = QVBoxLayout(page)
         self.content.setContentsMargins(0, 0, 0, 0)
-        self.content.setSpacing(16)
+        self.content.setSpacing(26)
         scroll.addWidget(page)
         scroll.addStretch()
         page.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self._build_header()
         self._build_catalogue()
         self._build_scripts()
         self.update_statistics(None)
         self.install_scroll_on(self.master_layout)
 
-    def _build_header(self):
-        heading = QHBoxLayout()
-        titles = QVBoxLayout()
-        titles.setSpacing(4)
-        title = TitleLabel(tr("Overview"), self)
-        title.setWordWrap(True)
-        titles.addWidget(title)
-        titles.addWidget(_secondary(tr("Catalogue statistics and recent activity."), self))
-        heading.addLayout(titles, 1)
-        refresh = PushButton(FluentIcon.SYNC, tr("Refresh"), self)
-        refresh.clicked.connect(self.refresh_requested)
-        heading.addWidget(refresh, alignment=Qt.AlignmentFlag.AlignVCenter)
-        self.content.addLayout(heading)
-
+    def _build_catalogue(self):
         self.catalogue = _CatalogueBanner(self)
         self.catalogue.open_requested.connect(self.open_catalogue_requested)
-        self.content.addWidget(self.catalogue)
-
-    def _build_catalogue(self):
         overview = (
             ("Snapshot", FluentIcon.PHOTO, AppColor.SCRIPT_BLUE),
             ("Total Size", FluentIcon.CLOUD, AppColor.SCRIPT_BLUE),
@@ -292,7 +296,9 @@ class HomeView(SnappyQFrame):
             for title, icon, color in overview
         ]
         self.overview_grid = ResponsiveGrid(self.catalogue_metrics, self)
-        self.content.addWidget(_section(tr("Catalogue summary"), self.overview_grid))
+        self.content.addWidget(
+            _section(tr("Catalogue summary"), self.catalogue, self.overview_grid)
+        )
 
         self.storage = _StorageCard(self)
         contents = DashboardCard(tr("Catalogue contents"), self)
@@ -310,13 +316,23 @@ class HomeView(SnappyQFrame):
         self.last_installation = StrongBodyLabel(_EMPTY, installation)
         self.last_installation.setWordWrap(True)
         installation.body.addWidget(self.last_installation)
+        latest_backup = DashboardCard(
+            tr("Latest backup"), self, icon=FluentIcon.SAVE, colors=AppColor.SCRIPT_PURPLE.pair()
+        )
+        self.latest_backup_date = StrongBodyLabel(tr("Unavailable"), latest_backup)
+        self.latest_backup_date.setWordWrap(True)
+        self.latest_backup_name = _secondary("", latest_backup)
+        self.latest_backup_name.hide()
+        latest_backup.body.addWidget(self.latest_backup_date)
+        latest_backup.body.addWidget(self.latest_backup_name)
         self.details_grid = ResponsiveGrid(
             (
                 _section(tr("Storage and contents"), self.storage, contents),
-                _section(tr("Timeline and activity"), self.timeline, installation),
+                _section(tr("Timeline and activity"), self.timeline, installation, latest_backup),
             ),
             self,
             breakpoints=((780, 2),),
+            spacing=26,
         )
         self.content.addWidget(self.details_grid)
 
@@ -348,6 +364,17 @@ class HomeView(SnappyQFrame):
 
     def set_running_scripts(self, count: int):
         self.script_metrics[2].set_value(_locale().toString(count))
+
+    def update_latest_backup(self, backup: SnapshotBackupInfo | None, available: bool):
+        if backup is not None:
+            date = _date(backup.created_at, with_time=True)
+        else:
+            date = tr("No backups available") if available else tr("Unavailable")
+        name = backup.file_name if backup else ""
+        self.latest_backup_date.setText(date)
+        self.latest_backup_name.setText(name)
+        self.latest_backup_name.setToolTip(str(backup.path) if backup else "")
+        self.latest_backup_name.setVisible(bool(name))
 
     def update_statistics(
         self,
