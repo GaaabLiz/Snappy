@@ -130,21 +130,22 @@ class ScriptCard(SimpleCardWidget):
         row.addWidget(self.stop_button)
         self.run_button = self._button(FluentIcon.PLAY, tr("Run script"), self.run_requested)
         self.run_button.pressed.connect(lambda: self.expand_button.setChecked(False))
-        self.edit_button = self._button(FluentIcon.EDIT, tr("Edit script"), self.edit_requested)
-        self.remove_button = self._button(
-            FluentIcon.DELETE, tr("Remove script"), self.remove_requested
-        )
-        for button in (self.run_button, self.edit_button, self.remove_button):
-            row.addWidget(button)
+        row.addWidget(self.run_button)
         self.options_button = TransparentToolButton(FluentIcon.MORE, self)
         self.options_button.setFixedSize(28, 28)
         self.options_button.setAccessibleName(tr("Script options"))
         self.options_button.setToolTip(tr("Script options"))
         self.options_menu = RoundMenu(parent=self)
+        self.edit_action = Action(FluentIcon.EDIT, tr("Edit script"), self)
+        self.remove_action = Action(FluentIcon.DELETE, tr("Remove script"), self)
         latest = Action(FluentIcon.HISTORY, tr("View latest execution"), self)
         export = Action(FluentIcon.SHARE, tr("Export script"), self)
+        self.edit_action.triggered.connect(lambda: self.edit_requested.emit(self.script.id))
+        self.remove_action.triggered.connect(lambda: self.remove_requested.emit(self.script.id))
         latest.triggered.connect(lambda: self.latest_requested.emit(self.script.id))
         export.triggered.connect(lambda: self.export_requested.emit(self.script.id))
+        self.options_menu.addActions([self.edit_action, self.remove_action])
+        self.options_menu.addSeparator()
         self.options_menu.addActions([latest, export])
         self.options_button.clicked.connect(self._show_options)
         row.addWidget(self.options_button)
@@ -297,8 +298,8 @@ class ScriptCard(SimpleCardWidget):
         self.stop_button.setEnabled(not stopping)
         self.stop_button.setToolTip(tr("Stopping script…") if stopping else tr("Stop script"))
         self.run_button.setVisible(script.trigger is None and not (active and stoppable))
-        self.edit_button.setEnabled(not active)
-        self.remove_button.setEnabled(not active)
+        self.edit_action.setEnabled(not active)
+        self.remove_action.setEnabled(not active)
         if active != self._running_here:
             self._running_here = active
             if active:
