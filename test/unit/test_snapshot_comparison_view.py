@@ -15,7 +15,7 @@ from qfluentwidgets import BodyLabel, PlainTextEdit, PrimaryPushButton, PushButt
 from snappy.application.i18n import tr
 from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
 from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffDialog
-from snappy.view.util.table import SnappyTableWidget
+from snappy.view.common.table import SnappyTableWidget
 
 
 def test_comparison_dialog_displays_changes_and_opens_selected_file(qtbot):

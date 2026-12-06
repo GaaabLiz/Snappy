@@ -1603,7 +1603,7 @@ def test_execution_history_filters_and_opens_original_row(qtbot, monkeypatch):
     from qfluentwidgets import ComboBox
 
     from snappy.view import script_execution as page
-    from snappy.view.util.table import SnappyTableWidget
+    from snappy.view.common.table import SnappyTableWidget
 
     parent = QWidget()
     qtbot.addWidget(parent)

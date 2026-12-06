@@ -75,20 +75,6 @@ class UnreadableSnapshotsDialog(QDialog):
         layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
 
 
-class SnapshotCatalogueUiBuilder:
-    """
-    Builder utility for creating UI components used within the catalogue view.
-    """
-
-    def __init__(self, parent):
-        """
-        Initialize the UI builder.
-
-        :param parent: Parent widget to attach UI components to.
-        """
-        self.parent = parent
-
-
 class SnapshotCatalogueWidget(SnappyQFrame):
     """
     Main widget for displaying and interacting with the snapshot catalogue.
