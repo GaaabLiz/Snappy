@@ -296,7 +296,7 @@ class ScriptCard(SimpleCardWidget):
         self.stop_button.setVisible(active and stoppable)
         self.stop_button.setEnabled(not stopping)
         self.stop_button.setToolTip(tr("Stopping script…") if stopping else tr("Stop script"))
-        self.run_button.setVisible(not (active and stoppable))
+        self.run_button.setVisible(script.trigger is None and not (active and stoppable))
         self.edit_button.setEnabled(not active)
         self.remove_button.setEnabled(not active)
         if active != self._running_here:
