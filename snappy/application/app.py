@@ -177,6 +177,12 @@ class AppSettings(QConfig):
     """
 
     script_live_output = QtFwQConfigItem(True, "Scripts", "Live output", False, BoolValidator())
+    script_log_retention_days = OptionsConfigItem(
+        "Scripts", "Log retention days", 0, OptionsValidator([0, 30, 90, 365])
+    )
+    script_notify_automatic_success = QtFwQConfigItem(
+        True, "Scripts", "Notify automatic success", True, BoolValidator()
+    )
     script_shells = QtFwQConfigItem(True, "Scripts", "Shells", [])
     ignored_script_shells = QtFwQConfigItem(
         True, "Scripts", "Ignored shells", [], TextListValidator()

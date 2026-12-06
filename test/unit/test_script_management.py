@@ -1763,3 +1763,64 @@ def test_script_appearance_distinguishes_action_modes_and_triggers():
     assert shell.color is AppColor.SCRIPT_PURPLE
     assert shell not in appearances
     assert len(set(appearances)) == len(appearances)
+
+
+def test_script_log_retention_keeps_recent_runs_and_expired_summaries(tmp_path, qtbot):
+    from datetime import datetime, timedelta, timezone
+
+    from snappy.domain.scripts import RunRecord
+    from snappy.model.script_management.run_logs import capture_logs
+    from snappy.view.script_execution import ScriptRunDetails
+
+    store = ScriptStore(tmp_path)
+    root = tmp_path / "Logs"
+    now = datetime.now(timezone.utc)
+    for name, age in (("Expired", 31), ("Recent", 29)):
+        with capture_logs(root) as (log_id, streams):
+            streams["stdout"].write(b"console output")
+        store.record(
+            RunRecord(
+                (now - timedelta(days=age)).isoformat(),
+                name,
+                None,
+                1,
+                True,
+                output="console output",
+                log_id=log_id,
+            )
+        )
+    with capture_logs(root) as (active_id, _):
+        store.expire_logs(0)
+        recent, expired = store.history()
+        assert (root / expired.log_id / "stdout.log").is_file()
+        store.expire_logs(30)
+        assert not (root / expired.log_id).exists()
+        assert (root / active_id).is_dir()
+
+    assert (root / recent.log_id / "stdout.log").is_file()
+    assert store.history() == [recent, replace(expired, output="")]
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    window = ScriptRunDetails(expired.script_name, parent, logs_root=root)
+    window.show_result(store.history()[1])
+    assert not window.export.isEnabled()
+    assert "no longer available" in window.console.placeholderText()
+
+
+def test_script_notification_setting_only_hides_automatic_success(monkeypatch):
+    from types import SimpleNamespace
+
+    from qfluentwidgets import InfoBarIcon
+
+    from snappy.controller import scripts
+    from snappy.domain.scripts import RunRecord
+
+    controller = SimpleNamespace(config=ScriptConfiguration(), _active_run=None, parent_window=None)
+    icons = []
+    monkeypatch.setattr(scripts.app_settings, "get", lambda _: False)
+    monkeypatch.setattr(scripts.notifications, "notify", lambda _, icon, *args: icons.append(icon))
+    automatic = RunRecord("", "Auto", Trigger.SNAPSHOT_INSTALLED, 1, True)
+
+    for run in (automatic, replace(automatic, success=False), replace(automatic, trigger=None)):
+        scripts.ScriptsController._notify_result(controller, run)
+    assert icons == [InfoBarIcon.ERROR, InfoBarIcon.SUCCESS]

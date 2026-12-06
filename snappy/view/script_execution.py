@@ -42,8 +42,8 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
-from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.domain.scripts import RunRecord
+from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
 from snappy.view.common.metrics import MetricsPanel
 from snappy.view.common.table import SnappyTableWidget
@@ -541,14 +541,23 @@ class ScriptRunDetails(QDialog):
         stream = self.stream_selector.currentData() or "stdout"
         root = self.logs_root
         self.logs = log_paths(root, self.log_id) if root is not None else {}
-        self.export.setEnabled(bool(self.logs))
+        live = self.preview_timer.isActive()
+        if not live:
+            self.logs = {name: path for name, path in self.logs.items() if path.is_file()}
+        self.export.setEnabled(len(self.logs) == len(STREAMS))
         logs = (
             log_paths(root, self.log_id, index)
             if root is not None and entry is not None and self.separate_commands
             else self.logs
         )
         path = logs.get(stream)
-        live = self.preview_timer.isActive()
+        if not live and path is not None and not path.is_file():
+            path = None
+        self.console.setPlaceholderText(
+            tr("Console logs are no longer available for this execution.")
+            if not live and self.log_id and path is None
+            else tr("No command output available.")
+        )
         encoding = entry[3] if entry else ""
         key = (path, stream, encoding, live)
         if key != self._preview_key:
@@ -557,7 +566,7 @@ class ScriptRunDetails(QDialog):
             self._preview_offset = 0
             self.output_size = 0
             self._preview_decoder = _ShellOutputDecoder(encoding)
-            fallback = self.legacy_output if path is None and stream == "stdout" else ""
+            fallback = self.legacy_output if not self.log_id and stream == "stdout" else ""
             self.console.setPlainText(fallback)
         if path is None or self._preview_pending or self._preview_offset >= 1_000_000:
             return

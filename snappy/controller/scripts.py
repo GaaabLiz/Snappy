@@ -13,7 +13,7 @@ from pylizlib.core.os.snap import SnapshotCatalogue
 from pylizlib.qt.handler.operation_core import GenericTask, Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
-from PySide6.QtCore import QObject, QThreadPool, Signal, Slot
+from PySide6.QtCore import QObject, QThreadPool, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 from qfluentwidgets import InfoBarIcon
 from shiboken6 import isValid
@@ -105,6 +105,25 @@ class ScriptsController(QObject):
         self.service.warning.connect(self._warn)
         self.service.finished.connect(self._notify_result)
         self._reload()
+        AppSettings.script_log_retention_days.valueChanged.connect(self._expire_logs)
+        self._log_cleanup_timer = QTimer(self)
+        self._log_cleanup_timer.setInterval(60 * 60 * 1000)
+        self._log_cleanup_timer.timeout.connect(self._expire_logs)
+        self._log_cleanup_timer.start()
+        self._expire_logs()
+
+    def _expire_logs(self):
+        if not app_settings.get(AppSettings.script_log_retention_days):
+            return
+        store = self.store
+
+        def clean():
+            try:
+                store.expire_logs(app_settings.get(AppSettings.script_log_retention_days))
+            except (OSError, DatabaseError):
+                logger.exception("Could not expire script logs")
+
+        QThreadPool.globalInstance().start(clean)
 
     def _warn(self, message: str):
         notifications.notify(self.parent_window, InfoBarIcon.WARNING, tr("Scripts"), message)
@@ -537,6 +556,10 @@ class ScriptsController(QObject):
             )
             return
         if run.success:
+            if run.trigger is not None and not app_settings.get(
+                AppSettings.script_notify_automatic_success
+            ):
+                return
             notifications.notify(
                 self.parent_window, InfoBarIcon.SUCCESS, tr("Script completed"), run.script_name
             )

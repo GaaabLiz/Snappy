@@ -1093,6 +1093,19 @@ _translations: dict[str, dict[str, str]] = {
     "No command output available.": {"it": "Nessun output disponibile."},
     "Output": {"it": "Output"},
     "Output was truncated.": {"it": "L’output ha superato il limite di visualizzazione."},
+    "Keep script logs": {"it": "Conserva i log degli script"},
+    "Automatically delete expired console logs and keep execution summaries.": {
+        "it": "Elimina i log della console scaduti e conserva i riepiloghi delle esecuzioni."
+    },
+    "Forever": {"it": "Sempre"},
+    "30 days": {"it": "30 giorni"},
+    "90 days": {"it": "90 giorni"},
+    "1 year": {"it": "1 anno"},
+    "Notify when automatic scripts succeed": {"it": "Notifica il successo degli script automatici"},
+    "Errors and warnings are always shown.": {"it": "Errori e avvisi vengono sempre mostrati."},
+    "Console logs are no longer available for this execution.": {
+        "it": "I log della console di questa esecuzione non sono più disponibili."
+    },
     "Show CLI output while scripts run": {"it": "Mostra l’output live degli script CLI"},
     "Open a separate window that stays open after execution.": {
         "it": "Apre una finestra separata che resta aperta al termine dello script."

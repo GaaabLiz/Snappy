@@ -251,9 +251,27 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(setting_live_output, self.card_script_live_output, None)
 
-        # Interpreti disponibili per i comandi
-        setting_shells = AppSettings.script_shells
-        group.add_widget(setting_shells, _ScriptsShellSettingsCard(self), None)
+        group.add_widget(AppSettings.script_shells, _ScriptsShellSettingsCard(self), None)
+
+        retention = AppSettings.script_log_retention_days
+        retention_labels = {0: "Forever", 30: "30 days", 90: "90 days", 365: "1 year"}
+        retention_card = ComboSettingCard(
+            retention,
+            FluentIcon.HISTORY,
+            tr("Keep script logs"),
+            tr("Automatically delete expired console logs and keep execution summaries."),
+            label=lambda days: tr(retention_labels[days]),
+        )
+        group.add_widget(None, retention_card, None)
+
+        notify_success = AppSettings.script_notify_automatic_success
+        notification_card = SwitchSettingCard(
+            FluentIcon.INFO,
+            tr("Notify when automatic scripts succeed"),
+            tr("Errors and warnings are always shown."),
+            configItem=notify_success,
+        )
+        group.add_widget(notify_success, notification_card, None)
 
         group.install_group_on(layout)
 

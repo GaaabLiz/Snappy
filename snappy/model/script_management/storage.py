@@ -8,6 +8,7 @@ import sqlite3
 import stat
 from contextlib import closing
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from tempfile import NamedTemporaryFile
 
@@ -36,6 +37,7 @@ from snappy.domain.scripts import (
     Variable,
 )
 from snappy.model.script_management.replacement import validate_replacement
+from snappy.model.script_management.run_logs import remove_run_logs
 
 _ACTION_TYPES: dict[str, type[ScriptAction]] = {
     "replace_text": ReplaceText,
@@ -347,6 +349,48 @@ class ScriptStore:
             shells=tuple(data.get("shells", ())),
             command_runs=tuple(map(tuple, data.get("command_runs", ()))),
         )
+
+    def expire_logs(self, retention_days: int) -> None:
+        if retention_days <= 0:
+            return
+        reader = self._history_reader()
+        if reader is None:
+            return
+        cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+        with closing(reader):
+            columns = {row[1] for row in reader.execute("PRAGMA table_info(runs)")}
+            if "details" not in columns:
+                return
+            # Only completed executions have a row. Never sweep live or untracked directories.
+            runs = reader.execute(
+                """
+                SELECT rowid, json_extract(details, '$.log_id')
+                FROM runs
+                WHERE julianday(date) < julianday(?) AND json_valid(details)
+                    AND json_type(details, '$.log_id') = 'text'
+                    AND json_extract(details, '$.logs_expired') IS NULL
+                """,
+                (cutoff.isoformat(),),
+            ).fetchall()
+
+        expired = []
+        for row_id, log_id in runs:
+            try:
+                if remove_run_logs(self.path / "Logs", log_id):
+                    expired.append((row_id, log_id))
+            except OSError:
+                logger.warning("Could not remove expired script logs run_id={}", log_id)
+        if expired:
+            with closing(self._history()) as db, db:
+                db.executemany(
+                    """
+                    UPDATE runs SET details = json_set(
+                        json_remove(details, '$.output'), '$.logs_expired', 1
+                    )
+                    WHERE rowid = ? AND json_extract(details, '$.log_id') = ?
+                    """,
+                    expired,
+                )
 
     def history_summaries(self) -> list[tuple[int, RunRecord]]:
         logger.debug("Loading script history summaries")

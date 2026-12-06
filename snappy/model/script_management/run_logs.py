@@ -2,7 +2,7 @@
 
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
-from shutil import copyfileobj
+from shutil import copyfileobj, rmtree
 from tempfile import NamedTemporaryFile, mkdtemp
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -27,6 +27,20 @@ def capture_streams(directory: Path):
             name: stack.enter_context((directory / f"{name}.log").open("xb", buffering=0))
             for name in STREAMS
         }
+
+
+def remove_run_logs(root: Path, identifier: str) -> bool:
+    paths = log_paths(root, identifier)
+    if not paths or root.is_symlink() or root.is_junction():
+        return False
+    directory = paths["stdout"].parent
+    if directory.is_symlink() or directory.is_junction():
+        return False
+    try:
+        rmtree(directory)
+    except FileNotFoundError:
+        pass
+    return True
 
 
 def log_paths(root: Path, identifier: str, command_index: int | None = None) -> dict[str, Path]:
