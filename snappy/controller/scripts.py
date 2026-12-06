@@ -35,9 +35,9 @@ from snappy.model.script_management.domain import (
 )
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore, validate_configuration
-from snappy.view.scripts_commands import CommandEditor, CommandsDialog
 from snappy.view.script_execution import ExecutionHistoryDialog, ScriptRunDetails
 from snappy.view.scripts import ScriptsPage
+from snappy.view.scripts_commands import CommandEditor, CommandsDialog
 from snappy.view.scripts_wizard_dialog import ScriptWizard
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 from snappy.view.util.scripts_notifications import ScriptNotifications as notifications
@@ -478,11 +478,13 @@ class ScriptsController(QObject):
                 active.script.name,
                 self.parent_window,
                 live=True,
+                stoppable=active.stop_requested is not None,
                 logs_root=self.store.path / "Logs",
                 action=active.script,
             )
             self._live_output = window
             window.finished.connect(self._close_live_output)
+            window.stop_requested.connect(partial(self._stop_run, script_id))
             window.set_commands(active.log_id, active.commands)
             if active.stop_requested is not None and active.stop_requested.is_set():
                 window.show_stopping()

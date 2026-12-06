@@ -232,6 +232,7 @@ class _AdditionalDetails(QWidget):
 
 
 class ScriptRunDetails(QDialog):
+    stop_requested = Signal()
     export_finished = Signal(str)
     preview_read = Signal(int, int, str)
 
@@ -241,6 +242,7 @@ class ScriptRunDetails(QDialog):
         parent: QWidget,
         *,
         live: bool = False,
+        stoppable: bool = False,
         logs_root: Path | None = None,
         action=None,
     ):
@@ -363,6 +365,11 @@ class ScriptRunDetails(QDialog):
 
         buttons = QHBoxLayout()
         buttons.setContentsMargins(22, 0, 22, 0)
+        self.stop_button = PushButton(FluentIcon.CANCEL, tr("Stop script"), self)
+        self.stop_button.setObjectName("stopScriptButton")
+        self.stop_button.setVisible(live and stoppable)
+        self.stop_button.clicked.connect(self.stop_requested.emit)
+        buttons.addWidget(self.stop_button)
         buttons.addStretch()
         self.export = DropDownPushButton(tr("Export logs"), self, FluentIcon.DOWNLOAD)
         menu = RoundMenu(parent=self.export)
@@ -398,6 +405,9 @@ class ScriptRunDetails(QDialog):
         self.setStyleSheet(
             "#executionDialog, #executionPage, #executionViewport {"
             f"background-color: {page};"
+            "}"
+            "QPushButton#stopScriptButton:enabled {"
+            f"color: {AppColor.ERROR.css()}; border-color: {AppColor.ERROR.css()};"
             "}"
             "QFrame#executionSurface {"
             f"background-color: {surface}; border: 1px solid {border}; border-radius: 12px;"
@@ -445,9 +455,11 @@ class ScriptRunDetails(QDialog):
             self.output_size += min(remaining, len(chunk))
 
     def show_stopping(self):
+        self.stop_button.setEnabled(False)
         self.status.setText(tr("Stopping script…"))
 
     def show_result(self, run: RunRecord):
+        self.stop_button.hide()
         date = QDateTime.fromString(run.date, Qt.DateFormat.ISODate)
         self.date.setText(
             QLocale().toString(date, QLocale.FormatType.LongFormat) if date.isValid() else run.date

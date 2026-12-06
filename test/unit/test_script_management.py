@@ -1632,10 +1632,8 @@ def test_execution_history_filters_and_opens_original_row(qtbot, monkeypatch):
     assert opened == [1]
 
 
-@pytest.mark.parametrize("quit_requested", [False, True])
-def test_cli_card_monitors_and_stops_an_active_execution(
-    qtbot, monkeypatch, tmp_path, quit_requested
-):
+@pytest.mark.parametrize("stop_source", ["card", "monitor", "quit"])
+def test_cli_card_monitors_and_stops_an_active_execution(qtbot, monkeypatch, tmp_path, stop_source):
     from threading import get_ident
     from time import monotonic
     from types import SimpleNamespace
@@ -1714,9 +1712,13 @@ def test_cli_card_monitors_and_stops_an_active_execution(
     monitor = controller._live_output
     qtbot.waitUntil(lambda: monitor.console.toPlainText() == "ready", timeout=3500)
     with qtbot.waitSignal(controller.cli_finished, timeout=6000):
-        if quit_requested:
+        assert monitor.stop_button.isVisible()
+        if stop_source == "quit":
             controller._stop_cli_on_quit()
             assert controller._cli_runner.thread_pool.activeThreadCount() == 0
+        elif stop_source == "monitor":
+            monitor.stop_button.click()
+            assert not monitor.stop_button.isEnabled()
         else:
             card.stop_button.click()
         assert controller._active_run.stop_requested.is_set()
@@ -1726,7 +1728,9 @@ def test_cli_card_monitors_and_stops_an_active_execution(
     assert store.history_summaries()[0][1].cancelled
     assert not (root / "next.txt").exists()
     assert monitor.isVisible() and monitor.status.text() == "Cancelled"
-    assert card.run_button.isVisible()
+    assert monitor.stop_button.isHidden()
+    qtbot.waitUntil(lambda: controller.view.cards[script.id].run_button.isVisible())
+    card = controller.view.cards[script.id]
     assert card.stop_button.isHidden() and card.monitor_button.isHidden()
     monitor.close()
 
