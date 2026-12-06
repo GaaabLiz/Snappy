@@ -44,8 +44,8 @@ from snappy.model.script_management.actions import _ShellOutputDecoder
 from snappy.model.script_management.domain import RunRecord
 from snappy.model.script_management.run_logs import STREAMS, export_logs, log_paths
 from snappy.view.script_management.notifications import notify
-from snappy.view.script_management.script_card import script_icon
-from snappy.view.script_management.wizard import TRIGGER_NAMES
+from snappy.view.script_management.scripts_script_card import script_icon
+from snappy.view.script_management.scripts_wizard_dialog import TRIGGER_NAMES
 
 
 def _label(widget, text, parent):

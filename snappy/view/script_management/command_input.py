@@ -23,7 +23,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.model.script_management.domain import Shell
 from snappy.model.script_management.shells import ShellProfile
-from snappy.view.script_management.variable_picker import VariablePicker
+from snappy.view.script_management.scripts_variable_picker_dialog import VariablePicker
 
 
 def _argument_spans(text: str):
