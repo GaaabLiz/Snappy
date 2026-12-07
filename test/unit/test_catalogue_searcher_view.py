@@ -8,25 +8,28 @@ from snappy.view.catalogue_searcher import CatalogueSearcherView, SearchResultsW
 
 
 def test_ignore_case_control_applies_only_to_text_searches(qtbot):
+    from snappy.application.i18n import tr
+
     view = CatalogueSearcherView()
     qtbot.addWidget(view)
 
-    assert view.action_ignore_case.isVisible()
+    assert view.ignore_case_checkbox.text() == tr("Ignore case")
+    assert not view.ignore_case_checkbox.isHidden()
     assert not view.get_ignore_case()
 
-    view.action_ignore_case.setChecked(True)
+    view.ignore_case_checkbox.setChecked(True)
     assert view.get_ignore_case()
 
     view.action_query_type_map[QueryType.REGEX].trigger()
-    assert not view.action_ignore_case.isVisible()
+    assert view.ignore_case_checkbox.isHidden()
     assert not view.get_ignore_case()
 
     view.set_search_parameters("Config", QueryType.TEXT, SearchTarget.FILE_CONTENT, [], True)
-    assert view.action_ignore_case.isVisible()
+    assert not view.ignore_case_checkbox.isHidden()
     assert view.get_ignore_case()
 
     view.set_search_parameters("Config", QueryType.REGEX, SearchTarget.FILE_CONTENT, [], True)
-    assert not view.action_ignore_case.isVisible()
+    assert view.ignore_case_checkbox.isHidden()
     assert not view.get_ignore_case()
 
 

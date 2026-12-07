@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     BodyLabel,
+    CheckBox,
     CheckableMenu,
     CommandBar,
     FluentIcon,
@@ -67,7 +68,8 @@ class CatalogueSearcherView(SnappyQFrame):
 
         self.query_type_button = TransparentDropDownPushButton(tr("Search type"), self, FluentIcon.FONT)
         self.query_type_button.setMenu(self.__create_query_type_menu())
-        self.action_ignore_case = Action(tr("Ignore case"), self, checkable=True)
+        self.ignore_case_checkbox = CheckBox(tr("Ignore case"), self)
+        self.ignore_case_checkbox.setToolTip(tr("Ignore case"))
 
         self.extensions_button = TransparentDropDownPushButton(
             tr("Extensions"), self, FluentIcon.FILTER
@@ -92,7 +94,7 @@ class CatalogueSearcherView(SnappyQFrame):
         self.command_bar.addSeparator()
         self.command_bar.addWidget(self.target_button)
         self.command_bar.addWidget(self.query_type_button)
-        self.command_bar.addAction(self.action_ignore_case)
+        self.command_bar.addWidget(self.ignore_case_checkbox)
         self.command_bar.addWidget(self.extensions_button)
         self.command_bar.addWidget(self.snapshot_button)
 
@@ -269,7 +271,7 @@ class CatalogueSearcherView(SnappyQFrame):
         """Updates the search bar's placeholder text based on the selected search options."""
         target = self.get_selected_search_target()
         query_type = self.get_selected_query_type()
-        self.action_ignore_case.setVisible(query_type == QueryType.TEXT)
+        self.ignore_case_checkbox.setVisible(query_type == QueryType.TEXT)
 
         if target == SearchTarget.FILE_CONTENT and query_type == QueryType.TEXT:
             self.search_bar.setPlaceholderText(tr("Search the content of a file"))
@@ -316,7 +318,10 @@ class CatalogueSearcherView(SnappyQFrame):
 
     def get_ignore_case(self) -> bool:
         """Return whether the current literal text query ignores letter case."""
-        return self.get_selected_query_type() == QueryType.TEXT and self.action_ignore_case.isChecked()
+        return (
+            self.get_selected_query_type() == QueryType.TEXT
+            and self.ignore_case_checkbox.isChecked()
+        )
 
     def get_selected_search_target(self) -> SearchTarget:
         """
@@ -344,7 +349,7 @@ class CatalogueSearcherView(SnappyQFrame):
             action.setChecked(value == query_type)
         for value, action in self.action_target_map.items():
             action.setChecked(value == search_target)
-        self.action_ignore_case.setChecked(ignore_case and query_type == QueryType.TEXT)
+        self.ignore_case_checkbox.setChecked(ignore_case and query_type == QueryType.TEXT)
 
         selected_extensions = set(extensions).intersection(self._extension_actions)
         for extension, action in self._extension_actions.items():
@@ -367,7 +372,7 @@ class CatalogueSearcherView(SnappyQFrame):
             menu = button.menu()
             if menu:
                 menu.setEnabled(is_enabled)
-        self.action_ignore_case.setEnabled(is_enabled)
+        self.ignore_case_checkbox.setEnabled(is_enabled)
 
     def setModel(self, model: QAbstractItemModel):
         """
