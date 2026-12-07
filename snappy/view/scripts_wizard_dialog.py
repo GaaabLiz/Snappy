@@ -7,11 +7,18 @@ from uuid import uuid4
 
 from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.ui import CardChoices, CardOption, WizardDialog
-from pylizlib.qtfw.ui.forms import ValidationMessage, field, paragraph, path_picker
+from pylizlib.qtfw.ui.forms import ValidationMessage, field, paragraph
 from pylizlib.qtfw.ui.selection import ReferenceDialog, ReferencePicker
 from pylizlib.qtfw.widgets.input import MultiSelectionComboBox
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
@@ -26,7 +33,7 @@ from qfluentwidgets import (
     StrongBodyLabel,
 )
 
-from snappy.application.app import AppSettings, app_settings
+from snappy.application.app import AppSettings, PATH_SCRIPTS, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.scripts import (
     LIVE_SNAPSHOT_TRIGGERS,
@@ -63,6 +70,34 @@ _STEPS = ("Script", "Launch", "Action", "Setup", "Review")
 _SETUP_STEP = _STEPS.index("Setup")
 
 
+def _script_path_picker(
+    field_widget: LineEdit,
+    parent: QWidget,
+    *,
+    directory: bool = False,
+    initial_directory: str = "",
+) -> QWidget:
+    """Create a path picker that can start in a configured folder."""
+    widget = QWidget(parent)
+    layout = QHBoxLayout(widget)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.addWidget(field_widget)
+    browse = PushButton(tr("Browse…"), widget)
+    layout.addWidget(browse)
+
+    def choose():
+        start = field_widget.text().strip() or initial_directory
+        if directory:
+            path = QFileDialog.getExistingDirectory(widget, tr("Select a folder"), start)
+        else:
+            path = QFileDialog.getOpenFileName(widget, tr("Select a file"), start)[0]
+        if path:
+            field_widget.setText(path)
+
+    browse.clicked.connect(choose)
+    return widget
+
+
 class ScriptWizard(WizardDialog):
     def __init__(
         self,
@@ -89,6 +124,15 @@ class ScriptWizard(WizardDialog):
         self.original = script
         self.script_id = script.id if script else uuid4().hex
         self.catalogue_path = catalogue_path
+        self.default_working_directory = ""
+        self.path_dialog_initial_directory = ""
+        if script is None:
+            self.default_working_directory = app_settings.get(
+                AppSettings.script_default_working_directory
+            )
+            self.path_dialog_initial_directory = (
+                self.default_working_directory or PATH_SCRIPTS.as_posix()
+            )
         snapshot_index = {snapshot.id: snapshot for snapshot in snapshots}
         options = [(item.id, f"{item.name}  ·  {item.id}") for item in snapshots]
         self.result_config: ScriptConfiguration | None = None
@@ -402,6 +446,7 @@ class _SetupStep:
         field(commands, tr("Working directory mode"), self.directory_source)
 
         self.directory = LineEdit(self.command_panel)
+        self.directory.setText(wizard.default_working_directory)
         self.directory.setPlaceholderText(tr("Snappy Scripts folder"))
         self.custom_directory_panel = QWidget(self.command_panel)
         custom_directory_layout = QVBoxLayout(self.custom_directory_panel)
@@ -409,11 +454,11 @@ class _SetupStep:
         field(
             custom_directory_layout,
             tr("Working directory"),
-            path_picker(
+            _script_path_picker(
                 self.directory,
                 self.custom_directory_panel,
                 directory=True,
-                translate=tr,
+                initial_directory=wizard.path_dialog_initial_directory,
             ),
         )
         commands.addWidget(self.custom_directory_panel)
@@ -514,6 +559,7 @@ class _ReplaceTextPanel(QWidget):
         super().__init__(parent)
         self.snapshots = snapshots
         self.original = original
+        self.path_dialog_initial_directory = wizard.path_dialog_initial_directory
         self.trigger_available = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -545,7 +591,15 @@ class _ReplaceTextPanel(QWidget):
         local = QVBoxLayout(self.local_target)
         local.setContentsMargins(0, 0, 0, 0)
         self.file = LineEdit(self.local_target)
-        field(local, tr("Local file"), path_picker(self.file, self.local_target, translate=tr))
+        field(
+            local,
+            tr("Local file"),
+            _script_path_picker(
+                self.file,
+                self.local_target,
+                initial_directory=self.path_dialog_initial_directory,
+            ),
+        )
 
     def _build_associated_target(self, wizard: ScriptWizard, options: list[tuple[str, str]]):
         self.trigger_target = QWidget(self)

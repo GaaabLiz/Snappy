@@ -167,6 +167,13 @@ class AppSettings(QConfig):
     script_font_size = OptionsConfigItem(
         "Scripts", "Font size", 15, OptionsValidator([10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24])
     )
+    script_default_working_directory = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_SCRIPTS,
+        "Default working directory for new scripts",
+        "",
+        NetworkFolderValidator(),
+    )
     script_live_output = QtFwQConfigItem(True, "Scripts", "Live output", False, BoolValidator())
     script_continue_on_error = QtFwQConfigItem(
         True, "Scripts", "Continue on command error", False, BoolValidator()

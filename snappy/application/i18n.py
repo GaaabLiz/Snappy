@@ -1456,6 +1456,9 @@ _translations: dict[str, dict[str, str]] = {
     "Current catalogue only": {"it": "Solo catalogo corrente"},
     "Custom script": {"it": "Script personalizzato"},
     "Disabled": {"it": "Disattivato"},
+    "Default working directory for new scripts": {
+        "it": "Cartella di lavoro predefinita per i nuovi script"
+    },
     "Edit script": {"it": "Modifica script"},
     "Enabled": {"it": "Attivo"},
     "Enter a command, an absolute shell path and a positive timeout.": {
@@ -1577,6 +1580,19 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Gli script di shell si possono eseguire solo manualmente."
     },
     "Snappy Scripts folder": {"it": "Cartella Script di Snappy"},
+    "Select the default working directory for new scripts": {
+        "it": "Seleziona la cartella di lavoro predefinita per i nuovi script"
+    },
+    "Use Snappy Scripts folder": {"it": "Usa la cartella Script di Snappy"},
+    (
+        "Used only for new scripts; if unset, commands use the Snappy Scripts folder. "
+        "Existing scripts stay unchanged."
+    ): {
+        "it": (
+            "Usata solo per i nuovi script; se non impostata, i comandi usano la cartella "
+            "Script di Snappy. Gli script esistenti restano invariati."
+        )
+    },
     "Snapshot filter": {"it": "Filtro snapshot"},
     "Snapshot from the trigger": {"it": "Snapshot fornito dal trigger"},
     "Text to find": {"it": "Testo da cercare"},

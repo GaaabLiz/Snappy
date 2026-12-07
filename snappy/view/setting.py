@@ -14,7 +14,7 @@ from qfluentwidgets import (
     ToolTipPosition,
 )
 
-from snappy.application.app import AppSettings, app, app_settings
+from snappy.application.app import AppSettings, PATH_SCRIPTS, app, app_settings
 from snappy.application.i18n import tr
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.setting import ComboSettingCard
@@ -374,6 +374,44 @@ class WidgetSettings(SnappyQFrame):
         """Build and add settings for script execution."""
         group = SettingGroupManager(tr("Scripts"), self)
 
+        setting_working_directory = AppSettings.script_default_working_directory
+        self.card_script_working_directory = PushSettingCard(
+            text=tr("Choose directory"),
+            icon=FluentIcon.FOLDER,
+            title=tr("Default working directory for new scripts"),
+            content=app_settings.get(setting_working_directory) or PATH_SCRIPTS.as_posix(),
+        )
+        self.__install_tooltip(
+            self.card_script_working_directory,
+            tr(
+                "Used only for new scripts; if unset, commands use the Snappy Scripts folder. "
+                "Existing scripts stay unchanged."
+            ),
+        )
+        self.reset_script_working_directory = PushButton(
+            tr("Use Snappy Scripts folder"), self.card_script_working_directory
+        )
+        self.card_script_working_directory.hBoxLayout.insertWidget(
+            self.card_script_working_directory.hBoxLayout.count() - 1,
+            self.reset_script_working_directory,
+        )
+        self.card_script_working_directory.hBoxLayout.insertSpacing(
+            self.card_script_working_directory.hBoxLayout.count() - 1, 16
+        )
+        self.reset_script_working_directory.setEnabled(
+            bool(app_settings.get(setting_working_directory))
+        )
+        self.card_script_working_directory.clicked.connect(
+            self.__choose_script_working_directory
+        )
+        self.reset_script_working_directory.clicked.connect(
+            lambda: app_settings.set(setting_working_directory, "")
+        )
+        setting_working_directory.valueChanged.connect(
+            self.__show_script_working_directory
+        )
+        group.add_widget(setting_working_directory, self.card_script_working_directory, None)
+
         group.add_widget(AppSettings.script_shells, _ScriptsShellSettingsCard(self), None)
 
         # Output della riga di comando durante l'esecuzione
@@ -425,6 +463,23 @@ class WidgetSettings(SnappyQFrame):
         group.add_widget(None, font_size_card, None)
 
         group.install_group_on(layout)
+
+    def __choose_script_working_directory(self):
+        """Choose the default folder used when creating new scripts."""
+        current = (
+            app_settings.get(AppSettings.script_default_working_directory)
+            or PATH_SCRIPTS.as_posix()
+        )
+        directory = QFileDialog.getExistingDirectory(
+            self, tr("Select the default working directory for new scripts"), current
+        )
+        if directory:
+            app_settings.set(AppSettings.script_default_working_directory, directory)
+
+    def __show_script_working_directory(self, directory: str):
+        """Display the configured folder or Snappy's built-in Scripts folder."""
+        self.card_script_working_directory.setContent(directory or PATH_SCRIPTS.as_posix())
+        self.reset_script_working_directory.setEnabled(bool(directory))
 
     def __add_group_backups(self, layout: QVBoxLayout):
         """Build and add backup and archive settings to the layout."""
