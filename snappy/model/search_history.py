@@ -37,6 +37,7 @@ class SearchRun:
     results: str = ""
     detail: str = ""
     results_file: Path | None = None
+    parameters: dict[str, object] | None = None
 
     @property
     def can_open(self):
@@ -60,9 +61,18 @@ class SearchHistoryModel(QAbstractTableModel):
         try:
             with closing(self._connect()) as db:
                 self.runs = [
-                    SearchRun(*row)
+                    SearchRun(
+                        date=row[0],
+                        query=row[1],
+                        status=row[2],
+                        matches=row[3],
+                        progress=row[4],
+                        duration=row[5],
+                        key=row[6],
+                        parameters=json.loads(row[7]) if row[7] else None,
+                    )
                     for row in db.execute(
-                        "SELECT date, query, status, matches, progress, duration, id "
+                        "SELECT date, query, status, matches, progress, duration, id, parameters "
                         "FROM search_runs ORDER BY id DESC"
                     )
                 ]
@@ -85,8 +95,12 @@ class SearchHistoryModel(QAbstractTableModel):
             db.execute(
                 "CREATE TABLE IF NOT EXISTS search_runs (id INTEGER PRIMARY KEY, date TEXT, "
                 "query TEXT, status TEXT, matches INTEGER, progress INTEGER, duration REAL, "
-                "results TEXT)"
+                "results TEXT, parameters TEXT)"
             )
+            columns = {row[1] for row in db.execute("PRAGMA table_info(search_runs)")}
+            if "parameters" not in columns:
+                db.execute("ALTER TABLE search_runs ADD COLUMN parameters TEXT")
+            db.commit()
         except sqlite3.Error:
             db.close()
             raise
@@ -121,9 +135,14 @@ class SearchHistoryModel(QAbstractTableModel):
             "" if run.duration is None else tr("{seconds:.2f} s", seconds=run.duration),
         )[index.column()]
 
-    def start(self, query: str):
+    def start(self, query: str, parameters: dict[str, object] | None = None):
         self._started_at = monotonic()
-        run = SearchRun(datetime.now().strftime("%Y-%m-%d %H:%M:%S"), query, "In progress")
+        run = SearchRun(
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            query,
+            "In progress",
+            parameters=dict(parameters) if parameters is not None else None,
+        )
         self.beginInsertRows(QModelIndex(), 0, 0)
         self.runs.insert(0, run)
         self.active = run
@@ -184,7 +203,7 @@ class SearchHistoryModel(QAbstractTableModel):
             with closing(self._connect()) as db, db:
                 cursor = db.execute(
                     "INSERT INTO search_runs (date, query, status, matches, progress, duration, "
-                    "results) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "results, parameters) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         run.date,
                         run.query,
@@ -193,6 +212,9 @@ class SearchHistoryModel(QAbstractTableModel):
                         run.progress,
                         run.duration,
                         run.results,
+                        json.dumps(run.parameters, ensure_ascii=False)
+                        if run.parameters is not None
+                        else None,
                     ),
                 )
                 run.key = cursor.lastrowid
@@ -217,6 +239,7 @@ class SearchHistoryModel(QAbstractTableModel):
                 "matches": run.matches,
                 "progress": run.progress,
                 "duration_seconds": run.duration,
+                "parameters": run.parameters,
                 "snapshots": [
                     {
                         "id": snapshot_id,

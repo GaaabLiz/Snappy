@@ -46,6 +46,7 @@ class CatalogueSearcherModel(QObject):
         self.runner = OperationRunner()
         self._search_active = False
         self._last_params: SnapshotSearchParams | None = None
+        self._search_scope_snapshot_ids: list[str] | None = None
         self._op_id_to_snap_id: dict[str, str] = {}
 
         self.runner.runner_finish.connect(self.on_runner_finished)
@@ -91,10 +92,17 @@ class CatalogueSearcherModel(QObject):
             return False
 
         self._last_params = None
+        self._search_scope_snapshot_ids = None
         self.runner.clear()
         self._op_id_to_snap_id.clear()
         self._snapshots = list(snapshots)
         return True
+
+    def set_search_scope(self, snapshot_ids: set[str] | None) -> None:
+        """Remember whether this search uses all snapshots or a specific selection."""
+        self._search_scope_snapshot_ids = (
+            None if snapshot_ids is None else sorted(snapshot_ids)
+        )
 
     def search(
         self, text: str, query_type: QueryType, search_target: SearchTarget, extensions: list[str]
@@ -157,7 +165,15 @@ class CatalogueSearcherModel(QObject):
             self.runner.adds(operations)
             logger.debug("Starting search operations in model")
             self._last_params = params
-            self.history.start(params.query)
+            self.history.start(
+                params.query,
+                {
+                    "query_type": params.query_type.name,
+                    "search_target": params.search_target.name,
+                    "extensions": list(params.extensions),
+                    "snapshot_ids": self._search_scope_snapshot_ids,
+                },
+            )
             self.runner.start()
             return True
         except Exception as error:

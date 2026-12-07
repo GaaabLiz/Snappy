@@ -30,6 +30,7 @@ class CatalogueSearcherView(SnappyQFrame):
 
     signal_search_run_opened = Signal(int)
     signal_search_run_delete_requested = Signal(object)
+    signal_search_parameters_requested = Signal(object)
     signal_snapshot_filter_changed = Signal(object)
 
     def __init__(self, parent=None):
@@ -302,6 +303,34 @@ class CatalogueSearcherView(SnappyQFrame):
                 return target
         return SearchTarget.FILE_CONTENT  # Default fallback
 
+    def set_search_parameters(
+        self,
+        query: str,
+        query_type: QueryType,
+        search_target: SearchTarget,
+        extensions: list[str],
+    ) -> None:
+        """Restore the text, target, query mode and extension filters in the controls."""
+        self.search_bar.setText(query)
+        for value, action in self.action_query_type_map.items():
+            action.setChecked(value == query_type)
+        for value, action in self.action_target_map.items():
+            action.setChecked(value == search_target)
+
+        selected_extensions = set(extensions)
+        extension_actions = {
+            ".txt": self.action_ext_txt,
+            ".log": self.action_ext_log,
+            ".ini": self.action_ext_ini,
+            ".json": self.action_ext_json,
+            ".xml": self.action_ext_xml,
+        }
+        for extension, action in extension_actions.items():
+            action.setChecked(extension in selected_extensions)
+        self.action_ext_any.setChecked(not selected_extensions)
+        self.action_ext_any.setEnabled(not selected_extensions)
+        self._update_search_bar_placeholder()
+
     def set_operation_status(self, active: bool):
         """Sets the UI state based on whether a search operation is active."""
         is_enabled = not active
@@ -439,6 +468,14 @@ class CatalogueSearcherView(SnappyQFrame):
         )
         open_action.setEnabled(run.can_open)
         menu.addAction(open_action)
+
+        parameters_action = Action(
+            FluentIcon.SETTING,
+            tr("Set search parameters"),
+            triggered=lambda checked=False: self.signal_search_parameters_requested.emit(run),
+        )
+        parameters_action.setEnabled(run.can_delete and bool(getattr(run, "parameters", None)))
+        menu.addAction(parameters_action)
 
         delete_action = Action(
             FluentIcon.DELETE,

@@ -3,7 +3,7 @@ import sqlite3
 from collections.abc import Callable
 
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
+from pylizlib.core.os.snap import QueryType, SearchTarget, Snapshot, SnapshotCatalogue
 from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from qfluentwidgets import MessageBox
@@ -49,6 +49,9 @@ class CatalogueSearcherController:
         delete_signal = getattr(self.view, "signal_search_run_delete_requested", None)
         if delete_signal is not None:
             delete_signal.connect(self._delete_search_run)
+        parameters_signal = getattr(self.view, "signal_search_parameters_requested", None)
+        if parameters_signal is not None:
+            parameters_signal.connect(self._restore_search_parameters)
         self.view.signal_snapshot_filter_changed.connect(self._on_snapshot_filter_changed)
 
     def _on_snapshot_filter_changed(self, snap_ids: list[str]):
@@ -127,6 +130,43 @@ class CatalogueSearcherController:
                 tr("Could not delete the saved search: {error}", error=str(error)),
                 self.view,
             ).exec()
+
+    def _restore_search_parameters(self, run):
+        """Restore the selected search's saved controls and snapshot scope."""
+        if self.model.is_search_active:
+            return
+
+        parameters = getattr(run, "parameters", None)
+        if not isinstance(parameters, dict):
+            return
+
+        try:
+            query_type = QueryType[parameters["query_type"]]
+            search_target = SearchTarget[parameters["search_target"]]
+            extensions = parameters["extensions"]
+            snapshot_ids = parameters["snapshot_ids"]
+            if not isinstance(extensions, list) or not all(
+                isinstance(extension, str) for extension in extensions
+            ):
+                raise ValueError("Invalid extension filters")
+            if snapshot_ids is not None and (
+                not isinstance(snapshot_ids, list)
+                or not all(isinstance(snapshot_id, str) for snapshot_id in snapshot_ids)
+            ):
+                raise ValueError("Invalid snapshot selection")
+        except (KeyError, TypeError, ValueError) as error:
+            MessageBox(
+                tr("Search parameters error"),
+                tr("Could not restore search parameters: {error}", error=str(error)),
+                self.view,
+            ).exec()
+            return
+
+        self._selected_ids = None if snapshot_ids is None else set(snapshot_ids)
+        self._apply_scope()
+        self.view.set_search_parameters(
+            run.query, query_type, search_target, extensions
+        )
 
     def _perform_search(self):
         """
@@ -252,4 +292,7 @@ class CatalogueSearcherController:
             else [snapshot for snapshot in self._snapshots if snapshot.id in self._selected_ids]
         )
         if self.model.set_snapshots(visible):
+            set_search_scope = getattr(self.model, "set_search_scope", None)
+            if set_search_scope is not None:
+                set_search_scope(self._selected_ids)
             self.view.update_snapshot_menu(self._snapshots, self._selected_ids)

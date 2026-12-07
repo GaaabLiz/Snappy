@@ -1165,6 +1165,11 @@ _translations: dict[str, dict[str, str]] = {
     "In progress": {"it": "In corso"},
     "Completed": {"it": "Completata"},
     "Search results": {"it": "Risultati della ricerca"},
+    "Set search parameters": {"it": "Imposta parametri"},
+    "Search parameters error": {"it": "Errore nei parametri di ricerca"},
+    "Could not restore search parameters: {error}": {
+        "it": "Impossibile ripristinare i parametri della ricerca: {error}"
+    },
     "Delete search result": {"it": "Elimina"},
     "Delete saved search": {"it": "Elimina ricerca"},
     "Are you sure you want to delete this saved search and its local results?": {
