@@ -138,29 +138,69 @@ class BackupModel:
     Manages the data and business logic for snapshot backups.
     """
 
+    FILTER_BY_SNAPSHOT = "snapshot"
+    FILTER_BY_TYPE = "type"
+
     def __init__(self):
-        """
-        Initializes the BackupModel.
-        """
+        """Initialize the backup model and its active filter."""
         self._backups: list[SnapshotBackupInfo] = []
         self.table_model = BackupTableModel()
+        self.filter_mode = self.FILTER_BY_SNAPSHOT
+        self.filter_value: str | BackupType | None = None
         self.snapshot_filter: str | None = None
 
     def set_backups(self, backups: list[SnapshotBackupInfo]):
-        """Display a new list of backups from the dashboard refresh."""
-        self._backups = backups
-        self.filter_by_snapshot(self.snapshot_filter)
+        """Display refreshed backups while retaining a valid active filter."""
+        self._backups = backups or []
+        if (
+            self.filter_mode == self.FILTER_BY_SNAPSHOT
+            and self.filter_value is not None
+            and self.filter_value not in self.backup_snapshot_ids()
+        ):
+            self.filter_value = None
+            self.snapshot_filter = None
+        self._refresh_table_model()
 
     def backup_snapshot_ids(self) -> set[str]:
-        return {backup.snapshot_id for backup in self._backups if backup.snapshot_id is not None}
+        return {
+            backup.snapshot_id
+            for backup in self._backups
+            if backup.snapshot_id is not None
+        }
 
     def filter_by_snapshot(self, snapshot_id: str | None):
-        self.snapshot_filter = snapshot_id
-        self.table_model.set_backups(
-            self._backups
-            if snapshot_id is None
-            else [backup for backup in self._backups if backup.snapshot_id == snapshot_id]
+        self.set_filter(self.FILTER_BY_SNAPSHOT, snapshot_id)
+
+    def filter_by_type(self, backup_type: BackupType | None):
+        self.set_filter(self.FILTER_BY_TYPE, backup_type)
+
+    def set_filter(self, filter_mode: str, filter_value: str | BackupType | None = None):
+        """Apply the selected snapshot or backup type filter."""
+        if filter_mode not in (self.FILTER_BY_SNAPSHOT, self.FILTER_BY_TYPE):
+            raise ValueError(f"Unsupported backup filter: {filter_mode}")
+
+        self.filter_mode = filter_mode
+        self.filter_value = filter_value
+        self.snapshot_filter = (
+            filter_value if filter_mode == self.FILTER_BY_SNAPSHOT else None
         )
+        self._refresh_table_model()
+
+    def _refresh_table_model(self):
+        if self.filter_value is None:
+            filtered_backups = self._backups
+        elif self.filter_mode == self.FILTER_BY_SNAPSHOT:
+            filtered_backups = [
+                backup for backup in self._backups
+                if backup.snapshot_id == self.filter_value
+            ]
+        else:
+            filtered_backups = [
+                backup for backup in self._backups
+                if backup.backup_type == self.filter_value
+            ]
+
+        self.table_model.set_backups(filtered_backups)
 
     def get_backup_at(self, row: int) -> SnapshotBackupInfo | None:
         """
@@ -175,10 +215,9 @@ class BackupModel:
         return self.table_model.get_backup(row)
 
     def count(self) -> int:
-        """
-        Returns the total number of loaded backups.
-
-        Returns:
-            int: The number of backups.
-        """
+        """Return the number of backups currently visible in the table."""
         return self.table_model.rowCount()
+
+    def total_count(self) -> int:
+        """Return the total number of loaded backups, before filtering."""
+        return len(self._backups)
