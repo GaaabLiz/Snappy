@@ -75,6 +75,11 @@ class McpStore:
                 (status, elapsed_ms, identifier),
             )
 
+    def clear_requests(self):
+        """Delete the recorded MCP request history without changing client credentials."""
+        with self._connection() as db:
+            db.execute("DELETE FROM requests")
+
     def requests(self) -> list[tuple]:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat()
         with self._connection() as db:

@@ -114,6 +114,16 @@ class McpController(QObject):
         except (OSError, DatabaseError) as error:
             self.show_error(tr("Could not revoke the MCP client token."), error)
 
+    def clear_request_history(self) -> bool:
+        """Clear stored request metadata and immediately refresh the MCP history view."""
+        try:
+            self._store.clear_requests()
+            self.view.show_requests(self._store.requests())
+        except (OSError, DatabaseError) as error:
+            self.show_error(tr("Could not clear MCP request history."), error)
+            return False
+        return True
+
     def show_error(self, title: str, error: Exception):
         InfoBar.error(
             title,

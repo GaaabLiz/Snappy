@@ -58,6 +58,7 @@ class SettingController:
         self.view.signal_open_dir_request.connect(self.__open_directory)
         self.view.signal_clear_backups_request.connect(self.__clear_backup_directory)
         self.view.signal_clear_history_request.connect(self.__clear_action_history)
+        self.view.signal_clear_mcp_history_request.connect(self.__clear_mcp_history)
         self.view.signal_open_about_dialog_request.connect(self.__open_info_dialog)
         self.view.signal_language_changed.connect(self.__on_language_or_theme_changed)
         self.view.signal_theme_changed.connect(self.__on_language_or_theme_changed)
@@ -267,6 +268,37 @@ class SettingController:
             on_result=confirm,
             error_msg_template=error_message,
             update_dashboard=False,
+        )
+
+    def __clear_mcp_history(self):
+        """Confirm and clear MCP request metadata while preserving client tokens."""
+        title = tr("Clear MCP request history")
+        if not confirm_operation(
+            self.view,
+            title,
+            tr("This will permanently delete all requests recorded in the MCP history."),
+            tr("Clear history"),
+            [ConfirmationSection(tr("Requests to delete"), [tr("All recorded MCP requests")])],
+        ):
+            return
+
+        controller = self.view.mcp_controller
+        if controller is None:
+            MessageBox(
+                tr("Error"), tr("The MCP request history could not be cleared."), parent=self.view
+            ).exec_()
+            return
+        if not controller.clear_request_history():
+            return
+
+        InfoBar.success(
+            title=tr("MCP request history cleared"),
+            content=tr("All MCP requests have been deleted."),
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP_RIGHT,
+            duration=5000,
+            parent=self.view,
         )
 
     def __clear_action_history(self):

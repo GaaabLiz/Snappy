@@ -105,6 +105,30 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Disabilita l’accesso per un client già autorizzato."
     },
     "No MCP clients configured.": {"it": "Nessun client MCP configurato."},
+    "MCP request history": {"it": "Cronologia richieste MCP"},
+    "Delete all requests recorded in the MCP history.": {
+        "it": "Elimina tutte le richieste registrate nella cronologia MCP."
+    },
+    "Permanently delete all recorded MCP requests.": {
+        "it": "Elimina definitivamente tutte le richieste MCP registrate."
+    },
+    "Clear MCP request history": {"it": "Cancella la cronologia richieste MCP"},
+    "This will permanently delete all requests recorded in the MCP history.": {
+        "it": (
+            "Verranno eliminate definitivamente tutte le richieste registrate nella "
+            "cronologia MCP."
+        )
+    },
+    "Requests to delete": {"it": "Richieste da eliminare"},
+    "All recorded MCP requests": {"it": "Tutte le richieste MCP registrate"},
+    "Could not clear MCP request history.": {
+        "it": "Impossibile cancellare la cronologia delle richieste MCP."
+    },
+    "The MCP request history could not be cleared.": {
+        "it": "Impossibile cancellare la cronologia delle richieste MCP."
+    },
+    "MCP request history cleared": {"it": "Cronologia richieste MCP cancellata"},
+    "All MCP requests have been deleted.": {"it": "Tutte le richieste MCP sono state eliminate."},
     "Reading backups...": {"it": "Lettura dei backup…"},
     "There are no managed backups to delete.": {"it": "Non ci sono backup gestiti da eliminare."},
     "Only the backup archives listed below will be deleted.": {

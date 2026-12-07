@@ -39,6 +39,7 @@ class WidgetSettings(SnappyQFrame):
     signal_configure_custom_fields = Signal()
     signal_clear_backups_request = Signal()
     signal_clear_history_request = Signal()
+    signal_clear_mcp_history_request = Signal()
     signal_ask_backup_path = Signal()
     signal_language_changed = Signal()
     signal_theme_changed = Signal()
@@ -200,6 +201,19 @@ class WidgetSettings(SnappyQFrame):
 
         revoke.clicked.connect(revoke_client)
         group.add_widget(None, revoke, None)
+
+        clear_history = PushSettingCard(
+            tr("Clear history"),
+            FluentIcon.DELETE,
+            tr("MCP request history"),
+            tr("Delete all requests recorded in the MCP history."),
+            self,
+        )
+        self.__install_tooltip(
+            clear_history,
+            tr("Permanently delete all recorded MCP requests."),
+        )
+        group.add_widget(None, clear_history, self.signal_clear_mcp_history_request)
         group.install_group_on(layout)
 
     def __add_group_history(self, layout: QVBoxLayout):
