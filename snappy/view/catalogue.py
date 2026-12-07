@@ -80,7 +80,7 @@ class ClickablePathLabel(BodyLabel):
 
     signal_clicked = Signal()
 
-    def __init__(self, text: str, parent: QWidget):
+    def __init__(self, text: str, parent: QWidget | None = None):
         super().__init__(text, parent)
         setFont(self, 12)
         self._normal_font = QFont(self.font())
