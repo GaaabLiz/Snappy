@@ -1,8 +1,7 @@
-import logging
 import sys
 from functools import partial
 from pathlib import Path
-from typing import TextIO, TypedDict, cast
+from typing import TypedDict, cast
 
 from loguru import logger
 from pylizlib.core.app.pylizapp import PylizApp
@@ -36,6 +35,7 @@ from qfluentwidgets import (
 )
 
 from snappy.application.palette import AppColor
+from snappy.application.logger import configure_logging
 from snappy.domain.custom_fields import decode_custom_fields, encode_custom_fields
 from snappy.project import authors, name, version
 
@@ -90,54 +90,7 @@ COPY_STRATEGIES = {
 RESOURCE_ID_LOGO = ":/resources/logo4-256x256.png"
 
 
-class _LoguruInterceptHandler(logging.Handler):
-    """Forward standard-library logs to Loguru while keeping their logger name visible."""
-
-    def emit(self, record: logging.LogRecord) -> None:
-        try:
-            level = logger.level(record.levelname).name
-        except ValueError:
-            level = record.levelno
-
-        logger.opt(exception=record.exc_info).log(
-            level, "{} | {}", record.name, record.getMessage()
-        )
-
-
-def _configure_logging(log_directory: Path, stdout: TextIO | None) -> None:
-    """Send application and library logs to the configured file and standard output."""
-    log_directory.mkdir(parents=True, exist_ok=True)
-    logger.remove()
-    if stdout is not None:
-        logger.add(
-            stdout,
-            level="DEBUG",
-            format="{time:HH:mm:ss} | {level} | {message}",
-            colorize=True,
-        )
-    logger.add(
-        str(log_directory / "{time:YYYY-MM-DD}.log"),
-        level="DEBUG",
-        format="{time:YYYY-MM-DD HH:mm:ss} | {level} | {name}:{function}:{line} - {message}",
-        rotation="00:00",
-        retention="30 days",
-        compression=None,
-    )
-
-    intercept = _LoguruInterceptHandler()
-    root_logger = logging.getLogger()
-    root_logger.handlers = [intercept]
-    root_logger.setLevel(logging.DEBUG)
-
-    # PylizLib uses this named logger. Route it directly so its logs are clearly
-    # identifiable and cannot be swallowed by its default NullHandler.
-    library_logger = logging.getLogger("PylizLib")
-    library_logger.handlers = [intercept]
-    library_logger.setLevel(logging.DEBUG)
-    library_logger.propagate = False
-
-
-_configure_logging(PATH_LOGS, sys.stdout)
+configure_logging(PATH_LOGS, sys.stdout)
 logger.info("{} Application Started. Version: {}", app.name, app.version)
 
 
