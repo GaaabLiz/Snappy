@@ -28,10 +28,7 @@ from qfluentwidgets import (
     setFont,
 )
 
-try:
-    from pylizlib.qtfw.ui import EndpointStatusCard
-except ImportError:
-    from snappy.view.common.endpoint_status import EndpointStatusCard
+from pylizlib.qtfw.ui import EndpointStatusCard
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor

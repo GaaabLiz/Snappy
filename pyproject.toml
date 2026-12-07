@@ -51,3 +51,5 @@ graphics = [
 	"skia-python>=87.6",
 ]
 
+[tool.uv.sources]
+pylizlib = { path = "../../pyliz/pyliz", editable = true }

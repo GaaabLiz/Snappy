@@ -3,9 +3,9 @@ revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
+    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
-    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform != 'win32'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform != 'win32'",
     "python_full_version < '3.14' and sys_platform == 'win32'",
@@ -1326,7 +1326,7 @@ crypto = [
 [[package]]
 name = "pylizlib"
 version = "1.0.35"
-source = { registry = "https://pypi.org/simple" }
+source = { editable = "../../pyliz/pyliz" }
 dependencies = [
     { name = "psutil" },
     { name = "pydantic" },
@@ -1337,16 +1337,81 @@ dependencies = [
     { name = "rich" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a8/d9/bedff15d141b3dc5511603519f4f46a7dd37c608eeed884579089197b365/pylizlib-1.0.35.tar.gz", hash = "sha256:addf4ba0cd2396b645991d41c06c3aaa93bdce38a903f71bb8ccbf41efbb92de", size = 330926, upload-time = "2026-12-06T17:02:35.887Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a3/14/0b3cfb89ab7ebfd736f3af58ab00fb39213c7fd899798bac69e167ea0f42/pylizlib-1.0.35-py3-none-any.whl", hash = "sha256:29512f299bee3f69727dc21336bb04a8ed8732e4407d007c215b15ecd34aeb34", size = 428005, upload-time = "2026-12-06T17:02:34.347Z" },
-]
 
 [package.optional-dependencies]
 qtfw = [
     { name = "pyside6" },
     { name = "pyside6-fluent-widgets", extra = ["full"] },
 ]
+
+[package.metadata]
+requires-dist = [
+    { name = "easyocr", marker = "extra == 'ai'", specifier = ">=1.7.2" },
+    { name = "easyocr", marker = "extra == 'ai-linux-nvidia'", specifier = ">=1.7.2" },
+    { name = "einops", marker = "extra == 'ai'", specifier = ">=0.8.1" },
+    { name = "einops", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.8.1" },
+    { name = "exifread", marker = "extra == 'ai'", specifier = ">=3.5.1" },
+    { name = "exifread", marker = "extra == 'ai-linux-nvidia'", specifier = ">=3.5.1" },
+    { name = "exifread", marker = "extra == 'media'", specifier = ">=3.5.1" },
+    { name = "ffmpeg-python", marker = "extra == 'ai'", specifier = ">=0.2.0" },
+    { name = "ffmpeg-python", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.2.0" },
+    { name = "ffmpeg-python", marker = "extra == 'media'", specifier = ">=0.2.0" },
+    { name = "huggingface-hub", marker = "extra == 'ai'", specifier = ">=0.34.4" },
+    { name = "huggingface-hub", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.34.4" },
+    { name = "nudenet", marker = "extra == 'ai'", specifier = ">=3.4.2" },
+    { name = "nudenet", marker = "extra == 'ai-linux-nvidia'", specifier = ">=3.4.2" },
+    { name = "numpy", marker = "extra == 'ai'", specifier = ">=2.3.3" },
+    { name = "numpy", marker = "extra == 'ai-linux-nvidia'", specifier = ">=2.3.3" },
+    { name = "numpy", marker = "extra == 'media'", specifier = ">=2.3.3" },
+    { name = "onnxruntime", marker = "extra == 'ai'", specifier = ">=1.22.0" },
+    { name = "onnxruntime-gpu", marker = "sys_platform == 'linux' and extra == 'ai-linux-nvidia'", specifier = ">=1.22.0" },
+    { name = "opencv-python", marker = "extra == 'ai'", specifier = ">=4.11.0.86" },
+    { name = "opencv-python", marker = "extra == 'ai-linux-nvidia'", specifier = ">=4.11.0.86" },
+    { name = "opencv-python", marker = "extra == 'media'", specifier = ">=4.11.0.86" },
+    { name = "pillow", marker = "extra == 'ai'", specifier = ">=13.0.0" },
+    { name = "pillow", marker = "extra == 'ai-linux-nvidia'", specifier = ">=13.0.0" },
+    { name = "pillow", marker = "extra == 'media'", specifier = ">=13.0.0" },
+    { name = "psutil", specifier = ">=7.1.0" },
+    { name = "pydantic", specifier = ">=2.12.3" },
+    { name = "pylizlib", extras = ["ai"], marker = "extra == 'ai-macos'" },
+    { name = "pyside6", marker = "extra == 'qt'", specifier = ">=6.9.2" },
+    { name = "pyside6", marker = "extra == 'qtfw'", specifier = ">=6.9.2" },
+    { name = "pyside6-fluent-widgets", extras = ["full"], marker = "extra == 'qtfw'", specifier = ">=1.9.1" },
+    { name = "python-dotenv", specifier = ">=1.1.0" },
+    { name = "pywin32", marker = "sys_platform == 'win32'", specifier = ">=1.0" },
+    { name = "regex", specifier = ">=2024.11.6" },
+    { name = "requests", specifier = ">=2.34.1" },
+    { name = "rich", specifier = ">=14.0.0" },
+    { name = "sd-parsers", marker = "extra == 'ai'", specifier = ">=0.6" },
+    { name = "sd-parsers", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.6" },
+    { name = "sd-parsers", marker = "extra == 'media'", specifier = ">=0.6" },
+    { name = "torch", marker = "extra == 'ai'", specifier = ">=2.13.0" },
+    { name = "torch", marker = "extra == 'ai-linux-nvidia'", specifier = ">=2.13.0" },
+    { name = "torchvision", marker = "extra == 'ai'", specifier = ">=0.28.0" },
+    { name = "torchvision", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.28.0" },
+    { name = "transformers", marker = "extra == 'ai'", specifier = ">=5.10.0" },
+    { name = "transformers", marker = "extra == 'ai-linux-nvidia'", specifier = ">=5.10.0" },
+    { name = "typer", specifier = ">=0.12.0" },
+]
+provides-extras = ["qt", "media", "ai", "ai-macos", "ai-linux-nvidia", "qtfw"]
+
+[package.metadata.requires-dev]
+build = [{ name = "pyinstaller", specifier = ">=6.22.1" }]
+dev = [
+    { name = "git-cliff", specifier = ">=2.10.1" },
+    { name = "pytest", specifier = ">=8.4.2" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
+    { name = "ruff", specifier = ">=0.13.1" },
+]
+docs = [{ name = "pdoc", specifier = ">=15.0.4" }]
+graphics = [
+    { name = "cairosvg", specifier = ">=2.7" },
+    { name = "pillow", specifier = ">=13.0.0" },
+    { name = "reportlab", specifier = ">=4.0" },
+    { name = "skia-python", specifier = ">=87.6" },
+    { name = "svglib", specifier = ">=1.5" },
+]
+typing = [{ name = "ty", specifier = ">=0.0.1a21" }]
 
 [[package]]
 name = "pyobjc"
@@ -4906,8 +4971,8 @@ requires-dist = [
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "loguru-logging-intercept", specifier = ">=0.1.5" },
     { name = "mcp", specifier = ">=1.26,<2" },
-    { name = "pylizlib", specifier = ">=1.0.35" },
-    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.35" },
+    { name = "pylizlib", editable = "../../pyliz/pyliz" },
+    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", editable = "../../pyliz/pyliz" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
     { name = "regex" },
