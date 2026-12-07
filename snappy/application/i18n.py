@@ -1584,6 +1584,10 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Gli script di shell si possono eseguire solo manualmente."
     },
     "Snappy Scripts folder": {"it": "Cartella Script di Snappy"},
+    "Snappy is already running": {"it": "Snappy è già in esecuzione"},
+    "Only one instance of Snappy can be open at a time.": {
+        "it": "È possibile aprire una sola istanza di Snappy alla volta."
+    },
     "Select the default working directory for new scripts": {
         "it": "Seleziona la cartella di lavoro predefinita per i nuovi script"
     },

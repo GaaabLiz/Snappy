@@ -1,12 +1,12 @@
 import os
 import sys
 
-from PySide6.QtCore import QLocale
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QLocale, QLockFile
+from PySide6.QtWidgets import QApplication, QMessageBox
 from qfluentwidgets import FluentTranslator
 
-from snappy.application.app import AppSettings, app_settings
-from snappy.application.i18n import set_language
+from snappy.application.app import AppSettings, PATH_TEMP, app_settings
+from snappy.application.i18n import set_language, tr
 from snappy.controller.dashboard import DashboardController
 from snappy.controller.splash import SplashController
 
@@ -45,12 +45,25 @@ def main():
     translator = FluentTranslator(locale)
     qt_app.installTranslator(translator)
 
-    splash_controller = SplashController()
-    splash_controller.start()
+    PATH_TEMP.mkdir(parents=True, exist_ok=True)
+    instance_lock = QLockFile(str(PATH_TEMP / "snappy-instance.lock"))
+    if not instance_lock.tryLock(0):
+        QMessageBox.critical(
+            None,
+            tr("Snappy is already running"),
+            tr("Only one instance of Snappy can be open at a time."),
+        )
+        return 1
 
-    dashboard = DashboardController()
-    dashboard.start()
-    return qt_app.exec()
+    try:
+        splash_controller = SplashController()
+        splash_controller.start()
+
+        dashboard = DashboardController()
+        dashboard.start()
+        return qt_app.exec()
+    finally:
+        instance_lock.unlock()
 
 
 if __name__ == "__main__":  # pragma: no cover
