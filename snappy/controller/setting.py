@@ -61,6 +61,12 @@ class SettingController:
         self.view.signal_open_about_dialog_request.connect(self.__open_info_dialog)
         self.view.signal_language_changed.connect(self.__on_language_or_theme_changed)
         self.view.signal_theme_changed.connect(self.__on_language_or_theme_changed)
+        AppSettings.app_log_compression.valueChanged.connect(
+            self.__on_logging_settings_changed
+        )
+        AppSettings.app_log_retention_days.valueChanged.connect(
+            self.__on_logging_settings_changed
+        )
 
         # Connections: Model -> View/Controller
         self.model.catalogue_path_updated.connect(self.__on_catalogue_path_updated)
@@ -79,6 +85,17 @@ class SettingController:
 
     def __on_backup_path_updated(self, directory: str):
         self.view.update_backup_path(directory)
+
+    def __on_logging_settings_changed(self, *_):
+        """Explain that log rotation options are applied at the next startup."""
+        box = MessageBox(
+            tr("Restart required"),
+            tr("Log settings will take effect the next time you start the application."),
+            parent=self.view,
+        )
+        box.yesButton.setText(tr("Close"))
+        box.cancelButton.hide()
+        box.exec()
 
     def __on_language_or_theme_changed(self):
         """

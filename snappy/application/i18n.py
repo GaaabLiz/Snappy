@@ -1835,6 +1835,9 @@ _translations: dict[str, dict[str, str]] = {
     "English": {"it": "Inglese"},
     "Italian": {"it": "Italiano"},
     "Restart required": {"it": "Riavvio necessario"},
+    "Log settings will take effect the next time you start the application.": {
+        "it": "Le impostazioni dei log saranno applicate al prossimo avvio dell'applicazione."
+    },
     "The application needs to restart to apply the changes. Restart now?": {
         "it": "L'applicazione deve essere riavviata per applicare le modifiche. Riavviare ora?"
     },
