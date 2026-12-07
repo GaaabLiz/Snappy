@@ -664,6 +664,14 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(None, self.card_search_regex_timeout, None)
 
+        self.card_search_include_hidden = SwitchSettingCard(
+            FluentIcon.SEARCH,
+            tr("Include hidden items"),
+            tr("Include hidden files and folders in catalogue searches."),
+            configItem=AppSettings.search_include_hidden,
+        )
+        group.add_widget(AppSettings.search_include_hidden, self.card_search_include_hidden, None)
+
         setting_search_extensions = AppSettings.search_extensions
         self.card_search_extensions = MasterListSettingCard(
             config_item=setting_search_extensions,

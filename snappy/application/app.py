@@ -339,6 +339,13 @@ class AppSettings(QConfig):
         DEFAULT_SETTING_SEARCH_EXTENSIONS,
         TextListValidator(),
     )
+    search_include_hidden = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_SEARCH,
+        "Include hidden items",
+        False,
+        BoolValidator(),
+    )
     search_max_results = OptionsConfigItem(
         SETTING_GROUP_SEARCH,
         "Maximum results per snapshot",

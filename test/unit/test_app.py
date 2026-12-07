@@ -136,6 +136,32 @@ def test_everyone_full_control_switch_is_visible_and_updates_settings(qtbot):
         app_settings.set(option, original)
 
 
+def test_search_hidden_items_switch_is_visible_and_updates_settings(qtbot):
+    from snappy.application.app import AppSettings, app_settings
+    from snappy.view.setting import WidgetSettings
+
+    option = AppSettings.search_include_hidden
+    original = app_settings.get(option)
+    try:
+        app_settings.set(option, False)
+        assert option.defaultValue is False
+
+        view = WidgetSettings()
+        qtbot.addWidget(view)
+        view.show()
+        card = view.card_search_include_hidden
+        assert card.isVisible()
+        assert not card.isChecked()
+
+        card.setChecked(True)
+        assert app_settings.get(option) is True
+
+        card.setChecked(False)
+        assert app_settings.get(option) is False
+    finally:
+        app_settings.set(option, original)
+
+
 def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tmp_path):
     from pylizlib.core.os.snap import (
         CopyMetadataMode,

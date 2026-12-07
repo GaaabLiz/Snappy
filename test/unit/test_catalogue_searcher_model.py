@@ -182,6 +182,25 @@ def test_catalogue_searcher_model(searcher_module):
     assert saved.load_results(restored)[0][1] == [match]
 
 
+def test_catalogue_searcher_model_passes_hidden_item_setting(searcher_module):
+    from snappy.application.app import AppSettings, app_settings
+
+    option = AppSettings.search_include_hidden
+    original = app_settings.get(option)
+    try:
+        assert option.defaultValue is False
+        app_settings.set(option, True)
+
+        model = searcher_module.CatalogueSearcherModel(None)
+        model.set_snapshots([Snapshot("s1", "S1", "")])
+        assert model.search("needle", QueryType.TEXT, SearchTarget.FILE_NAME, [])
+
+        (operation,) = model.runner.operations
+        assert operation.tasks[0].params.include_hidden is True
+    finally:
+        app_settings.set(option, original)
+
+
 def test_expanded_search_only_increases_candidate_limit(searcher_module):
     from dataclasses import replace
 

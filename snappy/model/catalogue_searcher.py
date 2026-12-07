@@ -134,6 +134,7 @@ class CatalogueSearcherModel(QObject):
             search_target=search_target,
             extensions=extensions,
             ignore_case=ignore_case,
+            include_hidden=app_settings.get(AppSettings.search_include_hidden),
             max_results=app_settings.get(AppSettings.search_max_results),
             regex_timeout_seconds=app_settings.get(AppSettings.search_regex_timeout),
         )

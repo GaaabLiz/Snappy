@@ -201,6 +201,10 @@ _translations: dict[str, dict[str, str]] = {
     "Maximum number of matches displayed for each snapshot.": {
         "it": "Numero massimo di corrispondenze mostrate per ogni snapshot."
     },
+    "Include hidden items": {"it": "Includi elementi nascosti"},
+    "Include hidden files and folders in catalogue searches.": {
+        "it": "Includi file e cartelle nascosti nelle ricerche del catalogo."
+    },
     "Regex timeout": {"it": "Timeout delle regex"},
     "Search file extensions": {"it": "Estensioni dei file di ricerca"},
     "Manage the extensions available in catalogue search.": {
