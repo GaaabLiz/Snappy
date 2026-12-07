@@ -1,10 +1,33 @@
 from pathlib import Path
 
-from pylizlib.core.os.snap import SnapshotSearchResult
+from pylizlib.core.os.snap import QueryType, SearchTarget, SnapshotSearchResult
 
 from snappy.model.search_history import SearchSnapshot
 from snappy.model.search_results import SearchResultsTreeModel
 from snappy.view.catalogue_searcher import CatalogueSearcherView, SearchResultsWindow
+
+
+def test_ignore_case_control_applies_only_to_text_searches(qtbot):
+    view = CatalogueSearcherView()
+    qtbot.addWidget(view)
+
+    assert view.action_ignore_case.isVisible()
+    assert not view.get_ignore_case()
+
+    view.action_ignore_case.setChecked(True)
+    assert view.get_ignore_case()
+
+    view.action_query_type_map[QueryType.REGEX].trigger()
+    assert not view.action_ignore_case.isVisible()
+    assert not view.get_ignore_case()
+
+    view.set_search_parameters("Config", QueryType.TEXT, SearchTarget.FILE_CONTENT, [], True)
+    assert view.action_ignore_case.isVisible()
+    assert view.get_ignore_case()
+
+    view.set_search_parameters("Config", QueryType.REGEX, SearchTarget.FILE_CONTENT, [], True)
+    assert not view.action_ignore_case.isVisible()
+    assert not view.get_ignore_case()
 
 
 def test_catalogue_searcher_view(qtbot):

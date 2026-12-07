@@ -35,6 +35,7 @@ def test_catalogue_searcher_controller(monkeypatch):
 
     # Mock MessageBox
     import qfluentwidgets
+    from pylizlib.core.os.snap import QueryType
 
     messages = []
     buttons = []
@@ -92,6 +93,8 @@ def test_catalogue_searcher_controller(monkeypatch):
             self.signal_search_run_opened = FakeSignal()
             self.signal_snapshot_filter_changed = FakeSignal()
             self.search_bar = FakeBar()
+            self.query_type = "Q"
+            self.ignore_case = False
 
             class FakeTree:
                 def setModel(self, m):
@@ -107,13 +110,16 @@ def test_catalogue_searcher_controller(monkeypatch):
             self.op_status = s
 
         def get_selected_query_type(self):
-            return "Q"
+            return self.query_type
 
         def get_selected_search_target(self):
             return "T"
 
         def get_selected_extensions(self):
             return []
+
+        def get_ignore_case(self):
+            return self.ignore_case
 
         def update_status_card(self, *args):
             pass
@@ -146,6 +152,8 @@ def test_catalogue_searcher_controller(monkeypatch):
         def get_all(self):
             return []
 
+    search_calls = []
+
     class FakeModel:
         def __init__(self, cat, dash_model=None):
             self.is_search_active = False
@@ -153,7 +161,8 @@ def test_catalogue_searcher_controller(monkeypatch):
             self.signal_search_finished = FakeSignal()
             self.catalogue = FakeCat()
 
-        def search(self, t, q, s, e):
+        def search(self, t, q, s, e, **kwargs):
+            search_calls.append((t, q, s, e, kwargs))
             return True
 
         def expand_search(self):
@@ -277,6 +286,21 @@ def test_catalogue_searcher_controller(monkeypatch):
     assert ctrl.model.visible == []
     ctrl.view.signal_snapshot_filter_changed.emit([])
     assert ctrl.model.visible == [second]
+
+    ctrl.view.search_bar.t = "Config"
+    ctrl.view.query_type = QueryType.TEXT
+    ctrl.view.ignore_case = True
+    ctrl.view.action_start.triggered.emit()
+    assert search_calls[-1][1] == QueryType.TEXT
+    assert search_calls[-1][-1] == {"ignore_case": True}
+    ctrl.model.signal_search_finished.emit(SearchOutcome())
+
+    ctrl.view.query_type = QueryType.REGEX
+    ctrl.view.ignore_case = True
+    ctrl.view.action_start.triggered.emit()
+    assert search_calls[-1][1] == QueryType.REGEX
+    assert search_calls[-1][-1] == {}
+    ctrl.model.signal_search_finished.emit(SearchOutcome())
 
     ctrl.model.history.runs = [
         types.SimpleNamespace(can_open=False, query="running"),

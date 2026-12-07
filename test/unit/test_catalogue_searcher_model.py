@@ -141,13 +141,15 @@ def test_catalogue_searcher_model(searcher_module):
         model.search("[", QueryType.REGEX, SearchTarget.FILE_NAME, [])
     assert not model.history.runs
 
-    assert model.search("text", QueryType.TEXT, SearchTarget.FILE_NAME, [])
+    assert model.search("text", QueryType.TEXT, SearchTarget.FILE_NAME, [], ignore_case=True)
     run = model.history.runs[0]
     assert run.query == "text" and not run.can_open and run.duration is None
+    assert run.parameters["ignore_case"] is True
     model.stop_search()
     assert model.is_search_active and dash.operation_active
 
     (operation,) = model.runner.operations
+    assert operation.tasks[0].params.ignore_case is True
     model.on_task_update_message("T1", "Scanning...")
     model.history.set_progress(45)
     assert run.progress == 45 and run.detail == "Scanning..."
