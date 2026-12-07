@@ -1831,6 +1831,14 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Application theme": {"it": "Tema dell'applicazione"},
     "Select the application theme": {"it": "Seleziona il tema dell'applicazione"},
+    "Interface scale": {"it": "Scala dell'interfaccia"},
+    "Use system display scaling or apply an additional scale to Snappy. Changes require restart.": {
+        "it": (
+            "Usa la scala dello schermo oppure applica un fattore aggiuntivo a Snappy. "
+            "La modifica richiede il riavvio."
+        )
+    },
+    "System": {"it": "Sistema"},
     "Compress application logs": {"it": "Comprimi i log dell'applicazione"},
     "Compress rotated daily logs into ZIP archives. Changes apply at next startup.": {
         "it": (

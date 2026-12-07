@@ -335,6 +335,12 @@ class AppSettings(QConfig):
     language = OptionsConfigItem(
         SETTING_GROUP_APP, "Language", DEFAULT_SETTING_LANGUAGE, OptionsValidator(["en", "it"])
     )
+    ui_scale = OptionsConfigItem(
+        SETTING_GROUP_APP,
+        "Interface scale",
+        "system",
+        OptionsValidator(["system", 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]),
+    )
     app_log_compression = QtFwQConfigItem(
         True,
         SETTING_GROUP_APP,

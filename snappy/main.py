@@ -1,3 +1,4 @@
+import os
 import sys
 
 from PySide6.QtCore import QLocale
@@ -25,6 +26,13 @@ def main():
     # Initialize language from settings
     lang = app_settings.get(AppSettings.language)
     set_language(lang)
+
+    # Qt reads the global scale factor when QApplication is created.
+    scale = app_settings.get(AppSettings.ui_scale)
+    if scale == "system":
+        os.environ.pop("QT_SCALE_FACTOR", None)
+    else:
+        os.environ["QT_SCALE_FACTOR"] = str(scale)
 
     qt_app = QApplication(sys.argv)
 

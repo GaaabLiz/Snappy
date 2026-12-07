@@ -68,6 +68,7 @@ class SettingController:
         AppSettings.app_log_retention_days.valueChanged.connect(
             self.__on_logging_settings_changed
         )
+        AppSettings.ui_scale.valueChanged.connect(self.__on_language_or_theme_changed)
 
         # Connections: Model -> View/Controller
         self.model.catalogue_path_updated.connect(self.__on_catalogue_path_updated)
@@ -100,7 +101,7 @@ class SettingController:
 
     def __on_language_or_theme_changed(self):
         """
-        Handles language or theme changes by prompting the user to restart the application.
+        Handles settings changes that require an application restart.
 
         If confirmed, it waits for active operations to finish before restarting.
         """

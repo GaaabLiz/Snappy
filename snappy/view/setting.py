@@ -695,6 +695,27 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(None, self.card_language, None)
 
+        scale_labels = {
+            "system": tr("System"),
+            0.75: "75%",
+            1.0: "100%",
+            1.25: "125%",
+            1.5: "150%",
+            1.75: "175%",
+            2.0: "200%",
+        }
+        self.card_ui_scale = ComboSettingCard(
+            AppSettings.ui_scale,
+            FluentIcon.ZOOM,
+            tr("Interface scale"),
+            tr(
+                "Use system display scaling or apply an additional scale to Snappy. "
+                "Changes require restart."
+            ),
+            scale_labels.__getitem__,
+        )
+        group.add_widget(None, self.card_ui_scale, None)
+
         self.card_app_log_compression = SwitchSettingCard(
             icon=FluentIcon.DOCUMENT,
             title=tr("Compress application logs"),

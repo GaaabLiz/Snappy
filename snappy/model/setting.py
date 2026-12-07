@@ -147,9 +147,9 @@ class SettingModel(QObject):
 
     def log_restart_confirmed(self):
         """
-        Logs that the user confirmed the application restart due to theme/language change.
+        Logs that the user confirmed an application restart to apply a setting change.
         """
-        logger.info("User confirmed restart for language/theme change")
+        logger.info("User confirmed restart for settings change")
         log_action(
-            ActionCategory.SETTINGS, ActionType.SETTINGS_RESTART_CONFIRMED, "theme/language change"
+            ActionCategory.SETTINGS, ActionType.SETTINGS_RESTART_CONFIRMED, "settings change"
         )
