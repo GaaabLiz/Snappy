@@ -213,6 +213,21 @@ def list_actions() -> list[dict[str, str]] | None:
     ]
 
 
+def clear_action_history() -> bool:
+    """Delete every recorded application action and report whether it succeeded."""
+    if not init_action_history_db():
+        return False
+
+    try:
+        with closing(_get_connection()) as conn:
+            with conn:
+                conn.execute("DELETE FROM action_history")
+    except (sqlite3.Error, OSError) as error:
+        logger.warning("Unable to clear action history: {}", error)
+        return False
+    return True
+
+
 class ActionHistoryTableModel(QAbstractTableModel):
     """
     Model representing a table of action history items for a QTableView.
