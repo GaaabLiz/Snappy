@@ -65,13 +65,17 @@ class BackupView(SnappyQFrame):
             tr("Create backup"), self, FluentIcon.SAVE
         )
         self.filter_button = TransparentDropDownPushButton(tr("Filter"), self, FluentIcon.FILTER)
+        self.sort_button = TransparentDropDownPushButton(tr("Sort"), self, FluentIcon.SCROLL)
         self.create_backup.setFixedHeight(34)
         self.filter_button.setFixedHeight(34)
+        self.sort_button.setFixedHeight(34)
+        self.sort_button.setMenu(self.__create_sort_menu())
 
         toolbar = CommandBar(self)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         toolbar.addWidget(self.create_backup)
         toolbar.addWidget(self.filter_button)
+        toolbar.addWidget(self.sort_button)
         toolbar.setMinimumWidth(toolbar.suitableWidth())
 
         row = QHBoxLayout()
@@ -80,6 +84,50 @@ class BackupView(SnappyQFrame):
         container = QWidget(self)
         container.setLayout(row)
         self.master_layout.addWidget(container)
+
+    def __create_sort_menu(self):
+        menu = CheckableMenu(parent=self, indicatorType=MenuIndicatorType.RADIO)
+
+        action_order_asc = Action(
+            FluentIcon.UP,
+            tr("Ascending"),
+            checkable=True,
+            checked=not self.model.sort_reverse,
+            triggered=lambda: self._on_sort_direction_changed(False),
+        )
+        action_order_desc = Action(
+            FluentIcon.DOWN,
+            tr("Descending"),
+            checkable=True,
+            checked=self.model.sort_reverse,
+            triggered=lambda: self._on_sort_direction_changed(True),
+        )
+        direction_group = QActionGroup(self)
+        direction_group.addAction(action_order_asc)
+        direction_group.addAction(action_order_desc)
+        menu.addActions([action_order_asc, action_order_desc])
+        menu.addSeparator()
+
+        sort_options = [
+            (BackupModel.SORT_BY_CREATED, FluentIcon.CALENDAR, tr("Created At")),
+            (BackupModel.SORT_BY_NAME, FluentIcon.QUICK_NOTE, tr("File Name")),
+            (BackupModel.SORT_BY_SNAPSHOT, FluentIcon.FOLDER, tr("Snapshot ID")),
+            (BackupModel.SORT_BY_TYPE, FluentIcon.FONT, tr("Backup Type")),
+            (BackupModel.SORT_BY_SIZE, FluentIcon.SAVE, tr("Size")),
+        ]
+        sort_group = QActionGroup(self)
+        for sort_key, icon, label in sort_options:
+            action = Action(
+                icon,
+                label,
+                checkable=True,
+                checked=sort_key == self.model.sort_key,
+                triggered=lambda checked=False, key=sort_key: self._on_sort_type_changed(key),
+            )
+            sort_group.addAction(action)
+            menu.addAction(action)
+
+        return menu
 
     def set_snapshots(self, snapshots: list[Snapshot]):
         selected_snapshot = self.model.snapshot_filter
@@ -220,6 +268,14 @@ class BackupView(SnappyQFrame):
         action = self._type_filter_actions.get(backup_type)
         if action is not None:
             action.setChecked(True)
+        self.reload_data()
+
+    def _on_sort_type_changed(self, sort_key: str):
+        self.model.sort(sort_key, self.model.sort_reverse)
+        self.reload_data()
+
+    def _on_sort_direction_changed(self, reverse: bool):
+        self.model.sort(self.model.sort_key, reverse)
         self.reload_data()
 
     def __setup_table(self):
