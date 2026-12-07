@@ -181,7 +181,7 @@ class CatalogueSearcherView(SnappyQFrame):
             selected = (previous_selected & set(options)) | added_options
             any_selected = not selected
             self.action_ext_any.setChecked(any_selected)
-            self.action_ext_any.setEnabled(any_selected)
+            self.action_ext_any.setEnabled(True)
 
         for extension, action in self._extension_actions.items():
             action.setChecked(extension in selected)
@@ -190,12 +190,12 @@ class CatalogueSearcherView(SnappyQFrame):
     def _on_any_extension_triggered(self, checked: bool) -> None:
         for action in self._extension_actions.values():
             action.setChecked(not checked)
-        self.action_ext_any.setEnabled(checked)
+        self.action_ext_any.setEnabled(True)
 
     def _on_specific_extension_triggered(self, _checked: bool) -> None:
         if any(action.isChecked() for action in self._extension_actions.values()):
             self.action_ext_any.setChecked(False)
-            self.action_ext_any.setEnabled(False)
+            self.action_ext_any.setEnabled(True)
         else:
             self.action_ext_any.setChecked(True)
             self.action_ext_any.setEnabled(True)
@@ -334,7 +334,7 @@ class CatalogueSearcherView(SnappyQFrame):
         for extension, action in self._extension_actions.items():
             action.setChecked(extension in selected_extensions)
         self.action_ext_any.setChecked(not selected_extensions)
-        self.action_ext_any.setEnabled(not selected_extensions)
+        self.action_ext_any.setEnabled(True)
         self._update_search_bar_placeholder()
 
     def set_operation_status(self, active: bool):
