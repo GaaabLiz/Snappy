@@ -1627,6 +1627,19 @@ _translations: dict[str, dict[str, str]] = {
     "Variables still used by: {names}": {"it": "Variabili ancora usate da: {names}"},
     "Variables to pass": {"it": "Variabili da passare"},
     "Working directory": {"it": "Cartella di lavoro"},
+    "Working directory mode": {"it": "Modalità della cartella di lavoro"},
+    "Favorite folder": {"it": "Cartella preferita"},
+    "Choose a folder saved in Snappy favorites.": {
+        "it": "Scegli una cartella salvata tra i preferiti di Snappy."
+    },
+    "Add favorite folders in Settings to enable this choice.": {
+        "it": "Aggiungi cartelle preferite nelle Impostazioni per usare questa opzione."
+    },
+    "Custom path": {"it": "Percorso personalizzato"},
+    "Enter a path or browse for a folder.": {
+        "it": "Inserisci un percorso o seleziona una cartella."
+    },
+    "Choose a favorite folder.": {"it": "Scegli una cartella preferita."},
     "You are about to run “{name}”.": {"it": "Stai per eseguire “{name}”."},
     "{common}, archive path": {"it": "{common}, percorso dell’archivio"},
     "{common}, confirmed associated folders": {"it": "{common}, cartelle associate confermate"},

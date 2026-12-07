@@ -16,6 +16,7 @@ from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
     CheckBox,
+    ComboBox,
     FluentIcon,
     LineEdit,
     ListWidget,
@@ -368,13 +369,71 @@ class _SetupStep:
         commands.setContentsMargins(0, 0, 0, 0)
         self.sequence = _CommandSequence(config, wizard, self.command_panel, save_variable)
         commands.addWidget(self.sequence)
+
+        self.favorite_directories = tuple(
+            dict.fromkeys(
+                directory
+                for directory in app_settings.get(AppSettings.starred_dirs)
+                if directory and directory.strip()
+            )
+        )
+        self.directory_source = CardChoices(
+            (
+                CardOption(
+                    "favorites",
+                    tr("Favorite folder"),
+                    FluentIcon.FOLDER,
+                    tr("Choose a folder saved in Snappy favorites.")
+                    if self.favorite_directories
+                    else tr("Add favorite folders in Settings to enable this choice."),
+                ),
+                CardOption(
+                    "custom",
+                    tr("Custom path"),
+                    FluentIcon.EDIT,
+                    tr("Enter a path or browse for a folder."),
+                ),
+            ),
+            self.command_panel,
+            columns=2,
+        )
+        self.directory_source.select("custom")
+        self.directory_source.cards["favorites"].setEnabled(bool(self.favorite_directories))
+        field(commands, tr("Working directory mode"), self.directory_source)
+
         self.directory = LineEdit(self.command_panel)
         self.directory.setPlaceholderText(tr("Snappy Scripts folder"))
+        self.custom_directory_panel = QWidget(self.command_panel)
+        custom_directory_layout = QVBoxLayout(self.custom_directory_panel)
+        custom_directory_layout.setContentsMargins(0, 0, 0, 0)
         field(
-            commands,
+            custom_directory_layout,
             tr("Working directory"),
-            path_picker(self.directory, self.command_panel, directory=True, translate=tr),
+            path_picker(
+                self.directory,
+                self.custom_directory_panel,
+                directory=True,
+                translate=tr,
+            ),
         )
+        commands.addWidget(self.custom_directory_panel)
+
+        self.favorite_directory_panel = QWidget(self.command_panel)
+        favorite_directory_layout = QVBoxLayout(self.favorite_directory_panel)
+        favorite_directory_layout.setContentsMargins(0, 0, 0, 0)
+        self.favorite_directory = ComboBox(self.favorite_directory_panel)
+        self.favorite_directory.setPlaceholderText(tr("Choose a favorite folder."))
+        for directory in self.favorite_directories:
+            self.favorite_directory.addItem(directory, userData=directory)
+        self.favorite_directory.setCurrentIndex(-1)
+        field(
+            favorite_directory_layout,
+            tr("Working directory"),
+            self.favorite_directory,
+        )
+        commands.addWidget(self.favorite_directory_panel)
+        self.directory_source.changed.connect(self._show_directory_source)
+        self._show_directory_source("custom")
         self.catalogue_scope_note = paragraph(
             tr(
                 "This script will run only for events in the destination catalogue ({path}).",
@@ -392,6 +451,11 @@ class _SetupStep:
             "shell": self.command_panel,
         }
         self.selected = "replace"
+
+    def _show_directory_source(self, source: str):
+        use_favorite = source == "favorites"
+        self.favorite_directory_panel.setVisible(use_favorite)
+        self.custom_directory_panel.setVisible(not use_favorite)
 
     def show_action(self, selected: str):
         self.selected = selected
@@ -417,10 +481,22 @@ class _SetupStep:
             self.sequence.ids = list(action.command_ids)
             self.sequence.reload()
             self.directory.setText(action.working_directory)
+            favorite_index = self.favorite_directory.findData(action.working_directory)
+            if favorite_index >= 0:
+                self.favorite_directory.setCurrentIndex(favorite_index)
+                self.directory_source.select("favorites")
+            else:
+                self.directory_source.select("custom")
 
     def make_action(self) -> ReplaceText | CreateBackup | RunCommands:
         if self.selected == "shell":
-            return RunCommands(tuple(self.sequence.ids), self.directory.text().strip())
+            if self.directory_source.value() == "favorites":
+                working_directory = self.favorite_directory.currentData()
+                if not working_directory:
+                    raise ValueError(tr("Choose a favorite folder."))
+            else:
+                working_directory = self.directory.text().strip()
+            return RunCommands(tuple(self.sequence.ids), str(working_directory))
         if self.selected == "replace":
             return self.text_panel.make_action()
         return self.backup_panel.make_action()
