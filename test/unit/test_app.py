@@ -12,6 +12,27 @@ def test_network_folder_validator():
     assert validator.correct(None) == ""
 
 
+def test_pylizlib_logs_are_written_to_stdout_and_file(tmp_path):
+    import io
+    import sys
+
+    from pylizlib.core.log.pylizLogger import logger as pylizlib_logger
+
+    from snappy.application import app as app_module
+
+    stdout = io.StringIO()
+    app_module._configure_logging(tmp_path, stdout)
+    try:
+        pylizlib_logger.info("pylizlib logging probe")
+
+        log_file = next(tmp_path.glob("*.log"))
+        file_output = log_file.read_text(encoding="utf-8")
+        assert "PylizLib | pylizlib logging probe" in stdout.getvalue()
+        assert "PylizLib | pylizlib logging probe" in file_output
+    finally:
+        app_module._configure_logging(app_module.PATH_LOGS, sys.stdout)
+
+
 def test_unavailable_backup_path_preserves_other_saved_preferences(tmp_path):
     import json
 
