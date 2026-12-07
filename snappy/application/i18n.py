@@ -197,6 +197,16 @@ _translations: dict[str, dict[str, str]] = {
     "Maximum number of files, folders and metadata entries in a snapshot archive.": {
         "it": "Numero massimo di file, cartelle e voci di metadati in un archivio snapshot."
     },
+    "Backup ZIP compression": {"it": "Compressione ZIP dei backup"},
+    "Choose the tradeoff between backup speed and ZIP size. Already-compressed images and videos may shrink very little.": {
+        "it": (
+            "Scegli il compromesso tra velocità e dimensione del backup ZIP. Immagini e video già "
+            "compressi possono ridursi poco."
+        )
+    },
+    "Faster (level 1)": {"it": "Più veloce (livello 1)"},
+    "Default (level 6)": {"it": "Predefinito (livello 6)"},
+    "More compact (level 9)": {"it": "Più compatto (livello 9)"},
     "Maximum results per snapshot": {"it": "Numero massimo di risultati per snapshot"},
     "Maximum number of matches displayed for each snapshot.": {
         "it": "Numero massimo di corrispondenze mostrate per ogni snapshot."

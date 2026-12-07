@@ -561,6 +561,24 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(None, self.card_archive_entries, None)
 
+        self.card_backup_compression = ComboSettingCard(
+            AppSettings.backup_compression_level,
+            FluentIcon.SAVE,
+            tr("Backup ZIP compression"),
+            tr(
+                "Choose the tradeoff between backup speed and ZIP size. Already-compressed images "
+                "and videos may shrink very little."
+            ),
+            lambda value: tr(
+                {
+                    1: "Faster (level 1)",
+                    6: "Default (level 6)",
+                    9: "More compact (level 9)",
+                }[value]
+            ),
+        )
+        group.add_widget(None, self.card_backup_compression, None)
+
         # Backup prima dell'installazione
         setting_backup_before_install = AppSettings.backup_before_install
         self.card_backup_before_install = SwitchSettingCard(

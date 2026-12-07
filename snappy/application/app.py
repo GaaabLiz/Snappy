@@ -246,6 +246,12 @@ class AppSettings(QConfig):
     backup_path = QtFwQConfigItem(
         True, SETTING_GROUP_BACKUPS, "Backup Path", PATH_BACKUPS.as_posix(), BackupFolderValidator()
     )
+    backup_compression_level = OptionsConfigItem(
+        SETTING_GROUP_BACKUPS,
+        "Backup compression level",
+        6,
+        OptionsValidator([1, 6, 9]),
+    )
     snap_custom_data = QtFwQConfigItem(
         True,
         SETTING_GROUP_CONFIGS,
@@ -444,6 +450,7 @@ _snapshot_preferences = {
     "max_archive_uncompressed_bytes": (AppSettings.max_archive_gib, _archive_bytes),
     "max_archive_entries": (AppSettings.max_archive_entries, int),
     "backup_delete_to_trash": (AppSettings.backup_delete_to_trash, bool),
+    "backup_compression_level": (AppSettings.backup_compression_level, int),
 }
 
 
@@ -456,6 +463,7 @@ class _SnapshotPreferences(TypedDict):
     max_archive_uncompressed_bytes: int
     max_archive_entries: int
     backup_delete_to_trash: bool
+    backup_compression_level: int
 
 
 snap_settings = SnapshotSettings(

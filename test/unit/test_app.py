@@ -178,6 +178,7 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         AppSettings.allow_legacy_snapshots,
         AppSettings.max_archive_gib,
         AppSettings.max_archive_entries,
+        AppSettings.backup_compression_level,
         AppSettings.archive_temp_directory,
         AppSettings.search_max_results,
         AppSettings.search_regex_timeout,
@@ -188,6 +189,7 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         assert AppSettings.copy_strategy.defaultValue == "standard"
         assert AppSettings.copy_metadata_mode.defaultValue == "basic"
         assert AppSettings.allow_legacy_snapshots.defaultValue is True
+        assert AppSettings.backup_compression_level.defaultValue == 6
         assert AppSettings.verify_backup_before_removal.defaultValue is False
 
         view = WidgetSettings()
@@ -198,6 +200,7 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
             (view.card_copy_metadata, "extended"),
             (view.card_archive_size, 250),
             (view.card_archive_entries, 500_000),
+            (view.card_backup_compression, 1),
             (view.card_search_max_results, 2500),
             (view.card_search_regex_timeout, 0.5),
         ):
@@ -208,6 +211,7 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         assert isinstance(snap_settings.copy_strategy.delegate, VerifiedFileCopyStrategy)
         assert snap_settings.max_archive_uncompressed_bytes == 250 * 1024**3
         assert snap_settings.max_archive_entries == 500_000
+        assert snap_settings.backup_compression_level == 1
         assert app_settings.get(AppSettings.search_max_results) == 2500
         assert app_settings.get(AppSettings.search_regex_timeout) == 0.5
 
