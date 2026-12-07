@@ -10,14 +10,12 @@ from pylizlib.qtfw.ui.dashboard import (
     DashboardCard,
     DashboardMetric,
     DashboardMetricCard,
-    DashboardTimeline,
     ResponsiveGrid,
 )
 from PySide6.QtCore import QDate, QLocale, Qt, Signal
 from PySide6.QtWidgets import (
     QBoxLayout,
     QHBoxLayout,
-    QProgressBar,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -26,9 +24,7 @@ from qfluentwidgets import (
     CaptionLabel,
     FluentIcon,
     PushButton,
-    StrongBodyLabel,
     SubtitleLabel,
-    qconfig,
 )
 
 from snappy.application.i18n import get_language, tr
@@ -119,58 +115,22 @@ class _CatalogueBanner(DashboardCard):
 class _StorageCard(DashboardCard):
     def __init__(self, parent: QWidget):
         super().__init__(
-            tr("Size distribution"),
+            tr("Heaviest File"),
             parent,
-            icon=FluentIcon.PIE_SINGLE,
+            icon=FluentIcon.DOCUMENT,
             colors=AppColor.SCRIPT_BLUE.pair(),
         )
-        self.total = DashboardMetric("", self, value_size=29)
-        self.body.addWidget(self.total)
-        self.bar = QProgressBar(self)
-        self.bar.setFixedHeight(12)
-        self.bar.setTextVisible(False)
-        qconfig.themeChanged.connect(self._style_bar)
-        self._style_bar()
-        self.bar.setAccessibleName(tr("Share of the largest file"))
-        self.body.addWidget(self.bar)
-        self.largest_value = self._add_legend(
-            FluentIcon.DOCUMENT, tr("Heaviest File"), AppColor.SCRIPT_BLUE
-        )
-        self.remaining_value = self._add_legend(
-            FluentIcon.FOLDER, tr("Other contents"), AppColor.MUTED_LABEL
-        )
+        self.largest_metric = DashboardMetric("", self, value_size=29)
+        self.largest_value = self.largest_metric.value_label
+        self.largest_value.setWordWrap(True)
         self.file_name = _secondary("", self)
+        self.body.addWidget(self.largest_metric)
         self.body.addWidget(self.file_name)
-
-    def _style_bar(self):
-        track = AppColor.INACTIVE_BADGE.css()
-        fill = AppColor.SCRIPT_BLUE.css()
-        self.bar.setStyleSheet(
-            f"QProgressBar {{ border: none; border-radius: 6px; background: {track}; }}"
-            f"QProgressBar::chunk {{ border-radius: 6px; background: {fill}; }}"
-        )
-
-    def _add_legend(self, icon: FluentIcon, title: str, color: AppColor) -> StrongBodyLabel:
-        row = QHBoxLayout()
-        row.addWidget(AccentIcon(icon, self, colors=color.pair(), size=14))
-        row.addWidget(_secondary(title, self), 1)
-        value = StrongBodyLabel(_EMPTY, self)
-        row.addWidget(value)
-        self.body.addLayout(row)
-        return value
 
     def update_storage(self, stats: SnapshotCatalogueStatistics | None, snapshot_name: str | None):
         largest = stats.largest_file if stats else None
-        total = stats.total_size_bytes if stats else 0
         size = largest.size_bytes if largest else 0
-        percent = min(100, round(100 * size / total)) if total else 0
-        self.total.set_value(_size(total) if stats else _EMPTY)
-        self.bar.setValue(percent)
-        self.largest_value.setText(f"{_size(size)}  ·  {percent}%" if largest else _EMPTY)
-        remaining = _size(max(0, total - size))
-        if total:
-            remaining = f"{remaining}  ·  {100 - percent}%"
-        self.remaining_value.setText(remaining if stats else _EMPTY)
+        self.largest_value.setText(_size(size) if largest else _EMPTY)
         self.file_name.setText(
             PurePosixPath(largest.relative_path).name
             if largest
@@ -190,56 +150,27 @@ class _StorageCard(DashboardCard):
         )
 
 
-class _TimelineCard(DashboardCard):
+class _SnapshotDateCards:
     def __init__(self, parent: QWidget):
-        super().__init__(
-            tr("Snapshot timeline"),
+        self.first_card = DashboardMetricCard(
+            tr("First snapshot"),
             parent,
             icon=FluentIcon.CALENDAR,
             colors=AppColor.SCRIPT_BLUE.pair(),
         )
-        dates = QHBoxLayout()
-        self.first = self._add_date(dates, tr("First snapshot"), Qt.AlignmentFlag.AlignLeft)
-        dates.addStretch()
-        self.latest = self._add_date(dates, tr("Latest Snapshot"), Qt.AlignmentFlag.AlignRight)
-        self.body.addLayout(dates)
-        self.timeline = DashboardTimeline(self, colors=AppColor.SCRIPT_BLUE.pair())
-        self.body.addWidget(self.timeline)
-        self.interval = _secondary("", self)
-        self.body.addWidget(self.interval)
+        self.latest_card = DashboardMetricCard(
+            tr("Latest Snapshot"),
+            parent,
+            icon=FluentIcon.CALENDAR,
+            colors=AppColor.SCRIPT_BLUE.pair(),
+        )
+        self.cards = (self.first_card, self.latest_card)
+        self.first = self.first_card.metric_content.value_label
+        self.latest = self.latest_card.metric_content.value_label
 
-    def _add_date(
-        self, row: QHBoxLayout, title: str, alignment: Qt.AlignmentFlag
-    ) -> StrongBodyLabel:
-        column = QVBoxLayout()
-        column.setSpacing(4)
-        label = _secondary(title, self)
-        label.setAlignment(alignment)
-        value = StrongBodyLabel(_EMPTY, self)
-        value.setAlignment(alignment)
-        column.addWidget(label)
-        column.addWidget(value)
-        row.addLayout(column, 1)
-        return value
-
-    def set_dates(self, first: datetime | None, latest: datetime | None, *, available: bool):
+    def set_dates(self, first: datetime | None, latest: datetime | None):
         self.first.setText(_date(first))
         self.latest.setText(_date(latest))
-        self.timeline.setVisible(first is not None and latest is not None)
-        if first and latest:
-            days = (latest.date() - first.date()).days
-            status = (
-                tr("First and latest snapshots are on the same day.")
-                if days == 0
-                else (
-                    tr("1 day between first and latest snapshot.")
-                    if days == 1
-                    else tr("{days} days between first and latest snapshot.", days=days)
-                )
-            )
-        else:
-            status = tr("No snapshots in the catalogue") if available else tr("Unavailable")
-        self.interval.setText(status)
 
 
 class HomeView(SnappyQFrame):
@@ -257,7 +188,7 @@ class HomeView(SnappyQFrame):
         scroll = self.get_scroll_layout()
         scroll.setContentsMargins(20, 16, 20, 24)
         page = QWidget(self)
-        page.setMaximumWidth(1320)
+        page.setMinimumWidth(0)
         self.content = QVBoxLayout(page)
         self.content.setContentsMargins(0, 0, 0, 0)
         self.content.setSpacing(26)
@@ -292,66 +223,87 @@ class HomeView(SnappyQFrame):
         )
 
         self.storage = _StorageCard(self)
-        contents = DashboardCard(tr("Catalogue contents"), self)
-        self.content_metrics = self._metrics(contents, ("Files", "Folders", "Average per snapshot"))
-        contents.body.addWidget(
-            ResponsiveGrid(self.content_metrics, contents, breakpoints=((420, 3), (280, 2)))
+        self.content_metric_cards = [
+            DashboardMetricCard(
+                tr("Files"), self, icon=FluentIcon.DOCUMENT, colors=AppColor.SCRIPT_BLUE.pair()
+            ),
+            DashboardMetricCard(
+                tr("Folders"), self, icon=FluentIcon.FOLDER, colors=AppColor.SCRIPT_AMBER.pair()
+            ),
+            DashboardMetricCard(
+                tr("Average per snapshot"),
+                self,
+                icon=FluentIcon.PIE_SINGLE,
+                colors=AppColor.SCRIPT_BLUE.pair(),
+            ),
+        ]
+        self.content_metrics = [card.metric_content for card in self.content_metric_cards]
+        self.archive_grid = ResponsiveGrid(
+            (*self.content_metric_cards, self.storage), self, breakpoints=((760, 2),)
         )
-        self.timeline = _TimelineCard(self)
-        installation = DashboardCard(
+        self.timeline = _SnapshotDateCards(self)
+        latest_backup = DashboardMetricCard(
+            tr("Latest backup"), self, icon=FluentIcon.SAVE, colors=AppColor.SCRIPT_PURPLE.pair()
+        )
+        self.latest_backup_date = latest_backup.metric_content.value_label
+        self.latest_backup_date.setText(tr("Unavailable"))
+        self.latest_backup_name = _secondary("", latest_backup)
+        self.latest_backup_name.hide()
+        latest_backup.body.addWidget(self.latest_backup_name)
+        installation = DashboardMetricCard(
             tr("Latest Recorded Installation"),
             self,
             icon=FluentIcon.HISTORY,
             colors=AppColor.SCRIPT_TEAL.pair(),
         )
-        self.last_installation = StrongBodyLabel(_EMPTY, installation)
+        self.last_installation = installation.metric_content.value_label
         self.last_installation.setWordWrap(True)
-        installation.body.addWidget(self.last_installation)
-        latest_backup = DashboardCard(
-            tr("Latest backup"), self, icon=FluentIcon.SAVE, colors=AppColor.SCRIPT_PURPLE.pair()
+        self.activity_grid = ResponsiveGrid(
+            (*self.timeline.cards, latest_backup, installation),
+            self,
+            breakpoints=((760, 2),),
         )
-        self.latest_backup_date = StrongBodyLabel(tr("Unavailable"), latest_backup)
-        self.latest_backup_date.setWordWrap(True)
-        self.latest_backup_name = _secondary("", latest_backup)
-        self.latest_backup_name.hide()
-        latest_backup.body.addWidget(self.latest_backup_date)
-        latest_backup.body.addWidget(self.latest_backup_name)
         self.details_grid = ResponsiveGrid(
             (
-                SectionWidget(tr("Storage and contents"), self, cards=(self.storage, contents)),
-                SectionWidget(
-                    tr("Timeline and activity"),
-                    self,
-                    cards=(self.timeline, installation, latest_backup),
-                ),
+                SectionWidget(tr("Storage and contents"), self, cards=(self.archive_grid,)),
+                SectionWidget(tr("Timeline and activity"), self, cards=(self.activity_grid,)),
             ),
             self,
-            breakpoints=((780, 2),),
+            breakpoints=((1280, 2),),
             spacing=26,
         )
         self.content.addWidget(self.details_grid)
 
     def _build_scripts(self):
-        card = DashboardCard(
-            tr("Script activity"),
+        script_cards = [
+            DashboardMetricCard(
+                tr("Enabled automations"),
+                self,
+                icon=FluentIcon.SYNC,
+                colors=AppColor.SCRIPT_PURPLE.pair(),
+            ),
+            DashboardMetricCard(
+                tr("Manual scripts"),
+                self,
+                icon=FluentIcon.COMMAND_PROMPT,
+                colors=AppColor.SCRIPT_PURPLE.pair(),
+            ),
+            DashboardMetricCard(
+                tr("Running"),
+                self,
+                icon=FluentIcon.HISTORY,
+                colors=AppColor.MUTED_LABEL.pair(),
+            ),
+        ]
+        self.script_metrics = [card.metric_content for card in script_cards]
+        self.script_cards_grid = ResponsiveGrid(
+            script_cards,
             self,
-            icon=FluentIcon.COMMAND_PROMPT,
-            colors=AppColor.SCRIPT_PURPLE.pair(),
+            breakpoints=((860, 3), (520, 2)),
         )
-        self.script_metrics = self._metrics(
-            card, ("Enabled automations", "Manual scripts", "Running")
+        self.content.addWidget(
+            SectionWidget(tr("Scripts"), self, cards=(self.script_cards_grid,))
         )
-        card.body.addWidget(ResponsiveGrid(self.script_metrics, card, breakpoints=((340, 3),)))
-        scripts = PushButton(FluentIcon.COMMAND_PROMPT, tr("Open scripts"), card)
-        scripts.clicked.connect(self.scripts_requested)
-        history = PushButton(FluentIcon.HISTORY, tr("Execution history"), card)
-        history.clicked.connect(self.script_history_requested)
-        card.body.addWidget(ResponsiveGrid((scripts, history), card, breakpoints=((340, 2),)))
-        self.content.addWidget(SectionWidget(tr("Scripts"), self, cards=(card,)))
-
-    @staticmethod
-    def _metrics(parent: QWidget, captions: tuple[str, ...]) -> list[DashboardMetric]:
-        return [DashboardMetric(tr(caption), parent) for caption in captions]
 
     def set_script_counts(self, automatic: int, manual: int):
         self.script_metrics[0].set_value(_locale().toString(automatic))
@@ -369,7 +321,10 @@ class HomeView(SnappyQFrame):
         self.latest_backup_date.setText(date)
         self.latest_backup_name.setText(name)
         self.latest_backup_name.setToolTip(str(backup.path) if backup else "")
-        self.latest_backup_name.setVisible(bool(name))
+        self.latest_backup_name.hide()
+        self.latest_backup_date.setToolTip(
+            f"{name}\n{backup.path}" if backup else ""
+        )
 
     def update_statistics(
         self,
@@ -401,7 +356,6 @@ class HomeView(SnappyQFrame):
         self.timeline.set_dates(
             stats.oldest_snapshot_date if stats else None,
             stats.newest_snapshot_date if stats else None,
-            available=stats is not None,
         )
         installed = summary.last_installation if summary else None
         self.last_installation.setText(
