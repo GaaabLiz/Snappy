@@ -64,6 +64,7 @@ class DashboardController:
         self.home.view.scripts_requested.connect(lambda: self.view.switchTo(self.scripts.view))
         self.home.view.script_history_requested.connect(self.scripts.show_history)
         self.view.cli_running = lambda: self.scripts.cli_running
+        self.view.stop_cli_requested.connect(self.scripts.stop_active_cli)
         self.scripts.cli_finished.connect(self.view.finish_pending_close)
         self.settings = SettingController(self.model, cli_running=lambda: self.scripts.cli_running)
         self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)

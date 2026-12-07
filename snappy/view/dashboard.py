@@ -1,7 +1,7 @@
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication
-from qfluentwidgets import FluentWindow, InfoBar, Theme, qconfig, setTheme, setThemeColor
+from qfluentwidgets import FluentWindow, MessageBox, Theme, qconfig, setTheme, setThemeColor
 
 from snappy.application.app import AppSettings, RESOURCE_ID_LOGO, app, app_settings
 from snappy.application.i18n import tr
@@ -14,6 +14,7 @@ class DashboardView(FluentWindow):
     """
 
     f5_pressed = Signal()
+    stop_cli_requested = Signal()
 
     def __init__(self):
         """
@@ -129,17 +130,26 @@ class DashboardView(FluentWindow):
 
     def closeEvent(self, e):
         self._save_manual_window_size()
+        if self._close_pending:
+            e.ignore()
+            return
         if not self.cli_running():
             super().closeEvent(e)
             return
         e.ignore()
-        if not self._close_pending:
-            self._close_pending = True
-            InfoBar.info(
-                tr("Close queued"),
-                tr("Snappy will close when the running script finishes or is stopped."),
-                parent=self,
-            )
+        box = MessageBox(
+            tr("Script running"),
+            tr("Close Snappy and stop the script?"),
+            self,
+        )
+        box.yesButton.setText(tr("Close and stop script"))
+        box.cancelButton.setText(tr("Cancel and wait"))
+        if box.exec():
+            if self.cli_running():
+                self._close_pending = True
+                self.stop_cli_requested.emit()
+            else:
+                self.close()
 
     @Slot()
     def finish_pending_close(self):

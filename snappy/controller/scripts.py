@@ -619,6 +619,17 @@ class ScriptsController(QObject):
         if self._live_output is not None:
             self._live_output.show_stopping()
 
+    @Slot()
+    def stop_active_cli(self):
+        """Stop the active command script after a confirmed application close."""
+        active = self._active_run
+        if (
+            active is not None
+            and active.stop_requested is not None
+            and not active.stop_requested.is_set()
+        ):
+            self._stop_run(active.script.id)
+
     def _monitor_run(self, script_id: str):
         active = self._active_run
         if active is None or active.script.id != script_id:
