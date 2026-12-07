@@ -227,18 +227,20 @@ class McpView(SnappyQFrame):
             tr("MCP server"),
             tr("HTTP endpoint"),
             self,
-            icon=FluentIcon.IOT,
             icon_colors=AppColor.MUTED_LABEL.pair(),
             copy_label=tr("Copy endpoint"),
         )
         self.status = self.server_card.status_label
         self.endpoint_label = self.server_card.endpoint_label
-        self.master_layout.addWidget(self.server_card)
+        self.master_layout.addWidget(
+            self.server_card, alignment=Qt.AlignmentFlag.AlignHCenter
+        )
 
     def show_server(self, status: str, endpoint: str):
         label, color = SERVER_STATES[status]
         self.server_card.set_status(tr(label), color.pair())
-        self.server_card.set_endpoint(endpoint)
+        display_endpoint = endpoint.removeprefix("http://").removeprefix("https://")
+        self.server_card.set_endpoint(endpoint, display_endpoint=display_endpoint)
 
     def _apply_colors(self):
         for index, row in enumerate(self._rows):
