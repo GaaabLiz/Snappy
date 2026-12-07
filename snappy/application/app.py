@@ -58,6 +58,7 @@ DEFAULT_SETTING_STARRED_FILES = []
 DEFAULT_SETTING_STARRED_EXES = []
 DEFAULT_SETTING_STARRED_SERVICES = []
 DEFAULT_SETTING_CONFIGURATION_TAGS = []
+DEFAULT_SETTING_SEARCH_EXTENSIONS = [".txt", ".log", ".ini", ".json", ".xml"]
 DEFAULT_SETTING_SNAPSHOTS_CUSTOM_DATA = ()
 DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS = [
     "last_modified",
@@ -308,6 +309,13 @@ class AppSettings(QConfig):
         "Maximum archive entries",
         DEFAULT_MAX_ARCHIVE_ENTRIES,
         OptionsValidator([100_000, 500_000, 1_000_000, 2_000_000]),
+    )
+    search_extensions = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_SEARCH,
+        "File Extensions",
+        DEFAULT_SETTING_SEARCH_EXTENSIONS,
+        TextListValidator(),
     )
     search_max_results = OptionsConfigItem(
         SETTING_GROUP_SEARCH,

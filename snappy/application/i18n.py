@@ -200,6 +200,20 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Numero massimo di corrispondenze mostrate per ogni snapshot."
     },
     "Regex timeout": {"it": "Timeout delle regex"},
+    "Search file extensions": {"it": "Estensioni dei file di ricerca"},
+    "Manage the extensions available in catalogue search.": {
+        "it": "Gestisci le estensioni disponibili nella ricerca del catalogo."
+    },
+    "Add extension": {"it": "Aggiungi estensione"},
+    "Enter a file extension (for example .py)": {
+        "it": "Inserisci un’estensione, ad esempio .py"
+    },
+    "The extension cannot be empty or already existing": {
+        "it": "L’estensione non può essere vuota o già presente"
+    },
+    "Are you sure you want to delete this extension?": {
+        "it": "Sei sicuro di voler eliminare questa estensione?"
+    },
     "Time allowed for each regular-expression match operation.": {
         "it": "Tempo consentito per ogni operazione di corrispondenza delle espressioni regolari."
     },

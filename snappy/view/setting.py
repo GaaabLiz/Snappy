@@ -580,6 +580,25 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(None, self.card_search_regex_timeout, None)
 
+        setting_search_extensions = AppSettings.search_extensions
+        self.card_search_extensions = MasterListSettingCard(
+            config_item=setting_search_extensions,
+            item_type=MasterListSettingCard.Type.TEXT,
+            card_title=tr("Search file extensions"),
+            card_icon=FluentIcon.DOCUMENT,
+            main_btn=PushButton(tr("Add extension"), self),
+            card_content=tr("Manage the extensions available in catalogue search."),
+            parent=cast(QWidget, self if setting_search_extensions.enabled else None),
+            dialog_title=tr("Add extension"),
+            dialog_content=tr("Enter a file extension (for example .py)"),
+            dialog_button_yes=tr("Add"),
+            dialog_button_no=tr("Cancel"),
+            dialog_error=tr("The extension cannot be empty or already existing"),
+            deletion_title=tr("Confirm deletion"),
+            deletion_content=tr("Are you sure you want to delete this extension?"),
+        )
+        group.add_widget(setting_search_extensions, self.card_search_extensions, None)
+
         group.install_group_on(layout)
 
     def __add_group_favorites(self, layout: QVBoxLayout):

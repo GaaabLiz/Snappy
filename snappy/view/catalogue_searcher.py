@@ -18,6 +18,7 @@ from qfluentwidgets import (
     qconfig,
 )
 
+from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.model.search_results import RESULT_FILE_PATH_ROLE, SearchResultsTreeModel
@@ -71,6 +72,7 @@ class CatalogueSearcherView(SnappyQFrame):
             tr("Extensions"), self, FluentIcon.FILTER
         )
         self.extensions_button.setMenu(self.__create_extensions_menu())
+        AppSettings.search_extensions.valueChanged.connect(self._on_search_extensions_changed)
 
         self.snapshot_button = TransparentDropDownPushButton(
             tr("Snapshot"), self, FluentIcon.FOLDER
@@ -122,58 +124,76 @@ class CatalogueSearcherView(SnappyQFrame):
         self._update_search_bar_placeholder()
 
     def __create_extensions_menu(self):
-        """
-        Creates the checkable menu for file extension filtering.
-
-        Returns:
-            CheckableMenu: The configured menu for the extensions button.
-        """
-        menu = CheckableMenu(parent=self)
-
-        # Create an action group and allow non-exclusive selection
-        action_group = QActionGroup(self)
-        action_group.setExclusive(False)
-
+        """Create the checkable menu from the configured file extensions."""
+        self._extension_menu = CheckableMenu(parent=self)
         self.action_ext_any = Action(tr("Any extension"), self, checkable=True)
         self.action_ext_any.triggered.connect(self._on_any_extension_triggered)
+        self._extension_actions: dict[str, Action] = {}
+        self._extension_action_group = None
+        self._extension_options_initialized = False
+        self._update_extension_options(app_settings.get(AppSettings.search_extensions))
+        return self._extension_menu
 
-        self.action_ext_txt = Action(".txt", self, checkable=True)
-        self.action_ext_log = Action(".log", self, checkable=True)
-        self.action_ext_ini = Action(".ini", self, checkable=True)
-        self.action_ext_json = Action(".json", self, checkable=True)
-        self.action_ext_xml = Action(".xml", self, checkable=True)
+    def _on_search_extensions_changed(self, *_):
+        """Rebuild the extension menu when Settings changes the available options."""
+        self._update_extension_options(app_settings.get(AppSettings.search_extensions))
 
-        # Set default checked state
-        self.action_ext_txt.setChecked(True)
-        self.action_ext_log.setChecked(True)
-        self.action_ext_ini.setChecked(True)
-        self.action_ext_json.setChecked(True)
-        self.action_ext_xml.setChecked(True)
+    def _update_extension_options(self, extensions: list[str]):
+        """Rebuild the menu while retaining valid selections and selecting new options."""
+        options = list(
+            dict.fromkeys(
+                extension.strip() for extension in extensions if extension.strip()
+            )
+        )
+        initialized = self._extension_options_initialized
+        previous_any = self.action_ext_any.isChecked() if initialized else False
+        previous_selected = set(self.get_selected_extensions()) if initialized else set()
+        added_options = set(options).difference(self._extension_actions)
 
-        self._extension_actions = [
-            self.action_ext_txt,
-            self.action_ext_log,
-            self.action_ext_ini,
-            self.action_ext_json,
-            self.action_ext_xml,
-        ]
+        self._extension_menu.clear()
+        for action in self._extension_actions.values():
+            action.deleteLater()
+        if self._extension_action_group is not None:
+            self._extension_action_group.deleteLater()
 
-        action_group.addAction(self.action_ext_any)
-        menu.addAction(self.action_ext_any)
-        menu.addSeparator()
-        for action in self._extension_actions:
-            action_group.addAction(action)
+        self._extension_action_group = QActionGroup(self)
+        self._extension_action_group.setExclusive(False)
+        self._extension_action_group.addAction(self.action_ext_any)
+        self._extension_menu.addAction(self.action_ext_any)
+        self._extension_menu.addSeparator()
+        self._extension_actions = {}
+        for extension in options:
+            action = Action(extension, self, checkable=True)
+            self._extension_action_group.addAction(action)
             action.triggered.connect(self._on_specific_extension_triggered)
-            menu.addAction(action)
-        return menu
+            self._extension_menu.addAction(action)
+            self._extension_actions[extension] = action
+
+        if not initialized:
+            selected = set(options)
+            self.action_ext_any.setChecked(not selected)
+            self.action_ext_any.setEnabled(True)
+        elif previous_any:
+            selected = set()
+            self.action_ext_any.setChecked(True)
+            self.action_ext_any.setEnabled(True)
+        else:
+            selected = (previous_selected & set(options)) | added_options
+            any_selected = not selected
+            self.action_ext_any.setChecked(any_selected)
+            self.action_ext_any.setEnabled(any_selected)
+
+        for extension, action in self._extension_actions.items():
+            action.setChecked(extension in selected)
+        self._extension_options_initialized = True
 
     def _on_any_extension_triggered(self, checked: bool) -> None:
-        for action in self._extension_actions:
+        for action in self._extension_actions.values():
             action.setChecked(not checked)
         self.action_ext_any.setEnabled(checked)
 
     def _on_specific_extension_triggered(self, _checked: bool) -> None:
-        if any(action.isChecked() for action in self._extension_actions):
+        if any(action.isChecked() for action in self._extension_actions.values()):
             self.action_ext_any.setChecked(False)
             self.action_ext_any.setEnabled(False)
         else:
@@ -266,18 +286,11 @@ class CatalogueSearcherView(SnappyQFrame):
         if self.action_ext_any.isChecked():
             return []
 
-        extensions = []
-        if self.action_ext_txt.isChecked():
-            extensions.append(".txt")
-        if self.action_ext_log.isChecked():
-            extensions.append(".log")
-        if self.action_ext_ini.isChecked():
-            extensions.append(".ini")
-        if self.action_ext_json.isChecked():
-            extensions.append(".json")
-        if self.action_ext_xml.isChecked():
-            extensions.append(".xml")
-        return extensions
+        return [
+            extension
+            for extension, action in self._extension_actions.items()
+            if action.isChecked()
+        ]
 
     def get_selected_query_type(self) -> QueryType:
         """
@@ -317,15 +330,8 @@ class CatalogueSearcherView(SnappyQFrame):
         for value, action in self.action_target_map.items():
             action.setChecked(value == search_target)
 
-        selected_extensions = set(extensions)
-        extension_actions = {
-            ".txt": self.action_ext_txt,
-            ".log": self.action_ext_log,
-            ".ini": self.action_ext_ini,
-            ".json": self.action_ext_json,
-            ".xml": self.action_ext_xml,
-        }
-        for extension, action in extension_actions.items():
+        selected_extensions = set(extensions).intersection(self._extension_actions)
+        for extension, action in self._extension_actions.items():
             action.setChecked(extension in selected_extensions)
         self.action_ext_any.setChecked(not selected_extensions)
         self.action_ext_any.setEnabled(not selected_extensions)
