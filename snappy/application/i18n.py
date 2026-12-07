@@ -1361,6 +1361,12 @@ _translations: dict[str, dict[str, str]] = {
         "it": "I log della console di questa esecuzione non sono più disponibili."
     },
     "Show CLI output while scripts run": {"it": "Mostra l’output live degli script CLI"},
+    "Continue script after a command fails": {
+        "it": "Continua lo script se un comando fallisce"
+    },
+    "Run remaining commands and treat the script as successful.": {
+        "it": "Esegui i comandi successivi e considera riuscito lo script."
+    },
     "Open a separate window that stays open after execution.": {
         "it": "Apre una finestra separata che resta aperta al termine dello script."
     },

@@ -386,6 +386,15 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(setting_live_output, self.card_script_live_output, None)
 
+        continue_on_error = AppSettings.script_continue_on_error
+        self.card_script_continue_on_error = SwitchSettingCard(
+            FluentIcon.COMMAND_PROMPT,
+            tr("Continue script after a command fails"),
+            tr("Run remaining commands and treat the script as successful."),
+            configItem=continue_on_error,
+        )
+        group.add_widget(continue_on_error, self.card_script_continue_on_error, None)
+
         retention = AppSettings.script_log_retention_days
         retention_labels = {0: "Forever", 30: "30 days", 90: "90 days", 365: "1 year"}
         retention_card = ComboSettingCard(

@@ -168,6 +168,9 @@ class AppSettings(QConfig):
         "Scripts", "Font size", 15, OptionsValidator([10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24])
     )
     script_live_output = QtFwQConfigItem(True, "Scripts", "Live output", False, BoolValidator())
+    script_continue_on_error = QtFwQConfigItem(
+        True, "Scripts", "Continue on command error", False, BoolValidator()
+    )
     script_log_retention_days = OptionsConfigItem(
         "Scripts", "Log retention days", 0, OptionsValidator([0, 30, 90, 365])
     )

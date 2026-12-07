@@ -23,6 +23,7 @@ from pylizlib.qt.processes import (
 )
 from PySide6.QtCore import QObject, Signal
 
+from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.scripts import (
     Command,
@@ -78,6 +79,14 @@ class ScriptService(QObject):
         self.run_logs = RunLogStore(store.path / "Logs")
         self._active_runs = 0
         self._activity_lock = Lock()
+        self._continue_on_error = app_settings.get(AppSettings.script_continue_on_error)
+        AppSettings.script_continue_on_error.valueChanged.connect(
+            self._on_continue_on_error_changed
+        )
+
+    def _on_continue_on_error_changed(self, enabled: bool):
+        """Cache the GUI setting so worker threads never read Qt configuration directly."""
+        self._continue_on_error = enabled
 
     def _change_active_runs(self, change: int) -> None:
         with self._activity_lock:
@@ -390,6 +399,7 @@ class ScriptService(QObject):
                         on_state=update_command,
                         open_stream=logs.open_command,
                         is_cancelled=is_cancelled,
+                        continue_on_error=self._continue_on_error,
                     )
                     code = 0
         except CommandCancelled as error:
