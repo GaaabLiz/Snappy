@@ -337,6 +337,12 @@ class AppSettings(QConfig):
         30,
         OptionsValidator([1, 3, 7, 15, 30, 60, 90]),
     )
+    window_width = RangeConfigItem(
+        SETTING_GROUP_APP, "Window width", 1100, RangeValidator(1, 16384)
+    )
+    window_height = RangeConfigItem(
+        SETTING_GROUP_APP, "Window height", 700, RangeValidator(1, 16384)
+    )
 
 
 # CARICAMENTO IMPOSTAZIONI

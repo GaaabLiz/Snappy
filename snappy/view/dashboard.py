@@ -1,9 +1,9 @@
-from PySide6.QtCore import Qt, Signal, Slot
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import FluentWindow, InfoBar, Theme, qconfig, setTheme, setThemeColor
 
-from snappy.application.app import RESOURCE_ID_LOGO, app
+from snappy.application.app import AppSettings, RESOURCE_ID_LOGO, app, app_settings
 from snappy.application.i18n import tr
 
 
@@ -22,7 +22,21 @@ class DashboardView(FluentWindow):
         super().__init__()
         self.cli_running = lambda: False
         self._close_pending = False
+        self._track_manual_resize = False
+        self._manual_resize_pending = False
+        self._suppress_resize_after_state_change = False
+        self._save_window_size_timer = QTimer(self)
+        self._save_window_size_timer.setSingleShot(True)
+        self._save_window_size_timer.setInterval(400)
+        self._save_window_size_timer.timeout.connect(self._save_manual_window_size)
+        self._state_resize_suppression_timer = QTimer(self)
+        self._state_resize_suppression_timer.setSingleShot(True)
+        self._state_resize_suppression_timer.setInterval(250)
+        self._state_resize_suppression_timer.timeout.connect(
+            self._clear_state_resize_suppression
+        )
         self.__init_window()
+        self._track_manual_resize = True
         self.__init_shortcuts()
         qconfig.themeChanged.connect(self._apply_theme)
         QApplication.styleHints().colorSchemeChanged.connect(self._on_system_theme_changed)
@@ -31,10 +45,65 @@ class DashboardView(FluentWindow):
         """
         Set up the window's dimensions, icon, title, and theme settings based on system preferences.
         """
-        self.resize(1100, 700)
+        self.resize(
+            app_settings.get(AppSettings.window_width),
+            app_settings.get(AppSettings.window_height),
+        )
         self.setWindowIcon(QIcon(RESOURCE_ID_LOGO))
         self.setWindowTitle(app.name)
         setThemeColor(qconfig.get(qconfig.themeColor), save=False)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if not self._track_manual_resize:
+            return
+
+        if self._suppress_resize_after_state_change:
+            self._suppress_resize_after_state_change = False
+            self._state_resize_suppression_timer.stop()
+            return
+
+        if self.isMaximized() or self.isFullScreen() or self.isMinimized():
+            self._cancel_pending_window_size_save()
+            return
+
+        if QApplication.mouseButtons() & Qt.MouseButton.LeftButton:
+            self._manual_resize_pending = True
+            self._save_window_size_timer.start()
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.WindowStateChange:
+            self._cancel_pending_window_size_save()
+            self._suppress_resize_after_state_change = True
+            self._state_resize_suppression_timer.start()
+        super().changeEvent(event)
+
+    def _cancel_pending_window_size_save(self):
+        self._manual_resize_pending = False
+        self._save_window_size_timer.stop()
+
+    def _clear_state_resize_suppression(self):
+        self._suppress_resize_after_state_change = False
+
+    def _save_manual_window_size(self):
+        if not self._manual_resize_pending:
+            return
+        self._manual_resize_pending = False
+        if self.isMaximized() or self.isFullScreen() or self.isMinimized():
+            return
+
+        size = self.size()
+        width = size.width()
+        height = size.height()
+        if (
+            width == app_settings.get(AppSettings.window_width)
+            and height == app_settings.get(AppSettings.window_height)
+        ):
+            return
+
+        app_settings.set(AppSettings.window_width, width, save=False)
+        app_settings.set(AppSettings.window_height, height, save=False)
+        app_settings.save()
 
     @Slot(object)
     def _apply_theme(self, theme: Theme):
@@ -59,6 +128,7 @@ class DashboardView(FluentWindow):
         shortcut.activated.connect(self.f5_pressed.emit)
 
     def closeEvent(self, e):
+        self._save_manual_window_size()
         if not self.cli_running():
             super().closeEvent(e)
             return
