@@ -50,6 +50,3 @@ graphics = [
 	"reportlab>=4.0",
 	"skia-python>=87.6",
 ]
-
-[tool.uv.sources]
-pylizlib = { path = "../../pyliz/pyliz", editable = true }
