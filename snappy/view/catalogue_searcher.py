@@ -443,6 +443,7 @@ class SearchResultsWindow(QWidget):
         layout.setSpacing(12)
         layout.addWidget(BodyLabel(results.model.horizontalHeaderItem(0).text(), self))
         self.tree_view.setHeaderHidden(True)
+        self.tree_view.header().setStretchLastSection(False)
         self.tree_view.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.tree_view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.tree_view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
@@ -454,11 +455,13 @@ class SearchResultsWindow(QWidget):
         self.tree_view.doubleClicked.connect(self._on_tree_view_double_clicked)
         self.tree_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree_view.customContextMenuRequested.connect(self._show_tree_context_menu)
+        self.tree_view.expanded.connect(lambda _index: self.tree_view.resizeColumnToContents(0))
         for row in range(results.model.rowCount()):
             snapshot_index = results.model.index(row, 0)
             self.tree_view.expand(snapshot_index)
             if results.model.rowCount(snapshot_index) == 1:
                 self.tree_view.expand(results.model.index(0, 0, snapshot_index))
+        self.tree_view.resizeColumnToContents(0)
         layout.addWidget(self.tree_view, 1)
 
         close = PushButton(tr("Close"), self)
