@@ -415,6 +415,11 @@ _translations: dict[str, dict[str, str]] = {
     "Columns": {"it": "Colonne"},
     "Backup": {"it": "Backup"},
     "Filter by snapshot": {"it": "Filtra per snapshot"},
+    "Filter by type": {"it": "Filtra per tipologia"},
+    "All types": {"it": "Tutte le tipologie"},
+    "Showing {count} of {total} backups": {
+        "it": "Visualizzati {count} di {total} backup"
+    },
     "Filter": {"it": "Filtra"},
     "All snapshots": {"it": "Tutti gli snapshot"},
     "Create backup": {"it": "Crea backup"},

@@ -82,15 +82,20 @@ class BackupView(SnappyQFrame):
         self.master_layout.addWidget(container)
 
     def set_snapshots(self, snapshots: list[Snapshot]):
-        selected = self.model.snapshot_filter
+        selected_snapshot = self.model.snapshot_filter
         snapshots = sorted(snapshots, key=lambda snap: (snap.name.casefold(), snap.id))
         names = {snapshot.id: f"{snapshot.name} [{snapshot.id}]" for snapshot in snapshots}
         for snapshot_id in sorted(self.model.backup_snapshot_ids()):
             names.setdefault(snapshot_id, snapshot_id)
 
-        if selected not in names:
+        snapshot_filter_active = self.model.filter_mode == BackupModel.FILTER_BY_SNAPSHOT
+        if (
+            snapshot_filter_active
+            and selected_snapshot is not None
+            and selected_snapshot not in names
+        ):
             self.model.filter_by_snapshot(None)
-            selected = None
+            selected_snapshot = None
 
         create_menu = RoundMenu(parent=self)
         for snapshot in snapshots:
@@ -106,24 +111,63 @@ class BackupView(SnappyQFrame):
         self._replace_button_menu(self.create_backup, create_menu)
         self.create_backup.setEnabled(bool(snapshots))
 
-        filter_menu = CheckableMenu(parent=self, indicatorType=MenuIndicatorType.RADIO)
-        filter_group = QActionGroup(filter_menu)
-        filter_group.setExclusive(True)
+        filter_menu = RoundMenu(parent=self)
+
+        snapshot_menu = CheckableMenu(
+            parent=filter_menu, indicatorType=MenuIndicatorType.RADIO
+        )
+        snapshot_menu.setTitle(tr("Filter by snapshot"))
+        snapshot_menu.setIcon(FluentIcon.FOLDER)
+        snapshot_group = QActionGroup(snapshot_menu)
+        snapshot_group.setExclusive(True)
         self._snapshot_filter_actions = {}
-        filter_options = [(None, tr("All snapshots")), *names.items()]
-        for snapshot_id, label in filter_options:
+        for snapshot_id, label in [(None, tr("All snapshots")), *names.items()]:
             action = Action(
                 label,
-                filter_menu,
+                snapshot_menu,
                 checkable=True,
-                checked=snapshot_id == selected,
+                checked=(
+                    snapshot_filter_active and snapshot_id == selected_snapshot
+                ),
             )
-            filter_group.addAction(action)
-            filter_menu.addAction(action)
+            snapshot_group.addAction(action)
+            snapshot_menu.addAction(action)
             action.triggered.connect(
                 lambda checked=False, item=snapshot_id: self._filter_backups(item)
             )
             self._snapshot_filter_actions[snapshot_id] = action
+
+        type_menu = CheckableMenu(
+            parent=filter_menu, indicatorType=MenuIndicatorType.RADIO
+        )
+        type_menu.setTitle(tr("Filter by type"))
+        type_menu.setIcon(FluentIcon.FONT)
+        type_group = QActionGroup(type_menu)
+        type_group.setExclusive(True)
+        self._type_filter_actions = {}
+        type_filter_active = self.model.filter_mode == BackupModel.FILTER_BY_TYPE
+        selected_type = self.model.filter_value if type_filter_active else None
+        type_options = [
+            (None, tr("All types")),
+            (BackupType.ASSOCIATED_DIRECTORIES, tr("Associated Directories")),
+            (BackupType.SNAPSHOT_DIRECTORY, tr("Snapshot Directory")),
+        ]
+        for backup_type, label in type_options:
+            action = Action(
+                label,
+                type_menu,
+                checkable=True,
+                checked=type_filter_active and backup_type == selected_type,
+            )
+            type_group.addAction(action)
+            type_menu.addAction(action)
+            action.triggered.connect(
+                lambda checked=False, item=backup_type: self._filter_by_type(item)
+            )
+            self._type_filter_actions[backup_type] = action
+
+        filter_menu.addMenu(snapshot_menu)
+        filter_menu.addMenu(type_menu)
         self._replace_button_menu(self.filter_button, filter_menu)
 
     @staticmethod
@@ -171,6 +215,13 @@ class BackupView(SnappyQFrame):
             action.setChecked(True)
         self.reload_data()
 
+    def _filter_by_type(self, backup_type: BackupType | None):
+        self.model.filter_by_type(backup_type)
+        action = self._type_filter_actions.get(backup_type)
+        if action is not None:
+            action.setChecked(True)
+        self.reload_data()
+
     def __setup_table(self):
         """
         Initializes and configures the backup table view.
@@ -189,7 +240,11 @@ class BackupView(SnappyQFrame):
         Sets up the footer of the backup view, displaying the total number of backups.
         """
         lay = QHBoxLayout()
-        self.footer_label = BodyLabel(tr("Total backups: {count}", count=self.model.count()), self)
+        self.footer_label = BodyLabel(tr(
+            "Showing {count} of {total} backups",
+            count=self.model.count(),
+            total=self.model.total_count(),
+        ), self)
         setFont(self.footer_label, 12)
         self.footer_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.footer_label)
@@ -255,5 +310,9 @@ class BackupView(SnappyQFrame):
         Reloads and updates the view data, primarily updating the footer label
         with the current total backup count and adjusting column sizes.
         """
-        self.footer_label.setText(tr("Total backups: {count}", count=self.model.count()))
+        self.footer_label.setText(tr(
+            "Showing {count} of {total} backups",
+            count=self.model.count(),
+            total=self.model.total_count(),
+        ))
         self.table.fit_columns()
