@@ -80,13 +80,29 @@ class ScriptService(QObject):
         self._active_runs = 0
         self._activity_lock = Lock()
         self._continue_on_error = app_settings.get(AppSettings.script_continue_on_error)
+        self._on_replacement_limits_changed()
         AppSettings.script_continue_on_error.valueChanged.connect(
             self._on_continue_on_error_changed
+        )
+        AppSettings.script_replacement_max_file_mib.valueChanged.connect(
+            self._on_replacement_limits_changed
+        )
+        AppSettings.script_replacement_regex_timeout_seconds.valueChanged.connect(
+            self._on_replacement_limits_changed
         )
 
     def _on_continue_on_error_changed(self, enabled: bool):
         """Cache the GUI setting so worker threads never read Qt configuration directly."""
         self._continue_on_error = enabled
+
+    def _on_replacement_limits_changed(self, *_):
+        """Cache replacement limits so workers do not read Qt configuration directly."""
+        self._replacement_max_size_bytes = (
+            app_settings.get(AppSettings.script_replacement_max_file_mib) * 1024 * 1024
+        )
+        self._replacement_regex_timeout_seconds = app_settings.get(
+            AppSettings.script_replacement_regex_timeout_seconds
+        )
 
     def _change_active_runs(self, change: int) -> None:
         with self._activity_lock:
@@ -284,6 +300,8 @@ class ScriptService(QObject):
         cancelled = False
         code = None
         action = script.action
+        replacement_max_size_bytes = self._replacement_max_size_bytes
+        replacement_regex_timeout_seconds = self._replacement_regex_timeout_seconds
         output: list[str] = []
         output_size = 0
         output_truncated = False
@@ -372,6 +390,8 @@ class ScriptService(QObject):
                         confirmed_paths=confirmed_paths,
                         confirmed_targets=confirmed_targets,
                         recovery_paths=recovery_paths,
+                        max_size=replacement_max_size_bytes,
+                        regex_timeout_seconds=replacement_regex_timeout_seconds,
                     )
                     target = "\n".join(map(str, paths))
                 elif isinstance(action, CreateBackup):

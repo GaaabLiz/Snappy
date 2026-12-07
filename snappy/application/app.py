@@ -174,6 +174,18 @@ class AppSettings(QConfig):
         "",
         NetworkFolderValidator(),
     )
+    script_replacement_max_file_mib = OptionsConfigItem(
+        SETTING_GROUP_SCRIPTS,
+        "Text replacement maximum file size MiB",
+        8,
+        OptionsValidator([8, 16, 32]),
+    )
+    script_replacement_regex_timeout_seconds = OptionsConfigItem(
+        SETTING_GROUP_SCRIPTS,
+        "Text replacement regex timeout seconds",
+        2,
+        OptionsValidator([1, 2, 3, 5]),
+    )
     script_live_output = QtFwQConfigItem(True, "Scripts", "Live output", False, BoolValidator())
     script_continue_on_error = QtFwQConfigItem(
         True, "Scripts", "Continue on command error", False, BoolValidator()

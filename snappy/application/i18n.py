@@ -1630,7 +1630,17 @@ _translations: dict[str, dict[str, str]] = {
     "First match": {"it": "Prima occorrenza"},
     "All matches": {"it": "Tutte le occorrenze"},
     "File format": {"it": "Formato del file"},
+    "Maximum file size for text replacement": {
+        "it": "Dimensione massima dei file per la sostituzione del testo"
+    },
+    "Increasing this limit uses more memory and can make replacements take longer.": {
+        "it": "Aumentare questo limite usa più memoria e può allungare le sostituzioni."
+    },
+    "Maximum time allowed for a single regex replacement.": {
+        "it": "Tempo massimo per una singola sostituzione tramite regex."
+    },
     "INI section": {"it": "Sezione INI"},
+    "Regex replacement timeout": {"it": "Timeout delle regex di sostituzione"},
     "Replacement value": {"it": "Nuovo valore"},
     "JSON value": {"it": "Valore JSON"},
     'Use a root-level key and a JSON value, such as "text", 42 or true.': {
@@ -1646,6 +1656,9 @@ _translations: dict[str, dict[str, str]] = {
     },
     "The replacement regular expression timed out.": {
         "it": "La sostituzione con l’espressione regolare ha superato il tempo massimo."
+    },
+    "Text replacements are limited to {size} MiB per file.": {
+        "it": "La sostituzione del testo è limitata a {size} MiB per file."
     },
     "The script requires a text file.": {"it": "Seleziona un file di testo."},
     "The file could not be decoded as text.": {"it": "Impossibile leggere il file come testo."},

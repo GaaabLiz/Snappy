@@ -21,7 +21,7 @@ from snappy.domain.scripts import (
     ReplaceText,
 )
 
-_REGEX_TIMEOUT_SECONDS = 2
+DEFAULT_REGEX_TIMEOUT_SECONDS = 2
 MAX_REPLACEMENT_SIZE = 8 * 1024 * 1024
 
 
@@ -68,12 +68,24 @@ def _require_extension(path: str, suffix: str) -> None:
         raise ValueError(tr("Choose a {extension} file.", extension=suffix))
 
 
-def updated_text(text: str, action: ReplaceText) -> str:
+def updated_text(
+    text: str,
+    action: ReplaceText,
+    *,
+    max_size: int | None = None,
+    regex_timeout_seconds: float | None = None,
+) -> str:
     """Apply one Snappy rule, translating library errors for the UI."""
+    max_size = MAX_REPLACEMENT_SIZE if max_size is None else max_size
+    regex_timeout_seconds = (
+        DEFAULT_REGEX_TIMEOUT_SECONDS
+        if regex_timeout_seconds is None
+        else regex_timeout_seconds
+    )
     validate_replacement(action)
     rule = action.rule
     try:
-        require_text_size(len(text), MAX_REPLACEMENT_SIZE)
+        require_text_size(len(text), max_size)
         if isinstance(rule, (IniReplacement, JsonReplacement)):
             return _replace_structured_text(text, rule)
         if isinstance(rule, RegexReplacement):
@@ -82,11 +94,17 @@ def updated_text(text: str, action: ReplaceText) -> str:
                 rule.pattern,
                 rule.replacement,
                 first_only=rule.first_only,
-                max_size=MAX_REPLACEMENT_SIZE,
-                timeout=_REGEX_TIMEOUT_SECONDS,
+                max_size=max_size,
+                timeout=regex_timeout_seconds,
             )
         return replace_literal_once(text, rule.find, rule.replacement)
     except StructuredTextError as error:
         raise ValueError(tr(error.template, **error.values)) from error
     except TextReplacementLimitError as error:
-        raise ValueError(tr("Text replacements are limited to 8 MiB per file.")) from error
+        raise ValueError(replacement_limit_message(max_size)) from error
+
+
+def replacement_limit_message(max_size: int) -> str:
+    """Format the configured per-file text replacement limit for user-facing errors."""
+    size_mib = f"{max_size / (1024 * 1024):g}"
+    return tr("Text replacements are limited to {size} MiB per file.", size=size_mib)

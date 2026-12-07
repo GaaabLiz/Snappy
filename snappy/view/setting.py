@@ -433,6 +433,26 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(continue_on_error, self.card_script_continue_on_error, None)
 
+        replacement_size_card = ComboSettingCard(
+            AppSettings.script_replacement_max_file_mib,
+            FluentIcon.DOCUMENT,
+            tr("Maximum file size for text replacement"),
+            tr(
+                "Increasing this limit uses more memory and can make replacements take longer."
+            ),
+            label=lambda size: f"{size} MiB",
+        )
+        group.add_widget(None, replacement_size_card, None)
+
+        replacement_regex_timeout_card = ComboSettingCard(
+            AppSettings.script_replacement_regex_timeout_seconds,
+            FluentIcon.SEARCH,
+            tr("Regex replacement timeout"),
+            tr("Maximum time allowed for a single regex replacement."),
+            label=lambda seconds: f"{seconds} s",
+        )
+        group.add_widget(None, replacement_regex_timeout_card, None)
+
         retention = AppSettings.script_log_retention_days
         retention_labels = {0: "Forever", 30: "30 days", 90: "90 days", 365: "1 year"}
         retention_card = ComboSettingCard(

@@ -18,7 +18,12 @@ from pylizlib.core.os.snap import BackupType, SnapshotCatalogue
 from snappy.application.i18n import tr
 from snappy.domain.scripts import CreateBackup, ReplaceLocation, ReplaceText, ScriptEvent, Trigger
 from snappy.model.catalogue_commands import create_manual_backup
-from snappy.model.script_management.replacement_rules import MAX_REPLACEMENT_SIZE, updated_text
+from snappy.model.script_management.replacement_rules import (
+    DEFAULT_REGEX_TIMEOUT_SECONDS,
+    MAX_REPLACEMENT_SIZE,
+    replacement_limit_message,
+    updated_text,
+)
 from snappy.model.script_management.storage import relative_file_path
 
 _RECOVERY_PREFIX = ".snappy-replacement-"
@@ -54,15 +59,28 @@ def replace_text(
     confirmed_paths: tuple[Path, ...] | None = None,
     confirmed_targets: tuple[ReplacementTarget, ...] | None = None,
     recovery_paths: list[Path] | None = None,
+    max_size: int | None = None,
+    regex_timeout_seconds: float | None = None,
 ) -> tuple[Path, ...]:
+    max_size = MAX_REPLACEMENT_SIZE if max_size is None else max_size
+    regex_timeout_seconds = (
+        DEFAULT_REGEX_TIMEOUT_SECONDS
+        if regex_timeout_seconds is None
+        else regex_timeout_seconds
+    )
     paths = replacement_paths(action, event, catalogue)
     if confirmed_paths is not None and set(paths) != set(confirmed_paths):
         raise ValueError(tr("The target files changed. Review the confirmation and try again."))
     try:
         changes = text_replacement.replace_text_files(
             paths,
-            partial(_apply_rule, action),
-            max_size=MAX_REPLACEMENT_SIZE,
+            partial(
+                _apply_rule,
+                action,
+                max_size=max_size,
+                regex_timeout_seconds=regex_timeout_seconds,
+            ),
+            max_size=max_size,
             recovery_prefix=_RECOVERY_PREFIX,
             protected=protected,
             confirmed_targets=confirmed_targets,
@@ -75,15 +93,26 @@ def replace_text(
     ) as error:
         if recovery_paths is not None:
             recovery_paths.extend(_retained_paths(error))
-        raise ValueError(_replacement_message(error)) from error
+        raise ValueError(_replacement_message(error, max_size)) from error
     if recovery_paths is not None:
         recovery_paths.extend(change.recovery_path for change in changes)
     logger.info("Script replacement complete changed_files={} targets={}", len(changes), len(paths))
     return paths
 
 
-def _apply_rule(action: ReplaceText, text: str) -> str:
-    return updated_text(text, action)
+def _apply_rule(
+    action: ReplaceText,
+    text: str,
+    *,
+    max_size: int | None = None,
+    regex_timeout_seconds: float | None = None,
+) -> str:
+    return updated_text(
+        text,
+        action,
+        max_size=max_size,
+        regex_timeout_seconds=regex_timeout_seconds,
+    )
 
 
 def _retained_paths(error: Exception) -> tuple[Path, ...]:
@@ -96,15 +125,16 @@ def _retained_paths(error: Exception) -> tuple[Path, ...]:
     return ()
 
 
-def _replacement_message(error: Exception) -> str:
+def _replacement_message(error: Exception, max_size: int | None = None) -> str:
+    max_size = MAX_REPLACEMENT_SIZE if max_size is None else max_size
     if isinstance(error, PartialReplacementError):
-        message = f"{error.path}\n{_replacement_message(error.cause)}"
+        message = f"{error.path}\n{_replacement_message(error.cause, max_size)}"
         if error.changes:
             paths = "; ".join(str(change.path) for change in error.changes)
             message += "\n" + tr("Files already updated: {paths}", paths=paths)
         return message
     if isinstance(error, PublicationError):
-        lines = [_replacement_message(error.cause)]
+        lines = [_replacement_message(error.cause, max_size)]
         if error.published:
             lines.append(tr("The replacement was already published at {path}.", path=error.path))
         lines.append(tr("The previous file was preserved at {path}.", path=error.recovery_path))
@@ -112,7 +142,7 @@ def _replacement_message(error: Exception) -> str:
     if isinstance(error, StructuredTextError):
         return tr(_FILE_ERROR_LABELS.get(error.template, error.template), **error.values)
     if isinstance(error, TextReplacementLimitError):
-        return tr("Text replacements are limited to 8 MiB per file.")
+        return replacement_limit_message(max_size)
     return str(error)
 
 
