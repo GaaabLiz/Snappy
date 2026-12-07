@@ -201,6 +201,17 @@ def test_catalogue_searcher_model_passes_hidden_item_setting(searcher_module):
         app_settings.set(option, original)
 
 
+def test_catalogue_searcher_model_passes_filename_or_relative_path_target(searcher_module):
+    model = searcher_module.CatalogueSearcherModel(None)
+    model.set_snapshots([Snapshot("s1", "S1", "")])
+    assert model.search("config/prod.ini", QueryType.TEXT, SearchTarget.FILE_NAME_OR_PATH, [])
+
+    (operation,) = model.runner.operations
+    params = operation.tasks[0].params
+    assert params.search_target is SearchTarget.FILE_NAME_OR_PATH
+    assert model.history.runs[0].parameters["search_target"] == "FILE_NAME_OR_PATH"
+
+
 def test_expanded_search_only_increases_candidate_limit(searcher_module):
     from dataclasses import replace
 

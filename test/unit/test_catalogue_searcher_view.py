@@ -30,6 +30,31 @@ def test_ignore_case_control_applies_only_to_text_searches(qtbot):
     assert not view.get_ignore_case()
 
 
+def test_target_menu_keeps_file_name_and_adds_relative_path(qtbot):
+    from snappy.application.i18n import tr
+
+    view = CatalogueSearcherView()
+    qtbot.addWidget(view)
+
+    filename_action = view.action_target_map[SearchTarget.FILE_NAME]
+    path_action = view.action_target_map[SearchTarget.FILE_NAME_OR_PATH]
+    assert filename_action.text() == tr("File name")
+    assert path_action.text() == tr("File name or relative path")
+
+    filename_action.trigger()
+    assert view.get_selected_search_target() is SearchTarget.FILE_NAME
+    assert view.search_bar.placeholderText() == tr("Search the name of a file")
+
+    path_action.trigger()
+    assert view.get_selected_search_target() is SearchTarget.FILE_NAME_OR_PATH
+    assert view.search_bar.placeholderText() == tr("Search the file name or its relative path")
+
+    view.action_query_type_map[QueryType.REGEX].trigger()
+    assert view.search_bar.placeholderText() == tr(
+        "Search the file name or its relative path using a regex"
+    )
+
+
 def test_catalogue_searcher_view(qtbot):
     view = CatalogueSearcherView()
     qtbot.addWidget(view)

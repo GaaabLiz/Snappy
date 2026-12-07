@@ -885,6 +885,7 @@ _translations: dict[str, dict[str, str]] = {
     "Waiting...": {"it": "In attesa..."},
     "Remove from search": {"it": "Rimuovi dalla ricerca"},
     "File name": {"it": "Nome del file"},
+    "File name or relative path": {"it": "Nome o percorso relativo"},
     "File content": {"it": "Contenuto del file"},
     "Search the content of a file": {"it": "Cerca il contenuto di un file"},
     "Search the content of a file using a regex": {
@@ -892,6 +893,12 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Search the name of a file": {"it": "Cerca il nome di un file"},
     "Search the name of a file using a regex": {"it": "Cerca il nome di un file usando una regex"},
+    "Search the file name or its relative path": {
+        "it": "Cerca il nome del file o il percorso relativo"
+    },
+    "Search the file name or its relative path using a regex": {
+        "it": "Cerca il nome del file o il percorso relativo usando una regex"
+    },
     "dashboard.application.started": {"en": "application started", "it": "applicazione avviata"},
     "backup.created": {"en": "automatic backup created", "it": "backup automatico creato"},
     "backup.created.manually": {"en": "manual backup created", "it": "backup manuale creato"},

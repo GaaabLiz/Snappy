@@ -121,7 +121,7 @@ class CatalogueSearcherModel(QObject):
         Args:
             text (str): The text or regex pattern to search for.
             query_type (QueryType): The type of query (TEXT or REGEX).
-            search_target (SearchTarget): The target of the search (FILE_NAME or FILE_CONTENT).
+            search_target (SearchTarget): The target to search (FILE_NAME, FILE_NAME_OR_PATH or FILE_CONTENT).
             extensions (list[str]): A list of file extensions to filter by.
             ignore_case (bool): Ignore letter case for literal text searches; ignored for regex searches.
 

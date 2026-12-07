@@ -216,6 +216,7 @@ class CatalogueSearcherView(SnappyQFrame):
         self.action_target_map = {}
         target_names = {
             SearchTarget.FILE_NAME: tr("File name"),
+            SearchTarget.FILE_NAME_OR_PATH: tr("File name or relative path"),
             SearchTarget.FILE_CONTENT: tr("File content"),
         }
         for target in SearchTarget:
@@ -278,6 +279,12 @@ class CatalogueSearcherView(SnappyQFrame):
             self.search_bar.setPlaceholderText(tr("Search the name of a file"))
         elif target == SearchTarget.FILE_NAME and query_type == QueryType.REGEX:
             self.search_bar.setPlaceholderText(tr("Search the name of a file using a regex"))
+        elif target == SearchTarget.FILE_NAME_OR_PATH and query_type == QueryType.TEXT:
+            self.search_bar.setPlaceholderText(tr("Search the file name or its relative path"))
+        elif target == SearchTarget.FILE_NAME_OR_PATH and query_type == QueryType.REGEX:
+            self.search_bar.setPlaceholderText(
+                tr("Search the file name or its relative path using a regex")
+            )
 
     def get_selected_extensions(self) -> list[str]:
         """
