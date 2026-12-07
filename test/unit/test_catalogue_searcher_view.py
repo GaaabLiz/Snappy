@@ -43,6 +43,8 @@ def test_target_menu_keeps_file_name_and_adds_relative_path(qtbot):
     path_action = view.action_target_map[SearchTarget.FILE_NAME_OR_PATH]
     assert filename_action.text() == tr("File name")
     assert path_action.text() == tr("File name or relative path")
+    target_menu = view.target_button.menu()
+    assert target_menu.view.minimumWidth() >= target_menu.view.sizeHint().width() + 24
 
     filename_action.trigger()
     assert view.get_selected_search_target() is SearchTarget.FILE_NAME

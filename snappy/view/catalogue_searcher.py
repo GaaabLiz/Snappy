@@ -235,6 +235,11 @@ class CatalogueSearcherView(SnappyQFrame):
 
         # Set default
         self.action_target_map[SearchTarget.FILE_CONTENT].setChecked(True)
+        menu.view.adjustSize()
+        menu.view.setMinimumWidth(
+            max(menu.view.width(), menu.view.sizeHint().width()) + 24
+        )
+        menu.adjustSize()
         return menu
 
     def __create_query_type_menu(self):
