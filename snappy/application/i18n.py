@@ -487,6 +487,26 @@ _translations: dict[str, dict[str, str]] = {
     "Details": {"it": "Dettagli"},
     "No actions recorded yet.": {"it": "Nessuna azione registrata."},
     "History unavailable": {"it": "Cronologia non disponibile"},
+    "Clear history": {"it": "Svuota cronologia"},
+    "Clear action history": {"it": "Svuota cronologia azioni"},
+    "Delete all actions recorded in the application history.": {
+        "it": "Elimina tutte le azioni registrate nella cronologia dell'applicazione."
+    },
+    "Permanently delete all recorded actions from the application history.": {
+        "it": "Elimina definitivamente tutte le azioni registrate nella cronologia dell'applicazione."
+    },
+    "This will permanently delete all actions recorded in the action history.": {
+        "it": "Questa operazione eliminerà definitivamente tutte le azioni registrate nella cronologia."
+    },
+    "Actions to delete": {"it": "Azioni da eliminare"},
+    "All recorded actions": {"it": "Tutte le azioni registrate"},
+    "The action history could not be cleared.": {
+        "it": "Impossibile svuotare la cronologia azioni."
+    },
+    "History cleared": {"it": "Cronologia svuotata"},
+    "All actions recorded in the application history have been deleted.": {
+        "it": "Tutte le azioni registrate nella cronologia sono state eliminate."
+    },
     (
         "The history database could not be initialized. Existing history may be unavailable "
         "and new actions may not be recorded."
