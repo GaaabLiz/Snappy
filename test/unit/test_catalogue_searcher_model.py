@@ -41,6 +41,7 @@ def searcher_module(monkeypatch, tmp_path):
             self.runner_update_progress = FakeSignal()
             self.op_eta_update = FakeSignal()
             self.operations = []
+            self.stop_calls = 0
 
         def clear(self):
             self.operations.clear()
@@ -52,7 +53,7 @@ def searcher_module(monkeypatch, tmp_path):
             pass
 
         def stop(self):
-            pass
+            self.stop_calls += 1
 
     def translate(text, **kwargs):
         return text.format(**kwargs) if kwargs else text
@@ -180,6 +181,38 @@ def test_catalogue_searcher_model(searcher_module):
     restored = saved.runs[0]
     assert restored.query == "text" and restored.can_open and restored.matches == 1
     assert saved.load_results(restored)[0][1] == [match]
+
+
+def test_search_timeout_cancels_worker_and_keeps_partial_results(searcher_module):
+    from snappy.application.app import AppSettings
+
+    assert AppSettings.search_max_duration_seconds.defaultValue == 300
+
+    model = searcher_module.CatalogueSearcherModel(None)
+    model.set_snapshots([Snapshot("s1", "S1", "")])
+    assert model.search("needle", QueryType.TEXT, SearchTarget.FILE_NAME, [])
+
+    run = model.history.runs[0]
+    operation = model.runner.operations[0]
+    match = SnapshotSearchResult(Path("partial.txt"), "needle", "S1", 3, "found needle")
+    operation.tasks[0].result = SnapshotSearchReport([match], cancelled=True)
+    outcomes = []
+    model.signal_search_finished.connect(outcomes.append)
+
+    model._on_search_timeout()
+
+    assert model.runner.stop_calls == 1
+    assert model.is_search_active
+    assert "partial results" in run.detail
+
+    model.on_runner_finished(
+        types.SimpleNamespace(operations=[operation], cancelled_operations=1)
+    )
+
+    assert outcomes[-1].timed_out and outcomes[-1].cancelled
+    assert run.status == "Search interrupted by timeout (partial results)"
+    assert run.matches == 1 and run.can_open
+    assert model.history.load_results(run)[0][1] == [match]
 
 
 def test_catalogue_searcher_model_passes_hidden_item_setting(searcher_module):

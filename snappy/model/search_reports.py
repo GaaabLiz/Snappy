@@ -17,6 +17,7 @@ class SearchOutcome:
     failures: list[tuple[str, str]] = field(default_factory=list)
     limited: list[tuple[str, str]] = field(default_factory=list)
     file_limit_exceeded: bool = False
+    timed_out: bool = False
 
 
 def operation_search_report(operation: Operation) -> SnapshotSearchReport:

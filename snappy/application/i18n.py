@@ -223,6 +223,16 @@ _translations: dict[str, dict[str, str]] = {
     "Time allowed for each regular-expression match operation.": {
         "it": "Tempo consentito per ogni operazione di corrispondenza delle espressioni regolari."
     },
+    "Maximum search duration": {"it": "Durata massima ricerca"},
+    "Stop a search after this total duration and keep the results found so far.": {
+        "it": "Interrompe la ricerca dopo questo tempo totale e conserva i risultati già trovati."
+    },
+    "The search timed out. Waiting for active tasks to stop; partial results will be kept.": {
+        "it": "Tempo massimo superato. Attendo l’arresto delle attività e conservo i risultati parziali."
+    },
+    "Search interrupted by timeout (partial results)": {
+        "it": "Ricerca interrotta per timeout (risultati parziali)"
+    },
     "search.failed": {"en": "search failed", "it": "ricerca non riuscita"},
     "search.partial": {
         "en": "search results are incomplete",

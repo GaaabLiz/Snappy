@@ -664,6 +664,15 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(None, self.card_search_regex_timeout, None)
 
+        self.card_search_max_duration = ComboSettingCard(
+            AppSettings.search_max_duration_seconds,
+            FluentIcon.SEARCH,
+            tr("Maximum search duration"),
+            tr("Stop a search after this total duration and keep the results found so far."),
+            self.__format_search_duration,
+        )
+        group.add_widget(None, self.card_search_max_duration, None)
+
         self.card_search_include_hidden = SwitchSettingCard(
             FluentIcon.SEARCH,
             tr("Include hidden items"),
@@ -692,6 +701,16 @@ class WidgetSettings(SnappyQFrame):
         group.add_widget(setting_search_extensions, self.card_search_extensions, None)
 
         group.install_group_on(layout)
+
+    @staticmethod
+    def __format_search_duration(seconds: int) -> str:
+        """Format the total search limit as a compact settings option."""
+        if seconds < 60:
+            return f"{seconds} s"
+        minutes, remaining_seconds = divmod(seconds, 60)
+        if remaining_seconds:
+            return f"{minutes} min {remaining_seconds} s"
+        return f"{minutes} min"
 
     def __add_group_favorites(self, layout: QVBoxLayout):
         """Build and add favorite folders and files to the layout."""

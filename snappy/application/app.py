@@ -358,6 +358,12 @@ class AppSettings(QConfig):
         SnapshotSearchParams.regex_timeout_seconds,
         OptionsValidator([0.05, 0.1, 0.25, 0.5, 1.0, 2.0]),
     )
+    search_max_duration_seconds = OptionsConfigItem(
+        SETTING_GROUP_SEARCH,
+        "Maximum search duration seconds",
+        300,
+        OptionsValidator([30, 60, 120, 300, 600, 900]),
+    )
     language = OptionsConfigItem(
         SETTING_GROUP_APP, "Language", DEFAULT_SETTING_LANGUAGE, OptionsValidator(["en", "it"])
     )

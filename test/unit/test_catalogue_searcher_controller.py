@@ -249,6 +249,8 @@ def test_catalogue_searcher_controller(monkeypatch):
 
     ctrl.model.signal_search_finished.emit(SearchOutcome(cancelled=True))
     assert actions[-1][1] == ActionType.SEARCH_STOPPED
+    ctrl.model.signal_search_finished.emit(SearchOutcome(cancelled=True, timed_out=True))
+    assert actions[-1][1:] == (ActionType.SEARCH_STOPPED, "timeout")
     ctrl.model.signal_search_finished.emit(SearchOutcome(limited=[("Snapshot", "More matches")]))
     assert actions[-1][1] == ActionType.SEARCH_PARTIAL
     assert buttons == []

@@ -175,7 +175,9 @@ class SearchHistoryModel(QAbstractTableModel):
         self.active = None
         run.detail = ""
         run.duration = monotonic() - self._started_at
-        if outcome.cancelled:
+        if outcome.timed_out:
+            run.status = "Search interrupted by timeout (partial results)"
+        elif outcome.cancelled:
             run.status = "Search cancelled"
         elif outcome.failures:
             run.status = "Search completed with errors"

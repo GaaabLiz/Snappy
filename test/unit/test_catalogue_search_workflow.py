@@ -7,7 +7,14 @@ from threading import Event
 from types import SimpleNamespace
 
 import pytest
-from pylizlib.core.os.snap import QueryType, SearchTarget, Snapshot, SnapshotCatalogue
+from pylizlib.core.os.snap import (
+    QueryType,
+    SearchTarget,
+    Snapshot,
+    SnapshotCatalogue,
+    SnapshotSearchReport,
+    SnapshotSearchResult,
+)
 from pylizlib.core.os.snap.storage.coordination import catalogue_access
 from PySide6.QtCore import QThread
 
@@ -19,9 +26,8 @@ from snappy.model.search_results import SearchResultsTreeModel
 
 @pytest.fixture
 def search_workspace():
-    """Use a local project directory for snapshot sources and captures."""
-    project = Path(__file__).resolve().parents[2]
-    with TemporaryDirectory(prefix=".search-workflow-", dir=project) as folder:
+    """Use a temporary directory for snapshot sources and captures."""
+    with TemporaryDirectory(prefix=".search-workflow-") as folder:
         root = Path(folder)
         yield root, SnapshotCatalogue(root / "catalogue")
 
@@ -121,3 +127,51 @@ def test_search_releases_dashboard_after_cancelled_catalogue_wait(qtbot, search_
             release.set()
             model.runner.thread_pool.waitForDone(5000)
         holder.result(timeout=5)
+
+
+def test_search_timeout_stops_worker_and_saves_partial_results(
+    qtbot, monkeypatch, search_workspace
+):
+    root, catalogue = search_workspace
+    source = root / "source"
+    source.mkdir()
+    snapshot = catalogue.create_snapshot(
+        snap_id="timeout", name="Timeout", directory_paths=[source]
+    )
+    get_setting = app_settings.get
+
+    def get_search_setting(key):
+        if key is AppSettings.search_max_duration_seconds:
+            return 0.05
+        return get_setting(key)
+
+    monkeypatch.setattr(app_settings, "get", get_search_setting)
+    entered, release = Event(), Event()
+    match = SnapshotSearchResult(Path("partial.txt"), "needle", "Timeout", 1, "needle found")
+
+    def slow_search(_searcher, _snapshot, _params, on_progress):
+        entered.set()
+        assert release.wait(5)
+        return SnapshotSearchReport([match], cancelled=not on_progress("partial.txt", 1, 1))
+
+    monkeypatch.setattr("snappy.model.search_task.SnapshotSearcher.search_with_report", slow_search)
+    dashboard = SimpleNamespace(operation_active=False)
+    model = CatalogueSearcherModel(catalogue, dashboard)
+    assert model.set_snapshots([snapshot])
+    assert model.search("needle", QueryType.TEXT, SearchTarget.FILE_NAME, [])
+    assert entered.wait(5)
+
+    qtbot.waitUntil(lambda: model._search_timed_out, timeout=5000)
+    assert model.is_search_active and dashboard.operation_active
+    assert model.history.active.detail
+
+    with qtbot.waitSignal(model.signal_search_finished, timeout=5000) as finished:
+        release.set()
+
+    (outcome,) = finished.args
+    run = model.history.runs[0]
+    assert outcome.timed_out and outcome.cancelled
+    assert not model.is_search_active and not dashboard.operation_active
+    assert run.status == "Search interrupted by timeout (partial results)"
+    assert run.matches == 1 and run.can_open
+    assert model.history.load_results(run)[0][1] == [match]

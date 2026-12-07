@@ -14,7 +14,7 @@ from pylizlib.core.os.snap import (
 from pylizlib.qt.handler.operation_core import Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
@@ -44,7 +44,11 @@ class CatalogueSearcherModel(QObject):
         self.history = SearchHistoryModel()
         self._snapshots: list[Snapshot] = []
         self.runner = OperationRunner()
+        self._search_timeout_timer = QTimer(self)
+        self._search_timeout_timer.setSingleShot(True)
+        self._search_timeout_timer.timeout.connect(self._on_search_timeout)
         self._search_active = False
+        self._search_timed_out = False
         self._last_params: SnapshotSearchParams | None = None
         self._search_scope_snapshot_ids: list[str] | None = None
         self._op_id_to_snap_id: dict[str, str] = {}
@@ -165,8 +169,10 @@ class CatalogueSearcherModel(QObject):
             if not operations:
                 logger.info("No snapshots are available for search.")
                 return False
+            timeout_seconds = app_settings.get(AppSettings.search_max_duration_seconds)
 
             self._search_active = True
+            self._search_timed_out = False
             if self.dash_model:
                 self.dash_model.operation_active = True
             self.runner.clear()
@@ -181,11 +187,14 @@ class CatalogueSearcherModel(QObject):
                     "extensions": list(params.extensions),
                     "ignore_case": params.ignore_case if params.query_type == QueryType.TEXT else False,
                     "snapshot_ids": self._search_scope_snapshot_ids,
+                    "max_duration_seconds": timeout_seconds,
                 },
             )
+            self._search_timeout_timer.start(int(timeout_seconds * 1000))
             self.runner.start()
             return True
         except Exception as error:
+            self._search_timeout_timer.stop()
             self.history.finish(SearchOutcome(failures=[(tr("Search"), str(error))]), [])
             self._search_active = False
             if self.dash_model:
@@ -195,8 +204,22 @@ class CatalogueSearcherModel(QObject):
     def stop_search(self):
         """Stops the ongoing search operation."""
         logger.debug("Stopping search operations in model")
+        self._search_timeout_timer.stop()
         self.runner.stop()
         # Keep the flag set until runner_finish confirms all tasks have exited.
+
+    def _on_search_timeout(self):
+        """Request cooperative cancellation after the configured total duration."""
+        if not self._search_active:
+            return
+        self._search_timed_out = True
+        self.history.set_detail(
+            tr(
+                "The search timed out. Waiting for active tasks to stop; partial results will be kept."
+            )
+        )
+        logger.info("Search exceeded its maximum duration; requesting cancellation")
+        self.runner.stop()
 
     def on_task_update_message(self, _task_name: str, message: str):
         if self._search_active:
@@ -204,7 +227,11 @@ class CatalogueSearcherModel(QObject):
 
     def on_runner_finished(self, statistics: RunnerStatistics):
         """Present the completed tasks' results and report incomplete outcomes."""
-        outcome = SearchOutcome(cancelled=statistics.cancelled_operations > 0)
+        self._search_timeout_timer.stop()
+        outcome = SearchOutcome(
+            cancelled=statistics.cancelled_operations > 0,
+            timed_out=self._search_timed_out,
+        )
         snapshots = {snapshot.id: snapshot for snapshot in self._snapshots}
         groups = []
         try:

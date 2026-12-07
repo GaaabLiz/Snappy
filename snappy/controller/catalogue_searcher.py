@@ -242,6 +242,9 @@ class CatalogueSearcherController:
         self.view.action_stop.setEnabled(False)
 
         details = outcome.failures + outcome.limited
+        if outcome.timed_out:
+            log_action(ActionCategory.SEARCH, ActionType.SEARCH_STOPPED, "timeout")
+            return
         if outcome.cancelled:
             log_action(ActionCategory.SEARCH, ActionType.SEARCH_STOPPED, "")
             return
