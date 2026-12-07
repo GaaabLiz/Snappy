@@ -8,7 +8,7 @@ from pylizlib.qt.widget.table import (
     restore_column_order,
 )
 from PySide6.QtCore import QMargins, QModelIndex, Qt, Signal
-from PySide6.QtGui import QActionGroup
+from PySide6.QtGui import QActionGroup, QFont
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -73,6 +73,49 @@ class UnreadableSnapshotsDialog(QDialog):
         layout.addWidget(TitleLabel(title, self))
         layout.addWidget(table, 1)
         layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
+
+
+class ClickablePathLabel(BodyLabel):
+    """Show a catalogue path with a subtle hover state and click signal."""
+
+    signal_clicked = Signal()
+
+    def __init__(self, text: str, parent: QWidget):
+        super().__init__(text, parent)
+        setFont(self, 12)
+        self._normal_font = QFont(self.font())
+        self._pressed = False
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def enterEvent(self, event):
+        hover_font = QFont(self._normal_font)
+        hover_font.setUnderline(True)
+        self.setFont(hover_font)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.setFont(QFont(self._normal_font))
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event):
+        self._pressed = event.button() == Qt.MouseButton.LeftButton
+        if self._pressed:
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        clicked = (
+            self._pressed
+            and event.button() == Qt.MouseButton.LeftButton
+            and self.rect().contains(event.position().toPoint())
+        )
+        self._pressed = False
+        if clicked:
+            self.signal_clicked.emit()
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
 
 
 class SnapshotCatalogueWidget(SnappyQFrame):
@@ -480,8 +523,12 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         :param size: Formatted total size string.
         """
         lay = QHBoxLayout()
-        self.footer_path_label = BodyLabel(app_settings.get(AppSettings.catalogue_path), self)
-        setFont(self.footer_path_label, 12)
+        self.footer_path_label = ClickablePathLabel(
+            app_settings.get(AppSettings.catalogue_path), self
+        )
+        self.footer_path_label.signal_clicked.connect(
+            lambda: self.signal_open_catalogue_folder_requested.emit()
+        )
         self.footer_path_label.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
