@@ -233,7 +233,8 @@ class McpView(SnappyQFrame):
         self.status = self.server_card.status_label
         self.endpoint_label = self.server_card.endpoint_label
         self.master_layout.addWidget(
-            self.server_card, alignment=Qt.AlignmentFlag.AlignHCenter
+            self.server_card,
+            alignment=Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
         )
 
     def show_server(self, status: str, endpoint: str):
