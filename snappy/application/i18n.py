@@ -1164,6 +1164,15 @@ _translations: dict[str, dict[str, str]] = {
     "In progress": {"it": "In corso"},
     "Completed": {"it": "Completata"},
     "Search results": {"it": "Risultati della ricerca"},
+    "Delete search result": {"it": "Elimina"},
+    "Delete saved search": {"it": "Elimina ricerca"},
+    "Are you sure you want to delete this saved search and its local results?": {
+        "it": "Vuoi eliminare questa ricerca salvata e i relativi risultati locali?"
+    },
+    "Search deletion error": {"it": "Errore durante l'eliminazione"},
+    "Could not delete the saved search: {error}": {
+        "it": "Impossibile eliminare la ricerca salvata: {error}"
+    },
     "Could not load saved search results: {error}": {
         "it": "Impossibile caricare i risultati salvati: {error}"
     },

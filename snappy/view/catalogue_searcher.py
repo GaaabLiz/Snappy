@@ -29,6 +29,7 @@ class CatalogueSearcherView(SnappyQFrame):
     """Search controls and the local history of search runs."""
 
     signal_search_run_opened = Signal(int)
+    signal_search_run_delete_requested = Signal(object)
     signal_snapshot_filter_changed = Signal(object)
 
     def __init__(self, parent=None):
@@ -103,6 +104,10 @@ class CatalogueSearcherView(SnappyQFrame):
         )
         self.results_table.doubleClicked.connect(
             lambda index: self.signal_search_run_opened.emit(index.row())
+        )
+        self.results_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.results_table.customContextMenuRequested.connect(
+            self._show_search_run_context_menu
         )
         self.main_layout.addWidget(self.command_bar)
         self.main_layout.addWidget(self.search_widget)
@@ -413,6 +418,36 @@ class CatalogueSearcherView(SnappyQFrame):
             self.action_all_snapshots.setChecked(True)
 
         self.signal_snapshot_filter_changed.emit(selected_ids)
+
+    def _show_search_run_context_menu(self, pos):
+        index = self.results_table.indexAt(pos)
+        if not index.isValid():
+            return
+
+        model = self.results_table.model()
+        runs = getattr(model, "runs", ())
+        if index.row() >= len(runs):
+            return
+        run = runs[index.row()]
+        self.results_table.selectRow(index.row())
+
+        menu = RoundMenu(parent=self)
+        open_action = Action(
+            FluentIcon.SEARCH,
+            tr("Open"),
+            triggered=lambda checked=False: self.signal_search_run_opened.emit(index.row()),
+        )
+        open_action.setEnabled(run.can_open)
+        menu.addAction(open_action)
+
+        delete_action = Action(
+            FluentIcon.DELETE,
+            tr("Delete search result"),
+            triggered=lambda checked=False: self.signal_search_run_delete_requested.emit(run),
+        )
+        delete_action.setEnabled(run.can_delete)
+        menu.addAction(delete_action)
+        menu.exec(self.results_table.viewport().mapToGlobal(pos))
 
 
 class SearchResultsWindow(QWidget):

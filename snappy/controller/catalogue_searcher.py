@@ -46,6 +46,9 @@ class CatalogueSearcherController:
         self.view.action_start.triggered.connect(self._perform_search)
         self.view.action_stop.triggered.connect(self._stop_search)
         self.view.signal_search_run_opened.connect(self._open_search_results)
+        delete_signal = getattr(self.view, "signal_search_run_delete_requested", None)
+        if delete_signal is not None:
+            delete_signal.connect(self._delete_search_run)
         self.view.signal_snapshot_filter_changed.connect(self._on_snapshot_filter_changed)
 
     def _on_snapshot_filter_changed(self, snap_ids: list[str]):
@@ -100,6 +103,30 @@ class CatalogueSearcherController:
         window.signal_file_double_clicked.connect(self._on_file_double_clicked)
         window.signal_tree_open_parent_folder.connect(self._on_tree_open_parent_folder)
         window.show()
+
+    def _delete_search_run(self, run):
+        """Confirm and remove the selected search run from local history storage."""
+        if not getattr(run, "can_delete", False):
+            return
+
+        message_box = MessageBox(
+            tr("Delete saved search"),
+            tr("Are you sure you want to delete this saved search and its local results?"),
+            self.view,
+        )
+        message_box.yesButton.setText(tr("Delete search result"))
+        message_box.cancelButton.setText(tr("Cancel"))
+        if not message_box.exec():
+            return
+
+        try:
+            self.model.history.delete_run(run)
+        except (OSError, sqlite3.Error) as error:
+            MessageBox(
+                tr("Search deletion error"),
+                tr("Could not delete the saved search: {error}", error=str(error)),
+                self.view,
+            ).exec()
 
     def _perform_search(self):
         """

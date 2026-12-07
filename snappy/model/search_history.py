@@ -36,10 +36,15 @@ class SearchRun:
     key: int | None = None
     results: str = ""
     detail: str = ""
+    results_file: Path | None = None
 
     @property
     def can_open(self):
         return self.duration is not None and self.status != "Search cancelled"
+
+    @property
+    def can_delete(self):
+        return self.duration is not None
 
 
 class SearchHistoryModel(QAbstractTableModel):
@@ -63,6 +68,7 @@ class SearchHistoryModel(QAbstractTableModel):
                 ]
                 for run in self.runs:
                     destination = self.searches_path / f"{run.key}.json"
+                    run.results_file = destination
                     if not destination.exists():
                         row = db.execute(
                             "SELECT results FROM search_runs WHERE id = ?", (run.key,)
@@ -193,7 +199,8 @@ class SearchHistoryModel(QAbstractTableModel):
         except (OSError, sqlite3.Error):
             logger.exception("Could not save search history")
         filename = f"{run.key}.json" if run.key is not None else f"{uuid4().hex}.json"
-        self._export_run(run, run.results, self.searches_path / filename)
+        run.results_file = self.searches_path / filename
+        self._export_run(run, run.results, run.results_file)
         if run.key is not None:
             run.results = ""
         self._changed(2, 5)
@@ -254,3 +261,40 @@ class SearchHistoryModel(QAbstractTableModel):
             )
             for snapshot_id, name, matches in json.loads(encoded or "[]")
         ]
+
+    def delete_run(self, run: SearchRun) -> bool:
+        """Remove a finished search from the model, database and portable results file."""
+        row_index = next(
+            (index for index, current in enumerate(self.runs) if current is run), None
+        )
+        if row_index is None or not run.can_delete:
+            return False
+
+        stored_results = None
+        if run.key is not None:
+            with closing(self._connect()) as db:
+                row = db.execute(
+                    "SELECT results FROM search_runs WHERE id = ?", (run.key,)
+                ).fetchone()
+            if row is not None:
+                stored_results = row[0]
+
+        destination = run.results_file
+        if destination is None and run.key is not None:
+            destination = self.searches_path / f"{run.key}.json"
+        if destination is not None:
+            destination.unlink(missing_ok=True)
+
+        try:
+            if run.key is not None:
+                with closing(self._connect()) as db, db:
+                    db.execute("DELETE FROM search_runs WHERE id = ?", (run.key,))
+        except (OSError, sqlite3.Error):
+            if destination is not None and stored_results is not None:
+                self._export_run(run, stored_results, destination)
+            raise
+
+        self.beginRemoveRows(QModelIndex(), row_index, row_index)
+        self.runs.pop(row_index)
+        self.endRemoveRows()
+        return True
