@@ -1785,6 +1785,23 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Application theme": {"it": "Tema dell'applicazione"},
     "Select the application theme": {"it": "Seleziona il tema dell'applicazione"},
+    "Compress application logs": {"it": "Comprimi i log dell'applicazione"},
+    "Compress rotated daily logs into ZIP archives. Changes apply at next startup.": {
+        "it": (
+            "Comprimi in archivi ZIP i log giornalieri ruotati. La modifica si applica al "
+            "prossimo avvio."
+        )
+    },
+    "Log retention days": {"it": "Conservazione dei log (giorni)"},
+    "Log retention": {"it": "Conservazione dei log"},
+    "Choose how many days to keep application logs. Changes apply at next startup.": {
+        "it": (
+            "Scegli per quanti giorni conservare i log dell'applicazione. La modifica si "
+            "applica al prossimo avvio."
+        )
+    },
+    "1 day": {"it": "1 giorno"},
+    "{days} days": {"it": "{days} giorni"},
     "Auto": {"it": "Automatico"},
     "Light": {"it": "Chiaro"},
     "Dark": {"it": "Scuro"},

@@ -21,7 +21,13 @@ class _LoguruInterceptHandler(logging.Handler):
         )
 
 
-def configure_logging(log_directory: Path, stdout: TextIO | None = None) -> None:
+def configure_logging(
+    log_directory: Path,
+    stdout: TextIO | None = None,
+    *,
+    retention_days: int = 30,
+    compress: bool = False,
+) -> None:
     """Send application and library logs to the configured file and standard output."""
     log_directory.mkdir(parents=True, exist_ok=True)
     logger.remove()
@@ -37,8 +43,8 @@ def configure_logging(log_directory: Path, stdout: TextIO | None = None) -> None
         level="DEBUG",
         format="{time:YYYY-MM-DD HH:mm:ss} | {level} | {name}:{function}:{line} - {message}",
         rotation="00:00",
-        retention="30 days",
-        compression=None,
+        retention=f"{retention_days} {'day' if retention_days == 1 else 'days'}",
+        compression="zip" if compress else None,
     )
 
     intercept = _LoguruInterceptHandler()

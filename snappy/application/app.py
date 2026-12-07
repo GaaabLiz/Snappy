@@ -90,10 +90,6 @@ COPY_STRATEGIES = {
 RESOURCE_ID_LOGO = ":/resources/logo4-256x256.png"
 
 
-configure_logging(PATH_LOGS, sys.stdout)
-logger.info("{} Application Started. Version: {}", app.name, app.version)
-
-
 # TODO: MOve to lib
 class NetworkFolderValidator(ConfigValidator):
     """
@@ -328,6 +324,19 @@ class AppSettings(QConfig):
     language = OptionsConfigItem(
         SETTING_GROUP_APP, "Language", DEFAULT_SETTING_LANGUAGE, OptionsValidator(["en", "it"])
     )
+    app_log_compression = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_APP,
+        "Compress application logs",
+        False,
+        BoolValidator(),
+    )
+    app_log_retention_days = OptionsConfigItem(
+        SETTING_GROUP_APP,
+        "Log retention days",
+        30,
+        OptionsValidator([1, 3, 7, 15, 30, 60, 90]),
+    )
 
 
 # CARICAMENTO IMPOSTAZIONI
@@ -337,6 +346,13 @@ cast(ColorValidator, qconfig.themeColor.validator).default = QColor(DEFAULT_SETT
 qconfig.themeColor.value = QColor(DEFAULT_SETTING_THEME_COLOR)
 app_settings = AppSettings()
 qconfig.load(PATH_JSON_SETTING_FILE, app_settings)
+configure_logging(
+    PATH_LOGS,
+    sys.stdout,
+    retention_days=app_settings.get(AppSettings.app_log_retention_days),
+    compress=app_settings.get(AppSettings.app_log_compression),
+)
+logger.info("{} Application Started. Version: {}", app.name, app.version)
 
 if not app_settings.get(AppSettings.catalogue_date_columns_initialized):
     hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])

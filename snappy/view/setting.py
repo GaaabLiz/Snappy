@@ -653,6 +653,33 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(None, self.card_language, None)
 
+        self.card_app_log_compression = SwitchSettingCard(
+            icon=FluentIcon.DOCUMENT,
+            title=tr("Compress application logs"),
+            content=tr(
+                "Compress rotated daily logs into ZIP archives. Changes apply at next startup."
+            ),
+            configItem=AppSettings.app_log_compression,
+        )
+        group.add_widget(
+            AppSettings.app_log_compression, self.card_app_log_compression, None
+        )
+
+        retention_labels = {
+            days: tr("1 day") if days == 1 else tr("{days} days", days=days)
+            for days in AppSettings.app_log_retention_days.options
+        }
+        self.card_app_log_retention = ComboSettingCard(
+            AppSettings.app_log_retention_days,
+            FluentIcon.HISTORY,
+            tr("Log retention"),
+            tr(
+                "Choose how many days to keep application logs. Changes apply at next startup."
+            ),
+            retention_labels.__getitem__,
+        )
+        group.add_widget(None, self.card_app_log_retention, None)
+
         group.install_group_on(layout)
 
     def __add_group_info(self, layout: QVBoxLayout):
