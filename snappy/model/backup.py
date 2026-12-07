@@ -141,16 +141,24 @@ class BackupModel:
     FILTER_BY_SNAPSHOT = "snapshot"
     FILTER_BY_TYPE = "type"
 
+    SORT_BY_CREATED = "created"
+    SORT_BY_NAME = "name"
+    SORT_BY_SNAPSHOT = "snapshot"
+    SORT_BY_TYPE = "type"
+    SORT_BY_SIZE = "size"
+
     def __init__(self):
-        """Initialize the backup model and its active filter."""
+        """Initialize the backup model, filters, and default order."""
         self._backups: list[SnapshotBackupInfo] = []
         self.table_model = BackupTableModel()
         self.filter_mode = self.FILTER_BY_SNAPSHOT
         self.filter_value: str | BackupType | None = None
         self.snapshot_filter: str | None = None
+        self.sort_key = self.SORT_BY_CREATED
+        self.sort_reverse = True
 
     def set_backups(self, backups: list[SnapshotBackupInfo]):
-        """Display refreshed backups while retaining a valid active filter."""
+        """Display refreshed backups while retaining valid filters and order."""
         self._backups = backups or []
         if (
             self.filter_mode == self.FILTER_BY_SNAPSHOT
@@ -186,17 +194,76 @@ class BackupModel:
         )
         self._refresh_table_model()
 
+    def sort(self, sort_key: str, reverse: bool = False):
+        """Sort backups by a supported field and refresh the filtered table."""
+        valid_keys = {
+            self.SORT_BY_CREATED,
+            self.SORT_BY_NAME,
+            self.SORT_BY_SNAPSHOT,
+            self.SORT_BY_TYPE,
+            self.SORT_BY_SIZE,
+        }
+        if sort_key not in valid_keys:
+            raise ValueError(f"Unsupported backup sort key: {sort_key}")
+
+        self.sort_key = sort_key
+        self.sort_reverse = reverse
+        self._refresh_table_model()
+
+    def _sort_value(self, backup: SnapshotBackupInfo):
+        if self.sort_key == self.SORT_BY_NAME:
+            name = getattr(backup, "file_name", None)
+            return name.casefold() if name else None
+        if self.sort_key == self.SORT_BY_SNAPSHOT:
+            snapshot_id = getattr(backup, "snapshot_id", None)
+            return snapshot_id.casefold() if snapshot_id else None
+        if self.sort_key == self.SORT_BY_TYPE:
+            backup_type = getattr(backup, "backup_type", None)
+            if backup_type is None:
+                return None
+            return str(getattr(backup_type, "value", backup_type)).casefold()
+        if self.sort_key == self.SORT_BY_SIZE:
+            try:
+                return backup.path.stat().st_size
+            except (AttributeError, OSError, TypeError, ValueError):
+                return None
+
+        created_at = getattr(backup, "created_at", None)
+        if created_at is None:
+            return None
+        timestamp = getattr(created_at, "timestamp", None)
+        if callable(timestamp):
+            try:
+                return (0, float(timestamp()))
+            except (OSError, OverflowError, TypeError, ValueError):
+                pass
+        return (1, str(created_at).casefold())
+
+    def _ordered_backups(self) -> list[SnapshotBackupInfo]:
+        sortable = []
+        without_value = []
+        for backup in self._backups:
+            value = self._sort_value(backup)
+            if value is None:
+                without_value.append(backup)
+            else:
+                sortable.append((value, backup))
+
+        sortable.sort(key=lambda item: item[0], reverse=self.sort_reverse)
+        return [backup for _, backup in sortable] + without_value
+
     def _refresh_table_model(self):
+        ordered_backups = self._ordered_backups()
         if self.filter_value is None:
-            filtered_backups = self._backups
+            filtered_backups = ordered_backups
         elif self.filter_mode == self.FILTER_BY_SNAPSHOT:
             filtered_backups = [
-                backup for backup in self._backups
+                backup for backup in ordered_backups
                 if backup.snapshot_id == self.filter_value
             ]
         else:
             filtered_backups = [
-                backup for backup in self._backups
+                backup for backup in ordered_backups
                 if backup.backup_type == self.filter_value
             ]
 
