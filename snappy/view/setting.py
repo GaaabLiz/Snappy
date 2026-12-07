@@ -38,6 +38,7 @@ class WidgetSettings(SnappyQFrame):
     signal_open_tags_dialog = Signal()
     signal_configure_custom_fields = Signal()
     signal_clear_backups_request = Signal()
+    signal_clear_history_request = Signal()
     signal_ask_backup_path = Signal()
     signal_language_changed = Signal()
     signal_theme_changed = Signal()
@@ -99,6 +100,7 @@ class WidgetSettings(SnappyQFrame):
         self.__add_group_search(layout)
         self.__add_group_scripts(layout)
         self.__add_group_mcp(layout)
+        self.__add_group_history(layout)
         self.__add_group_favorites(layout)
         self.__add_group_app(layout)
         self.__add_group_info(layout)
@@ -198,6 +200,23 @@ class WidgetSettings(SnappyQFrame):
 
         revoke.clicked.connect(revoke_client)
         group.add_widget(None, revoke, None)
+        group.install_group_on(layout)
+
+    def __add_group_history(self, layout: QVBoxLayout):
+        """Build the action-history settings section."""
+        group = SettingGroupManager(tr("History"), self)
+        self.card_clear_history = PushSettingCard(
+            tr("Clear history"),
+            FluentIcon.DELETE,
+            tr("Clear action history"),
+            tr("Delete all actions recorded in the application history."),
+            self,
+        )
+        self.__install_tooltip(
+            self.card_clear_history,
+            tr("Permanently delete all recorded actions from the application history."),
+        )
+        group.add_widget(None, self.card_clear_history, self.signal_clear_history_request)
         group.install_group_on(layout)
 
     def __add_group_snapshot(self, layout: QVBoxLayout):
