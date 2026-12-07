@@ -62,6 +62,7 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Monitora le richieste al server MCP degli snapshot."
     },
     "No MCP tool requests recorded.": {"it": "Nessuna chiamata MCP registrata."},
+    "Last request received: {datetime}": {"it": "Ultima richiesta ricevuta: {datetime}"},
     "MCP server is disabled.": {"it": "Il server MCP è disattivato."},
     "MCP server is unavailable.": {"it": "Il server MCP non è disponibile."},
     "Waiting for the MCP server…": {"it": "In attesa del server MCP…"},

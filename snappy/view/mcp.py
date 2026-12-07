@@ -25,6 +25,7 @@ from qfluentwidgets import (
     TextEdit,
     ToolButton,
     qconfig,
+    setFont,
 )
 
 from pylizlib.qtfw.ui import EndpointStatusCard
@@ -172,13 +173,31 @@ class McpView(SnappyQFrame):
         history = QWidget(self)
         history_layout = QVBoxLayout(history)
         history_layout.setContentsMargins(0, 0, 0, 0)
-        self.empty = BodyLabel(tr("No MCP tool requests recorded."), history)
-        history_layout.addWidget(self.empty)
         self.table = SnappyTableWidget(self, column_weights=(0.24, 0.19, 0.26, 0.17, 0.14))
         headers = [tr("Date and time"), tr("Client"), tr("Tool"), tr("Status"), tr("Duration")]
         self.table.setColumnCount(len(headers))
         self.table.setHorizontalHeaderLabels(headers)
         history_layout.addWidget(self.table, 1)
+        footer = QWidget(history)
+        footer_layout = QHBoxLayout(footer)
+        footer_layout.setContentsMargins(5, 0, 5, 0)
+        footer_layout.setSpacing(8)
+        self.empty = BodyLabel(tr("No MCP tool requests recorded."), footer)
+        self.empty.setWordWrap(True)
+        self.empty.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        setFont(self.empty, 12)
+        footer_layout.addWidget(self.empty, 1)
+        self.latest_request_label = BodyLabel("", footer)
+        self.latest_request_label.setWordWrap(True)
+        self.latest_request_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        setFont(self.latest_request_label, 12)
+        self.latest_request_label.setText(
+            tr("Last request received: {datetime}", datetime="—")
+        )
+        footer_layout.addWidget(self.latest_request_label)
+        history_layout.addWidget(footer)
         scroll = ScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.enableTransparentBackground()
@@ -237,6 +256,14 @@ class McpView(SnappyQFrame):
             else tr("No MCP tool requests recorded.")
         )
         self.empty.setVisible(not rows)
+        latest_request = (
+            datetime.fromisoformat(rows[0][0]).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+            if rows
+            else "—"
+        )
+        self.latest_request_label.setText(
+            tr("Last request received: {datetime}", datetime=latest_request)
+        )
         rows = rows or []
         if rows == self._rows:
             return
