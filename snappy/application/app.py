@@ -236,6 +236,13 @@ class AppSettings(QConfig):
         DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_DELETE,
         BoolValidator(),
     )
+    backup_delete_to_trash = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_BACKUPS,
+        "Move deleted backups to Trash",
+        False,
+        BoolValidator(),
+    )
     backup_path = QtFwQConfigItem(
         True, SETTING_GROUP_BACKUPS, "Backup Path", PATH_BACKUPS.as_posix(), BackupFolderValidator()
     )
@@ -436,6 +443,7 @@ _snapshot_preferences = {
     "archive_temp_directory": (AppSettings.archive_temp_directory, _optional_directory),
     "max_archive_uncompressed_bytes": (AppSettings.max_archive_gib, _archive_bytes),
     "max_archive_entries": (AppSettings.max_archive_entries, int),
+    "backup_delete_to_trash": (AppSettings.backup_delete_to_trash, bool),
 }
 
 
@@ -447,6 +455,7 @@ class _SnapshotPreferences(TypedDict):
     archive_temp_directory: Path | None
     max_archive_uncompressed_bytes: int
     max_archive_entries: int
+    backup_delete_to_trash: bool
 
 
 snap_settings = SnapshotSettings(

@@ -2099,6 +2099,13 @@ _translations: dict[str, dict[str, str]] = {
     "Enable or disable automatic backup before deleting a configuration": {
         "it": "Abilita o disabilita il backup automatico prima di eliminare una configurazione"
     },
+    "Move deleted backups to Trash": {"it": "Sposta i backup eliminati nel Cestino"},
+    "Send deleted backup archives to the system Trash so they can be recovered. Turn off to delete them permanently.": {
+        "it": "Sposta gli archivi di backup eliminati nel Cestino di sistema per poterli recuperare. Disattiva per eliminarli definitivamente."
+    },
+    "Use the system Trash for deleted backup archives; turn off to permanently delete them.": {
+        "it": "Usa il Cestino di sistema per i backup eliminati; disattiva per eliminarli definitivamente."
+    },
     "Permanently delete all application backups to free up space": {
         "it": "Elimina definitivamente tutti i backup dell'applicazione per liberare spazio"
     },

@@ -611,6 +611,22 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(setting_backup_before_delete, self.card_backup_before_delete, None)
 
+        setting_backup_delete_to_trash = AppSettings.backup_delete_to_trash
+        self.card_backup_delete_to_trash = SwitchSettingCard(
+            icon=FluentIcon.DELETE,
+            title=tr("Move deleted backups to Trash"),
+            content=tr(
+                "Send deleted backup archives to the system Trash so they can be recovered. "
+                "Turn off to delete them permanently."
+            ),
+            configItem=setting_backup_delete_to_trash,
+        )
+        self.__install_tooltip(
+            self.card_backup_delete_to_trash,
+            tr("Use the system Trash for deleted backup archives; turn off to permanently delete them."),
+        )
+        group.add_widget(setting_backup_delete_to_trash, self.card_backup_delete_to_trash, None)
+
         # Cancellazione dei backup
         self.card_clear_backups = PushSettingCard(
             text=tr("Clear backups"),
