@@ -13,6 +13,7 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 from snappy.application.app import RESOURCE_ID_LOGO, AppSettings, app, app_settings
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
+from snappy.model.history import clear_action_history
 from snappy.model.setting import SettingModel
 from snappy.view.setting import WidgetSettings
 from snappy.view.setting_custom import CustomFieldsDialog
@@ -56,6 +57,7 @@ class SettingController:
         self.view.signal_ask_backup_path.connect(self.__ask_backup_path)
         self.view.signal_open_dir_request.connect(self.__open_directory)
         self.view.signal_clear_backups_request.connect(self.__clear_backup_directory)
+        self.view.signal_clear_history_request.connect(self.__clear_action_history)
         self.view.signal_open_about_dialog_request.connect(self.__open_info_dialog)
         self.view.signal_language_changed.connect(self.__on_language_or_theme_changed)
         self.view.signal_theme_changed.connect(self.__on_language_or_theme_changed)
@@ -248,6 +250,34 @@ class SettingController:
             on_result=confirm,
             error_msg_template=error_message,
             update_dashboard=False,
+        )
+
+    def __clear_action_history(self):
+        """Confirm and clear the application's recorded action history."""
+        title = tr("Clear action history")
+        if not confirm_operation(
+            self.view,
+            title,
+            tr("This will permanently delete all actions recorded in the action history."),
+            tr("Clear history"),
+            [ConfirmationSection(tr("Actions to delete"), [tr("All recorded actions")])],
+        ):
+            return
+
+        if not clear_action_history():
+            MessageBox(
+                tr("Error"), tr("The action history could not be cleared."), parent=self.view
+            ).exec_()
+            return
+
+        InfoBar.success(
+            title=tr("History cleared"),
+            content=tr("All actions recorded in the application history have been deleted."),
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP_RIGHT,
+            duration=5000,
+            parent=self.view,
         )
 
     def __open_info_dialog(self):
