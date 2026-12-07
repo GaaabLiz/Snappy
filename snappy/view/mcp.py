@@ -17,6 +17,8 @@ from qfluentwidgets import (
     CaptionLabel,
     FluentIcon,
     IconWidget,
+    InfoBar,
+    InfoBarPosition,
     PushButton,
     ScrollArea,
     SegmentedWidget,
@@ -232,9 +234,21 @@ class McpView(SnappyQFrame):
         )
         self.status = self.server_card.status_label
         self.endpoint_label = self.server_card.endpoint_label
+        self.server_card.endpoint_copied.connect(self._show_endpoint_copied)
         self.master_layout.addWidget(
             self.server_card,
             alignment=Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+        )
+
+    def _show_endpoint_copied(self, endpoint: str) -> None:
+        InfoBar.success(
+            title=tr("Endpoint copied"),
+            content=tr("Copied to clipboard: {endpoint}", endpoint=endpoint),
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP_RIGHT,
+            duration=5000,
+            parent=self,
         )
 
     def show_server(self, status: str, endpoint: str):

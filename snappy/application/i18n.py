@@ -58,6 +58,8 @@ _translations: dict[str, dict[str, str]] = {
     "MCP server": {"it": "Server MCP"},
     "HTTP endpoint": {"it": "Endpoint HTTP"},
     "Copy endpoint": {"it": "Copia endpoint"},
+    "Endpoint copied": {"it": "Endpoint copiato"},
+    "Copied to clipboard: {endpoint}": {"it": "Copiato negli appunti: {endpoint}"},
     "Monitor requests to the snapshot MCP server.": {
         "it": "Monitora le richieste al server MCP degli snapshot."
     },
