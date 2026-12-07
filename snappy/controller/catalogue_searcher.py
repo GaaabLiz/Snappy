@@ -145,10 +145,13 @@ class CatalogueSearcherController:
             search_target = SearchTarget[parameters["search_target"]]
             extensions = parameters["extensions"]
             snapshot_ids = parameters["snapshot_ids"]
+            ignore_case = parameters.get("ignore_case", False)
             if not isinstance(extensions, list) or not all(
                 isinstance(extension, str) for extension in extensions
             ):
                 raise ValueError("Invalid extension filters")
+            if not isinstance(ignore_case, bool):
+                raise ValueError("Invalid case-insensitive search setting")
             if snapshot_ids is not None and (
                 not isinstance(snapshot_ids, list)
                 or not all(isinstance(snapshot_id, str) for snapshot_id in snapshot_ids)
@@ -165,7 +168,7 @@ class CatalogueSearcherController:
         self._selected_ids = None if snapshot_ids is None else set(snapshot_ids)
         self._apply_scope()
         self.view.set_search_parameters(
-            run.query, query_type, search_target, extensions
+            run.query, query_type, search_target, extensions, ignore_case
         )
 
     def _perform_search(self):
@@ -186,9 +189,20 @@ class CatalogueSearcherController:
         query_type = self.view.get_selected_query_type()
         search_target = self.view.get_selected_search_target()
         extensions = self.view.get_selected_extensions()
+        get_ignore_case = getattr(self.view, "get_ignore_case", lambda: False)
+        ignore_case = get_ignore_case() and query_type == QueryType.TEXT
+
+        if ignore_case:
+            start_search = lambda: self.model.search(
+                search_text, query_type, search_target, extensions, ignore_case=True
+            )
+        else:
+            start_search = lambda: self.model.search(
+                search_text, query_type, search_target, extensions
+            )
 
         self._start_search(
-            lambda: self.model.search(search_text, query_type, search_target, extensions),
+            start_search,
             f"query={search_text}",
         )
 

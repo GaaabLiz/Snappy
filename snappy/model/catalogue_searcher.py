@@ -105,7 +105,12 @@ class CatalogueSearcherModel(QObject):
         )
 
     def search(
-        self, text: str, query_type: QueryType, search_target: SearchTarget, extensions: list[str]
+        self,
+        text: str,
+        query_type: QueryType,
+        search_target: SearchTarget,
+        extensions: list[str],
+        ignore_case: bool = False,
     ) -> bool:
         """
         Starts a new search operation.
@@ -118,6 +123,7 @@ class CatalogueSearcherModel(QObject):
             query_type (QueryType): The type of query (TEXT or REGEX).
             search_target (SearchTarget): The target of the search (FILE_NAME or FILE_CONTENT).
             extensions (list[str]): A list of file extensions to filter by.
+            ignore_case (bool): Ignore letter case for literal text searches; ignored for regex searches.
 
         Returns:
             bool: Whether a new search was started.
@@ -127,6 +133,7 @@ class CatalogueSearcherModel(QObject):
             query_type=query_type,
             search_target=search_target,
             extensions=extensions,
+            ignore_case=ignore_case,
             max_results=app_settings.get(AppSettings.search_max_results),
             regex_timeout_seconds=app_settings.get(AppSettings.search_regex_timeout),
         )
@@ -171,6 +178,7 @@ class CatalogueSearcherModel(QObject):
                     "query_type": params.query_type.name,
                     "search_target": params.search_target.name,
                     "extensions": list(params.extensions),
+                    "ignore_case": params.ignore_case if params.query_type == QueryType.TEXT else False,
                     "snapshot_ids": self._search_scope_snapshot_ids,
                 },
             )

@@ -10,7 +10,7 @@ dependencies = [
     "loguru>=0.7.3",
     "loguru-logging-intercept>=0.1.5",
     "mcp>=1.26,<2",
-    "pylizlib>=1.0.36",
+    "pylizlib>=1.0.37",
     "pyside6>=6.11.0",
     "pyside6-fluent-widgets[full]>=1.11.2",
     "regex",
@@ -28,7 +28,7 @@ include = ["snappy*"]
 
 [project.optional-dependencies]
 qtfw = [
-    "pylizlib[qtfw]>=1.0.36",
+    "pylizlib[qtfw]>=1.0.37",
 ]
 
 [dependency-groups]
