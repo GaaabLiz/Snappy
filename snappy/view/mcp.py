@@ -27,20 +27,18 @@ from qfluentwidgets import (
     qconfig,
 )
 
+from pylizlib.qtfw.ui import EndpointStatusCard
+
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableWidget
 
 SERVER_STATES = {
-    "disabled": ("Disabled", "The server is disabled in Settings.", AppColor.ERROR),
-    "starting": ("Starting…", "The server is initializing.", AppColor.SCRIPT_BLUE),
-    "ready": ("Running", "The server accepts authenticated clients.", AppColor.SUCCESS),
-    "failed": (
-        "Server error",
-        "The server could not listen on the configured port.",
-        AppColor.ERROR,
-    ),
+    "disabled": ("Disabled", AppColor.ERROR),
+    "starting": ("Starting…", AppColor.SCRIPT_BLUE),
+    "ready": ("Running", AppColor.SUCCESS),
+    "failed": ("Server error", AppColor.ERROR),
 }
 
 REQUEST_STATES = {
@@ -168,8 +166,6 @@ class McpView(SnappyQFrame):
     def __init__(self, tools):
         super().__init__(name="MCP", subtitle=tr("Monitor requests to the snapshot MCP server."))
         self.install_label_title()
-        self._status = "disabled"
-        self._endpoint = ""
         self._add_server_card()
         self.tabs = SegmentedWidget(self)
         self.pages = QStackedWidget(self)
@@ -208,45 +204,22 @@ class McpView(SnappyQFrame):
         self._rows: list[tuple] = []
 
     def _add_server_card(self):
-        card = SimpleCardWidget(self)
-        row = QHBoxLayout(card)
-        row.setContentsMargins(16, 14, 16, 14)
-        row.setSpacing(14)
-        icon = IconWidget(FluentIcon.LINK, card)
-        icon.setFixedSize(24, 24)
-        row.addWidget(icon)
-        server = QVBoxLayout()
-        server.setSpacing(4)
-        server.addWidget(StrongBodyLabel(tr("MCP server"), card))
-        self.status = StrongBodyLabel(card)
-        server.addWidget(self.status)
-        self.status_detail = CaptionLabel(card)
-        self.status_detail.setWordWrap(True)
-        server.addWidget(self.status_detail)
-        row.addLayout(server, 1)
-
-        endpoint = QVBoxLayout()
-        endpoint.setSpacing(4)
-        endpoint.addWidget(CaptionLabel(tr("HTTP endpoint"), card))
-        self.endpoint_label = StrongBodyLabel(card)
-        self.endpoint_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        endpoint.addWidget(self.endpoint_label)
-        row.addLayout(endpoint)
-        copy = ToolButton(FluentIcon.COPY, card)
-        copy.setToolTip(tr("Copy endpoint"))
-        copy.setAccessibleName(tr("Copy endpoint"))
-        copy.clicked.connect(lambda: QApplication.clipboard().setText(self._endpoint))
-        row.addWidget(copy)
-        self.master_layout.addWidget(card)
+        self.server_card = EndpointStatusCard(
+            tr("MCP server"),
+            tr("HTTP endpoint"),
+            self,
+            icon=FluentIcon.IOT,
+            icon_colors=AppColor.MUTED_LABEL.pair(),
+            copy_label=tr("Copy endpoint"),
+        )
+        self.status = self.server_card.status_label
+        self.endpoint_label = self.server_card.endpoint_label
+        self.master_layout.addWidget(self.server_card)
 
     def show_server(self, status: str, endpoint: str):
-        self._status = status
-        self._endpoint = endpoint
-        label, detail, color = SERVER_STATES[status]
-        self.status.setText(f"● {tr(label)}")
-        self.status.setTextColor(*color.pair())
-        self.status_detail.setText(tr(detail))
-        self.endpoint_label.setText(endpoint)
+        label, color = SERVER_STATES[status]
+        self.server_card.set_status(tr(label), color.pair())
+        self.server_card.set_endpoint(endpoint)
 
     def _apply_colors(self):
         for index, row in enumerate(self._rows):
