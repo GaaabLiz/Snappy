@@ -32,7 +32,7 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
-from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffDialog
+from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffWindow
 from snappy.view.common.table import SnappyTableWidget
 
 
@@ -230,7 +230,7 @@ class SnapshotComparisonDialog(QDialog):
             return
         if comparison.status == SnapshotDiffStatus.TEXT:
             self.set_file_diff_loading(True)
-            file_dialog = SnapshotFileDiffDialog(
+            file_window = SnapshotFileDiffWindow(
                 comparison.relative_path,
                 ((row.snapshot_line, row.changed) for row in comparison.rows),
                 ((row.local_line, row.changed) for row in comparison.rows),
@@ -238,8 +238,8 @@ class SnapshotComparisonDialog(QDialog):
                 load_incrementally=True,
                 delete_on_close=True,
             )
-            file_dialog.finished.connect(self.finish_file_diff)
-            file_dialog.open()
+            file_window.closed.connect(self.finish_file_diff)
+            file_window.show()
         else:
             self.show_diff_status(comparison.status)
 

@@ -2,14 +2,14 @@
 
 from collections.abc import Iterable
 
-from pylizlib.qtfw.ui import AlignedTextDiffDialog, AlignedTextDiffLine
+from pylizlib.qtfw.ui import AlignedTextDiffLine, AlignedTextDiffWindow
 from PySide6.QtWidgets import QWidget
 
 from snappy.application.i18n import tr
 
 
-class SnapshotFileDiffDialog(AlignedTextDiffDialog):
-    """Display snapshot and local text with Snappy's labels and translations."""
+class SnapshotFileDiffWindow(AlignedTextDiffWindow):
+    """Display snapshot and local text in a resizable native window."""
 
     def __init__(
         self,
@@ -28,7 +28,7 @@ class SnapshotFileDiffDialog(AlignedTextDiffDialog):
             right_lines=local_lines,
             left_heading="Snapshot version",
             right_heading="Local version",
-            window_title="File differences",
+            window_title=f"File differences — {relative_path}",
             translate=tr,
             load_incrementally=load_incrementally,
             delete_on_close=delete_on_close,

@@ -14,7 +14,7 @@ from qfluentwidgets import BodyLabel, PlainTextEdit, PrimaryPushButton, PushButt
 
 from snappy.application.i18n import tr
 from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
-from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffDialog
+from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffWindow
 from snappy.view.common.table import SnappyTableWidget
 
 
@@ -106,7 +106,7 @@ def test_comparison_dialog_displays_changes_and_opens_selected_file(qtbot):
 def test_file_diff_shows_read_only_aligned_versions(qtbot):
     parent = QWidget()
     qtbot.addWidget(parent)
-    dialog = SnapshotFileDiffDialog(
+    dialog = SnapshotFileDiffWindow(
         "file.txt",
         [("context", False), ("old", True), (None, True), ("end", False)],
         [("context", False), ("new", True), ("added", True), ("end", False)],
