@@ -229,12 +229,17 @@ class SnapshotComparisonDialog(QDialog):
         if not self.isVisible():
             return
         if comparison.status == SnapshotDiffStatus.TEXT:
-            SnapshotFileDiffDialog(
+            self.set_file_diff_loading(True)
+            file_dialog = SnapshotFileDiffDialog(
                 comparison.relative_path,
                 ((row.snapshot_line, row.changed) for row in comparison.rows),
                 ((row.local_line, row.changed) for row in comparison.rows),
                 self,
-            ).exec()
+                load_incrementally=True,
+                delete_on_close=True,
+            )
+            file_dialog.finished.connect(self.finish_file_diff)
+            file_dialog.open()
         else:
             self.show_diff_status(comparison.status)
 

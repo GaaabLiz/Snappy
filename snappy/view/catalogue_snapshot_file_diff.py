@@ -17,6 +17,9 @@ class SnapshotFileDiffDialog(AlignedTextDiffDialog):
         snapshot_lines: Iterable[AlignedTextDiffLine],
         local_lines: Iterable[AlignedTextDiffLine],
         parent: QWidget,
+        *,
+        load_incrementally: bool = False,
+        delete_on_close: bool = False,
     ):
         super().__init__(
             relative_path,
@@ -27,4 +30,6 @@ class SnapshotFileDiffDialog(AlignedTextDiffDialog):
             right_heading="Local version",
             window_title="File differences",
             translate=tr,
+            load_incrementally=load_incrementally,
+            delete_on_close=delete_on_close,
         )

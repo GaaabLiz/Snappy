@@ -128,7 +128,10 @@ class DashboardModel(QObject):
             else:
                 self.signal_on_update_complete.emit()
             if not (cancelled or failed) and on_result is not None:
-                on_result(task.result)
+                try:
+                    on_result(task.result)
+                finally:
+                    task.result = None
 
         def on_launch_error(error: Exception) -> None:
             logger.error(f"Error launching {op_name}: {error}")
