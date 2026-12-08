@@ -251,7 +251,9 @@ class DashboardModel(QObject):
 
             logger.debug("Dashboard update successfully completed, fetching data...")
             op = stats.operations[0]
-            overview = op.get_task_result_by_id(self.task_snap.id)
+            overview, associated_folder_availability = op.get_task_result_by_id(
+                self.task_snap.id
+            )
             data = SnappyData(
                 snapshots=overview.snapshots,
                 monitored_software=[],
@@ -259,6 +261,7 @@ class DashboardModel(QObject):
                 backup_count=overview.backup_count,
                 backups=overview.backups,
                 unreadable_snapshots=getattr(overview, "unreadable_snapshots", ()),
+                associated_folder_availability=associated_folder_availability,
             )
             self.cached_data = data
             self._catalogue_reload_pending = False

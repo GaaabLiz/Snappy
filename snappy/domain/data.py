@@ -35,6 +35,7 @@ class SnappySnapshotData:
     backup_count: int | None = None
     backups: list[SnapshotBackupInfo] | None = None
     unreadable_snapshots: tuple[tuple[Path, str], ...] = ()
+    associated_folder_availability: dict[str, tuple[int, int]] = field(default_factory=dict)
 
 
 # @dataclass
@@ -62,3 +63,4 @@ class SnappyData:
     backup_count: int | None = None
     backups: list[SnapshotBackupInfo] | None = None
     unreadable_snapshots: tuple[tuple[Path, str], ...] = ()
+    associated_folder_availability: dict[str, tuple[int, int]] = field(default_factory=dict)

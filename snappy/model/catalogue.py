@@ -32,6 +32,7 @@ class SnapshotTableModel(QAbstractTableModel):
         self._column_ids: list[str] = []
         self._custom_keys: list[str] = []
         self._last_backup_by_snapshot_id: dict[str, datetime] = {}
+        self._associated_folder_availability: dict[str, tuple[int, int]] = {}
         self.update_headers()
 
     def update_headers(self):
@@ -90,6 +91,12 @@ class SnapshotTableModel(QAbstractTableModel):
             current = self._last_backup_by_snapshot_id.get(backup.snapshot_id)
             if current is None or backup.created_at > current:
                 self._last_backup_by_snapshot_id[backup.snapshot_id] = backup.created_at
+
+    def set_associated_folder_availability(
+        self, availability: dict[str, tuple[int, int]] | None
+    ):
+        """Cache locally reachable associated-folder counts for the current refresh."""
+        self._associated_folder_availability = availability or {}
 
     @staticmethod
     def _format_datetime(value: datetime | None) -> str:
@@ -232,6 +239,7 @@ class CatalogueModel:
         snapshots: list[Snapshot] | None,
         statistics: SnapshotCatalogueStatistics | None = None,
         backups: list[SnapshotBackupInfo] | None = None,
+        associated_folder_availability: dict[str, tuple[int, int]] | None = None,
     ):
         """
         Sets the master list of snapshots and updates the table view.
@@ -240,9 +248,11 @@ class CatalogueModel:
             snapshots (list[Snapshot] | None): The snapshots to manage, or None to clear the list.
             statistics (SnapshotCatalogueStatistics | None): Totals for the whole catalogue.
             backups (list[SnapshotBackupInfo] | None): Backup metadata for the catalogue.
+            associated_folder_availability: Locally reachable folder counts keyed by snapshot ID.
         """
         self._statistics = statistics
         self.table_model.set_backups(backups)
+        self.table_model.set_associated_folder_availability(associated_folder_availability)
         self._all_snapshots = snapshots if snapshots is not None else []
         self._all_snapshots = sort_snapshots(
             self._all_snapshots, self._sort_key, reverse=self._sort_reverse

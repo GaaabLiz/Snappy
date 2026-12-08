@@ -98,6 +98,7 @@ class CatalogueController:
             snapshot_data.snapshot_list,
             snapshot_data.home_statistics,
             snapshot_data.backups,
+            snapshot_data.associated_folder_availability,
         )
         self.model.table_model.update_headers()
         self.view.set_unreadable_snapshots(snapshot_data.unreadable_snapshots)

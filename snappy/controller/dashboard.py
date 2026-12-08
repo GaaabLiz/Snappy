@@ -149,6 +149,7 @@ class DashboardController:
             backup_count=data.backup_count,
             backups=data.backups,
             unreadable_snapshots=data.unreadable_snapshots,
+            associated_folder_availability=data.associated_folder_availability,
         )
         self.cached_data = data
         self.mcp.update_catalogue(self.model.snap_catalogue, data)

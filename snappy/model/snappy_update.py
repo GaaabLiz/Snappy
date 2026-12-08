@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from loguru import logger
@@ -60,7 +61,24 @@ class TaskGetMonitoredSoftware(Task):
 
 
 class TaskGetSnapshots(CatalogueTask):
-    """Read one catalogue view for all dashboard pages."""
+    """Read one catalogue view and check its associated local folders on the worker."""
 
     def __init__(self, catalogue: SnapshotCatalogue):
-        super().__init__(tr("Retrieving saved snapshots"), catalogue.get_overview)
+        self.catalogue = catalogue
+        super().__init__(tr("Retrieving saved snapshots"), self._get_overview)
+
+    def _get_overview(self):
+        """Load catalogue data and snapshot folder reachability in the refresh worker."""
+        overview = self.catalogue.get_overview()
+        path_reachability: dict[str, bool] = {}
+        availability: dict[str, tuple[int, int]] = {}
+        for snapshot in overview.snapshots:
+            total = len(snapshot.directories)
+            available = 0
+            for association in snapshot.directories:
+                path = association.original_path
+                if path not in path_reachability:
+                    path_reachability[path] = os.path.isdir(path)
+                available += path_reachability[path]
+            availability[snapshot.id] = (available, total)
+        return overview, availability
