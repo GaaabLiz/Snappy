@@ -186,7 +186,6 @@ class AppSettings(QConfig):
         2,
         OptionsValidator([1, 2, 3, 5]),
     )
-    script_live_output = QtFwQConfigItem(True, "Scripts", "Live output", False, BoolValidator())
     script_continue_on_error = QtFwQConfigItem(
         True, "Scripts", "Continue on command error", False, BoolValidator()
     )

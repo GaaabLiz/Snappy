@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from uuid import uuid4
 
+from pylizlib.qt.processes import supports_shell_profile
 from pylizlib.qtfw.ui.forms import DefinitionsDialog, FormDialog, field, paragraph
 from PySide6.QtCore import (
     QProcessEnvironment,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 from qfluentwidgets import (
     Action,
+    CheckBox,
     ComboBox,
     FlowLayout,
     FluentIcon,
@@ -256,6 +258,15 @@ class CommandEditor(FormDialog):
         self.text = ShellCommandInput(page, self.variables, self._profile, self.show_error)
         field(body, tr("Command"), self.text)
         field(body, tr("Variables to pass"), self.variables)
+        self.execution_mode = ComboBox(page)
+        self.execution_mode.addItem(tr("In background"), userData=False)
+        self.execution_mode.addItem(tr("Interactive terminal"), userData=True)
+        field(body, tr("Execution mode"), self.execution_mode)
+        self.load_profile = CheckBox(tr("Load the shell profile"), page)
+        field(body, tr("Shell startup"), self.load_profile)
+        self.shell.currentIndexChanged.connect(self._refresh_profile_option)
+        self._refresh_profile_option()
+
         self.output_encoding = LineEdit(page)
         self.output_encoding.setPlaceholderText(tr("Automatic, or enter a text encoding"))
         field(body, tr("Output encoding"), self.output_encoding)
@@ -269,7 +280,9 @@ class CommandEditor(FormDialog):
             self.name.setText(command.name)
             self.text.setPlainText(command.text)
             self.timeout.setValue(command.timeout_seconds)
+            self.execution_mode.setCurrentIndex(int(command.interactive))
             self.output_encoding.setText(command.output_encoding)
+            self.load_profile.setChecked(command.load_profile and self.load_profile.isEnabled())
 
     def _create_variable(self):
         if self.save_variable is None:
@@ -285,6 +298,20 @@ class CommandEditor(FormDialog):
                 continue
             self.variables.add_created(variable.key)
             return
+
+    def _refresh_profile_option(self):
+        profile = self._profile()
+        supported = profile is not None and supports_shell_profile(
+            profile.executable, profile.family
+        )
+        self.load_profile.setEnabled(supported)
+        if not supported:
+            self.load_profile.setChecked(False)
+        self.load_profile.setToolTip(
+            tr("Load the startup files supported by this shell.")
+            if supported
+            else tr("The selected shell does not support loading a startup profile.")
+        )
 
     def _profile(self) -> ShellProfile | None:
         return self.shell.currentData()
@@ -313,6 +340,8 @@ class CommandEditor(FormDialog):
             tuple(self.variables.selected),
             self.timeout.value(),
             self.output_encoding.text().strip(),
+            self.load_profile.isChecked(),
+            bool(self.execution_mode.currentData()),
         )
 
 

@@ -733,23 +733,21 @@ def test_cli_output_is_streamed_persisted_and_visible_in_run_details(tmp_path, q
     service = ScriptService(store)
     parent = QWidget()
     qtbot.addWidget(parent)
-    window = ScriptRunDetails(script.name, parent, live=True, logs_root=root / "Logs")
-    window.show()
-    service.output.connect(window.append_output)
+    window = ScriptRunDetails(script.name, parent, logs_root=root / "Logs")
     run = service.run(
         SnapshotCatalogue(root / "catalogue"),
         ScriptConfiguration(commands=(first, command, skipped), scripts=(script,)),
         script,
     )
 
-    assert "hello" in window.console.toPlainText()
-    assert "diagnostic" in window.console.toPlainText()
+    assert window.isHidden()
     assert not window.isModal()
     assert "hello" in run.output and "diagnostic" in run.output and run.code == 7
     latest, legacy = store.history()
     assert latest == run
     assert legacy.script_name == "Previous" and not legacy.output
     window.show_result(latest)
+    window.show()
     assert window.isVisible()
     assert window.metrics[1].text() == "7"
     assert [entry[2] for entry in latest.command_runs] == ["completed", "failed", "cancelled"]
@@ -1671,8 +1669,8 @@ def test_execution_history_filters_and_opens_original_row(qtbot, monkeypatch):
     assert opened == [1]
 
 
-@pytest.mark.parametrize("stop_source", ["card", "monitor", "quit"])
-def test_cli_card_monitors_and_stops_an_active_execution(qtbot, monkeypatch, tmp_path, stop_source):
+@pytest.mark.parametrize("stop_source", ["card", "quit"])
+def test_cli_card_stops_an_active_execution(qtbot, monkeypatch, tmp_path, stop_source):
     from threading import get_ident
     from time import monotonic
     from types import SimpleNamespace
@@ -1726,8 +1724,9 @@ def test_cli_card_monitors_and_stops_an_active_execution(qtbot, monkeypatch, tmp
     card.expand_button.setChecked(True)
     qtbot.mouseClick(card.run_button, Qt.MouseButton.LeftButton)
     assert not card.expand_button.isChecked() and card.run_button.isHidden()
-    assert card.stop_button.isVisible() and card.monitor_button.isVisible()
-    assert controller._live_output is None
+    assert card.stop_button.isVisible()
+    assert not hasattr(card, "monitor_button")
+    assert not store.history()
     qtbot.waitUntil(lambda: bool(cli_threads))
     assert cli_threads[0] != get_ident()
 
@@ -1742,22 +1741,10 @@ def test_cli_card_monitors_and_stops_an_active_execution(qtbot, monkeypatch, tmp
     assert ticks[-1] - ticks[0] < 0.6
     assert controller.cli_running
 
-    qtbot.mouseClick(card.monitor_button, Qt.MouseButton.LeftButton)
-    monitor = controller._live_output
-    qtbot.waitUntil(lambda: monitor.console.toPlainText() == "ready", timeout=3500)
-    monitor.close()
-    assert controller._live_output is None
-    qtbot.mouseClick(card.monitor_button, Qt.MouseButton.LeftButton)
-    monitor = controller._live_output
-    qtbot.waitUntil(lambda: monitor.console.toPlainText() == "ready", timeout=3500)
     with qtbot.waitSignal(controller.cli_finished, timeout=6000):
-        assert monitor.stop_button.isVisible()
         if stop_source == "quit":
             controller._stop_cli_on_quit()
             assert controller._cli_runner.thread_pool.activeThreadCount() == 0
-        elif stop_source == "monitor":
-            monitor.stop_button.click()
-            assert not monitor.stop_button.isEnabled()
         else:
             card.stop_button.click()
         assert controller._active_run.stop_requested.is_set()
@@ -1766,12 +1753,9 @@ def test_cli_card_monitors_and_stops_an_active_execution(qtbot, monkeypatch, tmp
     assert [entry[2] for entry in result.command_runs] == ["cancelled", "cancelled"]
     assert store.history_summaries()[0][1].cancelled
     assert not (root / "next.txt").exists()
-    assert monitor.isVisible() and monitor.status.text() == "Cancelled"
-    assert monitor.stop_button.isHidden()
     qtbot.waitUntil(lambda: controller.view.cards[script.id].run_button.isVisible())
     card = controller.view.cards[script.id]
-    assert card.stop_button.isHidden() and card.monitor_button.isHidden()
-    monitor.close()
+    assert card.stop_button.isHidden()
 
 
 def test_script_appearance_distinguishes_action_modes_and_triggers():
@@ -1868,3 +1852,91 @@ def test_script_notification_setting_only_hides_automatic_success(monkeypatch):
     for run in (automatic, replace(automatic, success=False), replace(automatic, trigger=None)):
         scripts.ScriptsController._notify_result(controller, run)
     assert icons == [InfoBarIcon.ERROR, InfoBarIcon.SUCCESS]
+
+
+def test_command_editor_persists_interactive_and_profile_options(qtbot, tmp_path):
+    from snappy.view.scripts_commands import CommandEditor
+
+    executable = which("bash")
+    if executable is None:
+        pytest.skip("Bash is unavailable.")
+    command = Command(
+        "bash",
+        "Bash",
+        Shell.POSIX,
+        executable,
+        "echo hello",
+        interactive=True,
+        load_profile=True,
+    )
+    store = ScriptStore(tmp_path)
+    config = ScriptConfiguration(commands=(command,))
+    store.save(config, expected=store.load())
+    assert store.load().commands == (command,)
+    from PySide6.QtWidgets import QWidget
+
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    editor = CommandEditor(parent, (), command)
+    assert editor.execution_mode.currentData() is True
+    assert editor.load_profile.isChecked()
+    assert editor.get_command() == command
+
+
+def test_script_terminal_renders_output_and_forwards_input(qtbot):
+    from pylizlib.qt.terminal import TerminalSession
+    from PySide6.QtCore import Qt
+
+    from snappy.view.script_terminal import ScriptTerminal
+
+    session = TerminalSession()
+    window = ScriptTerminal(session, None)
+    qtbot.addWidget(window)
+    window.show()
+    session.output.put_nowait(b"Password: ")
+    qtbot.waitUntil(lambda: "Password:" in window.console.toPlainText())
+    qtbot.keyClicks(window.console, "secret")
+    qtbot.keyClick(window.console, Qt.Key.Key_Return)
+    assert "".join(session.input.get_nowait() for _ in range(7)) == "secret\r"
+    assert "secret" not in window.console.toPlainText()
+    session.finished.set()
+    qtbot.waitUntil(lambda: not window.timer.isActive())
+
+
+def test_mixed_script_waits_for_terminal_and_persists_final_history(qtbot, tmp_path):
+    executable = which("sh")
+    if executable is None:
+        pytest.skip("POSIX shell is unavailable.")
+    root = tmp_path.resolve()
+    store = ScriptStore(root / "Scripts")
+    prompt = Command(
+        "prompt",
+        "Prompt",
+        Shell.POSIX,
+        executable,
+        'test -t 0 && read -r value && printf "%s" "$value" > answer.txt',
+        interactive=True,
+    )
+    verify = Command(
+        "verify",
+        "Verify",
+        Shell.POSIX,
+        executable,
+        'test "$(cat answer.txt)" = expected && printf "verified"',
+    )
+    script = Script("mixed", "Mixed", RunCommands((prompt.id, verify.id), str(root)))
+    config = ScriptConfiguration(commands=(prompt, verify), scripts=(script,))
+    service = ScriptService(store)
+    sessions = []
+
+    def respond(session):
+        assert not store.history()
+        sessions.append(session)
+        session.send("expected\r")
+
+    service.terminal_requested.connect(respond)
+    run = service.run(SnapshotCatalogue(root / "catalogue"), config, script)
+    assert run.success and "verified" in run.output
+    assert len(sessions) == 1 and sessions[0].finished.is_set()
+    assert [entry[2] for entry in run.command_runs] == ["completed", "completed"]
+    assert store.history() == [run]

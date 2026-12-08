@@ -414,16 +414,6 @@ class WidgetSettings(SnappyQFrame):
 
         group.add_widget(AppSettings.script_shells, _ScriptsShellSettingsCard(self), None)
 
-        # Output della riga di comando durante l'esecuzione
-        setting_live_output = AppSettings.script_live_output
-        self.card_script_live_output = SwitchSettingCard(
-            FluentIcon.COMMAND_PROMPT,
-            tr("Show CLI output while scripts run"),
-            tr("Open a separate window that stays open after execution."),
-            configItem=setting_live_output,
-        )
-        group.add_widget(setting_live_output, self.card_script_live_output, None)
-
         continue_on_error = AppSettings.script_continue_on_error
         self.card_script_continue_on_error = SwitchSettingCard(
             FluentIcon.COMMAND_PROMPT,

@@ -59,14 +59,15 @@ def _shell_command(command: Command, variables: Mapping[str, str], directory: Pa
         command.timeout_seconds,
         command.output_encoding,
         environment,
+        load_profile=command.load_profile,
+        interactive=command.interactive,
     )
 
 
 class ScriptService(QObject):
     """Run explicit actions and report them to Snappy on the GUI thread."""
 
-    output = Signal(str)
-    command_update = Signal(str, object)
+    terminal_requested = Signal(object)
     finished = Signal(object)
     warning = Signal(str)
     activity_changed = Signal(int)
@@ -343,7 +344,6 @@ class ScriptService(QObject):
             logger.debug(
                 "Script command changed state run_id={} index={} state={}", log_id, index, state
             )
-            self.command_update.emit(log_id, tuple(command_runs))
 
         working_directory = ""
         target = ""
@@ -364,7 +364,6 @@ class ScriptService(QObject):
                 captured = chunk[:remaining]
                 output.append(captured)
                 output_size += len(captured)
-                self.output.emit(captured)
 
         try:
             with self.run_logs.capture() as logs:
@@ -429,6 +428,7 @@ class ScriptService(QObject):
                         capture,
                         on_state=update_command,
                         open_stream=logs.open_command,
+                        on_terminal=self.terminal_requested.emit,
                         is_cancelled=is_cancelled,
                         continue_on_error=self._continue_on_error,
                     )

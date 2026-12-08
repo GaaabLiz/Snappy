@@ -25,7 +25,6 @@ class ScriptsPage(SnappyQFrame):
     shown = Signal()
     run_requested = Signal(str)
     stop_requested = Signal(str)
-    monitor_requested = Signal(str)
     enabled_requested = Signal(str, bool)
     edit_requested = Signal(str)
     remove_requested = Signal(str)
@@ -127,7 +126,6 @@ class ScriptsPage(SnappyQFrame):
             self.cards[script.id] = card
             card.run_requested.connect(self.run_requested)
             card.stop_requested.connect(self.stop_requested)
-            card.monitor_requested.connect(self.monitor_requested)
             card.enabled_requested.connect(self.enabled_requested)
             card.edit_requested.connect(self.edit_requested)
             card.remove_requested.connect(self.remove_requested)

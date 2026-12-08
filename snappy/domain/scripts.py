@@ -62,6 +62,8 @@ class Command:
     variables: tuple[str, ...] = ()
     timeout_seconds: int = 60
     output_encoding: str = ""
+    load_profile: bool = False
+    interactive: bool = False
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,24 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Execution mode": {"it": "Modalità di esecuzione"},
+    "In background": {"it": "In background"},
+    "Interactive terminal": {"it": "Terminale interattivo"},
+    "Script terminal": {"it": "Terminale dello script"},
+    "Stop script?": {"it": "Fermare lo script?"},
+    "Closing the terminal will cancel the running script.": {
+        "it": "Chiudere il terminale annullerà lo script in esecuzione."
+    },
+    "Invalid command execution mode.": {"it": "Modalità di esecuzione del comando non valida."},
+    "Load the shell profile": {"it": "Carica il profilo della shell"},
+    "Shell startup": {"it": "Avvio della shell"},
+    "Invalid shell profile option.": {"it": "Opzione del profilo della shell non valida."},
+    "Load the startup files supported by this shell.": {
+        "it": "Carica i file di avvio supportati dalla shell."
+    },
+    "The selected shell does not support loading a startup profile.": {
+        "it": "La shell selezionata non supporta il caricamento di un profilo di avvio."
+    },
     "Client": {"it": "Client"},
     "Tool": {"it": "Strumento"},
     "Partial": {"it": "Parziale"},

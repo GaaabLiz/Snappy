@@ -1,4 +1,4 @@
-"""Fluent execution dashboard and live command console."""
+"""Fluent dashboard for completed script executions."""
 
 from collections.abc import Callable, Sequence
 from datetime import datetime
@@ -10,7 +10,7 @@ from pylizlib.core.data.text.stream import StreamTextDecoder
 from pylizlib.core.log.run_logs import STREAMS, RunLogStore, read_log_chunk
 from pylizlib.qtfw.ui.forms import FormDialog
 from pylizlib.qtfw.ui.notifications import notify
-from PySide6.QtCore import QRect, Qt, QThreadPool, QTimer, Signal, Slot
+from PySide6.QtCore import QRect, Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QColor, QPainter, QPalette, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -239,7 +239,6 @@ class _AdditionalDetails(QWidget):
 
 
 class ScriptRunDetails(QDialog):
-    stop_requested = Signal()
     export_finished = Signal(str)
     preview_read = Signal(int, int, str)
 
@@ -248,8 +247,6 @@ class ScriptRunDetails(QDialog):
         name: str,
         parent: QWidget,
         *,
-        live: bool = False,
-        stoppable: bool = False,
         logs_root: Path | None = None,
         action=None,
     ):
@@ -262,7 +259,6 @@ class ScriptRunDetails(QDialog):
         self.log_store = RunLogStore(logs_root) if logs_root is not None else None
         self.output_size = 0
         self.command_runs = ()
-        self._follow_running_command = live
         self.log_id = ""
         self.separate_commands = False
         self.legacy_output = ""
@@ -271,12 +267,7 @@ class ScriptRunDetails(QDialog):
         self._preview_offset = 0
         self._preview_pending = False
         self._preview_decoder = StreamTextDecoder()
-        self.preview_timer = QTimer(self)
-        self.preview_timer.setInterval(300)
-        self.preview_timer.timeout.connect(self._refresh_console)
         self.preview_read.connect(self._append_preview)
-        if live and logs_root is not None:
-            self.preview_timer.start()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 12)
@@ -303,7 +294,7 @@ class ScriptRunDetails(QDialog):
         self.date = CaptionLabel("", page)
         title.addWidget(self.date)
         header.addLayout(title, 1)
-        self.status = InfoBadge.info(tr("Script running") if live else "", parent=page)
+        self.status = InfoBadge.info("", parent=page)
         header.addWidget(self.status)
         self.header = header
         layout.addLayout(header)
@@ -369,11 +360,6 @@ class ScriptRunDetails(QDialog):
 
         buttons = QHBoxLayout()
         buttons.setContentsMargins(22, 0, 22, 0)
-        self.stop_button = PushButton(FluentIcon.CANCEL, tr("Stop script"), self)
-        self.stop_button.setObjectName("stopScriptButton")
-        self.stop_button.setVisible(live and stoppable)
-        self.stop_button.clicked.connect(self.stop_requested.emit)
-        buttons.addWidget(self.stop_button)
         buttons.addStretch()
         self.export = DropDownPushButton(tr("Export logs"), self, FluentIcon.DOWNLOAD)
         menu = RoundMenu(parent=self.export)
@@ -390,7 +376,6 @@ class ScriptRunDetails(QDialog):
         root.addLayout(buttons)
         self.export_finished.connect(self._report_export)
         self.command_selector.currentIndexChanged.connect(self._refresh_console)
-        self.command_selector.activated.connect(self._stop_following_command)
         self.stream_selector.currentIndexChanged.connect(self._refresh_console)
         self._update_line_count()
         qconfig.themeChanged.connect(self._apply_theme)
@@ -458,12 +443,7 @@ class ScriptRunDetails(QDialog):
             self.console.ensureCursorVisible()
             self.output_size += min(remaining, len(chunk))
 
-    def show_stopping(self):
-        self.stop_button.setEnabled(False)
-        self.status.setText(tr("Stopping script…"))
-
     def show_result(self, run: RunRecord):
-        self.stop_button.hide()
         self.date.setText(format_long_datetime(run.date))
         if run.cancelled:
             status = InfoBadge.custom(
@@ -490,7 +470,6 @@ class ScriptRunDetails(QDialog):
         self.metrics[2].setText(
             tr(ScriptPresentation.TRIGGER_NAMES[run.trigger]) if run.trigger else tr("Manually")
         )
-        self.preview_timer.stop()
         self.icon_tile.set_appearance(
             ScriptAppearanceResolver.resolve(self._icon_action or run.action, run.trigger)
         )
@@ -511,9 +490,6 @@ class ScriptRunDetails(QDialog):
         )
         self.additional.show_run_details(run)
 
-    def _stop_following_command(self, _index: int):
-        self._follow_running_command = False
-
     def set_commands(self, log_id, entries, *, separate=True):
         self.log_id = log_id
         self.separate_commands = separate
@@ -527,12 +503,6 @@ class ScriptRunDetails(QDialog):
             self.command_selector.blockSignals(False)
         self.command_selector.setVisible(bool(entries) and separate)
         self.command_runs = entries
-        if self._follow_running_command:
-            running = next(
-                (index for index, entry in enumerate(entries) if entry[2] == "running"), None
-            )
-            if running is not None:
-                self.command_selector.setCurrentIndex(running)
         self.commands.show_commands(self.command_runs)
         self._refresh_console()
 
@@ -542,10 +512,8 @@ class ScriptRunDetails(QDialog):
         stream = self.stream_selector.currentData() or "stdout"
         store = self.log_store
         run_logs = store.paths(self.log_id) if store is not None else {}
-        live = self.preview_timer.isActive()
         self.export.setEnabled(
-            len(run_logs) == len(STREAMS)
-            and (live or all(path.is_file() for path in run_logs.values()))
+            len(run_logs) == len(STREAMS) and all(path.is_file() for path in run_logs.values())
         )
         logs = (
             store.paths(self.log_id, index)
@@ -553,15 +521,15 @@ class ScriptRunDetails(QDialog):
             else run_logs
         )
         path = logs.get(stream)
-        if not live and path is not None and not path.is_file():
+        if path is not None and not path.is_file():
             path = None
         self.console.setPlaceholderText(
             tr("Console logs are no longer available for this execution.")
-            if not live and self.log_id and path is None
+            if self.log_id and path is None
             else tr("No command output available.")
         )
         encoding = entry[3] if entry else ""
-        key = (path, stream, encoding, live)
+        key = (path, stream, encoding)
         if key != self._preview_key:
             self._preview_key = key
             self._preview_generation += 1
@@ -582,14 +550,16 @@ class ScriptRunDetails(QDialog):
         def read():
             try:
                 raw = read_log_chunk(path, offset, chunk_size)
-                text = decoder.decode(raw, final=not live and len(raw) < chunk_size)
+                text = decoder.decode(
+                    raw, final=len(raw) < chunk_size or offset + len(raw) >= 1_000_000
+                )
                 size = len(raw)
             except (OSError, UnicodeError, LookupError):
                 size, text = 0, ""
             try:
                 self.preview_read.emit(generation, size, text)
             except RuntimeError:
-                pass  # The monitor may have been closed while the read was pending.
+                pass  # The details window may have been closed while the read was pending.
 
         QThreadPool.globalInstance().start(read)
 
@@ -602,7 +572,7 @@ class ScriptRunDetails(QDialog):
         self._preview_offset += size
         if text:
             self.append_output(text)
-        if not self.preview_timer.isActive() and size == 16 * 1024:
+        if size == 16 * 1024:
             self._refresh_console()
 
     def _export(self, stream: str | None, _checked=False):

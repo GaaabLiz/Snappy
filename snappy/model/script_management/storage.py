@@ -110,6 +110,10 @@ class _ConfigurationValidator:
             or command.timeout_seconds < 1
         ):
             raise ValueError(tr("Enter a command, an absolute shell path and a positive timeout."))
+        if not isinstance(command.interactive, bool):
+            raise ValueError(tr("Invalid command execution mode."))
+        if not isinstance(command.load_profile, bool):
+            raise ValueError(tr("Invalid shell profile option."))
         if command.output_encoding:
             try:
                 b"".decode(command.output_encoding)
@@ -199,6 +203,8 @@ class _ConfigurationCodec:
             tuple(record["variables"]),
             record["timeout_seconds"],
             record.get("output_encoding", ""),
+            record.get("load_profile", False),
+            record.get("interactive", False),
         )
 
     @classmethod

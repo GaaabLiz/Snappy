@@ -40,6 +40,7 @@ from snappy.model.script_management.actions import plan_replacement
 from snappy.model.script_management.service import ScriptService
 from snappy.model.script_management.storage import ScriptStore, validate_configuration
 from snappy.view.script_execution import ExecutionHistoryDialog, ScriptRunDetails
+from snappy.view.script_terminal import ScriptTerminal
 from snappy.view.scripts import ScriptsPage
 from snappy.view.scripts_commands import CommandEditor, CommandsDialog
 from snappy.view.scripts_wizard_dialog import ScriptWizard
@@ -52,8 +53,6 @@ _CONFIG_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError)
 class _ActiveRun:
     script: Script
     stop_requested: Event | None
-    log_id: str = ""
-    commands: tuple[tuple[str, str, str, str], ...] = ()
 
 
 class ScriptsController(QObject):
@@ -80,7 +79,6 @@ class ScriptsController(QObject):
         application = QApplication.instance()
         if application is not None:
             application.aboutToQuit.connect(self._stop_cli_on_quit)
-        self._live_output: ScriptRunDetails | None = None
         self._display_context = None
         self.service.activity_changed.connect(self.view.set_active_run_count)
 
@@ -89,7 +87,6 @@ class ScriptsController(QObject):
         self.view.remove_requested.connect(self._remove)
         self.view.run_requested.connect(self._run)
         self.view.stop_requested.connect(self._stop_run)
-        self.view.monitor_requested.connect(self._monitor_run)
         self.view.enabled_requested.connect(self._set_enabled)
         self.view.variables.triggered.connect(self._manage_variables)
         self.view.commands.triggered.connect(self._manage_commands)
@@ -103,8 +100,8 @@ class ScriptsController(QObject):
 
         self._history_ready.connect(self._display_history_result)
         self._history_error.connect(self._error)
-        self.service.command_update.connect(self._update_live_commands)
         self.service.warning.connect(self._warn)
+        self.service.terminal_requested.connect(self._open_terminal)
         self.service.finished.connect(self._notify_result)
         self._reload()
         AppSettings.script_log_retention_days.valueChanged.connect(self._expire_logs)
@@ -524,8 +521,6 @@ class ScriptsController(QObject):
             announce_finished=stop_requested is None,
         )
         if stop_requested is not None:
-            if app_settings.get(AppSettings.script_live_output):
-                self._monitor_run(script.id)
             self._start_cli(script, execute)
             return
         started = self.dashboard.run_heavy_operation(
@@ -616,8 +611,6 @@ class ScriptsController(QObject):
         log_action(ActionCategory.SCRIPTS, ActionType.SCRIPT_STOP_REQUESTED, active.script.name)
         active.stop_requested.set()
         self._update_run_controls()
-        if self._live_output is not None:
-            self._live_output.show_stopping()
 
     @Slot()
     def stop_active_cli(self):
@@ -630,42 +623,12 @@ class ScriptsController(QObject):
         ):
             self._stop_run(active.script.id)
 
-    def _monitor_run(self, script_id: str):
-        active = self._active_run
-        if active is None or active.script.id != script_id:
-            return
-        window = self._live_output
-        logger.debug("Opening script monitor script_id={} reuse={}", script_id, window is not None)
-        if window is None:
-            window = ScriptRunDetails(
-                active.script.name,
-                self.parent_window,
-                live=True,
-                stoppable=active.stop_requested is not None,
-                logs_root=self.store.path / "Logs",
-                action=active.script,
-            )
-            self._live_output = window
-            window.finished.connect(self._close_live_output)
-            window.stop_requested.connect(partial(self._stop_run, script_id))
-            window.set_commands(active.log_id, active.commands)
-            if active.stop_requested is not None and active.stop_requested.is_set():
-                window.show_stopping()
-        window.showNormal()
-        window.raise_()
-        window.activateWindow()
-
-    def _update_live_commands(self, log_id, commands):
-        active = self._active_run
-        if active is None:
-            return
-        active.log_id = log_id
-        active.commands = commands
-        if self._live_output is not None:
-            self._live_output.set_commands(log_id, commands)
-
-    def _close_live_output(self, _result: int):
-        self._live_output = None
+    @Slot(object)
+    def _open_terminal(self, session):
+        terminal = ScriptTerminal(session, self.parent_window)
+        terminal.show()
+        terminal.raise_()
+        terminal.activateWindow()
 
     def _notify_result(self, run: RunRecord):
         # Service executions are recorded in _record_run; synthetic start failures have no date.
@@ -686,10 +649,6 @@ class ScriptsController(QObject):
         if run.trigger is None and active is not None and run.script_id == active.script.id:
             self._active_run = None
             self._update_run_controls()
-            if self._live_output is not None:
-                self._live_output.show_result(run)
-                self._live_output.finished.disconnect(self._close_live_output)
-                self._live_output = None
             if active.stop_requested is not None:
                 self.cli_finished.emit()
 

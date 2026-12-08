@@ -21,7 +21,6 @@ from qfluentwidgets import (
     FluentIcon,
     HorizontalSeparator,
     InfoBadge,
-    PushButton,
     RoundMenu,
     SimpleCardWidget,
     StrongBodyLabel,
@@ -48,7 +47,6 @@ from snappy.view.util.scripts_appearance import ScriptAppearanceResolver, Script
 class ScriptCard(SimpleCardWidget):
     run_requested = Signal(str)
     stop_requested = Signal(str)
-    monitor_requested = Signal(str)
     enabled_requested = Signal(str, bool)
     edit_requested = Signal(str)
     remove_requested = Signal(str)
@@ -124,9 +122,6 @@ class ScriptCard(SimpleCardWidget):
                 lambda checked: self.enabled_requested.emit(script.id, checked)
             )
             row.addWidget(self.enable_switch)
-        self.monitor_button = PushButton(FluentIcon.VIEW, tr("Monitor"), self)
-        self.monitor_button.clicked.connect(lambda: self.monitor_requested.emit(script.id))
-        row.addWidget(self.monitor_button)
         self.stop_button = self._button(FluentIcon.CANCEL, tr("Stop script"), self.stop_requested)
         self.stop_button.setIcon(self._stop_icon())
         row.addWidget(self.stop_button)
@@ -309,7 +304,6 @@ class ScriptCard(SimpleCardWidget):
         stopping: bool = False,
     ):
         script = self.script
-        self.monitor_button.setVisible(active)
         self.stop_button.setVisible(active and stoppable)
         self.stop_button.setEnabled(not stopping)
         self.stop_button.setToolTip(tr("Stopping script…") if stopping else tr("Stop script"))
