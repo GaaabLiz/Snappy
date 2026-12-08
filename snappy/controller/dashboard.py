@@ -5,6 +5,7 @@ from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import Qt
 from qfluentwidgets import FluentIcon, InfoBar, InfoBarPosition, NavigationItemPosition
 
+from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.backup import BackupController
 from snappy.controller.catalogue import CatalogueController
@@ -265,6 +266,19 @@ class DashboardController:
         self.history.initialize_storage()
         logger.info("Application is starting...")
         log_action(ActionCategory.DASHBOARD, ActionType.DASHBOARD_APPLICATION_STARTED, "")
+        startup_pages = {
+            "home": self.home.view,
+            "catalogue": self.catalogue.view,
+            "search": self.searcher.view,
+            "history": self.history.view,
+            "backup": self.backup.view,
+            "scripts": self.scripts.view,
+            "mcp": self.mcp.view,
+            "help": self.help.view,
+            "settings": self.settings.view,
+        }
+        startup_screen = app_settings.get(AppSettings.startup_screen)
+        self.view.switchTo(startup_pages.get(startup_screen, self.catalogue.view))
         self.view.show()
         self.__connect_signals()
         self.model.update()

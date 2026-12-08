@@ -380,6 +380,24 @@ class AppSettings(QConfig):
     language = OptionsConfigItem(
         SETTING_GROUP_APP, "Language", DEFAULT_SETTING_LANGUAGE, OptionsValidator(["en", "it"])
     )
+    startup_screen = OptionsConfigItem(
+        SETTING_GROUP_APP,
+        "Startup screen",
+        "catalogue",
+        OptionsValidator(
+            [
+                "catalogue",
+                "home",
+                "search",
+                "history",
+                "backup",
+                "scripts",
+                "mcp",
+                "help",
+                "settings",
+            ]
+        ),
+    )
     ui_scale = OptionsConfigItem(
         SETTING_GROUP_APP,
         "Interface scale",

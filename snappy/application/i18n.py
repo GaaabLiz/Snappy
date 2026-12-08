@@ -1612,6 +1612,10 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Snappy Scripts folder": {"it": "Cartella Script di Snappy"},
     "Snappy is already running": {"it": "Snappy è già in esecuzione"},
+    "Startup screen": {"it": "Schermata iniziale"},
+    "Choose which dashboard page to open when Snappy starts.": {
+        "it": "Scegli quale schermata della dashboard aprire all’avvio di Snappy."
+    },
     "Only one instance of Snappy can be open at a time.": {
         "it": "È possibile aprire una sola istanza di Snappy alla volta."
     },

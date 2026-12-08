@@ -803,6 +803,26 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(None, self.card_working_folder, self.signal_open_dir_request)
 
+        startup_screen_labels = {
+            "home": tr("Home"),
+            "catalogue": tr("Catalogue"),
+            "search": tr("Search"),
+            "history": tr("History"),
+            "backup": tr("Backups"),
+            "scripts": tr("Scripts"),
+            "mcp": tr("MCP"),
+            "help": tr("Help"),
+            "settings": tr("Settings"),
+        }
+        self.card_startup_screen = ComboSettingCard(
+            AppSettings.startup_screen,
+            FluentIcon.HOME,
+            tr("Startup screen"),
+            tr("Choose which dashboard page to open when Snappy starts."),
+            startup_screen_labels.__getitem__,
+        )
+        group.add_widget(None, self.card_startup_screen, None)
+
         # Tema dell'applicazione
         self.card_theme = OptionsSettingCard(
             AppSettings.themeMode,
