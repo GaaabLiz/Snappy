@@ -81,7 +81,7 @@ TY_CONFIG_FILE ?= ty.toml
 CI_PYTHON_VERSION ?= 3.13
 
 # Operating systems used for the test job. Python stays fixed at CI_PYTHON_VERSION.
-CI_TEST_OS_MATRIX ?= ["ubuntu-latest"]
+CI_TEST_OS_MATRIX ?= ["ubuntu-latest", "macos-latest", "windows-latest"]
 
 # Pin uv so upstream releases cannot silently change CI behavior.
 CI_UV_VERSION ?= 0.13.6
