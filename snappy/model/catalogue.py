@@ -9,6 +9,7 @@ from pylizlib.core.os.snap import (
 )
 from pylizlib.core.os.snap.sorting import sort_snapshots
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF, QPointF
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
@@ -33,6 +34,7 @@ class SnapshotTableModel(QAbstractTableModel):
         self._custom_keys: list[str] = []
         self._last_backup_by_snapshot_id: dict[str, datetime] = {}
         self._associated_folder_availability: dict[str, tuple[int, int]] = {}
+        self._availability_icons: dict[str, QIcon] = {}
         self.update_headers()
 
     def update_headers(self):
@@ -52,6 +54,7 @@ class SnapshotTableModel(QAbstractTableModel):
                 tr("Last Backup"),
                 tr("Tags"),
                 tr("Author"),
+                tr("Local folder availability"),
             ]
         )
 
@@ -66,6 +69,7 @@ class SnapshotTableModel(QAbstractTableModel):
                 "last_backup",
                 "tags",
                 "author",
+                "associated_folder_availability",
             ]
         )
 
@@ -91,6 +95,58 @@ class SnapshotTableModel(QAbstractTableModel):
             current = self._last_backup_by_snapshot_id.get(backup.snapshot_id)
             if current is None or backup.created_at > current:
                 self._last_backup_by_snapshot_id[backup.snapshot_id] = backup.created_at
+
+    @staticmethod
+    def _make_availability_icon(status: str) -> QIcon:
+        """Draw a compact status mark for the local-folder availability column."""
+        pixmap = QPixmap(18, 18)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        if status == "available":
+            painter.setPen(
+                QPen(
+                    QColor("#43A66C"),
+                    2.2,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                    Qt.PenJoinStyle.RoundJoin,
+                )
+            )
+            painter.drawLine(3, 9, 7, 13)
+            painter.drawLine(7, 13, 15, 4)
+        elif status == "partial":
+            painter.setPen(QPen(QColor("#E3B341"), 1.0))
+            painter.setBrush(QColor("#E3B341"))
+            painter.drawPolygon(
+                QPolygonF([QPointF(9, 1.5), QPointF(17, 16), QPointF(1, 16)])
+            )
+            painter.setPen(
+                QPen(
+                    QColor("#303030"),
+                    1.8,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                )
+            )
+            painter.drawLine(9, 6, 9, 10)
+            painter.drawPoint(9, 13)
+        else:
+            painter.setPen(
+                QPen(
+                    QColor("#E05252"),
+                    2.2,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                    Qt.PenJoinStyle.RoundJoin,
+                )
+            )
+            painter.drawLine(4, 4, 14, 14)
+            painter.drawLine(14, 4, 4, 14)
+
+        painter.end()
+        return QIcon(pixmap)
 
     def set_associated_folder_availability(
         self, availability: dict[str, tuple[int, int]] | None
@@ -142,11 +198,48 @@ class SnapshotTableModel(QAbstractTableModel):
         Returns:
             Any: The data at the specified index and role, or None if not applicable.
         """
-        if not index.isValid() or role != Qt.ItemDataRole.DisplayRole:
+        if not index.isValid():
             return None
 
         try:
             snapshot = self._snapshots[index.row()]
+            column_key = self._column_ids[index.column()]
+        except IndexError:
+            return None
+
+        if column_key == "associated_folder_availability":
+            available, total = self._associated_folder_availability.get(
+                snapshot.id, (0, len(snapshot.directories))
+            )
+            if role == Qt.ItemDataRole.DisplayRole:
+                return f"{available}/{total}"
+            if role == Qt.ItemDataRole.DecorationRole and total > 0:
+                status = (
+                    "available"
+                    if available == total
+                    else "missing"
+                    if available == 0
+                    else "partial"
+                )
+                if status not in self._availability_icons:
+                    self._availability_icons[status] = self._make_availability_icon(status)
+                return self._availability_icons[status]
+            if role == Qt.ItemDataRole.TextAlignmentRole:
+                return Qt.AlignmentFlag.AlignCenter
+            if role == Qt.ItemDataRole.ToolTipRole:
+                if total == 0:
+                    return tr("No folders are associated with this snapshot")
+                return tr(
+                    "{available} of {total} associated folders are locally available",
+                    available=available,
+                    total=total,
+                )
+            return None
+
+        if role != Qt.ItemDataRole.DisplayRole:
+            return None
+
+        try:
             table_data = snapshot.get_for_table_array(self._custom_keys)
 
             tags = table_data.pop()

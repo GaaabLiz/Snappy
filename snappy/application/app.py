@@ -64,6 +64,7 @@ DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS = [
     "last_modified",
     "last_installed",
     "last_backup",
+    "associated_folder_availability",
 ]
 DEFAULT_SETTING_PATH_GIT_BASH = PATH_DEFAULT_GIT_BASH.__str__()
 DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_INSTALL = True
@@ -277,6 +278,13 @@ class AppSettings(QConfig):
     catalogue_date_columns_initialized = QtFwQConfigItem(
         True, SETTING_GROUP_APP, "Catalogue date columns initialized", False, BoolValidator()
     )
+    catalogue_local_availability_column_initialized = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_APP,
+        "Catalogue local availability column initialized",
+        False,
+        BoolValidator(),
+    )
     git_bash_path = QtFwQConfigItem(
         True,
         SETTING_GROUP_SCRIPTS,
@@ -464,6 +472,12 @@ if not app_settings.get(AppSettings.catalogue_date_columns_initialized):
     hidden_columns.update(DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS)
     app_settings.set(AppSettings.catalogue_hidden_columns, sorted(hidden_columns))
     app_settings.set(AppSettings.catalogue_date_columns_initialized, True)
+
+if not app_settings.get(AppSettings.catalogue_local_availability_column_initialized):
+    hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
+    hidden_columns.add("associated_folder_availability")
+    app_settings.set(AppSettings.catalogue_hidden_columns, sorted(hidden_columns))
+    app_settings.set(AppSettings.catalogue_local_availability_column_initialized, True)
 
 
 def _optional_directory(value: str) -> Path | None:

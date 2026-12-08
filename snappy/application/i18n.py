@@ -531,6 +531,13 @@ _translations: dict[str, dict[str, str]] = {
     "Last Modified": {"it": "Ultima modifica"},
     "Last Installation": {"it": "Ultima installazione"},
     "Last Backup": {"it": "Ultimo backup"},
+    "Local folder availability": {"it": "Disponibilità cartelle locali"},
+    "No folders are associated with this snapshot": {
+        "it": "Nessuna cartella associata a questo snapshot"
+    },
+    "{available} of {total} associated folders are locally available": {
+        "it": "{available} di {total} cartelle associate sono disponibili in locale"
+    },
     "Snapshot Count": {"it": "Numero Snapshot"},
     "Total Size": {"it": "Dimensione Totale"},
     "Total Files": {"it": "File Totali"},

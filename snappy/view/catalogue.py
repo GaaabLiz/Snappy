@@ -829,9 +829,21 @@ class SnapshotCatalogueWidget(SnappyQFrame):
 
     def _fit_columns(self):
         cols = self.model.table_model.columnCount()
-        custom_count = max(0, cols - 9)
+        custom_count = max(0, cols - 10)
         self.table.set_column_weights(
-            [0.20, 0.25, *([0.10] * custom_count), 0.10, 0.18, 0.14, 0.14, 0.14, 0.17, 0.10]
+            [
+                0.20,
+                0.25,
+                *([0.10] * custom_count),
+                0.10,
+                0.18,
+                0.14,
+                0.14,
+                0.14,
+                0.17,
+                0.10,
+                0.12,
+            ]
         )
 
     def sort(self, method: SnapshotSortKey, reverse: bool = False):
