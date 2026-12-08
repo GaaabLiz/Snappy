@@ -19,7 +19,6 @@ from pylizlib.qt.processes import (
     CommandState,
     CommandTimeout,
     ShellCommand,
-    ShellRunner,
 )
 from PySide6.QtCore import QObject, Signal
 
@@ -39,6 +38,7 @@ from snappy.domain.scripts import (
 )
 from snappy.model.history import log_script_execution
 from snappy.model.script_management.actions import create_backup, replace_text
+from snappy.model.script_management.runner import ScriptShellRunner
 from snappy.model.script_management.storage import ScriptStore
 
 Result = TypeVar("Result")
@@ -75,14 +75,19 @@ class ScriptService(QObject):
         super().__init__()
         self.store = store
         self.application_path = application_path
-        self.shell = ShellRunner()
         self.run_logs = RunLogStore(store.path / "Logs")
         self._active_runs = 0
         self._activity_lock = Lock()
+        self.shell = ScriptShellRunner(
+            app_settings.get(AppSettings.script_cancel_grace_period_seconds)
+        )
         self._continue_on_error = app_settings.get(AppSettings.script_continue_on_error)
         self._on_replacement_limits_changed()
         AppSettings.script_continue_on_error.valueChanged.connect(
             self._on_continue_on_error_changed
+        )
+        AppSettings.script_cancel_grace_period_seconds.valueChanged.connect(
+            self._on_cancel_grace_period_changed
         )
         AppSettings.script_replacement_max_file_mib.valueChanged.connect(
             self._on_replacement_limits_changed
@@ -94,6 +99,10 @@ class ScriptService(QObject):
     def _on_continue_on_error_changed(self, enabled: bool):
         """Cache the GUI setting so worker threads never read Qt configuration directly."""
         self._continue_on_error = enabled
+
+    def _on_cancel_grace_period_changed(self, seconds: float):
+        """Update how long cancelled commands can handle SIGTERM before being forced down."""
+        self.shell.cancellation_grace_period_seconds = seconds
 
     def _on_replacement_limits_changed(self, *_):
         """Cache replacement limits so workers do not read Qt configuration directly."""

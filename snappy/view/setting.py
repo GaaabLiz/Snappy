@@ -433,6 +433,18 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(continue_on_error, self.card_script_continue_on_error, None)
 
+        self.card_script_cancel_grace_period = ComboSettingCard(
+            AppSettings.script_cancel_grace_period_seconds,
+            FluentIcon.COMMAND_PROMPT,
+            tr("Wait before force-stopping a command"),
+            tr(
+                "After cancellation, send SIGTERM and wait before forcing command termination "
+                "on macOS and Linux."
+            ),
+            label=lambda seconds: f"{seconds:g} s",
+        )
+        group.add_widget(None, self.card_script_cancel_grace_period, None)
+
         replacement_size_card = ComboSettingCard(
             AppSettings.script_replacement_max_file_mib,
             FluentIcon.DOCUMENT,

@@ -190,6 +190,12 @@ class AppSettings(QConfig):
     script_continue_on_error = QtFwQConfigItem(
         True, "Scripts", "Continue on command error", False, BoolValidator()
     )
+    script_cancel_grace_period_seconds = OptionsConfigItem(
+        SETTING_GROUP_SCRIPTS,
+        "Command cancellation grace period seconds",
+        0.5,
+        OptionsValidator([0.0, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0]),
+    )
     script_log_retention_days = OptionsConfigItem(
         "Scripts", "Log retention days", 0, OptionsValidator([0, 30, 90, 365])
     )

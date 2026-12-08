@@ -1408,6 +1408,18 @@ _translations: dict[str, dict[str, str]] = {
     "Run remaining commands and treat the script as successful.": {
         "it": "Esegui i comandi successivi e considera riuscito lo script."
     },
+    "Wait before force-stopping a command": {
+        "it": "Attesa prima di forzare l’arresto di un comando"
+    },
+    (
+        "After cancellation, send SIGTERM and wait before forcing command termination "
+        "on macOS and Linux."
+    ): {
+        "it": (
+            "Dopo l’annullamento, invia SIGTERM e attende prima di forzare l’arresto del "
+            "comando su macOS e Linux."
+        )
+    },
     "Open a separate window that stays open after execution.": {
         "it": "Apre una finestra separata che resta aperta al termine dello script."
     },
