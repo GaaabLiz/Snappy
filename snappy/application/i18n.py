@@ -1623,6 +1623,20 @@ _translations: dict[str, dict[str, str]] = {
     "Choose which dashboard page to open when Snappy starts.": {
         "it": "Scegli quale schermata della dashboard aprire all’avvio di Snappy."
     },
+    "Launch Snappy at system startup": {"it": "Avvia Snappy all’avvio del sistema"},
+    (
+        "Start automatically when you sign in. On Windows, this entry appears in "
+        "Task Manager under Startup apps."
+    ): {
+        "it": (
+            "Avvia Snappy automaticamente quando accedi. Su Windows, la voce compare in "
+            "Gestione attività nella sezione App di avvio."
+        )
+    },
+    "Startup integration error": {"it": "Errore dell’avvio automatico"},
+    "Could not update the startup setting: {error}": {
+        "it": "Impossibile aggiornare l’impostazione di avvio automatico: {error}"
+    },
     "Only one instance of Snappy can be open at a time.": {
         "it": "È possibile aprire una sola istanza di Snappy alla volta."
     },

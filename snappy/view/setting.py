@@ -835,6 +835,17 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(None, self.card_startup_screen, None)
 
+        self.card_start_with_system = SwitchSettingCard(
+            FluentIcon.APPLICATION,
+            tr("Launch Snappy at system startup"),
+            tr(
+                "Start automatically when you sign in. On Windows, this entry appears in "
+                "Task Manager under Startup apps."
+            ),
+            configItem=AppSettings.start_with_system,
+        )
+        group.add_widget(AppSettings.start_with_system, self.card_start_with_system, None)
+
         # Tema dell'applicazione
         self.card_theme = OptionsSettingCard(
             AppSettings.themeMode,

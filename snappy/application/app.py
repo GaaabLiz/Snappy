@@ -405,6 +405,13 @@ class AppSettings(QConfig):
             ]
         ),
     )
+    start_with_system = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_APP,
+        "Launch Snappy at system startup",
+        False,
+        BoolValidator(),
+    )
     ui_scale = OptionsConfigItem(
         SETTING_GROUP_APP,
         "Interface scale",

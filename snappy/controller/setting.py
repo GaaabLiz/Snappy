@@ -12,6 +12,7 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import RESOURCE_ID_LOGO, AppSettings, app, app_settings
 from snappy.application.i18n import tr
+from snappy.application.startup import configure_startup
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import clear_action_history
 from snappy.model.setting import SettingModel
@@ -49,6 +50,7 @@ class SettingController:
         self.model = SettingModel(dash_model)
         self.view = WidgetSettings()
         self._restart_pending = False
+        self._startup_update_in_progress = False
 
         # Connections: View -> Controller/Model
         self.view.signal_configure_custom_fields.connect(self.__configure_custom_fields)
@@ -62,6 +64,7 @@ class SettingController:
         self.view.signal_open_about_dialog_request.connect(self.__open_info_dialog)
         self.view.signal_language_changed.connect(self.__on_language_or_theme_changed)
         self.view.signal_theme_changed.connect(self.__on_language_or_theme_changed)
+        AppSettings.start_with_system.valueChanged.connect(self.__on_startup_changed)
         AppSettings.app_log_compression.valueChanged.connect(
             self.__on_logging_settings_changed
         )
@@ -98,6 +101,24 @@ class SettingController:
         box.yesButton.setText(tr("Close"))
         box.cancelButton.hide()
         box.exec()
+
+    def __on_startup_changed(self, enabled: bool):
+        """Update the current user's system startup entry when the switch changes."""
+        if self._startup_update_in_progress:
+            return
+        try:
+            configure_startup(enabled)
+        except Exception as error:
+            self._startup_update_in_progress = True
+            try:
+                app_settings.set(AppSettings.start_with_system, not enabled)
+            finally:
+                self._startup_update_in_progress = False
+            MessageBox(
+                tr("Startup integration error"),
+                tr("Could not update the startup setting: {error}", error=str(error)),
+                parent=self.view,
+            ).exec_()
 
     def __on_language_or_theme_changed(self):
         """
