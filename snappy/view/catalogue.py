@@ -10,6 +10,7 @@ from pylizlib.qt.widget.table import (
 from PySide6.QtCore import QMargins, QModelIndex, Qt, Signal
 from PySide6.QtGui import QActionGroup, QFont
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QHBoxLayout,
     QHeaderView,
@@ -26,6 +27,7 @@ from qfluentwidgets import (
     FluentStyleSheet,
     InfoBar,
     InfoBarIcon,
+    InfoBarPosition,
     MenuIndicatorType,
     PushButton,
     RoundMenu,
@@ -677,6 +679,74 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             )
         return submenu
 
+    def _add_copy_action(self, menu: RoundMenu, label: str, value: str):
+        """Add an action that copies one snapshot value and confirms the copy."""
+        action = Action(
+            FluentIcon.COPY,
+            label,
+            triggered=lambda checked=False, item=label, text=value: self._copy_to_clipboard(
+                item, text
+            ),
+        )
+        menu.addAction(action)
+
+    def _copy_to_clipboard(self, label: str, value: str):
+        QApplication.clipboard().setText(value)
+        InfoBar.success(
+            title=tr("Copied"),
+            content=tr("{item} copied to clipboard", item=label),
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP_RIGHT,
+            duration=5000,
+            parent=self,
+        )
+
+    def _get_copy_context_menu(self, snapshot: Snapshot) -> RoundMenu:
+        """Create a submenu with useful snapshot metadata and folder paths."""
+        submenu = RoundMenu(tr("Copy"), self)
+        submenu.setIcon(FluentIcon.COPY)
+
+        values = [
+            (tr("Snapshot ID"), snapshot.id),
+            (tr("Name"), snapshot.name),
+            (tr("Description"), snapshot.desc),
+            (tr("Author"), snapshot.author),
+            (tr("Creation date"), snapshot.date_created),
+            (tr("Modification date"), snapshot.date_modified),
+            (tr("Last Installation"), snapshot.date_last_used),
+            (tr("Tags"), ", ".join(str(tag) for tag in (snapshot.tags or []))),
+        ]
+        if snapshot.folder_name:
+            catalogue_path = Path(app_settings.get(AppSettings.catalogue_path))
+            values.append(
+                (tr("Snapshot path"), catalogue_path / snapshot.folder_name)
+            )
+
+        for label, value in values:
+            if value is not None and value != "":
+                self._add_copy_action(submenu, label, str(value))
+
+        custom_data = snapshot.data or {}
+        if custom_data:
+            custom_data_menu = RoundMenu(tr("Custom data"), self)
+            custom_data_menu.setIcon(FluentIcon.DICTIONARY)
+            for key, value in custom_data.items():
+                if value is not None and value != "":
+                    self._add_copy_action(custom_data_menu, str(key), str(value))
+            if custom_data_menu.actions():
+                submenu.addMenu(custom_data_menu)
+
+        if snapshot.directories:
+            folders_menu = RoundMenu(tr("Associated folders"), self)
+            folders_menu.setIcon(FluentIcon.FOLDER)
+            for association in snapshot.directories:
+                folder_path = str(association.original_path)
+                self._add_copy_action(folders_menu, folder_path, folder_path)
+            submenu.addMenu(folders_menu)
+
+        return submenu
+
     def _show_context_menu(self, pos):
         """
         Build and display the context menu for a selected row in the table.
@@ -721,6 +791,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             )
         )
         menu.addSeparator()
+        menu.addMenu(self._get_copy_context_menu(config))
         menu.addMenu(self._duplicate_menu(config))
         menu.addMenu(self._get_backup_context_menu(config))
         menu.addMenu(self._get_open_context_menu(config))
