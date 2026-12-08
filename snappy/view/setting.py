@@ -715,6 +715,18 @@ class WidgetSettings(SnappyQFrame):
         )
         group.add_widget(AppSettings.search_include_hidden, self.card_search_include_hidden, None)
 
+        self.card_search_hide_empty_snapshots = SwitchSettingCard(
+            FluentIcon.SEARCH,
+            tr("Hide snapshots with no results"),
+            tr("When opening saved search results, omit snapshots with zero matches."),
+            configItem=AppSettings.search_hide_empty_snapshots,
+        )
+        group.add_widget(
+            AppSettings.search_hide_empty_snapshots,
+            self.card_search_hide_empty_snapshots,
+            None,
+        )
+
         setting_search_extensions = AppSettings.search_extensions
         self.card_search_extensions = MasterListSettingCard(
             config_item=setting_search_extensions,

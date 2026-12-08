@@ -8,6 +8,7 @@ from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from qfluentwidgets import MessageBox
 
+from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.model.catalogue_searcher import (
     CatalogueSearcherModel,
@@ -101,7 +102,10 @@ class CatalogueSearcherController:
             return
 
         results = SearchResultsTreeModel()
-        results.populate_from_results(groups, include_empty=True)
+        results.populate_from_results(
+            groups,
+            include_empty=not app_settings.get(AppSettings.search_hide_empty_snapshots),
+        )
         window = SearchResultsWindow(run.query, self.view, results)
         window.signal_file_double_clicked.connect(self._on_file_double_clicked)
         window.signal_tree_open_parent_folder.connect(self._on_tree_open_parent_folder)

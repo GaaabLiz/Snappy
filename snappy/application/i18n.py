@@ -49,6 +49,13 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Show details": {"it": "Mostra dettagli"},
     "Hide details": {"it": "Nascondi dettagli"},
+    "Hide snapshots with no results": {"it": "Nascondi gli snapshot senza risultati"},
+    "When opening saved search results, omit snapshots with zero matches.": {
+        "it": (
+            "Quando riapri i risultati di una ricerca salvata, nascondi gli snapshot "
+            "senza corrispondenze."
+        )
+    },
     "Required": {"it": "Obbligatorio"},
     "Optional": {"it": "Facoltativo"},
     "Response": {"it": "Risposta"},

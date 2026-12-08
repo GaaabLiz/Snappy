@@ -359,6 +359,13 @@ class AppSettings(QConfig):
         False,
         BoolValidator(),
     )
+    search_hide_empty_snapshots = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_SEARCH,
+        "Hide snapshots with no results",
+        False,
+        BoolValidator(),
+    )
     search_max_results = OptionsConfigItem(
         SETTING_GROUP_SEARCH,
         "Maximum results per snapshot",
