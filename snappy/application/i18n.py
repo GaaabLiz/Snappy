@@ -434,6 +434,16 @@ _translations: dict[str, dict[str, str]] = {
     "Reason": {"it": "Motivo"},
     "View details": {"it": "Visualizza dettagli"},
     "Update / Compare": {"it": "Aggiorna / Confronta"},
+    "Verify integrity": {"it": "Verifica integrità"},
+    "Verifying snapshot integrity…": {"it": "Verifica dell’integrità dello snapshot…"},
+    "Integrity verification failed": {"it": "Verifica dell’integrità non riuscita"},
+    "Snapshot integrity verified": {"it": "Integrità dello snapshot verificata"},
+    "The integrity of snapshot “{name}” was verified.": {
+        "it": "L’integrità dello snapshot “{name}” è stata verificata."
+    },
+    "Snapshot “{name}” failed integrity verification.": {
+        "it": "La verifica dell’integrità dello snapshot “{name}” non è riuscita."
+    },
     "The changes below show how the local files differ from the stored snapshot.": {
         "it": "Le modifiche riportate qui sotto mostrano le differenze tra i file locali "
         "e quelli dello snapshot."

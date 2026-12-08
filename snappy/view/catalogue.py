@@ -144,6 +144,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
     signal_export_request_snapshot = Signal(Snapshot)
     signal_export_request_assoc_folders = Signal(Snapshot)
     signal_manual_backup_requested = Signal(Snapshot, object)
+    signal_verify_integrity_requested = Signal(Snapshot)
     signal_review_local_requested = Signal(Snapshot)
 
     def __init__(self, model: CatalogueModel, parent=None):
@@ -788,6 +789,13 @@ class SnapshotCatalogueWidget(SnappyQFrame):
                 FluentIcon.UP,
                 tr("Update / Compare"),
                 triggered=lambda: self.signal_review_local_requested.emit(config),
+            )
+        )
+        menu.addAction(
+            Action(
+                FluentIcon.SYNC,
+                tr("Verify integrity"),
+                triggered=lambda: self.signal_verify_integrity_requested.emit(config),
             )
         )
         menu.addSeparator()

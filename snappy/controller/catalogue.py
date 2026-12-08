@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING
 from loguru import logger
 from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotInstallationPlan
 from pylizlib.qtfw.util.ui import UiUtils
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QInputDialog
-from qfluentwidgets import MessageBox
+from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
@@ -81,6 +81,7 @@ class CatalogueController:
         self.view.signal_export_request_snapshot.connect(self.__export_snapshot)
         self.view.signal_export_request_assoc_folders.connect(self.__export_snapshot_folders)
         self.view.signal_manual_backup_requested.connect(self.create_manual_backup)
+        self.view.signal_verify_integrity_requested.connect(self.__verify_snapshot_integrity)
         self.view.signal_delete_installed_folders_requested.connect(
             self.__delete_snap_installed_dirs
         )
@@ -511,6 +512,36 @@ class CatalogueController:
             on_result=show_review,
             update_dashboard=False,
             error_msg_title=tr("Comparison error"),
+        )
+
+    def __verify_snapshot_integrity(self, snap: Snapshot):
+        """Verify a snapshot on a worker and report success or failure to the user."""
+        catalogue = self.dash_model.snap_catalogue
+
+        def show_success(_result):
+            InfoBar.success(
+                title=tr("Snapshot integrity verified"),
+                content=tr(
+                    "The integrity of snapshot “{name}” was verified.", name=snap.name
+                ),
+                orient=Qt.Orientation.Horizontal,
+                isClosable=True,
+                position=InfoBarPosition.TOP_RIGHT,
+                duration=5000,
+                parent=self.view,
+            )
+
+        self.dash_model.run_heavy_operation(
+            tr("Verify integrity"),
+            tr("Verifying snapshot integrity…"),
+            partial(catalogue.verify_snapshot_integrity, snap.id),
+            update_dashboard=False,
+            error_msg_title=tr("Integrity verification failed"),
+            error_msg_template=(
+                tr("Snapshot “{name}” failed integrity verification.", name=snap.name)
+                + "\n\n{error}"
+            ),
+            on_result=show_success,
         )
 
     def __duplicate_snapshot(self, snap: Snapshot, mode: DuplicateMode):

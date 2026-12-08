@@ -169,6 +169,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.signal_export_request_snapshot = FakeSignal()
             self.signal_export_request_assoc_folders = FakeSignal()
             self.signal_manual_backup_requested = FakeSignal()
+            self.signal_verify_integrity_requested = FakeSignal()
             self.signal_delete_installed_folders_requested = FakeSignal()
             self.signal_open_assoc_folder_requested = FakeSignal()
             self.sort_calls = 0
@@ -229,6 +230,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
                 )
             )
             self.install_with_result = Mock(return_value=SnapshotOperationResult(None))
+            self.verify_snapshot_integrity = Mock()
             self.delete_with_result = Mock(
                 return_value=SnapshotOperationResult(Path("/backups/delete.zip"))
             )
@@ -775,3 +777,24 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     # Cancelling duplication must not schedule an operation.
     ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.CAPTURED)
+
+    # Integrity verification runs through the heavy-operation flow and uses an info bar on success.
+    integrity_bars = []
+
+    class FakeInfoBar:
+        @staticmethod
+        def success(**kwargs):
+            integrity_bars.append(kwargs)
+
+    monkeypatch.setattr(catalogue_module, "InfoBar", FakeInfoBar)
+    ctrl.view.signal_verify_integrity_requested.emit(snap)
+    catalogue.verify_snapshot_integrity.assert_called_once_with(snap.id)
+    assert integrity_bars[-1]["title"] == "Snapshot integrity verified"
+    assert "Snap1" in integrity_bars[-1]["content"]
+    assert integrity_bars[-1]["position"] == catalogue_module.InfoBarPosition.TOP_RIGHT
+    assert ctrl.dash_model.refresh_requests[-1] is False
+
+    catalogue.verify_snapshot_integrity.side_effect = RuntimeError("payload hash mismatch")
+    ctrl.view.signal_verify_integrity_requested.emit(snap)
+    assert "Snap1" in msgs[-1]
+    assert "payload hash mismatch" in msgs[-1]
