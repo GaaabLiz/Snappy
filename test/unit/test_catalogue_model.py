@@ -27,7 +27,7 @@ def _import_catalogue_module(monkeypatch):
 
     # Mock i18n
     i18n_module = types.ModuleType("snappy.application.i18n")
-    i18n_module.tr = lambda x: x
+    i18n_module.tr = lambda x, **kwargs: x.format(**kwargs) if kwargs else x
 
     monkeypatch.setitem(sys.modules, "snappy.application.app", app_module)
     monkeypatch.setitem(sys.modules, "snappy.application.i18n", i18n_module)
@@ -43,7 +43,7 @@ def test_snapshot_table_model_empty(monkeypatch):
     model = catalogue_module.SnapshotTableModel()
 
     assert model.rowCount() == 0
-    assert model.columnCount() == 12
+    assert model.columnCount() == 13
 
     # Test valid parent in rowCount and columnCount
     assert model.rowCount(model.createIndex(0, 0)) == 0
@@ -54,8 +54,8 @@ def test_snapshot_table_model_empty(monkeypatch):
 
     assert model.headerData(0, Qt.Orientation.Horizontal) == "Name"
     assert model.headerData(2, Qt.Orientation.Horizontal) == "Author"
-    assert model.headerData(11, Qt.Orientation.Horizontal) == "Local folder availability"
-    assert model.headerData(12, Qt.Orientation.Horizontal) is None
+    assert model.headerData(12, Qt.Orientation.Horizontal) == "Local folder availability"
+    assert model.headerData(13, Qt.Orientation.Horizontal) is None
     assert model.headerData(0, Qt.Orientation.Horizontal, role=Qt.ItemDataRole.EditRole) is None
     assert model.headerData(0, Qt.Orientation.Vertical) is None
 
@@ -139,14 +139,36 @@ def test_catalogue_model(monkeypatch):
         newest_snapshot_date=snap2.date_created,
         backup_count=None,
     )
-    cat_model.set_snapshots([snap1, snap2], stats)
-    assert cat_model.count() == 2
+    local_path = Path("/local/snappy/install")
+    unreadable_path = Path("/catalogue/broken-entry")
+    cat_model.set_snapshots(
+        [snap1, snap2],
+        stats,
+        installed_copy_paths={"1": [local_path], "2": []},
+        unreadable_snapshots=((unreadable_path, "metadata is invalid"),),
+    )
+    assert cat_model.count() == 3
     assert cat_model.get_mb_size() == "2.00 MB"
     assert cat_model.get_snapshot_at(0) == snap1
+    assert cat_model.table_model.data(cat_model.table_model.createIndex(0, 8)) == "Installed"
+    assert cat_model.table_model.data(
+        cat_model.table_model.createIndex(0, 8), Qt.ItemDataRole.ToolTipRole
+    ) == str(local_path)
+    assert cat_model.table_model.rowCount() == 3
+    assert cat_model.table_model.data(cat_model.table_model.createIndex(2, 0)) == (
+        "Unreadable snapshot · broken-entry"
+    )
+    assert (
+        cat_model.table_model.data(
+            cat_model.table_model.createIndex(2, 0), Qt.ItemDataRole.ToolTipRole
+        )
+        == "This snapshot entry could not be read: metadata is invalid"
+    )
+    assert cat_model.get_snapshot_at(2) is None
 
     cat_model.filter("snap1")
-    assert cat_model.table_model.rowCount() == 1
-    assert cat_model.count() == 2
+    assert cat_model.table_model.rowCount() == 2
+    assert cat_model.count() == 3
     assert cat_model.get_mb_size() == "2.00 MB"
 
     cat_model.set_snapshots(None)

@@ -72,13 +72,39 @@ class TaskGetSnapshots(CatalogueTask):
         overview = self.catalogue.get_overview()
         path_reachability: dict[str, bool] = {}
         availability: dict[str, tuple[int, int]] = {}
+        installed_copy_paths: dict[str, list[Path] | None] = {}
+        shared_client = self.catalogue.settings.client_state_directory is not None
         for snapshot in overview.snapshots:
             total = len(snapshot.directories)
             available = 0
+            try:
+                client_paths = self.catalogue.get_client_paths(snapshot.id) if shared_client else {}
+            except Exception as error:
+                logger.warning(
+                    "Could not read local folder mapping snapshot={} error={}",
+                    snapshot.id,
+                    error,
+                )
+                client_paths = {}
             for association in snapshot.directories:
-                path = association.original_path
-                if path not in path_reachability:
-                    path_reachability[path] = os.path.isdir(path)
-                available += path_reachability[path]
+                path = (
+                    client_paths.get(association.folder_id)
+                    if shared_client
+                    else Path(association.original_path)
+                )
+                if path is not None:
+                    path_key = str(path)
+                    if path_key not in path_reachability:
+                        path_reachability[path_key] = os.path.isdir(path)
+                    available += path_reachability[path_key]
             availability[snapshot.id] = (available, total)
-        return overview, availability
+            try:
+                installed_copy_paths[snapshot.id] = self.catalogue.get_removable_paths(snapshot.id)
+            except Exception as error:
+                logger.warning(
+                    "Could not read local installation history snapshot={} error={}",
+                    snapshot.id,
+                    error,
+                )
+                installed_copy_paths[snapshot.id] = None
+        return overview, availability, installed_copy_paths

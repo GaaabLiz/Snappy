@@ -137,7 +137,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
     signal_delete_requested = Signal(Snapshot)
     signal_delete_installed_folders_requested = Signal(Snapshot)
     signal_open_folder_requested = Signal(Snapshot)
-    signal_open_assoc_folder_requested = Signal(Path)
+    signal_open_assoc_folder_requested = Signal(Snapshot, str)
     signal_duplicate_requested = Signal(Snapshot, object)
     signal_search_internal_content_all = Signal()
     signal_search_internal_content_single = Signal(Snapshot)
@@ -673,8 +673,8 @@ class SnapshotCatalogueWidget(SnappyQFrame):
                 Action(
                     FluentIcon.FOLDER,
                     tr("Associated local folder: {name}", name=Path(assoc.original_path).name),
-                    triggered=lambda checked=False, a=assoc: (
-                        self.signal_open_assoc_folder_requested.emit(Path(a.original_path))
+                    triggered=lambda checked=False, item=assoc: (
+                        self.signal_open_assoc_folder_requested.emit(snapshot, item.folder_id)
                     ),
                 )
             )
@@ -715,7 +715,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             (tr("Author"), snapshot.author),
             (tr("Creation date"), snapshot.date_created),
             (tr("Modification date"), snapshot.date_modified),
-            (tr("Last Installation"), snapshot.date_last_used),
+            (tr("Last installation in catalogue"), snapshot.date_last_used),
             (tr("Tags"), ", ".join(str(tag) for tag in (snapshot.tags or []))),
         ]
         if snapshot.folder_name:
@@ -822,12 +822,14 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         """
         Update the UI state based on table selection changes (e.g. enabling the Edit button).
         """
-        has_selection = self.table.selectionModel().hasSelection()
-        self.action_edit.setEnabled(has_selection)
+        index = self.table.currentIndex()
+        self.action_edit.setEnabled(
+            index.isValid() and self.model.get_snapshot_at(index.row()) is not None
+        )
 
     def _fit_columns(self):
         cols = self.model.table_model.columnCount()
-        custom_count = max(0, cols - 10)
+        custom_count = max(0, cols - 11)
         self.table.set_column_weights(
             [
                 0.20,
@@ -838,6 +840,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
                 0.14,
                 0.14,
                 0.14,
+                0.12,
                 0.17,
                 0.10,
                 0.12,

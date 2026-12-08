@@ -151,6 +151,29 @@ def test_delete_passes_backup_verification_preference_to_pyliz(
     )
 
 
+def test_shared_delete_passes_backup_verification_to_registered_removal(workspace, monkeypatch):
+    archive = workspace / "archive.zip"
+    catalogue = Mock()
+    catalogue.path_catalogue = workspace / "catalogue"
+    catalogue.settings.client_state_directory = workspace / "client-state"
+    catalogue.remove_installed_copies_with_result.return_value.backup_path = archive
+    monkeypatch.setattr(associated_folders.app_settings, "get", lambda _: True)
+
+    result = delete_associated_folders(
+        catalogue,
+        "sample",
+        expected_catalogue_path=catalogue.path_catalogue,
+        expected_paths=[workspace / "installed"],
+    )
+
+    assert result == archive
+    catalogue.remove_installed_copies_with_result.assert_called_once_with(
+        "sample",
+        expected_paths=[workspace / "installed"],
+        verify_backup=True,
+    )
+
+
 @pytest.mark.parametrize(
     ("change", "message"), [("association", "folders changed"), ("mode", "mode changed")]
 )

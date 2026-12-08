@@ -1,6 +1,7 @@
 import importlib.util
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
@@ -119,6 +120,7 @@ def _import_dashboard_model_module(monkeypatch):
             backups=None,
             unreadable_snapshots=(),
             associated_folder_availability=None,
+            installed_copy_paths=None,
         ):
             self.snapshots = snapshots
             self.monitored_software = monitored_software
@@ -127,6 +129,7 @@ def _import_dashboard_model_module(monkeypatch):
             self.backups = backups
             self.unreadable_snapshots = unreadable_snapshots
             self.associated_folder_availability = associated_folder_availability or {}
+            self.installed_copy_paths = installed_copy_paths or {}
 
     fake_qtcore = types.ModuleType("PySide6.QtCore")
     fake_qtcore.QObject = FakeQObject
@@ -151,6 +154,9 @@ def _import_dashboard_model_module(monkeypatch):
 
     fake_snap_module = types.ModuleType("pylizlib.core.os.snap")
     fake_snap_module.SnapshotCatalogue = FakeSnapshotCatalogue
+    fake_snap_module.SnapshotInstallMetadataError = type(
+        "SnapshotInstallMetadataError", (Exception,), {}
+    )
 
     fake_data_module = types.ModuleType("snappy.domain.data")
     fake_data_module.SnappyData = FakeSnappyData
@@ -182,6 +188,19 @@ def _import_dashboard_model_module(monkeypatch):
     fake_app_module.PATH_BACKUPS = "/tmp/backups"
     fake_app_module.snap_settings = "snap-settings"
 
+    fake_catalogue_config_module = types.ModuleType("snappy.model.catalogue_config")
+
+    def fake_catalogue_from_saved_configuration():
+        path = Path(fake_app_module.app_settings.get("catalogue_path"))
+        if not path.is_absolute():
+            raise ValueError("Choose an absolute catalogue path.")
+        return FakeSnapshotCatalogue(path, fake_app_module.snap_settings)
+
+    fake_catalogue_config_module.catalogue_from_saved_configuration = (
+        fake_catalogue_from_saved_configuration
+    )
+    fake_catalogue_config_module.app_settings = fake_app_module.app_settings
+
     fake_i18n_module = types.ModuleType("snappy.application.i18n")
     fake_i18n_module.tr = lambda key, **kwargs: key.format(**kwargs) if kwargs else key
 
@@ -208,6 +227,7 @@ def _import_dashboard_model_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "snappy.model.snappy_update", fake_update_module)
     monkeypatch.setitem(sys.modules, "snappy.view.dashboard", fake_view_module)
     monkeypatch.setitem(sys.modules, "snappy.application.app", fake_app_module)
+    monkeypatch.setitem(sys.modules, "snappy.model.catalogue_config", fake_catalogue_config_module)
     monkeypatch.setitem(sys.modules, "snappy.application.i18n", fake_i18n_module)
     monkeypatch.setitem(sys.modules, "pylizlib.qt.domain.view", fake_ui_mode_module)
     monkeypatch.setitem(sys.modules, "loguru", fake_logger_module)
@@ -262,7 +282,7 @@ def test_on_runner_finished_success_emits_data_and_caches(monkeypatch):
         snapshots=["s1"], statistics=object(), backup_count=2, backups=["archive"]
     )
     fake_operation = types.SimpleNamespace(
-        get_task_result_by_id={model.task_snap.id: (overview, {})}.__getitem__,
+        get_task_result_by_id={model.task_snap.id: (overview, {}, {})}.__getitem__,
     )
     stats = dashboard_model_module.RunnerStatistics(operations=[fake_operation], failed=False)
 
@@ -354,7 +374,7 @@ def test_failed_reload_after_catalogue_change_blocks_operations_until_retry(monk
     assert not model.run_heavy_operation("Delete", "Deleting", lambda: None)
 
     overview = types.SimpleNamespace(snapshots=["new"], statistics=None, backup_count=0, backups=[])
-    operation = types.SimpleNamespace(get_task_result_by_id=lambda _task_id: (overview, {}))
+    operation = types.SimpleNamespace(get_task_result_by_id=lambda _task_id: (overview, {}, {}))
     assert model.update()
     model.on_runner_finished(dashboard_model_module.RunnerStatistics(operations=[operation]))
     assert model.get_cached_data().snapshots == ["new"]
@@ -439,8 +459,12 @@ def test_heavy_operation_blocks_refresh_and_recovers_from_launch_error(monkeypat
     assert model.operation_active
     assert model.runner.start_count == 1
     refresh = model.runner.added_ops[0]
-    refresh._results[model.task_snap.id] = types.SimpleNamespace(
-        snapshots=[], statistics=None, backup_count=0, backups=[]
+    refresh._results[model.task_snap.id] = (
+        types.SimpleNamespace(
+            snapshots=[], statistics=None, backup_count=0, backups=[], unreadable_snapshots=()
+        ),
+        {},
+        {},
     )
     model.runner.runner_finish.emit(module.RunnerStatistics(operations=[refresh]))
     assert not model.operation_active
@@ -477,8 +501,9 @@ def test_heavy_operation_blocks_refresh_and_recovers_from_launch_error(monkeypat
 
 @pytest.mark.parametrize("configured_path", ["", "  ", "catalogue"])
 def test_dashboard_rejects_non_absolute_catalogue_before_construction(monkeypatch, configured_path):
-    module, _logs = _import_dashboard_model_module(monkeypatch)
-    monkeypatch.setattr(module.app_settings, "get", lambda _key: configured_path)
+    _module, _logs = _import_dashboard_model_module(monkeypatch)
+    catalogue_config = sys.modules["snappy.model.catalogue_config"]
+    monkeypatch.setattr(catalogue_config.app_settings, "get", lambda _key: configured_path)
 
-    with pytest.raises(ValueError, match="catalogue path must be configured"):
-        module.DashboardModel()
+    with pytest.raises(ValueError, match="absolute catalogue path"):
+        _module.DashboardModel()

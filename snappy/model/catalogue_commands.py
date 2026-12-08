@@ -90,6 +90,16 @@ def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: Snapsh
         data_updates=custom or None,
         expected_snapshot=original,
     )
+    if directories is not None and catalogue.settings.client_state_directory is not None:
+        catalogue.set_client_paths(
+            original.id,
+            {
+                association.folder_id: Path(directory)
+                for association, directory in zip(
+                    result.snapshot.directories, directories, strict=True
+                )
+            },
+        )
     _log_automatic_backup(original, result.backup_path, "edit")
     log_action(
         ActionCategory.CATALOGUE, ActionType.CATALOGUE_SNAPSHOT_UPDATED, result.snapshot.name
@@ -115,7 +125,12 @@ def create_manual_backup(
     if backup_type not in (BackupType.ASSOCIATED_DIRECTORIES, BackupType.SNAPSHOT_DIRECTORY):
         raise ValueError(f"Unsupported backup type: {backup_type}")
 
-    with catalogue_access(catalogue.path_catalogue):
+    with catalogue_access(
+        catalogue.path_catalogue,
+        verify_root=(
+            catalogue.remote_identity.verify if catalogue.remote_identity is not None else None
+        ),
+    ):
         backup_path = catalogue.settings.backup_path
         if backup_path is None:
             raise ValueError(tr("The backup folder is not configured."))
@@ -126,11 +141,14 @@ def create_manual_backup(
             raise ValueError(tr("This snapshot is no longer in the catalogue."))
         if snapshot != selected_snapshot:
             raise ValueError(tr("The snapshot changed. Reload it and review the backup again."))
-        roots = (
-            [Path(folder.original_path) for folder in snapshot.directories]
-            if backup_type == BackupType.ASSOCIATED_DIRECTORIES
-            else []
-        )
+        if backup_type == BackupType.ASSOCIATED_DIRECTORIES:
+            if catalogue.settings.client_state_directory is not None:
+                client_paths = catalogue.get_client_paths(snapshot.id)
+                roots = [client_paths[folder.folder_id] for folder in snapshot.directories]
+            else:
+                roots = [Path(folder.original_path) for folder in snapshot.directories]
+        else:
+            roots = []
         with exclude_source_directories(
             roots, catalogue.settings.local_source_excluded_directory_prefixes
         ):
@@ -152,7 +170,12 @@ def create_manual_backup(
     return archive
 
 
-def local_duplicate_form(catalogue: SnapshotCatalogue, snap: Snapshot) -> SnapshotFormData:
+def local_duplicate_form(
+    catalogue: SnapshotCatalogue,
+    snap: Snapshot,
+    *,
+    local_paths: dict[str, Path] | None = None,
+) -> SnapshotFormData:
     """Prepare a fresh snapshot from the original metadata and live source paths."""
     snap_id = gen_random_string(catalogue.settings.snap_id_length)
     while snap_id == snap.id:
@@ -163,7 +186,12 @@ def local_duplicate_form(catalogue: SnapshotCatalogue, snap: Snapshot) -> Snapsh
         "desc": snap.desc,
         "tags": list(snap.tags),
         "custom_data": dict(snap.data),
-        "directories": [association.original_path for association in snap.directories],
+        "directories": [
+            str(local_paths[association.folder_id])
+            if local_paths is not None
+            else association.original_path
+            for association in snap.directories
+        ],
         "directories_changed": True,
     }
 

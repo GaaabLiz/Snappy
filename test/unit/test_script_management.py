@@ -1462,9 +1462,9 @@ def test_trigger_uses_configuration_saved_while_waiting_for_catalogue(tmp_path, 
     original_access = service.catalogue_access
 
     @contextmanager
-    def wait_for_access(path):
+    def wait_for_access(path, **kwargs):
         store.save(ScriptConfiguration(), expected=config)
-        with original_access(path):
+        with original_access(path, **kwargs):
             yield
 
     monkeypatch.setattr(service, "catalogue_access", wait_for_access)

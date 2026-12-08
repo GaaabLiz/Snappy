@@ -12,6 +12,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog
 
 from snappy.application.i18n import tr
+from snappy.controller.client_paths import ensure_client_paths
 from snappy.domain.scripts import ScriptEvent, Trigger
 from snappy.model import backup_commands
 from snappy.model.backup import BackupModel
@@ -91,6 +92,32 @@ class BackupController(QObject):
     def __preview_restore(
         self, backup: SnapshotBackupInfo, alternative_directory: Path | None = None
     ):
+        catalogue = self.snap_catalogue
+        if (
+            alternative_directory is None
+            and backup.backup_type == BackupType.ASSOCIATED_DIRECTORIES
+            and catalogue.settings.client_state_directory is not None
+            and self.dash_model.cached_data is not None
+        ):
+            snapshot = next(
+                (
+                    item
+                    for item in self.dash_model.cached_data.snapshots
+                    if item.id == backup.snapshot_id
+                ),
+                None,
+            )
+            if snapshot is not None:
+                ensure_client_paths(
+                    self.dash_model,
+                    self.view,
+                    snapshot,
+                    lambda _paths: self.__prepare_restore(backup, alternative_directory),
+                )
+                return
+        self.__prepare_restore(backup, alternative_directory)
+
+    def __prepare_restore(self, backup: SnapshotBackupInfo, alternative_directory: Path | None):
         title = tr("Recover in another folder") if alternative_directory else tr("Restore backup")
         error_message = tr("An error occurred during restore: {error}")
 

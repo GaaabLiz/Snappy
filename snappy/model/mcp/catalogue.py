@@ -7,6 +7,7 @@ from time import monotonic
 
 import regex
 from pylizlib.core.os.snap import (
+    RemoteCatalogueIdentity,
     Snapshot,
     SnapshotCatalogue,
     SnapshotSearchParams,
@@ -21,6 +22,7 @@ MAX_SEARCH_OFFSET = 10_000
 class CatalogueContext:
     path: Path
     settings: SnapshotSettings
+    remote_identity: RemoteCatalogueIdentity | None
     snapshots: tuple[Snapshot, ...]
     unreadable_ids: tuple[str, ...]
     regex_timeout: float
@@ -120,7 +122,11 @@ class CatalogueReader:
             raise ValueError("One or more selected snapshots are unavailable.")
         if not context.path.is_dir():
             raise ValueError("The active catalogue is unavailable.")
-        catalogue = SnapshotCatalogue(context.path, context.settings)
+        catalogue = SnapshotCatalogue(
+            context.path,
+            context.settings,
+            remote_identity=context.remote_identity,
+        )
         deadline = monotonic() + 30
         limit = min(limit, context.max_results)
         params = SnapshotSearchParams(

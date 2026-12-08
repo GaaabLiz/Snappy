@@ -42,8 +42,16 @@ def install_confirmed_snapshot(
     )
 
 
-def get_associated_folders_to_delete(catalogue: SnapshotCatalogue, snapshot_id: str) -> list[Path]:
-    """List the exact local directories to show in the removal confirmation."""
+def get_associated_folders_to_delete(
+    catalogue: SnapshotCatalogue, snapshot_id: str
+) -> list[Path] | None:
+    """List the exact local directories to show in the removal confirmation.
+
+    Shared catalogues use the current profile's installation registry. Local
+    catalogues retain the legacy association-based removal behavior.
+    """
+    if catalogue.settings.client_state_directory is not None:
+        return catalogue.get_removable_paths(snapshot_id)
     return catalogue.get_associated_paths_for_removal(snapshot_id)
 
 
@@ -57,6 +65,23 @@ def delete_associated_folders(
 ) -> Path | None:
     """Recheck the confirmed paths, back them up and remove their live contents."""
     verify_backup = app_settings.get(AppSettings.verify_backup_before_removal)
+    if catalogue.settings.client_state_directory is not None:
+        if catalogue.path_catalogue != expected_catalogue_path:
+            raise ValueError(tr("The catalogue changed. Review the folder list and try again."))
+        try:
+            return catalogue.remove_installed_copies_with_result(
+                snapshot_id,
+                expected_paths=expected_paths,
+                verify_backup=verify_backup,
+            ).backup_path
+        except SourceChangedError as error:
+            raise SourceChangedError(
+                tr(
+                    "The local folders differ from the backup. Deletion was cancelled and the "
+                    "folders were left in place. {error}",
+                    error=error,
+                )
+            ) from error
     try:
         return catalogue.remove_associated_paths(
             snapshot_id,
@@ -70,7 +95,7 @@ def delete_associated_folders(
             tr(
                 (
                     "The local folders differ from the backup. Deletion was cancelled and the "
-                    "folders were restored. {error}"
+                    "folders were left in place. {error}"
                 ),
                 error=error,
             )

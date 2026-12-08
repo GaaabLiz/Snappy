@@ -172,7 +172,7 @@ def _import_dashboard_module(monkeypatch):
             )
 
     class FakeDashboardModel:
-        def __init__(self):
+        def __init__(self, catalogue=None):
             self.signal_on_update_already_running = FakeSignal()
             self.signal_on_update_started = FakeSignal()
             self.signal_on_update_complete = FakeSignal()
@@ -182,7 +182,8 @@ def _import_dashboard_module(monkeypatch):
             self.cancel_count = 0
             self.signal_on_heavy_operation_success = FakeSignal()
             self.signal_on_heavy_operation_error = FakeSignal()
-            self.snap_catalogue = types.SimpleNamespace(path_catalogue=None)
+            self.signal_on_heavy_operation_warning = FakeSignal()
+            self.snap_catalogue = catalogue or types.SimpleNamespace(path_catalogue=None)
             self.update_count = 0
 
         def cancel_catalogue_wait(self):
@@ -232,6 +233,7 @@ def _import_dashboard_module(monkeypatch):
             backups=None,
             unreadable_snapshots=(),
             associated_folder_availability=None,
+            installed_copy_paths=None,
         ):
             self.snapshot_list = snapshot_list
             self.home_statistics = home_statistics
@@ -239,6 +241,7 @@ def _import_dashboard_module(monkeypatch):
             self.backups = backups
             self.unreadable_snapshots = unreadable_snapshots
             self.associated_folder_availability = associated_folder_availability or {}
+            self.installed_copy_paths = installed_copy_paths or {}
 
     class FakeSnappyData:
         def __init__(self, snapshots=None):
@@ -446,6 +449,7 @@ def test_handle_data_updated_distributes_worker_data(monkeypatch):
         backups=["archive"],
         unreadable_snapshots=(("/broken", "Invalid JSON"),),
         associated_folder_availability={},
+        installed_copy_paths={},
     )
     controller._DashboardController__handle_data_updated(data)
 
@@ -477,6 +481,7 @@ def test_catalogue_invalidation_clears_previous_views(monkeypatch):
         backups=["archive"],
         unreadable_snapshots=(("/broken", "bad JSON"),),
         associated_folder_availability={},
+        installed_copy_paths={},
     )
     controller.model.signal_on_updated_data_available.emit(data)
     controller.model.signal_on_catalogue_invalidated.emit()
@@ -501,6 +506,7 @@ def test_backup_path_change_clears_old_rows_even_when_listing_fails(monkeypatch)
         backups=["old archive"],
         unreadable_snapshots=(),
         associated_folder_availability={},
+        installed_copy_paths={},
     )
     controller.model.signal_on_updated_data_available.emit(data)
     assert controller.backup.backups == ["old archive"]

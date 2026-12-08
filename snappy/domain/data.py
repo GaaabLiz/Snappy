@@ -36,6 +36,7 @@ class SnappySnapshotData:
     backups: list[SnapshotBackupInfo] | None = None
     unreadable_snapshots: tuple[tuple[Path, str], ...] = ()
     associated_folder_availability: dict[str, tuple[int, int]] = field(default_factory=dict)
+    installed_copy_paths: dict[str, list[Path] | None] = field(default_factory=dict)
 
 
 # @dataclass
@@ -64,3 +65,4 @@ class SnappyData:
     backups: list[SnapshotBackupInfo] | None = None
     unreadable_snapshots: tuple[tuple[Path, str], ...] = ()
     associated_folder_availability: dict[str, tuple[int, int]] = field(default_factory=dict)
+    installed_copy_paths: dict[str, list[Path] | None] = field(default_factory=dict)

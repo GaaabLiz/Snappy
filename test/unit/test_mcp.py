@@ -38,7 +38,7 @@ def _reader(tmp_path, *, include_second=False):
     reader = CatalogueReader()
     reader.update(
         CatalogueContext(
-            catalogue.path_catalogue, settings, tuple(snapshots), ("broken",), 0.1, 200
+            catalogue.path_catalogue, settings, None, tuple(snapshots), ("broken",), 0.1, 200
         )
     )
     return reader

@@ -1,15 +1,14 @@
 from collections.abc import Callable
-from pathlib import Path
 
 from loguru import logger
-from pylizlib.core.os.snap import SnapshotCatalogue
+from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotInstallMetadataError
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
 from PySide6.QtCore import QObject, Signal, Slot
 
-from snappy.application.app import AppSettings, app_settings, snap_settings
 from snappy.application.i18n import tr
 from snappy.domain.data import SnappyData
+from snappy.model.catalogue_config import catalogue_from_saved_configuration
 from snappy.model.catalogue_operations import CatalogueOperationCoordinator
 from snappy.model.operation import CatalogueTask
 from snappy.model.snappy_update import TaskGetMonitoredSoftware, TaskGetSnapshots
@@ -28,21 +27,14 @@ class DashboardModel(QObject):
     signal_on_catalogue_invalidated = Signal()
     signal_on_heavy_operation_success = Signal(str, str)
     signal_on_heavy_operation_error = Signal(str, str)
+    signal_on_heavy_operation_warning = Signal(str, str)
 
-    def __init__(self):
+    def __init__(self, catalogue: SnapshotCatalogue | None = None):
         """Set up catalogue access, workers and the dashboard's Qt signals."""
         super().__init__()
         self.cached_data: SnappyData | None = None
         self._catalogue_reload_pending = False
-        catalogue_path = Path(app_settings.get(AppSettings.catalogue_path))
-        if not catalogue_path.is_absolute():
-            raise ValueError(
-                "An absolute catalogue path must be configured before opening the dashboard."
-            )
-
-        self.snap_catalogue = SnapshotCatalogue(
-            path_catalogue=catalogue_path, settings=snap_settings
-        )
+        self.snap_catalogue = catalogue or catalogue_from_saved_configuration()
         self.task_monitored_soft = TaskGetMonitoredSoftware()
         self.task_snap = TaskGetSnapshots(self.snap_catalogue)
         self._worker_operation_update.connect(self._forward_operation_update)
@@ -115,7 +107,18 @@ class DashboardModel(QObject):
             if failed:
                 error = stats.get_first_error()
                 logger.error(f"Error during {op_name}: {error}")
-                self.__report_heavy_operation_error(error, error_msg_title, error_msg_template)
+                if isinstance(error, SnapshotInstallMetadataError):
+                    self.signal_on_heavy_operation_warning.emit(
+                        tr("Installed locally; shared update pending"),
+                        tr(
+                            "The folders were installed on this PC, but the shared catalogue "
+                            "update ({field}) is pending. This profile will retry it when the "
+                            "catalogue is opened again.",
+                            field=error.metadata_field,
+                        ),
+                    )
+                else:
+                    self.__report_heavy_operation_error(error, error_msg_title, error_msg_template)
             elif not cancelled:
                 if show_result_message and task.result is not None:
                     self.signal_on_heavy_operation_success.emit(*task.result)
@@ -251,7 +254,9 @@ class DashboardModel(QObject):
 
             logger.debug("Dashboard update successfully completed, fetching data...")
             op = stats.operations[0]
-            overview, associated_folder_availability = op.get_task_result_by_id(self.task_snap.id)
+            overview, associated_folder_availability, installed_copy_paths = (
+                op.get_task_result_by_id(self.task_snap.id)
+            )
             data = SnappyData(
                 snapshots=overview.snapshots,
                 monitored_software=[],
@@ -260,6 +265,7 @@ class DashboardModel(QObject):
                 backups=overview.backups,
                 unreadable_snapshots=getattr(overview, "unreadable_snapshots", ()),
                 associated_folder_availability=associated_folder_availability,
+                installed_copy_paths=installed_copy_paths,
             )
             self.cached_data = data
             self._catalogue_reload_pending = False

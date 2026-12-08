@@ -45,6 +45,7 @@ class McpController(QObject):
             CatalogueContext(
                 catalogue.path_catalogue,
                 copy(catalogue.settings),
+                copy(catalogue.remote_identity),
                 tuple(sorted(data.snapshots, key=lambda snapshot: snapshot.id)),
                 tuple(sorted({path.name for path, _ in data.unreadable_snapshots})),
                 app_settings.get(AppSettings.search_regex_timeout),

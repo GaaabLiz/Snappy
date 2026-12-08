@@ -1,4 +1,5 @@
 from datetime import datetime
+from pathlib import Path
 
 from pylizlib.core.data.unit import get_normalized_gb_mb_str
 from pylizlib.core.os.snap import (
@@ -34,6 +35,8 @@ class SnapshotTableModel(QAbstractTableModel):
         self._custom_keys: list[str] = []
         self._last_backup_by_snapshot_id: dict[str, datetime] = {}
         self._associated_folder_availability: dict[str, tuple[int, int]] = {}
+        self._installed_copy_paths: dict[str, list[Path] | None] = {}
+        self._unreadable_snapshots: tuple[tuple[Path, str], ...] = ()
         self._availability_icons: dict[str, QIcon] = {}
         self.update_headers()
 
@@ -50,7 +53,8 @@ class SnapshotTableModel(QAbstractTableModel):
                 tr("Size"),
                 tr("Date/Time"),
                 tr("Last Modified"),
-                tr("Last Installation"),
+                tr("Last installation in catalogue"),
+                tr("Installed on this PC"),
                 tr("Last Backup"),
                 tr("Tags"),
                 tr("Author"),
@@ -66,6 +70,7 @@ class SnapshotTableModel(QAbstractTableModel):
                 "date_time",
                 "last_modified",
                 "last_installed",
+                "installed_on_this_pc",
                 "last_backup",
                 "tags",
                 "author",
@@ -150,6 +155,14 @@ class SnapshotTableModel(QAbstractTableModel):
         """Cache locally reachable associated-folder counts for the current refresh."""
         self._associated_folder_availability = availability or {}
 
+    def set_installed_copy_paths(self, paths: dict[str, list[Path] | None] | None):
+        """Cache this profile's installed destinations separately from shared last-use dates."""
+        self._installed_copy_paths = paths or {}
+
+    def set_unreadable_snapshots(self, snapshots: tuple[tuple[Path, str], ...] = ()):
+        """Retain unreadable catalogue entries as non-actionable rows."""
+        self._unreadable_snapshots = snapshots
+
     @staticmethod
     def _format_datetime(value: datetime | None) -> str:
         return value.strftime("%d/%m/%Y %H:%M:%S") if value is not None else "-"
@@ -166,7 +179,7 @@ class SnapshotTableModel(QAbstractTableModel):
         """
         if parent.isValid():
             return 0
-        return len(self._snapshots)
+        return len(self._snapshots) + len(self._unreadable_snapshots)
 
     def columnCount(self, parent=QModelIndex()) -> int:
         """
@@ -198,9 +211,46 @@ class SnapshotTableModel(QAbstractTableModel):
             return None
 
         try:
-            snapshot = self._snapshots[index.row()]
             column_key = self._column_ids[index.column()]
         except IndexError:
+            return None
+
+        if index.row() >= len(self._snapshots):
+            unreadable_index = index.row() - len(self._snapshots)
+            if unreadable_index < 0 or unreadable_index >= len(self._unreadable_snapshots):
+                return None
+            path, reason = self._unreadable_snapshots[unreadable_index]
+            if role == Qt.ItemDataRole.DisplayRole and column_key == "name":
+                return tr("Unreadable snapshot · {folder}", folder=path.name)
+            if role == Qt.ItemDataRole.DecorationRole and column_key == "name":
+                if "partial" not in self._availability_icons:
+                    self._availability_icons["partial"] = self._make_availability_icon("partial")
+                return self._availability_icons["partial"]
+            if role == Qt.ItemDataRole.ToolTipRole and column_key == "name":
+                return tr("This snapshot entry could not be read: {reason}", reason=reason)
+            if role == Qt.ItemDataRole.DisplayRole:
+                return "—"
+            return None
+
+        try:
+            snapshot = self._snapshots[index.row()]
+        except IndexError:
+            return None
+
+        if column_key == "installed_on_this_pc":
+            paths = self._installed_copy_paths.get(snapshot.id)
+            if role == Qt.ItemDataRole.DisplayRole:
+                if paths is None:
+                    return tr("Unknown")
+                return tr("Installed") if paths else tr("Not installed")
+            if role == Qt.ItemDataRole.ToolTipRole:
+                if paths is None:
+                    return tr("This PC has no confirmed installation record for this snapshot.")
+                if not paths:
+                    return tr("No installed folders are recorded for this PC.")
+                return "\n".join(str(path) for path in paths)
+            if role == Qt.ItemDataRole.TextAlignmentRole:
+                return Qt.AlignmentFlag.AlignCenter
             return None
 
         if column_key == "associated_folder_availability":
@@ -248,6 +298,14 @@ class SnapshotTableModel(QAbstractTableModel):
             table_data.append(date)
             table_data.append(self._format_datetime(snapshot.date_modified))
             table_data.append(self._format_datetime(snapshot.date_last_used))
+            local_installations = self._installed_copy_paths.get(snapshot.id)
+            table_data.append(
+                tr("Unknown")
+                if local_installations is None
+                else tr("Installed")
+                if local_installations
+                else tr("Not installed")
+            )
             table_data.append(
                 self._format_datetime(self._last_backup_by_snapshot_id.get(snapshot.id))
             )
@@ -329,6 +387,8 @@ class CatalogueModel:
         statistics: SnapshotCatalogueStatistics | None = None,
         backups: list[SnapshotBackupInfo] | None = None,
         associated_folder_availability: dict[str, tuple[int, int]] | None = None,
+        installed_copy_paths: dict[str, list[Path] | None] | None = None,
+        unreadable_snapshots: tuple[tuple[Path, str], ...] = (),
     ):
         """
         Sets the master list of snapshots and updates the table view.
@@ -338,10 +398,15 @@ class CatalogueModel:
             statistics (SnapshotCatalogueStatistics | None): Totals for the whole catalogue.
             backups (list[SnapshotBackupInfo] | None): Backup metadata for the catalogue.
             associated_folder_availability: Locally reachable folder counts keyed by snapshot ID.
+            installed_copy_paths: This profile's registered destination paths keyed by snapshot ID.
+            unreadable_snapshots: Catalogue folders whose metadata or recovery state could not be
+                read.
         """
         self._statistics = statistics
         self.table_model.set_backups(backups)
         self.table_model.set_associated_folder_availability(associated_folder_availability)
+        self.table_model.set_installed_copy_paths(installed_copy_paths)
+        self.table_model.set_unreadable_snapshots(unreadable_snapshots)
         self._all_snapshots = snapshots if snapshots is not None else []
         self._all_snapshots = sort_snapshots(
             self._all_snapshots, self._sort_key, reverse=self._sort_reverse
@@ -406,8 +471,8 @@ class CatalogueModel:
     def count(self) -> int:
         """Return the total number of snapshots in the catalogue."""
         if self._statistics is not None:
-            return self._statistics.snapshot_count
-        return len(self._all_snapshots)
+            return self._statistics.snapshot_count + len(self.table_model._unreadable_snapshots)
+        return len(self._all_snapshots) + len(self.table_model._unreadable_snapshots)
 
     def get_mb_size(self) -> str:
         """Format the total captured size of the catalogue when available."""

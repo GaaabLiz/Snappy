@@ -13,6 +13,7 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
+from snappy.controller.client_paths import ensure_client_paths
 from snappy.domain.data import DuplicateMode, SnappySnapshotData, SnapshotFormData
 from snappy.domain.scripts import ScriptEvent, Trigger
 from snappy.model import catalogue_commands, catalogue_transfer
@@ -85,7 +86,7 @@ class CatalogueController:
         self.view.signal_delete_installed_folders_requested.connect(
             self.__delete_snap_installed_dirs
         )
-        self.view.signal_open_assoc_folder_requested.connect(self.__open_directory)
+        self.view.signal_open_assoc_folder_requested.connect(self.__open_associated_folder)
 
     def update_data(self, snapshot_data: SnappySnapshotData):
         """
@@ -99,6 +100,8 @@ class CatalogueController:
             snapshot_data.home_statistics,
             snapshot_data.backups,
             snapshot_data.associated_folder_availability,
+            snapshot_data.installed_copy_paths,
+            snapshot_data.unreadable_snapshots,
         )
         self.model.table_model.update_headers()
         self.view.set_unreadable_snapshots(snapshot_data.unreadable_snapshots)
@@ -143,15 +146,29 @@ class CatalogueController:
             edit_mode (bool): True if editing an existing snapshot, False if creating a new one.
             snap (Snapshot | None): The snapshot to edit if edit_mode is True, otherwise None.
         """
+        self.__open_config_dialog_with_paths(edit_mode, snap, None)
+
+    def __open_config_dialog_with_paths(
+        self,
+        edit_mode: bool,
+        snap: Snapshot | None,
+        client_paths: dict[str, Path] | None,
+    ):
         log_action(
             ActionCategory.CATALOGUE,
             ActionType.CATALOGUE_CONFIG_DIALOG_OPENED,
             "edit" if edit_mode else "create",
         )
+        dialog_snapshot = snap
+        if snap is not None and client_paths is not None:
+            dialog_snapshot = snap.clone()
+            for association in dialog_snapshot.directories:
+                if association.folder_id in client_paths:
+                    association.original_path = str(client_paths[association.folder_id])
         dialog = DialogConfig(
             self.dash_model.cached_data,
             edit_mode,
-            snap,
+            dialog_snapshot,
             catalogue_path=self.dash_model.snap_catalogue.path_catalogue,
         )
         try:
@@ -173,7 +190,11 @@ class CatalogueController:
                 )
                 sections.append(ConfirmationSection(tr("Stored snapshot"), [destination]))
                 if form["directories_changed"]:
-                    original_paths = self.__local_paths(snap)
+                    original_paths = (
+                        [str(client_paths[item.folder_id]) for item in snap.directories]
+                        if client_paths is not None
+                        else self.__local_paths(snap)
+                    )
                     removed = [path for path in original_paths if path not in form["directories"]]
                     added = [path for path in form["directories"] if path not in original_paths]
                     if removed:
@@ -289,9 +310,18 @@ class CatalogueController:
             self.search_page_opener(snapshot)
 
     def __install_snapshot(self, snap: Snapshot):
-        """Read the current destinations in the worker before confirming the installation."""
-        logger.debug(f"Installation requested for {snap.name}")
+        """Map this profile's folders, then prepare the installation confirmation."""
         catalogue = self.dash_model.snap_catalogue
+        ensure_client_paths(
+            self.dash_model,
+            self.view,
+            snap,
+            lambda _paths: self.__prepare_snapshot_install(snap, catalogue),
+        )
+
+    def __prepare_snapshot_install(self, snap: Snapshot, catalogue):
+        """Read and validate the mapped destinations before confirming installation."""
+        logger.debug(f"Installation requested for {snap.name}")
 
         def confirm(confirmed: SnapshotInstallationPlan):
             if confirmed.clear_destination:
@@ -357,11 +387,22 @@ class CatalogueController:
         Args:
             snap (Snapshot): The snapshot to edit.
         """
+
+        def open_editor(paths: dict[str, Path]):
+            try:
+                self.__open_config_dialog_with_paths(True, snap, paths)
+            except Exception as error:
+                UiUtils.show_message(
+                    tr("Edit error"),
+                    tr("An error occurred during editing: {error}", error=str(error)),
+                )
+
         try:
-            self.__open_config_dialog(True, snap)
-        except Exception as e:
+            ensure_client_paths(self.dash_model, self.view, snap, open_editor)
+        except Exception as error:
             UiUtils.show_message(
-                tr("Edit error"), tr("An error occurred during editing: {error}", error=str(e))
+                tr("Edit error"),
+                tr("An error occurred during editing: {error}", error=str(error)),
             )
 
     def __delete_snapshot(self, snap: Snapshot):
@@ -442,11 +483,18 @@ class CatalogueController:
         )
 
     def __edit_duplicate_form(
-        self, snap: Snapshot, draft: SnapshotFormData
+        self,
+        snap: Snapshot,
+        draft: SnapshotFormData,
+        local_paths: dict[str, Path] | None = None,
     ) -> SnapshotFormData | None:
         seed = snap.clone()
         seed.id = draft["id"]
         seed.name = draft["name"]
+        if local_paths is not None:
+            for association in seed.directories:
+                if association.folder_id in local_paths:
+                    association.original_path = str(local_paths[association.folder_id])
         dialog = DialogConfig(
             self.dash_model.cached_data,
             False,
@@ -466,6 +514,14 @@ class CatalogueController:
 
     def __review_local_changes(self, snap: Snapshot):
         catalogue = self.dash_model.snap_catalogue
+        ensure_client_paths(
+            self.dash_model,
+            self.view,
+            snap,
+            lambda _paths: self.__compare_local_changes(snap, catalogue),
+        )
+
+    def __compare_local_changes(self, snap: Snapshot, catalogue):
 
         def compare() -> tuple["SnapshotComparisonReport", Path]:
             report = catalogue.compare_snapshot_with_local(snap.id, include_text_previews=False)
@@ -544,14 +600,30 @@ class CatalogueController:
         )
 
     def __duplicate_snapshot(self, snap: Snapshot, mode: DuplicateMode):
+        if mode is DuplicateMode.CAPTURED:
+            self.__duplicate_snapshot_with_paths(snap, mode, None)
+            return
+        ensure_client_paths(
+            self.dash_model,
+            self.view,
+            snap,
+            lambda paths: self.__duplicate_snapshot_with_paths(snap, mode, paths),
+        )
+
+    def __duplicate_snapshot_with_paths(
+        self,
+        snap: Snapshot,
+        mode: DuplicateMode,
+        local_paths: dict[str, Path] | None,
+    ):
         catalogue = self.dash_model.snap_catalogue
         title = tr("Duplicate configuration")
         sections = []
         form = None
         if mode is not DuplicateMode.CAPTURED:
-            form = catalogue_commands.local_duplicate_form(catalogue, snap)
+            form = catalogue_commands.local_duplicate_form(catalogue, snap, local_paths=local_paths)
             if mode is DuplicateMode.LOCAL_MANUAL:
-                form = self.__edit_duplicate_form(snap, form)
+                form = self.__edit_duplicate_form(snap, form, local_paths)
                 if form is None:
                     return
             sections.append(ConfirmationSection(tr("Folders to capture"), form["directories"]))
@@ -671,7 +743,25 @@ class CatalogueController:
         backup_type: BackupType,
         on_created: Callable[[object], None] | None = None,
     ):
-        """Create the selected manual backup type in the configured backup folder."""
+        """Map live folders when needed, then create the selected manual backup."""
+        if backup_type == BackupType.ASSOCIATED_DIRECTORIES:
+            ensure_client_paths(
+                self.dash_model,
+                self.view,
+                snap,
+                lambda mapping: self.__create_manual_backup(snap, backup_type, on_created, mapping),
+            )
+        else:
+            self.__create_manual_backup(snap, backup_type, on_created, None)
+
+    def __create_manual_backup(
+        self,
+        snap: Snapshot,
+        backup_type: BackupType,
+        on_created: Callable[[object], None] | None,
+        local_paths: dict[str, Path] | None,
+    ):
+        """Create the selected manual backup in the configured backup folder."""
         catalogue = self.dash_model.snap_catalogue
         backup_path = catalogue.settings.backup_path
         if backup_path is None:
@@ -693,8 +783,8 @@ class CatalogueController:
             [
                 ConfirmationSection(
                     tr("Local folders") if local else tr("Stored snapshot"),
-                    self.__local_paths(snap)
-                    if local
+                    [local_paths[item.folder_id] for item in snap.directories]
+                    if local and local_paths is not None
                     else [catalogue.path_catalogue / snap.folder_name],
                 ),
                 ConfirmationSection(tr("Backup folder"), [backup_path]),
@@ -753,16 +843,28 @@ class CatalogueController:
         )
         if not accepted:
             return
-        self.__execute_export(
-            snap,
-            file_dialog_text=tr("Select the save folder for the associated folders"),
-            export_method=sources[source],
-            action_type=ActionType.CATALOGUE_ASSOCIATED_FOLDERS_EXPORTED,
-            log_prefix=source,
-            source=ConfirmationSection(source, self.__local_paths(snap)),
-            op_title=tr("Export associated folders"),
-            op_desc=tr("Exporting folders"),
-        )
+
+        def export(mapping: dict[str, Path] | None = None):
+            paths = (
+                [mapping[item.folder_id] for item in snap.directories]
+                if mapping is not None
+                else self.__local_paths(snap)
+            )
+            self.__execute_export(
+                snap,
+                file_dialog_text=tr("Select the save folder for the associated folders"),
+                export_method=sources[source],
+                action_type=ActionType.CATALOGUE_ASSOCIATED_FOLDERS_EXPORTED,
+                log_prefix=source,
+                source=ConfirmationSection(source, paths),
+                op_title=tr("Export associated folders"),
+                op_desc=tr("Exporting folders"),
+            )
+
+        if source == tr("Current files in the local folders"):
+            ensure_client_paths(self.dash_model, self.view, snap, export)
+        else:
+            export()
 
     def __delete_snap_installed_dirs(self, snap: Snapshot):
         """Confirm and remove the local folders at the selected snapshot's associated paths."""
@@ -770,7 +872,17 @@ class CatalogueController:
         catalogue = self.dash_model.snap_catalogue
         catalogue_path = catalogue.path_catalogue
 
-        def confirm(paths: list[Path]):
+        def confirm(paths: list[Path] | None):
+            if paths is None:
+                UiUtils.show_message(
+                    tr("Delete installed folders"),
+                    tr(
+                        "Snappy has no confirmed installation record for this snapshot "
+                        "on this computer. Install it once before removing installed folders."
+                    ),
+                    self.view,
+                )
+                return
             if not paths:
                 UiUtils.show_message(
                     tr("Delete installed folders"),
@@ -827,6 +939,14 @@ class CatalogueController:
         """Show the impact of copying live files into the snapshot before updating it."""
         logger.debug(f"Associated folders update requested for {snap.name}")
         catalogue = self.dash_model.snap_catalogue
+        ensure_client_paths(
+            self.dash_model,
+            self.view,
+            snap,
+            lambda _paths: self.__prepare_assoc_update(snap, catalogue),
+        )
+
+    def __prepare_assoc_update(self, snap: Snapshot, catalogue):
 
         def confirm(plan: "SnapshotSyncPlan"):
             description = tr(
@@ -901,3 +1021,19 @@ class CatalogueController:
             UiUtils.show_message(
                 tr("Warning"), tr("The folder no longer exists in {path}", path=path.__str__())
             )
+
+    def __open_associated_folder(self, snap: Snapshot, folder_id: str):
+        """Open the current profile's mapped folder for a shared snapshot."""
+
+        def open_mapped(paths: dict[str, Path]):
+            path = paths.get(folder_id)
+            if path is None:
+                UiUtils.show_message(
+                    tr("Warning"),
+                    tr("No local folder is configured for this snapshot folder."),
+                    self.view,
+                )
+                return
+            self.__open_directory(path)
+
+        ensure_client_paths(self.dash_model, self.view, snap, open_mapped)

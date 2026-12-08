@@ -150,7 +150,12 @@ class ScriptService(QObject):
             return operation()
         duplicating = event.trigger == Trigger.SNAPSHOT_DUPLICATED
         runs: list[RunRecord] = []
-        with catalogue_access(catalogue.path_catalogue):
+        with catalogue_access(
+            catalogue.path_catalogue,
+            verify_root=(
+                catalogue.remote_identity.verify if catalogue.remote_identity is not None else None
+            ),
+        ):
             try:
                 config = self.store.load()
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:

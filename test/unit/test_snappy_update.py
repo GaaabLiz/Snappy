@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from pylizlib.core.os.snap import (
+    SnapDirAssociation,
     Snapshot,
     SnapshotBackupInfo,
     SnapshotCatalogueStatistics,
@@ -151,11 +152,13 @@ def test_task_get_snapshots_execute_delegates_to_catalogue(monkeypatch):
     backups = []
     snapshots = [Snapshot("s1", "Snapshot 1", ""), Snapshot("s2", "Snapshot 2", "")]
     catalogue = Mock()
+    catalogue.settings.client_state_directory = None
     catalogue.get_overview.return_value = SnapshotCatalogueView(snapshots, statistics, backups)
+    catalogue.get_removable_paths.return_value = []
     task = module.TaskGetSnapshots(catalogue)
 
     assert task.name == "TR:Retrieving saved snapshots"
-    overview, availability = task.execute()
+    overview, availability, installed_paths = task.execute()
     catalogue.get_overview.assert_called_once_with()
     assert overview is catalogue.get_overview.return_value
     assert overview.snapshots == snapshots
@@ -163,11 +166,41 @@ def test_task_get_snapshots_execute_delegates_to_catalogue(monkeypatch):
     assert overview.backup_count == 0
     assert overview.backups is backups
     assert availability == {"s1": (0, 0), "s2": (0, 0)}
+    assert installed_paths == {"s1": [], "s2": []}
+    assert [call.args for call in catalogue.get_removable_paths.call_args_list] == [
+        ("s1",),
+        ("s2",),
+    ]
 
     catalogue.get_overview.return_value = SnapshotCatalogueView([snapshots[0]], None, None)
-    overview, availability = task.execute()
+    catalogue.get_removable_paths.reset_mock()
+    overview, availability, installed_paths = task.execute()
     assert overview.snapshots == [snapshots[0]]
     assert overview.statistics is None
     assert overview.backup_count is None
     assert overview.backups is None
     assert availability == {"s1": (0, 0)}
+    assert installed_paths == {"s1": []}
+
+
+def test_task_get_snapshots_uses_client_mappings_for_shared_catalogue(monkeypatch, tmp_path):
+    module, _call_log = _import_snappy_update_module(monkeypatch)
+    local_folder = tmp_path / "client-folder"
+    local_folder.mkdir()
+    snapshot = Snapshot(
+        "shared",
+        "Shared snapshot",
+        "",
+        directories=[SnapDirAssociation(0, "/creator-machine/folder", "folder-1")],
+    )
+    catalogue = Mock()
+    catalogue.settings.client_state_directory = tmp_path / "client-state"
+    catalogue.get_overview.return_value = SnapshotCatalogueView([snapshot], None, None)
+    catalogue.get_client_paths.return_value = {"folder-1": local_folder}
+    catalogue.get_removable_paths.return_value = [local_folder]
+
+    _overview, availability, installed_paths = module.TaskGetSnapshots(catalogue).execute()
+
+    catalogue.get_client_paths.assert_called_once_with("shared")
+    assert availability == {"shared": (1, 1)}
+    assert installed_paths == {"shared": [local_folder]}

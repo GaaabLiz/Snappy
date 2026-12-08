@@ -197,7 +197,13 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.table_model = FakeTM()
 
         def set_snapshots(
-            self, snapshots, statistics, backups=None, associated_folder_availability=None
+            self,
+            snapshots,
+            statistics,
+            backups=None,
+            associated_folder_availability=None,
+            installed_copy_paths=None,
+            unreadable_snapshots=(),
         ):
             pass
 
@@ -212,6 +218,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.path_catalogue = tmp_path / "catalogue"
             self.settings = types.SimpleNamespace(
                 backup_path=Path("/backups"),
+                client_state_directory=None,
                 bck_before_modify_enabled=True,
                 bck_before_install_enabled=True,
                 snap_id_length=20,

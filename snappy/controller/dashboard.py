@@ -1,5 +1,9 @@
 from loguru import logger
-from pylizlib.core.os.snap import SnapshotOperationPhase, SnapshotOperationUpdate
+from pylizlib.core.os.snap import (
+    SnapshotCatalogue,
+    SnapshotOperationPhase,
+    SnapshotOperationUpdate,
+)
 from pylizlib.qt.domain.view import UiWidgetMode
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import Qt
@@ -32,7 +36,7 @@ class DashboardController:
     It manages the main navigation interface and coordinates global data updates.
     """
 
-    def __init__(self, /):
+    def __init__(self, catalogue: SnapshotCatalogue | None = None, /):
         """
         Initializes the DashboardController.
 
@@ -42,7 +46,7 @@ class DashboardController:
         super().__init__()
 
         self.view = DashboardView()
-        self.model = DashboardModel()
+        self.model = DashboardModel(catalogue)
 
         self.home = HomeController()
         self.searcher = CatalogueSearcherController(
@@ -150,6 +154,7 @@ class DashboardController:
             backups=data.backups,
             unreadable_snapshots=data.unreadable_snapshots,
             associated_folder_availability=data.associated_folder_availability,
+            installed_copy_paths=data.installed_copy_paths,
         )
         self.cached_data = data
         self.mcp.update_catalogue(self.model.snap_catalogue, data)
@@ -213,6 +218,18 @@ class DashboardController:
             parent=self.view,
         )
 
+    def __handle_heavy_operation_warning(self, title: str, message: str):
+        """Show a post-commit warning without implying that the local install failed."""
+        InfoBar.warning(
+            title=title,
+            content=message,
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP_RIGHT,
+            duration=10000,
+            parent=self.view,
+        )
+
     def __connect_signals(self):
         """
         Connects all UI and model signals to their respective handler slots.
@@ -233,6 +250,7 @@ class DashboardController:
             view.update_cancel_requested.connect(self.model.cancel_catalogue_wait)
         self.model.signal_on_heavy_operation_success.connect(UiUtils.show_message)
         self.model.signal_on_heavy_operation_error.connect(UiUtils.show_message)
+        self.model.signal_on_heavy_operation_warning.connect(self.__handle_heavy_operation_warning)
 
     def __handle_operation_update(self, update: SnapshotOperationUpdate):
         """Display the phase received from the catalogue worker."""
