@@ -129,6 +129,10 @@ def test_setting_controller(monkeypatch, tmp_path):
 
     class ASK:
         catalogue_path = FakeConfigItem("c")
+        catalogue_remote_enabled = FakeConfigItem("catalogue-remote-enabled")
+        catalogue_remote_filesystem = FakeConfigItem("catalogue-remote-filesystem")
+        catalogue_remote_source = FakeConfigItem("catalogue-remote-source")
+        catalogue_remote_id = FakeConfigItem("catalogue-remote-id")
         backup_path = FakeConfigItem("b")
         backup_before_install = FakeConfigItem("bi")
         backup_before_edit = FakeConfigItem("be")
@@ -141,7 +145,11 @@ def test_setting_controller(monkeypatch, tmp_path):
 
     class AS:
         def __init__(self):
-            self.values = {"b": str(backup_dir)}
+            self.values = {
+                "b": str(backup_dir),
+                "c": str(tmp_path / "catalogue"),
+                "catalogue-remote-enabled": False,
+            }
 
         def set(self, k, v):
             key = k.key if hasattr(k, "key") else k
@@ -165,6 +173,14 @@ def test_setting_controller(monkeypatch, tmp_path):
 
     app_mod.app = FakeApp()
     monkeypatch.setitem(sys.modules, "snappy.application.app", app_mod)
+
+    catalogue_config_mod = types.ModuleType("snappy.model.catalogue_config")
+    catalogue_config_mod.PreparedCatalogueConfiguration = type(
+        "PreparedCatalogueConfiguration", (), {}
+    )
+    catalogue_config_mod.prepare_catalogue_configuration = lambda *_args, **_kwargs: None
+    catalogue_config_mod.save_catalogue_configuration = lambda _configuration: None
+    monkeypatch.setitem(sys.modules, "snappy.model.catalogue_config", catalogue_config_mod)
 
     # Mock View & Model
     view_mod = types.ModuleType("snappy.view.setting")
@@ -202,6 +218,9 @@ def test_setting_controller(monkeypatch, tmp_path):
 
     class FakeCat:
         def __init__(self):
+            self.path_catalogue = tmp_path / "catalogue"
+            self.remote_identity = None
+            self.settings = app_mod.snap_settings
             self.list_calls = []
             self.deleted_paths = []
             self.list_error = None
@@ -227,10 +246,6 @@ def test_setting_controller(monkeypatch, tmp_path):
                     backup_type=None,
                 ),
             ]
-
-        @property
-        def settings(self):
-            return app_mod.snap_settings
 
         def set_catalogue_path(self, p):
             pass
@@ -305,8 +320,12 @@ def test_setting_controller(monkeypatch, tmp_path):
     def translate(text, **kwargs):
         return text.format(**kwargs) if kwargs else text
 
-    monkeypatch.setattr(model_module, "tr", translate)
     monkeypatch.setattr(controller_module, "tr", translate)
+    monkeypatch.setattr(
+        controller_module,
+        "InfoBar",
+        types.SimpleNamespace(success=lambda **_kwargs: None, info=lambda **_kwargs: None),
+    )
     monkeypatch.setattr(model_module, "log_action", fake_log)
     monkeypatch.setattr(model_module.backup_commands, "log_action", fake_log)
     confirmations = []
@@ -316,6 +335,33 @@ def test_setting_controller(monkeypatch, tmp_path):
         return FakeMessageBox.res
 
     monkeypatch.setattr(controller_module, "confirm_operation", confirm_operation)
+
+    class FakeCatalogueStorageDialog:
+        catalogue_path = str(tmp_path / "new-catalogue")
+        is_remote = False
+
+        def __init__(self, *_args):
+            pass
+
+        def exec(self):
+            return True
+
+    prepared_catalogue = types.SimpleNamespace(
+        configuration=types.SimpleNamespace(
+            path=Path(FakeCatalogueStorageDialog.catalogue_path), remote_identity=None
+        ),
+        catalogue=types.SimpleNamespace(
+            path_catalogue=Path(FakeCatalogueStorageDialog.catalogue_path), remote_identity=None
+        ),
+        settings=types.SimpleNamespace(client_state_directory=None),
+    )
+    monkeypatch.setattr(controller_module, "CatalogueStorageDialog", FakeCatalogueStorageDialog)
+    monkeypatch.setattr(
+        model_module,
+        "prepare_catalogue_configuration",
+        lambda *_args, **_kwargs: prepared_catalogue,
+    )
+    monkeypatch.setattr(model_module, "save_catalogue_configuration", lambda _config: None)
     dash = FakeDash()
     ctrl = controller_module.SettingController(dash)
 
@@ -354,6 +400,7 @@ def test_setting_controller(monkeypatch, tmp_path):
 
     # ask cat
     ctrl.view.signal_ask_catalogue_path.emit()
+    dash.run_next_operation()
     assert actions[-1][1] == ActionType.SETTINGS_CATALOGUE_PATH_CHANGED
     assert dash.catalogue_invalidations == 1
 

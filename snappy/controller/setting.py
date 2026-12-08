@@ -17,6 +17,7 @@ from snappy.model.dashboard import DashboardModel
 from snappy.model.history import clear_action_history
 from snappy.model.setting import SettingModel
 from snappy.view.setting import WidgetSettings
+from snappy.view.setting_catalogue import CatalogueStorageDialog
 from snappy.view.setting_custom import CustomFieldsDialog
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
@@ -197,28 +198,65 @@ class SettingController:
         ).exec_()
 
     def __ask_catalogue_path(self):
-        """
-        Opens a directory selection dialog to choose a new catalogue path.
-        Delegates the logic to the model.
-        """
+        """Select and verify a local folder or a mounted shared catalogue."""
         if self.dash_model.operation_active:
             return
-        directory = QFileDialog.getExistingDirectory(None, tr("Select the catalogue folder"))
+        dialog = CatalogueStorageDialog(
+            app_settings.get(AppSettings.catalogue_path),
+            bool(app_settings.get(AppSettings.catalogue_remote_enabled)),
+            self.view,
+        )
+        if not dialog.exec():
+            return
+        directory = dialog.catalogue_path
+        remote = dialog.is_remote
         if directory and confirm_operation(
             self.view,
-            tr("Select the catalogue folder"),
-            tr("Use this folder as the catalogue for future operations."),
-            tr("Use this folder"),
-            [ConfirmationSection(tr("Catalogue folder"), [directory])],
+            tr("Configure catalogue storage"),
+            tr(
+                "Snappy will verify the selection before saving. Remote setup creates or reads its "
+                "identity marker."
+                if remote
+                else "Use this local folder as the catalogue for future operations."
+            ),
+            tr("Configure"),
+            [
+                ConfirmationSection(
+                    tr("Network share" if remote else "Catalogue folder"),
+                    [directory],
+                )
+            ],
         ):
-            try:
-                self.model.set_catalogue_path(directory)
-            except Exception as error:
-                MessageBox(
-                    tr("Error"),
-                    tr("The catalogue path could not be changed: {error}", error=str(error)),
+
+            def activate(prepared):
+                try:
+                    self.model.apply_catalogue_configuration(prepared)
+                except Exception as error:
+                    MessageBox(
+                        tr("Catalogue setup failed"),
+                        tr("The verified selection could not be saved: {error}", error=error),
+                        parent=self.view,
+                    ).exec_()
+                    return
+                InfoBar.success(
+                    title=tr("Catalogue ready"),
+                    content=tr("The catalogue selection has been saved."),
+                    orient=Qt.Orientation.Horizontal,
+                    isClosable=True,
+                    position=InfoBarPosition.TOP_RIGHT,
+                    duration=5000,
                     parent=self.view,
-                ).exec_()
+                )
+
+            self.dash_model.run_heavy_operation(
+                tr("Configure catalogue storage"),
+                tr("Checking catalogue access…"),
+                lambda: self.model.prepare_catalogue_configuration(directory, remote),
+                on_result=activate,
+                update_dashboard=False,
+                error_msg_title=tr("Catalogue setup failed"),
+                error_msg_template=tr("The catalogue could not be configured: {error}"),
+            )
 
     def __ask_backup_path(self):
         """

@@ -10,26 +10,17 @@ from loguru import logger
 from PySide6.QtCore import QIODevice, QObject, QSaveFile, Signal
 
 from snappy.application.app import AppSettings, app_settings, snap_settings
-from snappy.application.i18n import tr
 from snappy.domain.custom_fields import CustomField, encode_custom_fields
 from snappy.model import backup_commands
+from snappy.model.catalogue_config import (
+    PreparedCatalogueConfiguration,
+    prepare_catalogue_configuration,
+    save_catalogue_configuration,
+)
 from snappy.model.history import ActionCategory, ActionType, log_action
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap import SnapshotCatalogue
     from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan
-
-
-def _restore_catalogue_paths(
-    catalogue: SnapshotCatalogue, backend_path: Path, configured_path: str
-) -> None:
-    """Restore the library path and retry saving the previous setting if it changed."""
-    catalogue.path_catalogue = backend_path
-    try:
-        if app_settings.get(AppSettings.catalogue_path) != configured_path:
-            app_settings.set(AppSettings.catalogue_path, configured_path)
-    except Exception as rollback_error:
-        logger.error("Unable to restore the configured catalogue path: {}", rollback_error)
 
 
 def _save_backup_path(backup_path: Path) -> None:
@@ -88,38 +79,50 @@ class SettingModel(QObject):
         self.custom_fields_saved.emit()
 
     def set_catalogue_path(self, directory: str):
-        """Save the catalogue path and refresh once the dashboard is released."""
+        """Switch to a verified local catalogue, preserving the legacy path API."""
+        prepared = prepare_catalogue_configuration(directory, remote=False)
+        return self.apply_catalogue_configuration(prepared)
+
+    def apply_catalogue_configuration(self, prepared: PreparedCatalogueConfiguration):
+        """Persist and activate a catalogue already verified by the settings worker."""
         if self.dash_model.operation_active:
             return False
-        catalogue_path = Path(directory)
-        if not catalogue_path.is_absolute():
-            raise ValueError(tr("Choose an absolute catalogue path."))
-
-        previous_setting_path = app_settings.get(AppSettings.catalogue_path)
-        previous_backend_path = getattr(
-            self.dash_model.snap_catalogue, "path_catalogue", previous_setting_path
-        )
+        configuration = prepared.configuration
+        catalogue_path = configuration.path
         self.dash_model.operation_active = True
         try:
-            logger.info(f"Changing catalogue path to: {directory}")
-            self.dash_model.snap_catalogue.set_catalogue_path(catalogue_path)
-            app_settings.set(AppSettings.catalogue_path, str(catalogue_path))
-            if previous_backend_path != catalogue_path:
+            logger.info("Changing catalogue configuration to: {}", catalogue_path)
+            save_catalogue_configuration(configuration)
+            snap_settings.client_state_directory = prepared.settings.client_state_directory
+            live_catalogue = self.dash_model.snap_catalogue
+            previous_backend_path = live_catalogue.path_catalogue
+            previous_remote_identity = getattr(live_catalogue, "remote_identity", None)
+            live_catalogue.path_catalogue = prepared.catalogue.path_catalogue
+            live_catalogue.remote_identity = prepared.catalogue.remote_identity
+            live_catalogue.settings = snap_settings
+            if (previous_backend_path, previous_remote_identity) != (
+                catalogue_path,
+                configuration.remote_identity,
+            ):
                 self.dash_model.invalidate_catalogue_data()
             log_action(
-                ActionCategory.SETTINGS, ActionType.SETTINGS_CATALOGUE_PATH_CHANGED, directory
+                ActionCategory.SETTINGS,
+                ActionType.SETTINGS_CATALOGUE_PATH_CHANGED,
+                str(catalogue_path),
             )
-            self.catalogue_path_updated.emit(directory)
+            self.catalogue_path_updated.emit(str(catalogue_path))
         except Exception:
-            _restore_catalogue_paths(
-                self.dash_model.snap_catalogue, previous_backend_path, previous_setting_path
-            )
-            logger.exception("Failed to change catalogue path; restored the previous path.")
+            logger.exception("Failed to save the verified catalogue configuration.")
             raise
         finally:
             self.dash_model.operation_active = False
 
         self.dash_model.update()
+
+    @staticmethod
+    def prepare_catalogue_configuration(directory: str, remote: bool):
+        """Validate the selected folder and, for an explicit remote setup, provision it."""
+        return prepare_catalogue_configuration(directory, remote=remote)
 
     def set_backup_path(self, directory: str):
         """Save the selected folder before applying it to the live snapshot settings."""

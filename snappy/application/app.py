@@ -44,6 +44,7 @@ app = PylizApp(name, version, name, authors[0][0])
 
 # Application directories
 PATH_CATALOGUE = Path(app.get_path()).joinpath("Catalogue")
+PATH_CATALOGUE_CLIENT_STATE = Path(app.get_path()).joinpath("CatalogueClientState")
 PATH_SCRIPTS = Path(app.get_path()).joinpath("Scripts")
 PATH_TRASH = Path(app.get_path()).joinpath("Trash")
 PATH_LOGS = Path(app.get_path()).joinpath("Logs")
@@ -220,6 +221,18 @@ class AppSettings(QConfig):
         "Catalogue Path",
         DEFAULT_SETTING_CATALOGUE_PATH,
         CatalogueFolderValidator(),
+    )
+    catalogue_remote_enabled = QtFwQConfigItem(
+        True, SETTING_GROUP_CONFIGS, "Remote catalogue", False, BoolValidator()
+    )
+    catalogue_remote_filesystem = QtFwQConfigItem(
+        True, SETTING_GROUP_CONFIGS, "Catalogue filesystem", "", NetworkFolderValidator()
+    )
+    catalogue_remote_source = QtFwQConfigItem(
+        True, SETTING_GROUP_CONFIGS, "Catalogue share source", "", NetworkFolderValidator()
+    )
+    catalogue_remote_id = QtFwQConfigItem(
+        True, SETTING_GROUP_CONFIGS, "Catalogue identity", "", NetworkFolderValidator()
     )
     backup_before_install = QtFwQConfigItem(
         True,

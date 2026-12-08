@@ -1,4 +1,5 @@
 import sys
+from types import SimpleNamespace
 
 from snappy.controller.splash import SplashController
 
@@ -10,9 +11,10 @@ def test_splash_e2e_catalogue_exists(qtbot, monkeypatch):
 
     # Mock so it doesn't block for 1 second
     monkeypatch.setattr("PySide6.QtCore.QEventLoop.exec", lambda self: None)
-    monkeypatch.setattr(controller.model, "check_catalogue_path", lambda: True)
+    prepared = SimpleNamespace(catalogue=object())
+    monkeypatch.setattr(controller, "_SplashController__verify_catalogue", lambda: prepared)
 
-    controller.start()
+    assert controller.start() is prepared.catalogue
 
     assert controller.view.isHidden()
 
@@ -24,12 +26,14 @@ def test_splash_e2e_catalogue_missing_use_default(qtbot, monkeypatch):
 
     # Mock so it doesn't block for 1 second
     monkeypatch.setattr("PySide6.QtCore.QEventLoop.exec", lambda self: None)
-    monkeypatch.setattr(controller.model, "check_catalogue_path", lambda: False)
-
-    from qfluentwidgets import MessageBox
-
-    monkeypatch.setattr(MessageBox, "exec", lambda self: True)
-    monkeypatch.setattr(MessageBox, "exec_", lambda self: True)
+    prepared = SimpleNamespace(catalogue=object())
+    attempts = iter([OSError("catalogue missing"), prepared])
+    monkeypatch.setattr(
+        controller,
+        "_SplashController__verify_catalogue",
+        lambda: next(attempts),
+    )
+    monkeypatch.setattr(controller.view, "show_catalogue_error_dialog", lambda *_args: True)
 
     controller.start()
 
@@ -48,12 +52,12 @@ def test_splash_e2e_catalogue_missing_exit(qtbot, monkeypatch):
 
     # Mock so it doesn't block for 1 second
     monkeypatch.setattr("PySide6.QtCore.QEventLoop.exec", lambda self: None)
-    monkeypatch.setattr(controller.model, "check_catalogue_path", lambda: False)
-
-    from qfluentwidgets import MessageBox
-
-    monkeypatch.setattr(MessageBox, "exec", lambda self: False)
-    monkeypatch.setattr(MessageBox, "exec_", lambda self: False)
+    monkeypatch.setattr(
+        controller,
+        "_SplashController__verify_catalogue",
+        lambda: (_ for _ in ()).throw(OSError("catalogue missing")),
+    )
+    monkeypatch.setattr(controller.view, "show_catalogue_error_dialog", lambda *_args: False)
 
     # Mock sys.exit
     exits = []

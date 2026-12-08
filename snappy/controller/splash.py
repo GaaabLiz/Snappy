@@ -1,12 +1,31 @@
 import sys
 
+from pylizlib.core.os.snap import SnapshotCatalogue
 from pylizlib.qtfw.util.ui import UiUtils
-from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtCore import QEventLoop, QThread, QTimer, Signal
 
 from snappy.application.i18n import tr
+from snappy.model.catalogue_config import catalogue_error_message
 from snappy.model.script_management.shells import discover_shells
 from snappy.model.splash import SplashModel
 from snappy.view.splash import SplashWindow
+
+
+class _CatalogueVerificationWorker(QThread):
+    """Verify the configured catalogue without blocking the splash window."""
+
+    verified = Signal(object)
+    failed = Signal(object)
+
+    def __init__(self, model: SplashModel):
+        super().__init__()
+        self.model = model
+
+    def run(self):
+        try:
+            self.verified.emit(self.model.open_catalogue())
+        except Exception as error:
+            self.failed.emit(error)
 
 
 class SplashController:
@@ -27,7 +46,7 @@ class SplashController:
         self.model = SplashModel()
         self.view = SplashWindow()
 
-    def start(self):
+    def start(self) -> SnapshotCatalogue | None:
         """
         Starts the splash screen logic:
         1. Shows the splash window.
@@ -46,26 +65,66 @@ class SplashController:
 
         self.view.hide_overlay()
 
-        self.__check_catalogue()
+        catalogue = self.__check_catalogue()
 
         self.view.close_splash()
+        return catalogue
 
-    def __check_catalogue(self):
+    def __verify_catalogue(self):
+        loop = QEventLoop()
+        worker = _CatalogueVerificationWorker(self.model)
+        result = []
+        failure = []
+        worker.verified.connect(lambda prepared: (result.append(prepared), loop.quit()))
+        worker.failed.connect(lambda error: (failure.append(error), loop.quit()))
+        worker.start()
+        loop.exec()
+        worker.wait()
+        if failure:
+            raise failure[0]
+        return result[0]
+
+    def __check_catalogue(self) -> SnapshotCatalogue | None:
         """
         Checks the catalogue path and prompts the user on how to proceed if it is invalid.
         """
-        if not self.model.check_catalogue_path():
-            catalogue_path_str = self.model.get_catalogue_path_str()
+        while True:
+            try:
+                prepared = self.__verify_catalogue()
+                return prepared.catalogue
+            except Exception as error:
+                path = self.model.get_catalogue_path_str()
+                if self.model.is_remote:
+                    configuration = self.model.get_configuration()
+                    filesystem, source, catalogue_id = self.model.get_saved_remote_details()
+                    expected = catalogue_error_message(error, configuration)
+                    retry = self.view.show_remote_catalogue_error_dialog(
+                        path,
+                        filesystem,
+                        source,
+                        catalogue_id,
+                        expected,
+                    )
+                else:
+                    retry = self.view.show_catalogue_error_dialog(
+                        path, catalogue_error_message(error)
+                    )
 
-            if self.view.show_catalogue_error_dialog(catalogue_path_str):
+                if not retry:
+                    sys.exit(0)
+                    return None
+
+                if self.model.is_remote:
+                    continue
                 try:
                     self.model.set_default_catalogue_path()
-                except OSError as error:
+                except OSError as setup_error:
                     UiUtils.show_message(
                         tr("Catalogue Error"),
-                        tr("Could not create the default catalogue. {error}", error=str(error)),
+                        tr(
+                            "Could not create the default catalogue. {error}",
+                            error=str(setup_error),
+                        ),
                         self.view,
                     )
                     sys.exit(1)
-            else:
-                sys.exit(0)

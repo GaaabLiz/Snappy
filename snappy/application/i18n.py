@@ -1876,6 +1876,152 @@ _translations: dict[str, dict[str, str]] = {
     "Scan: {file_name}": {"it": "Scansione: {file_name}"},
     "Choose directory": {"it": "Scegli directory"},
     "Catalogue path": {"it": "Percorso del catalogo"},
+    "Catalogue storage": {"it": "Archiviazione del catalogo"},
+    "Network share": {"it": "Condivisione di rete"},
+    "Storage type": {"it": "Tipo di archiviazione"},
+    "Choose a catalogue folder": {"it": "Scegli una cartella per il catalogo"},
+    "Use catalogue": {"it": "Usa catalogo"},
+    "Configure catalogue storage": {"it": "Configura l’archiviazione del catalogo"},
+    "Checking catalogue access…": {"it": "Verifica accesso al catalogo…"},
+    "Catalogue ready": {"it": "Catalogo pronto"},
+    "The catalogue selection has been saved.": {"it": "La selezione del catalogo è stata salvata."},
+    "Catalogue setup failed": {"it": "Configurazione del catalogo non riuscita"},
+    "The verified selection could not be saved: {error}": {
+        "it": "Impossibile salvare la selezione verificata: {error}"
+    },
+    "The catalogue could not be configured: {error}": {
+        "it": "Impossibile configurare il catalogo: {error}"
+    },
+    "Select a local folder for the snapshot catalogue.": {
+        "it": "Seleziona una cartella locale per il catalogo degli snapshot."
+    },
+    "Select an existing, mounted network share. Snappy checks this account's create, modify, "
+    "rename and delete access, then verifies both catalogue locks.": {
+        "it": "Seleziona una condivisione di rete esistente e montata. Snappy verifica i permessi "
+        "di creazione, modifica, rinomina ed eliminazione di questo account, poi controlla "
+        "i lock del catalogo."
+    },
+    "Snappy will verify the selection before saving. Remote setup creates or reads its identity "
+    "marker.": {
+        "it": "Snappy verificherà la selezione prima di salvarla. Per la condivisione remota, "
+        "creerà o leggerà il marcatore d’identità."
+    },
+    "Use this local folder as the catalogue for future operations.": {
+        "it": "Usa questa cartella locale per le operazioni future sul catalogo."
+    },
+    "Remote catalogue unavailable": {"it": "Catalogo remoto non disponibile"},
+    "Retry": {"it": "Riprova"},
+    "Unknown filesystem": {"it": "File system sconosciuto"},
+    "Unknown share": {"it": "Condivisione sconosciuta"},
+    "Unknown identity": {"it": "Identità sconosciuta"},
+    "The private catalogue state folder cannot be a symbolic link.": {
+        "it": "La cartella privata dello stato del catalogo non può essere un collegamento "
+        "simbolico."
+    },
+    "The private catalogue state folder is not private.": {
+        "it": "La cartella privata dello stato del catalogo non ha permessi riservati al profilo."
+    },
+    "The selected folder is on a local filesystem ({filesystem}), not a mounted network share.": {
+        "it": "La cartella selezionata si trova su un file system locale ({filesystem}), "
+        "non su una "
+        "condivisione di rete montata."
+    },
+    "The share changed the contents of the permission-check file.": {
+        "it": "La condivisione ha modificato il contenuto del file di verifica dei permessi."
+    },
+    "The remote catalogue identity is incomplete. Configure the share again.": {
+        "it": "L’identità del catalogo remoto è incompleta. Configura di nuovo la condivisione."
+    },
+    "The remote catalogue identity is invalid. Configure the share again.": {
+        "it": "L’identità del catalogo remoto non è valida. Configura di nuovo la condivisione."
+    },
+    "The catalogue is locked by another Snappy instance. Wait for its operation to finish, "
+    "then retry.": {
+        "it": "Il catalogo è bloccato da un’altra istanza di Snappy. Attendi che termini "
+        "l’operazione, "
+        "poi riprova."
+    },
+    "A different share is mounted at the selected path. Expected {filesystem} share {source}.": {
+        "it": "Nel percorso selezionato è montata una condivisione diversa. Attesa: {filesystem} "
+        "{source}."
+    },
+    "The share is mounted, but its catalogue identity does not match the saved UUID "
+    "{catalogue_id}. Check that this is the intended catalogue.": {
+        "it": "La condivisione è montata, ma l’identità del catalogo non corrisponde all’UUID "
+        "salvato {catalogue_id}. Verifica che sia il catalogo previsto."
+    },
+    "Access to the catalogue share was denied. Check this account's share permissions.": {
+        "it": "Accesso negato alla condivisione del catalogo. Verifica i permessi di "
+        "questo account."
+    },
+    "The expected share is absent or unavailable at {path}. Mount it and retry.": {
+        "it": "La condivisione attesa non è presente o non è disponibile in {path}. "
+        "Montala e riprova."
+    },
+    "This account cannot read the catalogue identity. Check the share permissions.": {
+        "it": "Questo account non può leggere l’identità del catalogo. Verifica i permessi della "
+        "condivisione."
+    },
+    "The share or its catalogue identity could not be verified: {error}": {
+        "it": "Impossibile verificare la condivisione o l’identità del catalogo: {error}"
+    },
+    "This account does not have the required access to the catalogue: {error}": {
+        "it": "Questo account non dispone dei permessi necessari per il catalogo: {error}"
+    },
+    "The selected catalogue folder is unavailable: {error}": {
+        "it": "La cartella selezionata per il catalogo non è disponibile: {error}"
+    },
+    "The catalogue could not be opened: {error}": {"it": "Impossibile aprire il catalogo: {error}"},
+    "Map folders on this computer": {"it": "Associa le cartelle su questo computer"},
+    "Choose the local destination for each folder in {name}. These paths apply only to this "
+    "Snappy profile.": {
+        "it": "Scegli la destinazione locale di ogni cartella in {name}. Questi percorsi valgono "
+        "solo per questo profilo Snappy."
+    },
+    "Choose a local folder": {"it": "Scegli una cartella locale"},
+    "Folder {index} · {name}": {"it": "Cartella {index} · {name}"},
+    "Save mappings": {"it": "Salva associazioni"},
+    "Folder mapping required": {"it": "Associazioni delle cartelle richieste"},
+    "Choose an absolute local path for every snapshot folder.": {
+        "it": "Scegli un percorso locale assoluto per ogni cartella dello snapshot."
+    },
+    "Save local folder mapping": {"it": "Salva le associazioni locali delle cartelle"},
+    "Saving this computer's folder mapping…": {
+        "it": "Salvataggio delle associazioni delle cartelle di questo computer…"
+    },
+    "Check local folder mapping": {"it": "Verifica le associazioni locali delle cartelle"},
+    "Checking folders for this computer…": {"it": "Verifica delle cartelle per questo computer…"},
+    "Folder mapping error": {"it": "Errore nelle associazioni delle cartelle"},
+    "The folder mapping could not be saved: {error}": {
+        "it": "Impossibile salvare le associazioni delle cartelle: {error}"
+    },
+    "The local folder mapping could not be loaded: {error}": {
+        "it": "Impossibile caricare le associazioni locali delle cartelle: {error}"
+    },
+    "Last installation in catalogue": {"it": "Ultima installazione nel catalogo"},
+    "Installed on this PC": {"it": "Installato su questo PC"},
+    "Installed": {"it": "Installato"},
+    "Not installed": {"it": "Non installato"},
+    "Unknown": {"it": "Sconosciuto"},
+    "This PC has no confirmed installation record for this snapshot.": {
+        "it": "Questo PC non ha un registro di installazione confermato per questo snapshot."
+    },
+    "No installed folders are recorded for this PC.": {
+        "it": "Non risultano cartelle installate registrate per questo PC."
+    },
+    "Unreadable snapshot · {folder}": {"it": "Snapshot illeggibile · {folder}"},
+    "This snapshot entry could not be read: {reason}": {
+        "it": "Impossibile leggere questa voce dello snapshot: {reason}"
+    },
+    "Installed locally; shared update pending": {
+        "it": "Installato localmente; aggiornamento condiviso in attesa"
+    },
+    "The folders were installed on this PC, but the shared catalogue update ({field}) is "
+    "pending. This profile will retry it when the catalogue is opened again.": {
+        "it": "Le cartelle sono state installate su questo PC, ma l’aggiornamento condiviso del "
+        "catalogo ({field}) è in attesa. Questo profilo riproverà alla prossima apertura "
+        "del catalogo."
+    },
     "Configuration tags": {"it": "Tag configurazioni"},
     "Add tag": {"it": "Aggiungi tag"},
     "Add one or more tags to assign to configurations": {

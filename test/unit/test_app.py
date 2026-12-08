@@ -293,20 +293,26 @@ def test_backup_path_change_is_rolled_back_if_settings_cannot_be_saved(monkeypat
     dashboard.update.assert_not_called()
 
 
-def test_catalogue_path_change_restores_both_paths_after_a_save_error(monkeypatch, tmp_path):
+def test_catalogue_path_change_keeps_active_catalogue_when_settings_save_fails(
+    monkeypatch, tmp_path
+):
     from types import SimpleNamespace
     from unittest.mock import Mock
 
     import pytest
-    from pylizlib.core.os.snap import SnapshotCatalogue
+    from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
 
     from snappy.application.app import AppSettings, app_settings
+    from snappy.model import setting as setting_module
+    from snappy.model.catalogue_config import CatalogueConfiguration, PreparedCatalogueConfiguration
     from snappy.model.setting import SettingModel
 
     option = AppSettings.catalogue_path
     previous_value = app_settings.get(option)
     old_path = tmp_path / "loaded-catalogue"
     new_path = tmp_path / "requested-catalogue"
+    old_path.mkdir()
+    new_path.mkdir()
     catalogue = SnapshotCatalogue(old_path)
     dashboard = SimpleNamespace(
         snap_catalogue=catalogue,
@@ -317,20 +323,17 @@ def test_catalogue_path_change_restores_both_paths_after_a_save_error(monkeypatc
     model = SettingModel(dashboard)
     notifications = []
     model.catalogue_path_updated.connect(notifications.append)
-    save_attempts = []
-
-    def fail_first_save():
-        save_attempts.append(
-            (app_settings.get(option), catalogue.path_catalogue, dashboard.operation_active)
-        )
-        if len(save_attempts) == 1:
-            raise OSError("Could not save catalogue path")
-
-    monkeypatch.setattr(app_settings, "save", fail_first_save)
+    prepared = PreparedCatalogueConfiguration(
+        CatalogueConfiguration(new_path),
+        SimpleNamespace(path_catalogue=new_path, remote_identity=None),
+        SnapshotSettings(),
+    )
+    save_attempts = Mock(side_effect=OSError("Could not save catalogue path"))
+    monkeypatch.setattr(setting_module, "save_catalogue_configuration", save_attempts)
     with pytest.raises(OSError, match="Could not save catalogue path"):
-        model.set_catalogue_path(str(new_path))
+        model.apply_catalogue_configuration(prepared)
 
-    assert save_attempts == [(str(new_path), new_path, True), (previous_value, old_path, True)]
+    save_attempts.assert_called_once_with(prepared.configuration)
     assert app_settings.get(option) == previous_value
     assert catalogue.path_catalogue == old_path
     assert not dashboard.operation_active

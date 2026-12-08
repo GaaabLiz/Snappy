@@ -72,7 +72,24 @@ class WidgetSettings(SnappyQFrame):
         Args:
             path (str): The new catalogue path.
         """
-        self.card_general_catalogue.setContent(path)
+        self.card_general_catalogue.setContent(self._catalogue_content(path))
+
+    @staticmethod
+    def _catalogue_content(path: str) -> str:
+        if not app_settings.get(AppSettings.catalogue_remote_enabled):
+            return tr("Local folder · {path}", path=path)
+        filesystem = app_settings.get(AppSettings.catalogue_remote_filesystem) or tr(
+            "Unknown filesystem"
+        )
+        source = app_settings.get(AppSettings.catalogue_remote_source) or tr("Unknown share")
+        catalogue_id = app_settings.get(AppSettings.catalogue_remote_id) or tr("Unknown identity")
+        return tr(
+            "Remote share · {filesystem} · {source}\n{path}\nUUID {catalogue_id}",
+            filesystem=filesystem,
+            source=source,
+            path=path,
+            catalogue_id=catalogue_id,
+        )
 
     def update_backup_path(self, path: str):
         """
@@ -243,7 +260,7 @@ class WidgetSettings(SnappyQFrame):
             text=tr("Choose directory"),
             icon=FluentIcon.BOOK_SHELF,
             title=tr("Catalogue path"),
-            content=app_settings.get(setting_catalogue),
+            content=self._catalogue_content(app_settings.get(setting_catalogue)),
         )
         self.__install_tooltip(
             self.card_general_catalogue,

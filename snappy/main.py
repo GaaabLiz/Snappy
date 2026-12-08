@@ -57,9 +57,11 @@ def main():
 
     try:
         splash_controller = SplashController()
-        splash_controller.start()
+        catalogue = splash_controller.start()
+        if catalogue is None:
+            return 0
 
-        dashboard = DashboardController()
+        dashboard = DashboardController(catalogue)
         dashboard.start()
         return qt_app.exec()
     finally:

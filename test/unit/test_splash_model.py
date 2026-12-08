@@ -1,89 +1,84 @@
-import sys
-import types
+from pathlib import Path
+from types import SimpleNamespace
 
-import pytest
-
-
-def _import_splash_module(monkeypatch):
-    app_module = types.ModuleType("snappy.application.app")
-
-    class FakeAppSettingsKeys:
-        catalogue_path = "catalogue_path"
-
-    class FakeAppSettings:
-        def __init__(self):
-            self.settings = {"catalogue_path": "/fake/path"}
-
-        def get(self, key):
-            return self.settings.get(key)
-
-        def set(self, key, value):
-            self.settings[key] = value
-
-    app_module.app_settings = FakeAppSettings()
-    app_module.AppSettings = FakeAppSettingsKeys
-    app_module.DEFAULT_SETTING_CATALOGUE_PATH = "/default/path"
-
-    monkeypatch.setitem(sys.modules, "snappy.application.app", app_module)
-    sys.modules.pop("snappy.model.splash", None)
-    import snappy.model.splash as splash_module
-
-    return splash_module
+from snappy.application.app import AppSettings
+from snappy.model import splash as splash_module
 
 
-def test_splash_model_check_catalogue_path_exists(monkeypatch, tmp_path):
-    splash_module = _import_splash_module(monkeypatch)
+class _Settings:
+    def __init__(self, path):
+        self.values = {
+            AppSettings.catalogue_path: str(path),
+            AppSettings.catalogue_remote_enabled: False,
+            AppSettings.catalogue_remote_filesystem: "",
+            AppSettings.catalogue_remote_source: "",
+            AppSettings.catalogue_remote_id: "",
+        }
+
+    def get(self, item):
+        return self.values.get(item)
+
+
+def test_splash_model_opens_the_saved_catalogue(monkeypatch, tmp_path):
+    prepared = SimpleNamespace(
+        catalogue=object(),
+        configuration=SimpleNamespace(path=tmp_path),
+    )
+    monkeypatch.setattr(splash_module, "open_configured_catalogue", lambda: prepared)
     model = splash_module.SplashModel()
 
-    # Set to a valid temp path
-    splash_module.app_settings.set("catalogue_path", str(tmp_path))
-    assert model.check_catalogue_path() is True
+    assert model.open_catalogue() is prepared
+    assert model.catalogue is prepared.catalogue
+    assert model.configuration is prepared.configuration
+    assert model.last_error is None
 
 
-def test_splash_model_check_catalogue_path_not_exists(monkeypatch, tmp_path):
-    splash_module = _import_splash_module(monkeypatch)
+def test_check_catalogue_path_reports_open_failure(monkeypatch, tmp_path):
+    failure = OSError("catalogue unavailable")
+    monkeypatch.setattr(
+        splash_module,
+        "open_configured_catalogue",
+        lambda: (_ for _ in ()).throw(failure),
+    )
     model = splash_module.SplashModel()
 
-    # Set to an invalid path
-    invalid_path = tmp_path / "not_exists"
-    splash_module.app_settings.set("catalogue_path", str(invalid_path))
     assert model.check_catalogue_path() is False
+    assert model.last_error is failure
 
 
-def test_splash_model_get_catalogue_path_str(monkeypatch):
-    splash_module = _import_splash_module(monkeypatch)
+def test_splash_model_reads_saved_path_and_remote_details(monkeypatch, tmp_path):
+    settings = _Settings(tmp_path)
+    settings.values.update(
+        {
+            AppSettings.catalogue_remote_enabled: True,
+            AppSettings.catalogue_remote_filesystem: "cifs",
+            AppSettings.catalogue_remote_source: "//server/share",
+            AppSettings.catalogue_remote_id: "catalogue-uuid",
+        }
+    )
+    monkeypatch.setattr(splash_module, "app_settings", settings)
     model = splash_module.SplashModel()
 
-    splash_module.app_settings.set("catalogue_path", "/foo/bar")
-    assert model.get_catalogue_path_str() == "/foo/bar"
+    assert model.get_catalogue_path_str() == str(tmp_path)
+    assert model.is_remote is True
+    assert model.get_saved_remote_details() == (
+        "cifs",
+        "//server/share",
+        "catalogue-uuid",
+    )
 
 
-def test_splash_model_set_default_catalogue_path(monkeypatch, tmp_path):
-    splash_module = _import_splash_module(monkeypatch)
-    model = splash_module.SplashModel()
+def test_set_default_catalogue_saves_a_local_selection(monkeypatch, tmp_path):
     default = tmp_path / "Catalogue"
+    saved = []
+    snap_settings = SimpleNamespace(client_state_directory=tmp_path / "old-state")
     monkeypatch.setattr(splash_module, "DEFAULT_SETTING_CATALOGUE_PATH", str(default))
+    monkeypatch.setattr(splash_module, "snap_settings", snap_settings)
+    monkeypatch.setattr(splash_module, "save_catalogue_configuration", saved.append)
+    model = splash_module.SplashModel()
 
     model.set_default_catalogue_path()
+
     assert default.is_dir()
-    assert splash_module.app_settings.get("catalogue_path") == str(default)
-
-
-def test_first_launch_creates_the_default_catalogue(monkeypatch, tmp_path):
-    splash_module = _import_splash_module(monkeypatch)
-    default = tmp_path / "Catalogue"
-    monkeypatch.setattr(splash_module, "DEFAULT_SETTING_CATALOGUE_PATH", str(default))
-    splash_module.app_settings.set("catalogue_path", str(default))
-
-    assert splash_module.SplashModel().check_catalogue_path()
-    assert default.is_dir()
-
-
-@pytest.mark.parametrize("configured_path", ["", "  ", "catalogue"])
-def test_non_absolute_catalogue_path_is_rejected(monkeypatch, tmp_path, configured_path):
-    splash_module = _import_splash_module(monkeypatch)
-    (tmp_path / "catalogue").mkdir()
-    monkeypatch.chdir(tmp_path)
-    splash_module.app_settings.set("catalogue_path", configured_path)
-
-    assert splash_module.SplashModel().check_catalogue_path() is False
+    assert saved == [splash_module.CatalogueConfiguration(Path(default))]
+    assert snap_settings.client_state_directory is None

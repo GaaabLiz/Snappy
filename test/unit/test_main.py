@@ -75,9 +75,13 @@ def test_main(monkeypatch):
 
         def start(self):
             FakeSplash.started = True
+            return object()
 
     class FakeDash:
         started = False
+
+        def __init__(self, _catalogue):
+            pass
 
         def start(self):
             FakeDash.started = True
