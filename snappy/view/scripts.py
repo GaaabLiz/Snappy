@@ -15,7 +15,6 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.domain.scripts import ScriptConfiguration, Variable
 from snappy.view.common.frame import SnappyQFrame
-from snappy.view.common.metrics import MetricsPanel
 from snappy.view.common.section import SectionWidget
 from snappy.view.scripts_card import ScriptCard
 from snappy.view.scripts_variables import VariableEditor, VariablesDialog
@@ -36,18 +35,6 @@ class ScriptsPage(SnappyQFrame):
         self.install_label_title()
         self.master_layout.setContentsMargins(26, 18, 26, 10)
         self.master_layout.setSpacing(12)
-        self.metrics = MetricsPanel(
-            [
-                (tr("Total scripts"), "0"),
-                (tr("Active automations"), "0"),
-                (tr("Running"), "0"),
-            ],
-            self,
-            values_on_top=True,
-            separators=True,
-            value_size=28,
-        )
-        self.master_layout.addWidget(self.metrics)
         bar_container = QWidget(self)
         bar_layout = QVBoxLayout(bar_container)
         bar_layout.setContentsMargins(0, 16, 0, 0)
@@ -90,7 +77,6 @@ class ScriptsPage(SnappyQFrame):
         self._active_script_id = None
         self._stoppable = False
         self._stopping = False
-        self._active_run_count = 0
 
     def showEvent(self, e):
         super().showEvent(e)
@@ -103,12 +89,6 @@ class ScriptsPage(SnappyQFrame):
         snapshots: Sequence[Snapshot],
         latest_execution_dates: Mapping[str, str] | None = None,
     ):
-        active_automations = sum(
-            script.trigger is not None and script.enabled for script in config.scripts
-        )
-        self.metrics.set_values(
-            (str(len(config.scripts)), str(active_automations), str(self._active_run_count))
-        )
         expanded = {key for key, card in self.cards.items() if card.expand_button.isChecked()}
         self.automatic.clear()
         self.custom.clear()
@@ -134,10 +114,6 @@ class ScriptsPage(SnappyQFrame):
             card.expand_button.setChecked(script.id in expanded)
             self._update_card_state(card)
             section.add_card(card)
-
-    def set_active_run_count(self, count: int):
-        self._active_run_count = max(0, count)
-        self.metrics.value_labels[2].setText(str(self._active_run_count))
 
     def manage_variables(
         self,
