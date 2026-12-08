@@ -3,7 +3,7 @@ from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import FluentWindow, MessageBox, Theme, qconfig, setTheme, setThemeColor
 
-from snappy.application.app import AppSettings, RESOURCE_ID_LOGO, app, app_settings
+from snappy.application.app import RESOURCE_ID_LOGO, AppSettings, app, app_settings
 from snappy.application.i18n import tr
 
 
@@ -33,9 +33,7 @@ class DashboardView(FluentWindow):
         self._state_resize_suppression_timer = QTimer(self)
         self._state_resize_suppression_timer.setSingleShot(True)
         self._state_resize_suppression_timer.setInterval(250)
-        self._state_resize_suppression_timer.timeout.connect(
-            self._clear_state_resize_suppression
-        )
+        self._state_resize_suppression_timer.timeout.connect(self._clear_state_resize_suppression)
         self.__init_window()
         self._track_manual_resize = True
         self.__init_shortcuts()
@@ -54,8 +52,8 @@ class DashboardView(FluentWindow):
         self.setWindowTitle(app.name)
         setThemeColor(qconfig.get(qconfig.themeColor), save=False)
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
         if not self._track_manual_resize:
             return
 
@@ -72,12 +70,12 @@ class DashboardView(FluentWindow):
             self._manual_resize_pending = True
             self._save_window_size_timer.start()
 
-    def changeEvent(self, event):
-        if event.type() == QEvent.Type.WindowStateChange:
+    def changeEvent(self, e):
+        if e.type() == QEvent.Type.WindowStateChange:
             self._cancel_pending_window_size_save()
             self._suppress_resize_after_state_change = True
             self._state_resize_suppression_timer.start()
-        super().changeEvent(event)
+        super().changeEvent(e)
 
     def _cancel_pending_window_size_save(self):
         self._manual_resize_pending = False
@@ -96,9 +94,8 @@ class DashboardView(FluentWindow):
         size = self.size()
         width = size.width()
         height = size.height()
-        if (
-            width == app_settings.get(AppSettings.window_width)
-            and height == app_settings.get(AppSettings.window_height)
+        if width == app_settings.get(AppSettings.window_width) and height == app_settings.get(
+            AppSettings.window_height
         ):
             return
 

@@ -34,8 +34,8 @@ from qfluentwidgets import (
     qconfig,
 )
 
-from snappy.application.palette import AppColor
 from snappy.application.logger import configure_logging
+from snappy.application.palette import AppColor
 from snappy.domain.custom_fields import decode_custom_fields, encode_custom_fields
 from snappy.project import authors, name, version
 

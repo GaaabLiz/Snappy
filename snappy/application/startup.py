@@ -5,6 +5,7 @@ import plistlib
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 _APP_NAME = "Snappy"
 _MACOS_LAUNCH_AGENT_LABEL = "com.snappy.app"
@@ -27,20 +28,21 @@ def _launch_command() -> list[str]:
 def _configure_windows(enabled: bool) -> None:
     import winreg
 
+    winreg_api = cast(Any, winreg)
     key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
     if enabled:
         command = subprocess.list2cmdline(_launch_command())
-        with winreg.CreateKeyEx(
-            winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE
+        with winreg_api.CreateKeyEx(
+            winreg_api.HKEY_CURRENT_USER, key_path, 0, winreg_api.KEY_SET_VALUE
         ) as key:
-            winreg.SetValueEx(key, _APP_NAME, 0, winreg.REG_SZ, command)
+            winreg_api.SetValueEx(key, _APP_NAME, 0, winreg_api.REG_SZ, command)
         return
 
     try:
-        with winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE
+        with winreg_api.OpenKey(
+            winreg_api.HKEY_CURRENT_USER, key_path, 0, winreg_api.KEY_SET_VALUE
         ) as key:
-            winreg.DeleteValue(key, _APP_NAME)
+            winreg_api.DeleteValue(key, _APP_NAME)
     except FileNotFoundError:
         pass
 

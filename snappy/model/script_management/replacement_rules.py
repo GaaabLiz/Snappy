@@ -78,9 +78,7 @@ def updated_text(
     """Apply one Snappy rule, translating library errors for the UI."""
     max_size = MAX_REPLACEMENT_SIZE if max_size is None else max_size
     regex_timeout_seconds = (
-        DEFAULT_REGEX_TIMEOUT_SECONDS
-        if regex_timeout_seconds is None
-        else regex_timeout_seconds
+        DEFAULT_REGEX_TIMEOUT_SECONDS if regex_timeout_seconds is None else regex_timeout_seconds
     )
     validate_replacement(action)
     rule = action.rule

@@ -149,22 +149,25 @@ def test_task_get_snapshots_execute_delegates_to_catalogue(monkeypatch):
     module, _call_log = _import_snappy_update_module(monkeypatch)
     statistics = object()
     backups = []
+    snapshots = [Snapshot("s1", "Snapshot 1", ""), Snapshot("s2", "Snapshot 2", "")]
     catalogue = Mock()
-    catalogue.get_overview.return_value = SnapshotCatalogueView(["s1", "s2"], statistics, backups)
+    catalogue.get_overview.return_value = SnapshotCatalogueView(snapshots, statistics, backups)
     task = module.TaskGetSnapshots(catalogue)
 
     assert task.name == "TR:Retrieving saved snapshots"
-    overview = task.execute()
+    overview, availability = task.execute()
     catalogue.get_overview.assert_called_once_with()
     assert overview is catalogue.get_overview.return_value
-    assert overview.snapshots == ["s1", "s2"]
+    assert overview.snapshots == snapshots
     assert overview.statistics is statistics
     assert overview.backup_count == 0
     assert overview.backups is backups
+    assert availability == {"s1": (0, 0), "s2": (0, 0)}
 
-    catalogue.get_overview.return_value = SnapshotCatalogueView(["s1"], None, None)
-    overview = task.execute()
-    assert overview.snapshots == ["s1"]
+    catalogue.get_overview.return_value = SnapshotCatalogueView([snapshots[0]], None, None)
+    overview, availability = task.execute()
+    assert overview.snapshots == [snapshots[0]]
     assert overview.statistics is None
     assert overview.backup_count is None
     assert overview.backups is None
+    assert availability == {"s1": (0, 0)}

@@ -720,9 +720,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         ]
         if snapshot.folder_name:
             catalogue_path = Path(app_settings.get(AppSettings.catalogue_path))
-            values.append(
-                (tr("Snapshot path"), catalogue_path / snapshot.folder_name)
-            )
+            values.append((tr("Snapshot path"), catalogue_path / snapshot.folder_name))
 
         for label, value in values:
             if value is not None and value != "":

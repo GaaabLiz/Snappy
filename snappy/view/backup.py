@@ -1,3 +1,5 @@
+from typing import Any
+
 from pylizlib.core.os.snap import BackupType, Snapshot
 from PySide6.QtCore import QMargins, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QActionGroup
@@ -18,6 +20,50 @@ from snappy.application.i18n import tr
 from snappy.model.backup import BackupModel
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableView
+
+
+class _FastPlainTextRoundMenu(RoundMenu):
+    """Batch text-only actions to avoid repeated full-menu layout work."""
+
+    def _hasItemIcon(self) -> bool:
+        return False
+
+    def _longestShortcutWidth(self) -> int:
+        return 0
+
+    def add_actions(self, actions: list[Action]):
+        view: Any = self.view
+        adjust_size = view.adjustSize
+        view.adjustSize = lambda: None
+        try:
+            for action in actions:
+                self.addAction(action)
+        finally:
+            view.adjustSize = adjust_size
+        view.adjustSize()
+        self.adjustSize()
+
+
+class _FastPlainTextCheckableMenu(CheckableMenu):
+    """Batch text-only actions to avoid repeated full-menu layout work."""
+
+    def _hasItemIcon(self) -> bool:
+        return False
+
+    def _longestShortcutWidth(self) -> int:
+        return 0
+
+    def add_actions(self, actions: list[Action]):
+        view: Any = self.view
+        adjust_size = view.adjustSize
+        view.adjustSize = lambda: None
+        try:
+            for action in actions:
+                self.addAction(action)
+        finally:
+            view.adjustSize = adjust_size
+        view.adjustSize()
+        self.adjustSize()
 
 
 class BackupView(SnappyQFrame):
@@ -145,9 +191,10 @@ class BackupView(SnappyQFrame):
             self.model.filter_by_snapshot(None)
             selected_snapshot = None
 
-        create_menu = RoundMenu(parent=self)
+        create_menu = _FastPlainTextRoundMenu(parent=self)
+        create_actions = []
         for snapshot in snapshots:
-            create_menu.addAction(
+            create_actions.append(
                 Action(
                     names[snapshot.id],
                     create_menu,
@@ -156,12 +203,13 @@ class BackupView(SnappyQFrame):
                     ),
                 )
             )
+        create_menu.add_actions(create_actions)
         self._replace_button_menu(self.create_backup, create_menu)
         self.create_backup.setEnabled(bool(snapshots))
 
         filter_menu = RoundMenu(parent=self)
 
-        snapshot_menu = CheckableMenu(
+        snapshot_menu = _FastPlainTextCheckableMenu(
             parent=filter_menu, indicatorType=MenuIndicatorType.RADIO
         )
         snapshot_menu.setTitle(tr("Filter by snapshot"))
@@ -169,23 +217,23 @@ class BackupView(SnappyQFrame):
         snapshot_group = QActionGroup(snapshot_menu)
         snapshot_group.setExclusive(True)
         self._snapshot_filter_actions = {}
+        snapshot_actions = []
         for snapshot_id, label in [(None, tr("All snapshots")), *names.items()]:
             action = Action(
                 label,
                 snapshot_menu,
                 checkable=True,
-                checked=(
-                    snapshot_filter_active and snapshot_id == selected_snapshot
-                ),
+                checked=(snapshot_filter_active and snapshot_id == selected_snapshot),
             )
             snapshot_group.addAction(action)
-            snapshot_menu.addAction(action)
+            snapshot_actions.append(action)
             action.triggered.connect(
                 lambda checked=False, item=snapshot_id: self._filter_backups(item)
             )
             self._snapshot_filter_actions[snapshot_id] = action
+        snapshot_menu.add_actions(snapshot_actions)
 
-        type_menu = CheckableMenu(
+        type_menu = _FastPlainTextCheckableMenu(
             parent=filter_menu, indicatorType=MenuIndicatorType.RADIO
         )
         type_menu.setTitle(tr("Filter by type"))
@@ -200,19 +248,17 @@ class BackupView(SnappyQFrame):
             (BackupType.ASSOCIATED_DIRECTORIES, tr("Associated Directories")),
             (BackupType.SNAPSHOT_DIRECTORY, tr("Snapshot Directory")),
         ]
+        type_actions = []
         for backup_type, label in type_options:
-            action = Action(
-                label,
-                type_menu,
-                checkable=True,
-                checked=type_filter_active and backup_type == selected_type,
-            )
+            action = Action(label, type_menu, checkable=True)
+            action.setChecked(type_filter_active and backup_type == selected_type)
             type_group.addAction(action)
-            type_menu.addAction(action)
+            type_actions.append(action)
             action.triggered.connect(
                 lambda checked=False, item=backup_type: self._filter_by_type(item)
             )
             self._type_filter_actions[backup_type] = action
+        type_menu.add_actions(type_actions)
 
         filter_menu.addMenu(snapshot_menu)
         filter_menu.addMenu(type_menu)
@@ -296,11 +342,14 @@ class BackupView(SnappyQFrame):
         Sets up the footer of the backup view, displaying the total number of backups.
         """
         lay = QHBoxLayout()
-        self.footer_label = BodyLabel(tr(
-            "Showing {count} of {total} backups",
-            count=self.model.count(),
-            total=self.model.total_count(),
-        ), self)
+        self.footer_label = BodyLabel(
+            tr(
+                "Showing {count} of {total} backups",
+                count=self.model.count(),
+                total=self.model.total_count(),
+            ),
+            self,
+        )
         setFont(self.footer_label, 12)
         self.footer_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.footer_label)
@@ -366,9 +415,11 @@ class BackupView(SnappyQFrame):
         Reloads and updates the view data, primarily updating the footer label
         with the current total backup count and adjusting column sizes.
         """
-        self.footer_label.setText(tr(
-            "Showing {count} of {total} backups",
-            count=self.model.count(),
-            total=self.model.total_count(),
-        ))
+        self.footer_label.setText(
+            tr(
+                "Showing {count} of {total} backups",
+                count=self.model.count(),
+                total=self.model.total_count(),
+            )
+        )
         self.table.fit_columns()

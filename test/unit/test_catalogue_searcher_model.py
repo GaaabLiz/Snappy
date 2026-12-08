@@ -205,9 +205,7 @@ def test_search_timeout_cancels_worker_and_keeps_partial_results(searcher_module
     assert model.is_search_active
     assert "partial results" in run.detail
 
-    model.on_runner_finished(
-        types.SimpleNamespace(operations=[operation], cancelled_operations=1)
-    )
+    model.on_runner_finished(types.SimpleNamespace(operations=[operation], cancelled_operations=1))
 
     assert outcomes[-1].timed_out and outcomes[-1].cancelled
     assert run.status == "Search interrupted by timeout (partial results)"

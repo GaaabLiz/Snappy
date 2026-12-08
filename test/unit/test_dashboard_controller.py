@@ -57,6 +57,7 @@ def _import_dashboard_module(monkeypatch):
 
         def __init__(self):
             self.f5_pressed = FakeSignal()
+            self.stop_cli_requested = FakeSignal()
             self.stackedWidget = FakeStackedWidget()
             self.added_sub_interfaces = []
             self.switched_to = None
@@ -140,6 +141,10 @@ def _import_dashboard_module(monkeypatch):
             self.config = object()
             self.configuration_changed = FakeSignal()
             self.service = types.SimpleNamespace(activity_changed=FakeSignal())
+            self.stop_calls = 0
+
+        def stop_active_cli(self):
+            self.stop_calls += 1
 
         def show_history(self):
             pass
@@ -212,6 +217,7 @@ def _import_dashboard_module(monkeypatch):
 
     class FakeAppSettingsKeys:
         catalogue_path = "catalogue_path"
+        startup_screen = "startup_screen"
         backup_path = "backup_path"
         backup_before_install = "backup_before_install"
         backup_before_edit = "backup_before_edit"
@@ -225,12 +231,14 @@ def _import_dashboard_module(monkeypatch):
             backup_count=None,
             backups=None,
             unreadable_snapshots=(),
+            associated_folder_availability=None,
         ):
             self.snapshot_list = snapshot_list
             self.home_statistics = home_statistics
             self.backup_count = backup_count
             self.backups = backups
             self.unreadable_snapshots = unreadable_snapshots
+            self.associated_folder_availability = associated_folder_availability or {}
 
     class FakeSnappyData:
         def __init__(self, snapshots=None):
@@ -345,6 +353,8 @@ def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
     assert controller.history.reload_count == 0
     assert controller.model.update_count == 1
     assert controller.catalogue.init_count == 1
+    controller.view.stop_cli_requested.emit()
+    assert controller.scripts.stop_calls == 1
     assert ("Dashboard", "dashboard.application.started", "") in actions
 
     controller.view.f5_pressed.emit()
@@ -435,6 +445,7 @@ def test_handle_data_updated_distributes_worker_data(monkeypatch):
         backup_count=2,
         backups=["archive"],
         unreadable_snapshots=(("/broken", "Invalid JSON"),),
+        associated_folder_availability={},
     )
     controller._DashboardController__handle_data_updated(data)
 
@@ -465,6 +476,7 @@ def test_catalogue_invalidation_clears_previous_views(monkeypatch):
         backup_count=1,
         backups=["archive"],
         unreadable_snapshots=(("/broken", "bad JSON"),),
+        associated_folder_availability={},
     )
     controller.model.signal_on_updated_data_available.emit(data)
     controller.model.signal_on_catalogue_invalidated.emit()
@@ -488,6 +500,7 @@ def test_backup_path_change_clears_old_rows_even_when_listing_fails(monkeypatch)
         backup_count=1,
         backups=["old archive"],
         unreadable_snapshots=(),
+        associated_folder_availability={},
     )
     controller.model.signal_on_updated_data_available.emit(data)
     assert controller.backup.backups == ["old archive"]

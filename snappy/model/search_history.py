@@ -289,9 +289,7 @@ class SearchHistoryModel(QAbstractTableModel):
 
     def delete_run(self, run: SearchRun) -> bool:
         """Remove a finished search from the model, database and portable results file."""
-        row_index = next(
-            (index for index, current in enumerate(self.runs) if current is run), None
-        )
+        row_index = next((index for index, current in enumerate(self.runs) if current is run), None)
         if row_index is None or not run.can_delete:
             return False
 

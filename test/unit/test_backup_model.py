@@ -131,7 +131,14 @@ def test_backup_toolbar_filters_and_keeps_new_archives_visible(qtbot, monkeypatc
     qtbot.addWidget(view)
     view.set_snapshots(snapshots)
     assert len(view.create_backup.menu().actions()) == 5000
-    assert len(view.filter_button.menu().actions()) == 5001
+    filter_menu = view.filter_button.menu()
+    assert filter_menu.view.count() == 2
+    assert [filter_menu.view.item(i).text().strip() for i in range(2)] == [
+        "Filter by snapshot",
+        "Filter by type",
+    ]
+    assert len(view._snapshot_filter_actions) == 5001
+    assert len(view._type_filter_actions) == 3
 
     menus = []
     monkeypatch.setattr(RoundMenu, "exec", lambda menu, _: menus.append(menu))

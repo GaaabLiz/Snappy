@@ -65,12 +65,8 @@ class SettingController:
         self.view.signal_language_changed.connect(self.__on_language_or_theme_changed)
         self.view.signal_theme_changed.connect(self.__on_language_or_theme_changed)
         AppSettings.start_with_system.valueChanged.connect(self.__on_startup_changed)
-        AppSettings.app_log_compression.valueChanged.connect(
-            self.__on_logging_settings_changed
-        )
-        AppSettings.app_log_retention_days.valueChanged.connect(
-            self.__on_logging_settings_changed
-        )
+        AppSettings.app_log_compression.valueChanged.connect(self.__on_logging_settings_changed)
+        AppSettings.app_log_retention_days.valueChanged.connect(self.__on_logging_settings_changed)
         AppSettings.ui_scale.valueChanged.connect(self.__on_language_or_theme_changed)
 
         # Connections: Model -> View/Controller

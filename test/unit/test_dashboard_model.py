@@ -118,6 +118,7 @@ def _import_dashboard_model_module(monkeypatch):
             backup_count=None,
             backups=None,
             unreadable_snapshots=(),
+            associated_folder_availability=None,
         ):
             self.snapshots = snapshots
             self.monitored_software = monitored_software
@@ -125,6 +126,7 @@ def _import_dashboard_model_module(monkeypatch):
             self.backup_count = backup_count
             self.backups = backups
             self.unreadable_snapshots = unreadable_snapshots
+            self.associated_folder_availability = associated_folder_availability or {}
 
     fake_qtcore = types.ModuleType("PySide6.QtCore")
     fake_qtcore.QObject = FakeQObject
@@ -173,6 +175,7 @@ def _import_dashboard_model_module(monkeypatch):
 
     class FakeAppSettingsKeys:
         catalogue_path = "catalogue_path"
+        startup_screen = "startup_screen"
 
     fake_app_module.app_settings = FakeAppSettings()
     fake_app_module.AppSettings = FakeAppSettingsKeys
@@ -259,7 +262,7 @@ def test_on_runner_finished_success_emits_data_and_caches(monkeypatch):
         snapshots=["s1"], statistics=object(), backup_count=2, backups=["archive"]
     )
     fake_operation = types.SimpleNamespace(
-        get_task_result_by_id={model.task_snap.id: overview}.__getitem__,
+        get_task_result_by_id={model.task_snap.id: (overview, {})}.__getitem__,
     )
     stats = dashboard_model_module.RunnerStatistics(operations=[fake_operation], failed=False)
 
@@ -351,7 +354,7 @@ def test_failed_reload_after_catalogue_change_blocks_operations_until_retry(monk
     assert not model.run_heavy_operation("Delete", "Deleting", lambda: None)
 
     overview = types.SimpleNamespace(snapshots=["new"], statistics=None, backup_count=0, backups=[])
-    operation = types.SimpleNamespace(get_task_result_by_id=lambda _task_id: overview)
+    operation = types.SimpleNamespace(get_task_result_by_id=lambda _task_id: (overview, {}))
     assert model.update()
     model.on_runner_finished(dashboard_model_module.RunnerStatistics(operations=[operation]))
     assert model.get_cached_data().snapshots == ["new"]

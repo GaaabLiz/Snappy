@@ -196,14 +196,12 @@ class CatalogueSearcherController:
         get_ignore_case = getattr(self.view, "get_ignore_case", lambda: False)
         ignore_case = get_ignore_case() and query_type == QueryType.TEXT
 
-        if ignore_case:
-            start_search = lambda: self.model.search(
-                search_text, query_type, search_target, extensions, ignore_case=True
-            )
-        else:
-            start_search = lambda: self.model.search(
-                search_text, query_type, search_target, extensions
-            )
+        def start_search() -> bool:
+            if ignore_case:
+                return self.model.search(
+                    search_text, query_type, search_target, extensions, ignore_case=True
+                )
+            return self.model.search(search_text, query_type, search_target, extensions)
 
         self._start_search(
             start_search,

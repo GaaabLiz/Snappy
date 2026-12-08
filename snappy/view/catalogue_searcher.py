@@ -5,8 +5,8 @@ from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     BodyLabel,
-    CheckBox,
     CheckableMenu,
+    CheckBox,
     CommandBar,
     FluentIcon,
     FluentStyleSheet,
@@ -66,7 +66,9 @@ class CatalogueSearcherView(SnappyQFrame):
         self.target_button = TransparentDropDownPushButton(tr("Target"), self, FluentIcon.TILES)
         self.target_button.setMenu(self.__create_target_menu())
 
-        self.query_type_button = TransparentDropDownPushButton(tr("Search type"), self, FluentIcon.FONT)
+        self.query_type_button = TransparentDropDownPushButton(
+            tr("Search type"), self, FluentIcon.FONT
+        )
         self.query_type_button.setMenu(self.__create_query_type_menu())
         self.ignore_case_checkbox = CheckBox(tr("Ignore case"), self)
         self.ignore_case_checkbox.setToolTip(tr("Ignore case"))
@@ -113,9 +115,7 @@ class CatalogueSearcherView(SnappyQFrame):
             lambda index: self.signal_search_run_opened.emit(index.row())
         )
         self.results_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.results_table.customContextMenuRequested.connect(
-            self._show_search_run_context_menu
-        )
+        self.results_table.customContextMenuRequested.connect(self._show_search_run_context_menu)
         self.main_layout.addWidget(self.command_bar)
         self.main_layout.addWidget(self.search_widget)
         self.main_layout.addWidget(self.results_table, 1)
@@ -145,9 +145,7 @@ class CatalogueSearcherView(SnappyQFrame):
     def _update_extension_options(self, extensions: list[str]):
         """Rebuild the menu while retaining valid selections and selecting new options."""
         options = list(
-            dict.fromkeys(
-                extension.strip() for extension in extensions if extension.strip()
-            )
+            dict.fromkeys(extension.strip() for extension in extensions if extension.strip())
         )
         initialized = self._extension_options_initialized
         previous_any = self.action_ext_any.isChecked() if initialized else False
@@ -236,9 +234,7 @@ class CatalogueSearcherView(SnappyQFrame):
         # Set default
         self.action_target_map[SearchTarget.FILE_CONTENT].setChecked(True)
         menu.view.adjustSize()
-        menu.view.setMinimumWidth(
-            max(menu.view.width(), menu.view.sizeHint().width()) + 24
-        )
+        menu.view.setMinimumWidth(max(menu.view.width(), menu.view.sizeHint().width()) + 24)
         menu.adjustSize()
         return menu
 
@@ -304,9 +300,7 @@ class CatalogueSearcherView(SnappyQFrame):
             return []
 
         return [
-            extension
-            for extension, action in self._extension_actions.items()
-            if action.isChecked()
+            extension for extension, action in self._extension_actions.items() if action.isChecked()
         ]
 
     def get_selected_query_type(self) -> QueryType:
@@ -348,7 +342,10 @@ class CatalogueSearcherView(SnappyQFrame):
         extensions: list[str],
         ignore_case: bool = False,
     ) -> None:
-        """Restore the text, target, query mode, extension filters and case option in the controls."""
+        """Restore the text, target, query mode, extension filters and case option.
+
+        The saved values are applied to the corresponding search controls.
+        """
         self.search_bar.setText(query)
         for value, action in self.action_query_type_map.items():
             action.setChecked(value == query_type)

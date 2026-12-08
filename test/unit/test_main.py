@@ -1,3 +1,4 @@
+import os
 import types
 
 
@@ -7,10 +8,11 @@ def test_main(monkeypatch):
 
     class ASK:
         language = "lang"
+        ui_scale = "scale"
 
     class AS:
-        def get(self, k):
-            return "it"
+        def get(self, key):
+            return "system" if key == "scale" else "it"
 
     monkeypatch.setattr(snappy.application.app, "AppSettings", ASK)
     monkeypatch.setattr(snappy.application.app, "app_settings", AS())
@@ -85,9 +87,11 @@ def test_main(monkeypatch):
 
     from snappy.main import main
 
+    monkeypatch.setenv("QT_SCALE_FACTOR", "2")
     ret = main()
     assert ret == 42
     assert langs == ["it"]
+    assert "QT_SCALE_FACTOR" not in os.environ
     assert FakeSplash.started
     assert FakeDash.started
 

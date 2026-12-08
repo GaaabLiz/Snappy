@@ -49,7 +49,7 @@ def test_home_displays_catalogue_statistics(qtbot, monkeypatch, tmp_path):
     assert view.content_metrics[2].value_label.text() == "3.00 MB"
     assert view.content_metrics[0].value_label.text() == "1,234"
     assert view.content_metrics[1].value_label.text() == "24"
-    assert view.storage.largest_value.text() == "4.00 MB  ·  67%"
+    assert view.storage.largest_value.text() == "4.00 MB"
     assert view.storage.file_name.text() == "large.dat"
     assert view.timeline.first.text() == "2 Jan 2026"
     assert view.timeline.latest.text() == "3 Feb 2026"

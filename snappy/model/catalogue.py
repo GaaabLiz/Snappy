@@ -119,9 +119,7 @@ class SnapshotTableModel(QAbstractTableModel):
         elif status == "partial":
             painter.setPen(QPen(QColor("#E3B341"), 1.0))
             painter.setBrush(QColor("#E3B341"))
-            painter.drawPolygon(
-                QPolygonF([QPointF(9, 1.5), QPointF(17, 16), QPointF(1, 16)])
-            )
+            painter.drawPolygon(QPolygonF([QPointF(9, 1.5), QPointF(17, 16), QPointF(1, 16)]))
             painter.setPen(
                 QPen(
                     QColor("#303030"),
@@ -148,9 +146,7 @@ class SnapshotTableModel(QAbstractTableModel):
         painter.end()
         return QIcon(pixmap)
 
-    def set_associated_folder_availability(
-        self, availability: dict[str, tuple[int, int]] | None
-    ):
+    def set_associated_folder_availability(self, availability: dict[str, tuple[int, int]] | None):
         """Cache locally reachable associated-folder counts for the current refresh."""
         self._associated_folder_availability = availability or {}
 

@@ -301,9 +301,7 @@ class HomeView(SnappyQFrame):
             self,
             breakpoints=((860, 3), (520, 2)),
         )
-        self.content.addWidget(
-            SectionWidget(tr("Scripts"), self, cards=(self.script_cards_grid,))
-        )
+        self.content.addWidget(SectionWidget(tr("Scripts"), self, cards=(self.script_cards_grid,)))
 
     def set_script_counts(self, automatic: int, manual: int):
         self.script_metrics[0].set_value(_locale().toString(automatic))
@@ -322,9 +320,7 @@ class HomeView(SnappyQFrame):
         self.latest_backup_name.setText(name)
         self.latest_backup_name.setToolTip(str(backup.path) if backup else "")
         self.latest_backup_name.hide()
-        self.latest_backup_date.setToolTip(
-            f"{name}\n{backup.path}" if backup else ""
-        )
+        self.latest_backup_date.setToolTip(f"{name}\n{backup.path}" if backup else "")
 
     def update_statistics(
         self,

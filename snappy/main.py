@@ -5,7 +5,7 @@ from PySide6.QtCore import QLocale, QLockFile
 from PySide6.QtWidgets import QApplication, QMessageBox
 from qfluentwidgets import FluentTranslator
 
-from snappy.application.app import AppSettings, PATH_TEMP, app_settings
+from snappy.application.app import PATH_TEMP, AppSettings, app_settings
 from snappy.application.i18n import set_language, tr
 from snappy.controller.dashboard import DashboardController
 from snappy.controller.splash import SplashController

@@ -522,9 +522,7 @@ class CatalogueController:
         def show_success(_result):
             InfoBar.success(
                 title=tr("Snapshot integrity verified"),
-                content=tr(
-                    "The integrity of snapshot “{name}” was verified.", name=snap.name
-                ),
+                content=tr("The integrity of snapshot “{name}” was verified.", name=snap.name),
                 orient=Qt.Orientation.Horizontal,
                 isClosable=True,
                 position=InfoBarPosition.TOP_RIGHT,

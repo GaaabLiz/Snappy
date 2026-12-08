@@ -64,9 +64,7 @@ def replace_text(
 ) -> tuple[Path, ...]:
     max_size = MAX_REPLACEMENT_SIZE if max_size is None else max_size
     regex_timeout_seconds = (
-        DEFAULT_REGEX_TIMEOUT_SECONDS
-        if regex_timeout_seconds is None
-        else regex_timeout_seconds
+        DEFAULT_REGEX_TIMEOUT_SECONDS if regex_timeout_seconds is None else regex_timeout_seconds
     )
     paths = replacement_paths(action, event, catalogue)
     if confirmed_paths is not None and set(paths) != set(confirmed_paths):

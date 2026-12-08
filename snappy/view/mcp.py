@@ -3,6 +3,7 @@
 import json
 from datetime import datetime
 
+from pylizlib.qtfw.ui import EndpointStatusCard
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
@@ -29,8 +30,6 @@ from qfluentwidgets import (
     qconfig,
     setFont,
 )
-
-from pylizlib.qtfw.ui import EndpointStatusCard
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
@@ -195,9 +194,7 @@ class McpView(SnappyQFrame):
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         )
         setFont(self.latest_request_label, 12)
-        self.latest_request_label.setText(
-            tr("Last request received: {datetime}", datetime="—")
-        )
+        self.latest_request_label.setText(tr("Last request received: {datetime}", datetime="—"))
         footer_layout.addWidget(self.latest_request_label)
         history_layout.addWidget(footer)
         scroll = ScrollArea(self)

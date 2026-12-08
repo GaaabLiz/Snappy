@@ -284,11 +284,8 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert len({card.height() for card in group.findChildren(SettingCard)}) == 1
     view = controller.view
     view.show_server("ready", "http://127.0.0.1:8765/mcp")
-    copy = next(
-        button
-        for button in view.findChildren(ToolButton)
-        if button.accessibleName() == "Copy endpoint"
-    )
+    copy = view.server_card.copy_button
+    assert copy.accessibleName()
     copy.click()
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")

@@ -251,9 +251,7 @@ class DashboardModel(QObject):
 
             logger.debug("Dashboard update successfully completed, fetching data...")
             op = stats.operations[0]
-            overview, associated_folder_availability = op.get_task_result_by_id(
-                self.task_snap.id
-            )
+            overview, associated_folder_availability = op.get_task_result_by_id(self.task_snap.id)
             data = SnappyData(
                 snapshots=overview.snapshots,
                 monitored_software=[],

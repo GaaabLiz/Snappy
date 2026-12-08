@@ -33,7 +33,7 @@ from qfluentwidgets import (
     StrongBodyLabel,
 )
 
-from snappy.application.app import AppSettings, PATH_SCRIPTS, app_settings
+from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.scripts import (
     LIVE_SNAPSHOT_TRIGGERS,

@@ -1,9 +1,17 @@
-def test_app_dashboard_launch(qtbot):
+def test_app_dashboard_launch(qtbot, monkeypatch):
     """
     Test E2E that opens the Dashboard, verifies it loads,
     and navigates to the Settings page.
     """
+    from snappy.application.app import AppSettings, app_settings
     from snappy.controller.dashboard import DashboardController
+
+    get_setting = app_settings.get
+    monkeypatch.setattr(
+        app_settings,
+        "get",
+        lambda item: "home" if item is AppSettings.startup_screen else get_setting(item),
+    )
 
     # Inizializza il controller principale della dashboard
     dashboard = DashboardController()

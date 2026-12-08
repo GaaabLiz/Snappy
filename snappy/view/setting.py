@@ -14,7 +14,7 @@ from qfluentwidgets import (
     ToolTipPosition,
 )
 
-from snappy.application.app import AppSettings, PATH_SCRIPTS, app, app_settings
+from snappy.application.app import PATH_SCRIPTS, AppSettings, app, app_settings
 from snappy.application.i18n import tr
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.setting import ComboSettingCard
@@ -401,15 +401,11 @@ class WidgetSettings(SnappyQFrame):
         self.reset_script_working_directory.setEnabled(
             bool(app_settings.get(setting_working_directory))
         )
-        self.card_script_working_directory.clicked.connect(
-            self.__choose_script_working_directory
-        )
+        self.card_script_working_directory.clicked.connect(self.__choose_script_working_directory)
         self.reset_script_working_directory.clicked.connect(
             lambda: app_settings.set(setting_working_directory, "")
         )
-        setting_working_directory.valueChanged.connect(
-            self.__show_script_working_directory
-        )
+        setting_working_directory.valueChanged.connect(self.__show_script_working_directory)
         group.add_widget(setting_working_directory, self.card_script_working_directory, None)
 
         group.add_widget(AppSettings.script_shells, _ScriptsShellSettingsCard(self), None)
@@ -439,9 +435,7 @@ class WidgetSettings(SnappyQFrame):
             AppSettings.script_replacement_max_file_mib,
             FluentIcon.DOCUMENT,
             tr("Maximum file size for text replacement"),
-            tr(
-                "Increasing this limit uses more memory and can make replacements take longer."
-            ),
+            tr("Increasing this limit uses more memory and can make replacements take longer."),
             label=lambda size: f"{size} MiB",
         )
         group.add_widget(None, replacement_size_card, None)
@@ -643,7 +637,10 @@ class WidgetSettings(SnappyQFrame):
         )
         self.__install_tooltip(
             self.card_backup_delete_to_trash,
-            tr("Use the system Trash for deleted backup archives; turn off to permanently delete them."),
+            tr(
+                "Use the system Trash for deleted backup archives; "
+                "turn off to permanently delete them."
+            ),
         )
         group.add_widget(setting_backup_delete_to_trash, self.card_backup_delete_to_trash, None)
 
@@ -905,9 +902,7 @@ class WidgetSettings(SnappyQFrame):
             ),
             configItem=AppSettings.app_log_compression,
         )
-        group.add_widget(
-            AppSettings.app_log_compression, self.card_app_log_compression, None
-        )
+        group.add_widget(AppSettings.app_log_compression, self.card_app_log_compression, None)
 
         retention_labels = {
             days: tr("1 day") if days == 1 else tr("{days} days", days=days)
@@ -917,9 +912,7 @@ class WidgetSettings(SnappyQFrame):
             AppSettings.app_log_retention_days,
             FluentIcon.HISTORY,
             tr("Log retention"),
-            tr(
-                "Choose how many days to keep application logs. Changes apply at next startup."
-            ),
+            tr("Choose how many days to keep application logs. Changes apply at next startup."),
             retention_labels.__getitem__,
         )
         group.add_widget(None, self.card_app_log_retention, None)

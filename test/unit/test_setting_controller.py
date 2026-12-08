@@ -134,6 +134,10 @@ def test_setting_controller(monkeypatch, tmp_path):
         backup_before_edit = FakeConfigItem("be")
         backup_before_delete = FakeConfigItem("bd")
         clear_snap_attached_folders_before_install = FakeConfigItem("cb")
+        start_with_system = FakeConfigItem("sws")
+        app_log_compression = FakeConfigItem("log-compression")
+        app_log_retention_days = FakeConfigItem("log-retention")
+        ui_scale = FakeConfigItem("ui-scale")
 
     class AS:
         def __init__(self):
@@ -177,6 +181,8 @@ def test_setting_controller(monkeypatch, tmp_path):
             self.signal_ask_backup_path = FakeSignal()
             self.signal_open_dir_request = FakeSignal()
             self.signal_clear_backups_request = FakeSignal()
+            self.signal_clear_history_request = FakeSignal()
+            self.signal_clear_mcp_history_request = FakeSignal()
             self.signal_open_about_dialog_request = FakeSignal()
             self.signal_language_changed = FakeSignal()
             self.signal_theme_changed = FakeSignal()

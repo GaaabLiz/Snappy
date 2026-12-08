@@ -1,3 +1,5 @@
+from typing import cast
+
 from pylizlib.core.os.snap.domain import BackupType, SnapshotBackupInfo
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
@@ -170,11 +172,7 @@ class BackupModel:
         self._refresh_table_model()
 
     def backup_snapshot_ids(self) -> set[str]:
-        return {
-            backup.snapshot_id
-            for backup in self._backups
-            if backup.snapshot_id is not None
-        }
+        return {backup.snapshot_id for backup in self._backups if backup.snapshot_id is not None}
 
     def filter_by_snapshot(self, snapshot_id: str | None):
         self.set_filter(self.FILTER_BY_SNAPSHOT, snapshot_id)
@@ -190,7 +188,7 @@ class BackupModel:
         self.filter_mode = filter_mode
         self.filter_value = filter_value
         self.snapshot_filter = (
-            filter_value if filter_mode == self.FILTER_BY_SNAPSHOT else None
+            cast(str | None, filter_value) if filter_mode == self.FILTER_BY_SNAPSHOT else None
         )
         self._refresh_table_model()
 
@@ -258,13 +256,11 @@ class BackupModel:
             filtered_backups = ordered_backups
         elif self.filter_mode == self.FILTER_BY_SNAPSHOT:
             filtered_backups = [
-                backup for backup in ordered_backups
-                if backup.snapshot_id == self.filter_value
+                backup for backup in ordered_backups if backup.snapshot_id == self.filter_value
             ]
         else:
             filtered_backups = [
-                backup for backup in ordered_backups
-                if backup.backup_type == self.filter_value
+                backup for backup in ordered_backups if backup.backup_type == self.filter_value
             ]
 
         self.table_model.set_backups(filtered_backups)

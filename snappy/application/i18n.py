@@ -142,8 +142,7 @@ _translations: dict[str, dict[str, str]] = {
     "Clear MCP request history": {"it": "Cancella la cronologia richieste MCP"},
     "This will permanently delete all requests recorded in the MCP history.": {
         "it": (
-            "Verranno eliminate definitivamente tutte le richieste registrate nella "
-            "cronologia MCP."
+            "Verranno eliminate definitivamente tutte le richieste registrate nella cronologia MCP."
         )
     },
     "Requests to delete": {"it": "Richieste da eliminare"},
@@ -223,7 +222,10 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Numero massimo di file, cartelle e voci di metadati in un archivio snapshot."
     },
     "Backup ZIP compression": {"it": "Compressione ZIP dei backup"},
-    "Choose the tradeoff between backup speed and ZIP size. Already-compressed images and videos may shrink very little.": {
+    (
+        "Choose the tradeoff between backup speed and ZIP size. "
+        "Already-compressed images and videos may shrink very little."
+    ): {
         "it": (
             "Scegli il compromesso tra velocità e dimensione del backup ZIP. Immagini e video già "
             "compressi possono ridursi poco."
@@ -246,9 +248,7 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Gestisci le estensioni disponibili nella ricerca del catalogo."
     },
     "Add extension": {"it": "Aggiungi estensione"},
-    "Enter a file extension (for example .py)": {
-        "it": "Inserisci un’estensione, ad esempio .py"
-    },
+    "Enter a file extension (for example .py)": {"it": "Inserisci un’estensione, ad esempio .py"},
     "The extension cannot be empty or already existing": {
         "it": "L’estensione non può essere vuota o già presente"
     },
@@ -263,7 +263,10 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Interrompe la ricerca dopo questo tempo totale e conserva i risultati già trovati."
     },
     "The search timed out. Waiting for active tasks to stop; partial results will be kept.": {
-        "it": "Tempo massimo superato. Attendo l’arresto delle attività e conservo i risultati parziali."
+        "it": (
+            "Tempo massimo superato. Attendo l’arresto delle attività e "
+            "conservo i risultati parziali."
+        )
     },
     "Search interrupted by timeout (partial results)": {
         "it": "Ricerca interrotta per timeout (risultati parziali)"
@@ -430,7 +433,6 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Uno o più snapshot non sono stati caricati."
     },
     "Snapshots that could not be loaded": {"it": "Snapshot non caricati"},
-    "Snapshot path": {"it": "Percorso dello snapshot"},
     "Reason": {"it": "Motivo"},
     "View details": {"it": "Visualizza dettagli"},
     "Update / Compare": {"it": "Aggiorna / Confronta"},
@@ -516,9 +518,7 @@ _translations: dict[str, dict[str, str]] = {
     "Filter by snapshot": {"it": "Filtra per snapshot"},
     "Filter by type": {"it": "Filtra per tipologia"},
     "All types": {"it": "Tutte le tipologie"},
-    "Showing {count} of {total} backups": {
-        "it": "Visualizzati {count} di {total} backup"
-    },
+    "Showing {count} of {total} backups": {"it": "Visualizzati {count} di {total} backup"},
     "Filter": {"it": "Filtra"},
     "All snapshots": {"it": "Tutti gli snapshot"},
     "Create backup": {"it": "Crea backup"},
@@ -604,10 +604,15 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Elimina tutte le azioni registrate nella cronologia dell'applicazione."
     },
     "Permanently delete all recorded actions from the application history.": {
-        "it": "Elimina definitivamente tutte le azioni registrate nella cronologia dell'applicazione."
+        "it": (
+            "Elimina definitivamente tutte le azioni registrate nella cronologia dell'applicazione."
+        )
     },
     "This will permanently delete all actions recorded in the action history.": {
-        "it": "Questa operazione eliminerà definitivamente tutte le azioni registrate nella cronologia."
+        "it": (
+            "Questa operazione eliminerà definitivamente tutte le azioni registrate "
+            "nella cronologia."
+        )
     },
     "Actions to delete": {"it": "Azioni da eliminare"},
     "All recorded actions": {"it": "Tutte le azioni registrate"},
@@ -670,7 +675,6 @@ _translations: dict[str, dict[str, str]] = {
     "Author": {"it": "Autore"},
     "Creation date": {"it": "Data creazione"},
     "Modification date": {"it": "Data modifica"},
-    "Snapshot ID": {"it": "ID snapshot"},
     "Snapshot path": {"it": "Percorso snapshot"},
     "Custom data": {"it": "Dati personalizzati"},
     "Copied": {"it": "Copiato"},
@@ -831,7 +835,6 @@ _translations: dict[str, dict[str, str]] = {
     "Maximum execution time exceeded": {"it": "Tempo massimo di esecuzione superato"},
     "Execution interrupted": {"it": "Esecuzione interrotta"},
     "Waiting to run": {"it": "In attesa di esecuzione"},
-    "Script running": {"it": "Script in esecuzione"},
     "Close Snappy and stop the script?": {
         "it": "Vuoi chiudere Snappy e interrompere lo script in esecuzione?"
     },
@@ -1414,7 +1417,6 @@ _translations: dict[str, dict[str, str]] = {
         "it": "I file di destinazione sono cambiati. Rivedi la conferma e riprova."
     },
     "Script execution details": {"it": "Dettagli esecuzione script"},
-    "Script running": {"it": "Script in esecuzione"},
     "No command output available.": {"it": "Nessun output disponibile."},
     "Output": {"it": "Output"},
     "Output was truncated.": {"it": "L’output ha superato il limite di visualizzazione."},
@@ -1442,9 +1444,7 @@ _translations: dict[str, dict[str, str]] = {
         "it": "I log della console di questa esecuzione non sono più disponibili."
     },
     "Show CLI output while scripts run": {"it": "Mostra l’output live degli script CLI"},
-    "Continue script after a command fails": {
-        "it": "Continua lo script se un comando fallisce"
-    },
+    "Continue script after a command fails": {"it": "Continua lo script se un comando fallisce"},
     "Run remaining commands and treat the script as successful.": {
         "it": "Esegui i comandi successivi e considera riuscito lo script."
     },
@@ -2187,11 +2187,20 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Abilita o disabilita il backup automatico prima di eliminare una configurazione"
     },
     "Move deleted backups to Trash": {"it": "Sposta i backup eliminati nel Cestino"},
-    "Send deleted backup archives to the system Trash so they can be recovered. Turn off to delete them permanently.": {
-        "it": "Sposta gli archivi di backup eliminati nel Cestino di sistema per poterli recuperare. Disattiva per eliminarli definitivamente."
+    (
+        "Send deleted backup archives to the system Trash so they can be recovered. "
+        "Turn off to delete them permanently."
+    ): {
+        "it": (
+            "Sposta gli archivi di backup eliminati nel Cestino di sistema per poterli "
+            "recuperare. Disattiva per eliminarli definitivamente."
+        )
     },
     "Use the system Trash for deleted backup archives; turn off to permanently delete them.": {
-        "it": "Usa il Cestino di sistema per i backup eliminati; disattiva per eliminarli definitivamente."
+        "it": (
+            "Usa il Cestino di sistema per i backup eliminati; "
+            "disattiva per eliminarli definitivamente."
+        )
     },
     "Permanently delete all application backups to free up space": {
         "it": "Elimina definitivamente tutti i backup dell'applicazione per liberare spazio"

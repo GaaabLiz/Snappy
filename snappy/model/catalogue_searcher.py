@@ -104,9 +104,7 @@ class CatalogueSearcherModel(QObject):
 
     def set_search_scope(self, snapshot_ids: set[str] | None) -> None:
         """Remember whether this search uses all snapshots or a specific selection."""
-        self._search_scope_snapshot_ids = (
-            None if snapshot_ids is None else sorted(snapshot_ids)
-        )
+        self._search_scope_snapshot_ids = None if snapshot_ids is None else sorted(snapshot_ids)
 
     def search(
         self,
@@ -125,9 +123,11 @@ class CatalogueSearcherModel(QObject):
         Args:
             text (str): The text or regex pattern to search for.
             query_type (QueryType): The type of query (TEXT or REGEX).
-            search_target (SearchTarget): The target to search (FILE_NAME, FILE_NAME_OR_PATH or FILE_CONTENT).
+            search_target (SearchTarget): The target to search (FILE_NAME, FILE_NAME_OR_PATH
+                or FILE_CONTENT).
             extensions (list[str]): A list of file extensions to filter by.
-            ignore_case (bool): Ignore letter case for literal text searches; ignored for regex searches.
+            ignore_case (bool): Ignore letter case for literal text searches; ignored for regex
+                searches.
 
         Returns:
             bool: Whether a new search was started.
@@ -185,7 +185,9 @@ class CatalogueSearcherModel(QObject):
                     "query_type": params.query_type.name,
                     "search_target": params.search_target.name,
                     "extensions": list(params.extensions),
-                    "ignore_case": params.ignore_case if params.query_type == QueryType.TEXT else False,
+                    "ignore_case": params.ignore_case
+                    if params.query_type == QueryType.TEXT
+                    else False,
                     "snapshot_ids": self._search_scope_snapshot_ids,
                     "max_duration_seconds": timeout_seconds,
                 },
@@ -215,7 +217,8 @@ class CatalogueSearcherModel(QObject):
         self._search_timed_out = True
         self.history.set_detail(
             tr(
-                "The search timed out. Waiting for active tasks to stop; partial results will be kept."
+                "The search timed out. Waiting for active tasks to stop; "
+                "partial results will be kept."
             )
         )
         logger.info("Search exceeded its maximum duration; requesting cancellation")
