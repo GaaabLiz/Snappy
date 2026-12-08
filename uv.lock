@@ -1325,8 +1325,8 @@ crypto = [
 
 [[package]]
 name = "pylizlib"
-version = "1.0.41"
-source = { registry = "https://pypi.org/simple" }
+version = "1.0.42"
+source = { editable = "../../pyliz/pyliz" }
 dependencies = [
     { name = "psutil" },
     { name = "pydantic" },
@@ -1338,16 +1338,82 @@ dependencies = [
     { name = "send2trash" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/76/54/0f9d0de9130fa0f9dfa30f2f94314b8936f8809a94542910151557a20111/pylizlib-1.0.41.tar.gz", hash = "sha256:80177126c5e471fbaa46e3bd18f8ec49814d32fa4db5072fbd7babeab08fc899", size = 336997, upload-time = "2026-12-08T10:53:52.39Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/34/25/e6992fd9d8d35d3267618ac5c49acfa181a67a61fe9c8174074a1bd8e3b9/pylizlib-1.0.41-py3-none-any.whl", hash = "sha256:405c120ea6969493a6d51c00becca4864489a6de4efa0efd6254c59a85185a70", size = 434335, upload-time = "2026-12-08T10:53:51.102Z" },
-]
 
 [package.optional-dependencies]
 qtfw = [
     { name = "pyside6" },
     { name = "pyside6-fluent-widgets", extra = ["full"] },
 ]
+
+[package.metadata]
+requires-dist = [
+    { name = "easyocr", marker = "extra == 'ai'", specifier = ">=1.7.2" },
+    { name = "easyocr", marker = "extra == 'ai-linux-nvidia'", specifier = ">=1.7.2" },
+    { name = "einops", marker = "extra == 'ai'", specifier = ">=0.8.1" },
+    { name = "einops", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.8.1" },
+    { name = "exifread", marker = "extra == 'ai'", specifier = ">=3.5.1" },
+    { name = "exifread", marker = "extra == 'ai-linux-nvidia'", specifier = ">=3.5.1" },
+    { name = "exifread", marker = "extra == 'media'", specifier = ">=3.5.1" },
+    { name = "ffmpeg-python", marker = "extra == 'ai'", specifier = ">=0.2.0" },
+    { name = "ffmpeg-python", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.2.0" },
+    { name = "ffmpeg-python", marker = "extra == 'media'", specifier = ">=0.2.0" },
+    { name = "huggingface-hub", marker = "extra == 'ai'", specifier = ">=0.34.4" },
+    { name = "huggingface-hub", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.34.4" },
+    { name = "nudenet", marker = "extra == 'ai'", specifier = ">=3.4.2" },
+    { name = "nudenet", marker = "extra == 'ai-linux-nvidia'", specifier = ">=3.4.2" },
+    { name = "numpy", marker = "extra == 'ai'", specifier = ">=2.3.3" },
+    { name = "numpy", marker = "extra == 'ai-linux-nvidia'", specifier = ">=2.3.3" },
+    { name = "numpy", marker = "extra == 'media'", specifier = ">=2.3.3" },
+    { name = "onnxruntime", marker = "extra == 'ai'", specifier = ">=1.22.0" },
+    { name = "onnxruntime-gpu", marker = "sys_platform == 'linux' and extra == 'ai-linux-nvidia'", specifier = ">=1.22.0" },
+    { name = "opencv-python", marker = "extra == 'ai'", specifier = ">=4.11.0.86" },
+    { name = "opencv-python", marker = "extra == 'ai-linux-nvidia'", specifier = ">=4.11.0.86" },
+    { name = "opencv-python", marker = "extra == 'media'", specifier = ">=4.11.0.86" },
+    { name = "pillow", marker = "extra == 'ai'", specifier = ">=13.0.0" },
+    { name = "pillow", marker = "extra == 'ai-linux-nvidia'", specifier = ">=13.0.0" },
+    { name = "pillow", marker = "extra == 'media'", specifier = ">=13.0.0" },
+    { name = "psutil", specifier = ">=7.1.0" },
+    { name = "pydantic", specifier = ">=2.12.3" },
+    { name = "pylizlib", extras = ["ai"], marker = "extra == 'ai-macos'" },
+    { name = "pyside6", marker = "extra == 'qt'", specifier = ">=6.9.2" },
+    { name = "pyside6", marker = "extra == 'qtfw'", specifier = ">=6.9.2" },
+    { name = "pyside6-fluent-widgets", extras = ["full"], marker = "extra == 'qtfw'", specifier = ">=1.9.1" },
+    { name = "python-dotenv", specifier = ">=1.1.0" },
+    { name = "pywin32", marker = "sys_platform == 'win32'", specifier = ">=1.0" },
+    { name = "regex", specifier = ">=2024.11.6" },
+    { name = "requests", specifier = ">=2.34.1" },
+    { name = "rich", specifier = ">=14.0.0" },
+    { name = "sd-parsers", marker = "extra == 'ai'", specifier = ">=0.6" },
+    { name = "sd-parsers", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.6" },
+    { name = "sd-parsers", marker = "extra == 'media'", specifier = ">=0.6" },
+    { name = "send2trash", specifier = ">=2.2.0" },
+    { name = "torch", marker = "extra == 'ai'", specifier = ">=2.13.0" },
+    { name = "torch", marker = "extra == 'ai-linux-nvidia'", specifier = ">=2.13.0" },
+    { name = "torchvision", marker = "extra == 'ai'", specifier = ">=0.28.0" },
+    { name = "torchvision", marker = "extra == 'ai-linux-nvidia'", specifier = ">=0.28.0" },
+    { name = "transformers", marker = "extra == 'ai'", specifier = ">=5.10.0" },
+    { name = "transformers", marker = "extra == 'ai-linux-nvidia'", specifier = ">=5.10.0" },
+    { name = "typer", specifier = ">=0.12.0" },
+]
+provides-extras = ["qt", "media", "ai", "ai-macos", "ai-linux-nvidia", "qtfw"]
+
+[package.metadata.requires-dev]
+build = [{ name = "pyinstaller", specifier = ">=6.22.1" }]
+dev = [
+    { name = "git-cliff", specifier = ">=2.10.1" },
+    { name = "pytest", specifier = ">=8.4.2" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
+    { name = "ruff", specifier = ">=0.13.1" },
+]
+docs = [{ name = "pdoc", specifier = ">=15.0.4" }]
+graphics = [
+    { name = "cairosvg", specifier = ">=2.7" },
+    { name = "pillow", specifier = ">=13.0.0" },
+    { name = "reportlab", specifier = ">=4.0" },
+    { name = "skia-python", specifier = ">=87.6" },
+    { name = "svglib", specifier = ">=1.5" },
+]
+typing = [{ name = "ty", specifier = ">=0.0.1a21" }]
 
 [[package]]
 name = "pyobjc"
@@ -4916,8 +4982,8 @@ requires-dist = [
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "loguru-logging-intercept", specifier = ">=0.1.5" },
     { name = "mcp", specifier = ">=1.26,<2" },
-    { name = "pylizlib", specifier = ">=1.0.41" },
-    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.41" },
+    { name = "pylizlib", editable = "../../pyliz/pyliz" },
+    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", editable = "../../pyliz/pyliz" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
     { name = "regex" },

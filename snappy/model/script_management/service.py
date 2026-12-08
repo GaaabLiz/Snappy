@@ -19,6 +19,7 @@ from pylizlib.qt.processes import (
     CommandState,
     CommandTimeout,
     ShellCommand,
+    ShellRunner,
 )
 from PySide6.QtCore import QObject, Signal
 
@@ -38,7 +39,6 @@ from snappy.domain.scripts import (
 )
 from snappy.model.history import log_script_execution
 from snappy.model.script_management.actions import create_backup, replace_text
-from snappy.model.script_management.runner import ScriptShellRunner
 from snappy.model.script_management.storage import ScriptStore
 
 Result = TypeVar("Result")
@@ -78,8 +78,10 @@ class ScriptService(QObject):
         self.run_logs = RunLogStore(store.path / "Logs")
         self._active_runs = 0
         self._activity_lock = Lock()
-        self.shell = ScriptShellRunner(
-            app_settings.get(AppSettings.script_cancel_grace_period_seconds)
+        self.shell = ShellRunner(
+            cancellation_grace_period_seconds=app_settings.get(
+                AppSettings.script_cancel_grace_period_seconds
+            )
         )
         self._continue_on_error = app_settings.get(AppSettings.script_continue_on_error)
         self._on_replacement_limits_changed()
