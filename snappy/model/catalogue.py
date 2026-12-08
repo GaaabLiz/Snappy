@@ -8,8 +8,8 @@ from pylizlib.core.os.snap import (
     SnapshotSortKey,
 )
 from pylizlib.core.os.snap.sorting import sort_snapshots
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF, QPointF
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPointF, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
