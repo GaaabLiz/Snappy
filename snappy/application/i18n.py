@@ -791,6 +791,9 @@ _translations: dict[str, dict[str, str]] = {
     "The configuration has been created successfully.": {
         "it": "La configurazione è stata creata con successo."
     },
+    "The snapshot has been created successfully.": {
+        "it": "Lo snapshot è stato creato correttamente."
+    },
     "The configuration has been modified successfully.": {
         "it": "La configurazione è stata modificata con successo."
     },

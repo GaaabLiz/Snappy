@@ -225,8 +225,8 @@ class CatalogueController:
                 def action():
                     catalogue_commands.create_snapshot(catalogue, form)
 
-                success_title = tr("Configuration created")
-                success_message = tr("The configuration has been created successfully.")
+                success_title = tr("Snapshot created")
+                success_message = tr("The snapshot has been created successfully.")
 
             if not confirm_operation(self.view, op_name, description, button, sections):
                 return
