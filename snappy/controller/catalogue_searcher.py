@@ -4,9 +4,9 @@ from collections.abc import Callable
 
 from loguru import logger
 from pylizlib.core.os.snap import QueryType, SearchTarget, Snapshot, SnapshotCatalogue
-from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
-from qfluentwidgets import MessageBox
+from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
@@ -134,6 +134,47 @@ class CatalogueSearcherController:
                 tr("Could not delete the saved search: {error}", error=str(error)),
                 self.view,
             ).exec()
+
+    def clear_search_history(self):
+        """Confirm and clear all saved searches and their exported result files."""
+        dialog_parent = self.view.window()
+        if self.model.is_search_active:
+            MessageBox(
+                tr("Search in progress"),
+                tr("Stop the current search before clearing search history."),
+                dialog_parent,
+            ).exec()
+            return
+
+        confirmation = MessageBox(
+            tr("Clear search history"),
+            tr("This permanently deletes all saved searches and their local result files."),
+            dialog_parent,
+        )
+        confirmation.yesButton.setText(tr("Clear history"))
+        confirmation.cancelButton.setText(tr("Cancel"))
+        if not confirmation.exec():
+            return
+
+        try:
+            self.model.history.clear_all()
+        except (OSError, sqlite3.Error, RuntimeError) as error:
+            MessageBox(
+                tr("Search history deletion error"),
+                tr("Could not clear search history: {error}", error=str(error)),
+                dialog_parent,
+            ).exec()
+            return
+
+        InfoBar.success(
+            title=tr("Search history cleared"),
+            content=tr("All saved searches and result files have been deleted."),
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP_RIGHT,
+            duration=5000,
+            parent=dialog_parent,
+        )
 
     def _restore_search_parameters(self, run):
         """Restore the selected search's saved controls and snapshot scope."""

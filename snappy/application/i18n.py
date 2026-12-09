@@ -680,6 +680,28 @@ _translations: dict[str, dict[str, str]] = {
     "Advanced": {"it": "Avanzate"},
     "Automatic backups": {"it": "Backup automatici"},
     "Danger zone": {"it": "Zona di pericolo"},
+    "Clear search history": {"it": "Cancella la cronologia delle ricerche"},
+    "This permanently deletes all saved searches and their local result files.": {
+        "it": (
+            "Elimina definitivamente tutte le ricerche salvate e i relativi file dei risultati "
+            "locali."
+        )
+    },
+    "Permanently delete all saved searches and their result files.": {
+        "it": "Elimina definitivamente tutte le ricerche salvate e i relativi file dei risultati."
+    },
+    "Search in progress": {"it": "Ricerca in corso"},
+    "Stop the current search before clearing search history.": {
+        "it": "Interrompi la ricerca corrente prima di cancellare la cronologia."
+    },
+    "Search history deletion error": {"it": "Errore durante la cancellazione della cronologia"},
+    "Could not clear search history: {error}": {
+        "it": "Impossibile cancellare la cronologia delle ricerche: {error}"
+    },
+    "Search history cleared": {"it": "Cronologia delle ricerche cancellata"},
+    "All saved searches and result files have been deleted.": {
+        "it": "Tutte le ricerche salvate e i relativi file dei risultati sono stati eliminati."
+    },
     "Snapshot tags": {"it": "Tag degli snapshot"},
     "Add one or more tags to assign to snapshots": {
         "it": "Aggiungi uno o più tag da assegnare agli snapshot"

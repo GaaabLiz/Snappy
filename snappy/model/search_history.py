@@ -325,3 +325,19 @@ class SearchHistoryModel(QAbstractTableModel):
         self.runs.pop(row_index)
         self.endRemoveRows()
         return True
+
+    def clear_all(self) -> None:
+        """Delete every saved search and exported result file."""
+        if self.active is not None:
+            raise RuntimeError("Cannot clear search history while a search is running.")
+
+        with closing(self._connect()) as db, db:
+            db.execute("DELETE FROM search_runs")
+
+        if self.runs:
+            self.beginRemoveRows(QModelIndex(), 0, len(self.runs) - 1)
+            self.runs.clear()
+            self.endRemoveRows()
+
+        for result_file in self.searches_path.glob("*.json"):
+            result_file.unlink(missing_ok=True)

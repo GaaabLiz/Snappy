@@ -4,7 +4,7 @@ from typing import cast
 
 from pylizlib.qtfw.widgets.card import MasterListSettingCard
 from PySide6.QtWidgets import QWidget
-from qfluentwidgets import FluentIcon, PushButton, SwitchSettingCard
+from qfluentwidgets import FluentIcon, PushButton, PushSettingCard, SwitchSettingCard
 
 from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
@@ -89,6 +89,28 @@ class SearchSettingsTab(SettingsTabBase):
             )
             self.add_card(None, self.card_search_max_duration)
 
+    class DangerZoneSection(SettingsSectionBase):
+        title_key = "Danger zone"
+
+        def build(self) -> None:
+            self.card_clear_search_history = PushSettingCard(
+                text=tr("Clear history"),
+                icon=FluentIcon.DELETE,
+                title=tr("Clear search history"),
+                content=tr(
+                    "This permanently deletes all saved searches and their local result files."
+                ),
+            )
+            self.install_tooltip(
+                self.card_clear_search_history,
+                tr("Permanently delete all saved searches and their result files."),
+            )
+            self.add_card(
+                None,
+                self.card_clear_search_history,
+                self.tab.settings.signal_clear_search_history_request,
+            )
+
     def __init__(self, settings):
         super().__init__(settings)
         self.build()
@@ -96,6 +118,7 @@ class SearchSettingsTab(SettingsTabBase):
     def build(self) -> None:
         self.general_section = self.GeneralSection(self)
         self.advanced_section = self.AdvancedSection(self)
+        self.danger_zone_section = self.DangerZoneSection(self)
 
     @staticmethod
     def format_search_duration(seconds: int) -> str:

@@ -29,6 +29,7 @@ class WidgetSettings(SnappyQFrame):
     signal_configure_custom_fields = Signal()
     signal_clear_backups_request = Signal()
     signal_clear_history_request = Signal()
+    signal_clear_search_history_request = Signal()
     signal_clear_mcp_history_request = Signal()
     signal_ask_backup_path = Signal()
     signal_language_changed = Signal()

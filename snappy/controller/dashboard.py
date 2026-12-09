@@ -72,6 +72,9 @@ class DashboardController:
         self.view.stop_cli_requested.connect(self.scripts.stop_active_cli)
         self.scripts.cli_finished.connect(self.view.finish_pending_close)
         self.settings = SettingController(self.model, cli_running=lambda: self.scripts.cli_running)
+        self.settings.view.signal_clear_search_history_request.connect(
+            self.searcher.clear_search_history
+        )
         self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)
         self.mcp = McpController(self.view)
         self.settings.view.mcp_controller = self.mcp
