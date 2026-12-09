@@ -45,6 +45,7 @@ class WidgetSettings(SnappyQFrame):
 
         self.tabs = SegmentedWidget(self)
         self.pages = QStackedWidget(self)
+        self.master_layout.addSpacing(10)
         self.master_layout.addWidget(self.tabs)
         self.master_layout.addWidget(self.pages, 1)
 
