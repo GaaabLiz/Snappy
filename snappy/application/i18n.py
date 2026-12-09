@@ -675,6 +675,16 @@ _translations: dict[str, dict[str, str]] = {
     "General": {"it": "Generale"},
     "Interface": {"it": "Interfaccia"},
     "Logs": {"it": "Log"},
+    "Permissions": {"it": "Permessi"},
+    "Compatibility": {"it": "Compatibilità"},
+    "Advanced": {"it": "Avanzate"},
+    "Snapshot tags": {"it": "Tag degli snapshot"},
+    "Add one or more tags to assign to snapshots": {
+        "it": "Aggiungi uno o più tag da assegnare agli snapshot"
+    },
+    "Manage the tags available for your snapshots": {
+        "it": "Gestisci i tag disponibili per i tuoi snapshot"
+    },
     "Author": {"it": "Autore"},
     "Creation date": {"it": "Data creazione"},
     "Modification date": {"it": "Data modifica"},
