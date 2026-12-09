@@ -1,7 +1,7 @@
 from pylizlib.core.os.snap import QueryType, SearchTarget
-from PySide6.QtCore import QAbstractItemModel, QModelIndex, Qt, Signal
+from PySide6.QtCore import QAbstractItemModel, QModelIndex, QPoint, Qt, Signal
 from PySide6.QtGui import QActionGroup, QPalette
-from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     BodyLabel,
@@ -77,9 +77,9 @@ class CatalogueSearcherView(SnappyQFrame):
         self.search_options_menu.addAction(self.action_case_sensitive)
         self.search_options_menu.addAction(self.action_match_whole_word)
         self.search_options_button = TransparentToolButton(FluentIcon.SETTING, self)
+        self.search_options_button.setAccessibleName(tr("Search settings"))
         self.search_options_button.setToolTip(tr("Search settings"))
-        self.search_options_button.setMenu(self.search_options_menu)
-        self.search_options_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.search_options_button.clicked.connect(self._show_search_options_menu)
 
         self.extensions_button = TransparentDropDownPushButton(
             tr("Extensions"), self, FluentIcon.FILTER
@@ -134,6 +134,18 @@ class CatalogueSearcherView(SnappyQFrame):
 
         # Set initial placeholder
         self._update_search_bar_placeholder()
+
+    def _show_search_options_menu(self) -> None:
+        """Show search settings below the icon without a native menu-arrow overlay."""
+        self.search_options_menu.adjustSize()
+        menu_width = self.search_options_menu.sizeHint().width()
+        position = self.search_options_button.mapToGlobal(
+            QPoint(
+                self.search_options_button.width() - menu_width,
+                self.search_options_button.height(),
+            )
+        )
+        self.search_options_menu.exec(position)
 
     def __create_extensions_menu(self):
         """Create the checkable menu from the configured file extensions."""
