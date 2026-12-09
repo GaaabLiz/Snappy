@@ -234,10 +234,9 @@ def remove_installed_folders(
         expected_catalogue_path=expected_catalogue_path,
         expected_paths=expected_paths,
     )
-    if backup is None:
-        return
     logger.info(f"Installed folders deletion for {snap.name} completed.")
-    _log_automatic_backup(snap, backup, "remove installed folders")
+    if backup is not None:
+        _log_automatic_backup(snap, backup, "remove installed folders")
     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_INSTALLED_FOLDERS_DELETED, snap.name)
 
 

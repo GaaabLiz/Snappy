@@ -81,9 +81,9 @@ class HelpModel(QObject):
                 tr("Track application events"),
                 tr(
                     (
-                        "The History screen displays a chronological log of all the actions "
-                        "you perform within Snappy, including details about snapshot changes, "
-                        "installations, and settings updates."
+                        "The History screen keeps a chronological record of important operations "
+                        "in Snappy, including snapshot and backup changes, exports, searches, "
+                        "script runs, and MCP access changes."
                     )
                 ),
             ),
@@ -271,6 +271,8 @@ class HelpModel(QObject):
                     "operations in Snappy.\n\n"
                     "It includes snapshot creation, edits, installation, deletion and "
                     "export, along with backup creation, restore, deletion and cleanup.\n\n"
+                    "It also records catalogue imports, integrity checks, saved search "
+                    "management, script runs and MCP access changes.\n\n"
                     "Understanding the Log:\n"
                     "• Timestamp: The exact date and time the action occurred.\n"
                     "• Screen: Identifies which module of Snappy triggered the event "

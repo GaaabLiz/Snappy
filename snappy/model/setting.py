@@ -63,8 +63,16 @@ class SettingModel(QObject):
         """Publish the complete settings document before updating the live profile."""
         option = AppSettings.snap_custom_data
         settings = app_settings.toDict()
+        group_settings = settings.get(option.group, {})
+        previous_fields = (
+            option.serializer.deserialize(group_settings.get(option.name, []))
+            if isinstance(group_settings, dict)
+            else ()
+        )
         settings[option.group][option.name] = encode_custom_fields(fields)
         contents = json.dumps(settings, ensure_ascii=False, indent=4).encode("utf-8")
+        previous_by_key = {field.key: field for field in previous_fields}
+        current_by_key = {field.key: field for field in fields}
         app_settings.file.parent.mkdir(parents=True, exist_ok=True)
         file = QSaveFile(str(app_settings.file))
         if not file.open(QIODevice.OpenModeFlag.WriteOnly):
@@ -76,6 +84,17 @@ class SettingModel(QObject):
         if not file.commit():
             raise OSError(file.errorString())
         app_settings.set(option, fields, save=False)
+        if previous_by_key != current_by_key:
+            changed_keys = sorted(
+                key
+                for key in previous_by_key.keys() | current_by_key.keys()
+                if previous_by_key.get(key) != current_by_key.get(key)
+            )
+            log_action(
+                ActionCategory.SETTINGS,
+                ActionType.SETTINGS_CUSTOM_FIELDS_UPDATED,
+                f"fields={', '.join(changed_keys)}",
+            )
         self.custom_fields_saved.emit()
 
     def set_catalogue_path(self, directory: str):

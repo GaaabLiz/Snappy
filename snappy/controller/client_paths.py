@@ -7,6 +7,7 @@ from pylizlib.core.os.snap import Snapshot
 
 from snappy.application.i18n import tr
 from snappy.model.dashboard import DashboardModel
+from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.view.client_paths_dialog import ClientPathsDialog
 
 
@@ -36,11 +37,23 @@ def ensure_client_paths(
         if not dialog.exec():
             return
         selected = dialog.paths
+
+        def save_mapping():
+            catalogue.set_client_paths(snapshot.id, selected)
+
+        def mapping_saved(_result):
+            log_action(
+                ActionCategory.CATALOGUE,
+                ActionType.CATALOGUE_LOCAL_FOLDER_MAPPING_SAVED,
+                f"{snapshot.name}; folders={len(selected)}",
+            )
+            callback(selected)
+
         dashboard.run_heavy_operation(
             tr("Save local folder mapping"),
             tr("Saving this computer's folder mapping…"),
-            lambda: catalogue.set_client_paths(snapshot.id, selected),
-            on_result=lambda _result: callback(selected),
+            save_mapping,
+            on_result=mapping_saved,
             update_dashboard=False,
             error_msg_title=tr("Folder mapping error"),
             error_msg_template=tr("The folder mapping could not be saved: {error}"),

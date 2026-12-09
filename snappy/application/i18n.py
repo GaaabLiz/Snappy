@@ -645,6 +645,8 @@ _translations: dict[str, dict[str, str]] = {
         "Snappy.\n\n"
         "It includes snapshot creation, edits, installation, deletion and export, along "
         "with backup creation, restore, deletion and cleanup.\n\n"
+        "It also records catalogue imports, integrity checks, saved search management, "
+        "script runs and MCP access changes.\n\n"
         "Understanding the Log:\n"
         "• Timestamp: The exact date and time the action occurred.\n"
         "• Screen: Identifies which module of Snappy triggered the event (e.g., Catalogue, "
@@ -661,6 +663,8 @@ _translations: dict[str, dict[str, str]] = {
             "Include la creazione, la modifica, l'installazione, l'eliminazione e "
             "l'esportazione degli snapshot, oltre alla creazione, al ripristino, "
             "all'eliminazione e alla pulizia dei backup.\n\n"
+            "Registra anche le importazioni del catalogo, i controlli d'integrità, la gestione "
+            "delle ricerche salvate, le esecuzioni degli script e le modifiche agli accessi MCP.\n\n"
             "Informazioni sulle voci:\n"
             "• Data/Ora: Il momento esatto in cui è avvenuta l'operazione.\n"
             "• Schermata: Il modulo di Snappy che ha avviato l'operazione (ad es. "
@@ -1048,6 +1052,15 @@ _translations: dict[str, dict[str, str]] = {
     "catalogue.snapshot.deleted": {"en": "snapshot deleted", "it": "snapshot eliminato"},
     "catalogue.snapshot.duplicated": {"en": "snapshot duplicated", "it": "snapshot duplicato"},
     "catalogue.snapshot.exported": {"en": "snapshot exported", "it": "snapshot esportato"},
+    "catalogue.exported": {"en": "catalogue exported", "it": "catalogo esportato"},
+    "catalogue.integrity.verified": {
+        "en": "snapshot integrity verified",
+        "it": "integrità snapshot verificata",
+    },
+    "catalogue.local.folder.mapping.saved": {
+        "en": "local folder mapping saved",
+        "it": "associazione cartelle locali salvata",
+    },
     "catalogue.associated.folders.exported": {
         "en": "associated folders exported",
         "it": "cartelle associate esportate",
@@ -1092,6 +1105,18 @@ _translations: dict[str, dict[str, str]] = {
     },
     "script.imported": {"en": "script imported", "it": "script importato"},
     "script.exported": {"en": "script exported", "it": "script esportato"},
+    "mcp.client.token.issued": {
+        "en": "MCP client token issued",
+        "it": "token client MCP creato",
+    },
+    "mcp.client.access.revoked": {
+        "en": "MCP client access revoked",
+        "it": "accesso client MCP revocato",
+    },
+    "mcp.request.history.cleared": {
+        "en": "MCP request history cleared",
+        "it": "cronologia richieste MCP cancellata",
+    },
     "Manual execution": {"it": "esecuzione manuale"},
     "Automatic trigger: {trigger}": {"it": "attivazione automatica: {trigger}"},
     "Script: {name} · {context}": {"it": "Script: {name} · {context}"},
@@ -1106,6 +1131,14 @@ _translations: dict[str, dict[str, str]] = {
         "en": "snapshot removed from search",
         "it": "snapshot rimosso dalla ricerca",
     },
+    "search.saved.run.deleted": {
+        "en": "saved search deleted",
+        "it": "ricerca salvata eliminata",
+    },
+    "search.history.cleared": {
+        "en": "search history cleared",
+        "it": "cronologia ricerche cancellata",
+    },
     "search.started": {"en": "search started", "it": "ricerca avviata"},
     "search.stopped": {"en": "search stopped", "it": "ricerca fermata"},
     "search.completed": {"en": "search completed", "it": "ricerca completata"},
@@ -1115,6 +1148,14 @@ _translations: dict[str, dict[str, str]] = {
         "it": "percorso catalogo modificato",
     },
     "settings.backup.cleaned": {"en": "backup cleaned", "it": "backup pulito"},
+    "settings.custom.fields.updated": {
+        "en": "custom fields updated",
+        "it": "campi personalizzati aggiornati",
+    },
+    "settings.action.history.cleared": {
+        "en": "action history cleared",
+        "it": "cronologia azioni cancellata",
+    },
     "help.card.opened": {"en": "help card opened", "it": "card aiuto aperta"},
     "Close": {"it": "Chiudi"},
     (
@@ -2481,13 +2522,14 @@ _translations: dict[str, dict[str, str]] = {
     "Snapshot Directory": {"it": "Cartella snapshot"},
     "Track application events": {"it": "Traccia gli eventi dell'applicazione"},
     (
-        "The History screen displays a chronological log of all the actions you perform within "
-        "Snappy, including details about snapshot changes, installations, and settings updates."
+        "The History screen keeps a chronological record of important operations "
+        "in Snappy, including snapshot and backup changes, exports, searches, "
+        "script runs, and MCP access changes."
     ): {
         "it": (
-            "La schermata Cronologia mostra un registro cronologico di tutte le azioni "
-            "eseguite all'interno di Snappy, inclusi i dettagli sulle modifiche agli snapshot, "
-            "le installazioni e gli aggiornamenti delle impostazioni."
+            "La schermata Cronologia registra in ordine cronologico le operazioni importanti "
+            "di Snappy, tra cui modifiche a snapshot e backup, esportazioni, ricerche, "
+            "esecuzioni di script e modifiche agli accessi MCP."
         )
     },
     (

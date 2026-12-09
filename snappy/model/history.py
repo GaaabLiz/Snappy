@@ -24,6 +24,7 @@ class ActionCategory(str, Enum):
     HELP = "Help"
     HOME = "Home"
     SCRIPTS = "Scripts"
+    MCP = "MCP"
 
 
 class ActionType(str, Enum):
@@ -45,9 +46,14 @@ class ActionType(str, Enum):
     CATALOGUE_SNAPSHOT_EXPORTED = "catalogue.snapshot.exported"
     CATALOGUE_SNAPSHOTS_IMPORTED = "catalogue.snapshots.imported"
     CATALOGUE_ASSOCIATED_FOLDERS_EXPORTED = "catalogue.associated.folders.exported"
+    CATALOGUE_EXPORTED = "catalogue.exported"
+    CATALOGUE_INTEGRITY_VERIFIED = "catalogue.integrity.verified"
+    CATALOGUE_LOCAL_FOLDER_MAPPING_SAVED = "catalogue.local.folder.mapping.saved"
     CATALOGUE_INSTALLED_FOLDERS_DELETED = "catalogue.installed.folders.deleted"
     CATALOGUE_ASSOCIATED_FOLDERS_UPDATED = "catalogue.associated.folders.updated"
     SEARCH_SNAPSHOT_REMOVED = "search.snapshot.removed"
+    SEARCH_SAVED_RUN_DELETED = "search.saved.run.deleted"
+    SEARCH_HISTORY_CLEARED = "search.history.cleared"
     SEARCH_STARTED = "search.started"
     SEARCH_STOPPED = "search.stopped"
     SEARCH_COMPLETED = "search.completed"
@@ -65,6 +71,8 @@ class ActionType(str, Enum):
     SETTINGS_CATALOGUE_PATH_CHANGED = "settings.catalogue.path.changed"
     SETTINGS_BACKUP_PATH_CHANGED = "settings.backup.path.changed"
     SETTINGS_BACKUP_CLEANED = "settings.backup.cleaned"
+    SETTINGS_CUSTOM_FIELDS_UPDATED = "settings.custom.fields.updated"
+    SETTINGS_ACTION_HISTORY_CLEARED = "settings.action.history.cleared"
     HELP_CARD_OPENED = "help.card.opened"
     SCRIPT_CREATED = "script.created"
     SCRIPT_UPDATED = "script.updated"
@@ -80,6 +88,9 @@ class ActionType(str, Enum):
     SCRIPT_STOP_REQUESTED = "script.stop.requested"
     SCRIPT_IMPORTED = "script.imported"
     SCRIPT_EXPORTED = "script.exported"
+    MCP_CLIENT_TOKEN_ISSUED = "mcp.client.token.issued"
+    MCP_CLIENT_ACCESS_REVOKED = "mcp.client.access.revoked"
+    MCP_REQUEST_HISTORY_CLEARED = "mcp.request.history.cleared"
     OPEN = "open"
     REFRESH = "refresh"
 
@@ -92,6 +103,8 @@ _HIDDEN_ACTION_KEYS = (
     ActionType.DASHBOARD_F5_PRESSED.value,
     ActionType.DASHBOARD_PAGE_CHANGED.value,
     ActionType.SEARCH_PAGE_OPENED.value,
+    ActionType.CATALOGUE_CONFIG_DIALOG_OPENED.value,
+    ActionType.HELP_CARD_OPENED.value,
 )
 
 

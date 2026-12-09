@@ -154,11 +154,6 @@ class CatalogueController:
         snap: Snapshot | None,
         client_paths: dict[str, Path] | None,
     ):
-        log_action(
-            ActionCategory.CATALOGUE,
-            ActionType.CATALOGUE_CONFIG_DIALOG_OPENED,
-            "edit" if edit_mode else "create",
-        )
         dialog_snapshot = snap
         if snap is not None and client_paths is not None:
             dialog_snapshot = snap.clone()
@@ -576,6 +571,11 @@ class CatalogueController:
         catalogue = self.dash_model.snap_catalogue
 
         def show_success(_result):
+            log_action(
+                ActionCategory.CATALOGUE,
+                ActionType.CATALOGUE_INTEGRITY_VERIFIED,
+                snap.name,
+            )
             InfoBar.success(
                 title=tr("Snapshot integrity verified"),
                 content=tr("The integrity of snapshot “{name}” was verified.", name=snap.name),

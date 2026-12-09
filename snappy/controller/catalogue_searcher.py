@@ -127,13 +127,16 @@ class CatalogueSearcherController:
             return
 
         try:
-            self.model.history.delete_run(run)
+            deleted = self.model.history.delete_run(run)
         except (OSError, sqlite3.Error) as error:
             MessageBox(
                 tr("Search deletion error"),
                 tr("Could not delete the saved search: {error}", error=str(error)),
                 self.view,
             ).exec()
+            return
+        if deleted:
+            log_action(ActionCategory.SEARCH, ActionType.SEARCH_SAVED_RUN_DELETED)
 
     def clear_search_history(self):
         """Confirm and clear all saved searches and their exported result files."""
@@ -156,6 +159,7 @@ class CatalogueSearcherController:
         if not confirmation.exec():
             return
 
+        run_count = len(self.model.history.runs)
         try:
             self.model.history.clear_all()
         except (OSError, sqlite3.Error, RuntimeError) as error:
@@ -165,6 +169,12 @@ class CatalogueSearcherController:
                 dialog_parent,
             ).exec()
             return
+
+        log_action(
+            ActionCategory.SEARCH,
+            ActionType.SEARCH_HISTORY_CLEARED,
+            f"runs={run_count}",
+        )
 
         InfoBar.success(
             title=tr("Search history cleared"),

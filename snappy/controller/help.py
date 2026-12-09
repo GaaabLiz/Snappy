@@ -1,5 +1,4 @@
 from snappy.model.help import HelpModel
-from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.view.help import HelpView
 
 
@@ -36,5 +35,4 @@ class HelpController:
         details_payload = self.model.get_details(card_id)
         if details_payload:
             title, subtitle, details = details_payload
-            log_action(ActionCategory.HELP, ActionType.HELP_CARD_OPENED, title)
             self.view.show_details_dialog(title, subtitle, details)

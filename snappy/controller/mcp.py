@@ -11,6 +11,7 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 from snappy.application.app import AppSettings, PATH_MCP, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.data import SnappyData
+from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.mcp.audit import McpStore
 from snappy.model.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.model.mcp.server import HOST, McpHttpServer, create_protocol
@@ -98,6 +99,7 @@ class McpController(QObject):
         except (OSError, DatabaseError) as error:
             self.show_error(tr("Could not create an MCP client token."), error)
             return
+        log_action(ActionCategory.MCP, ActionType.MCP_CLIENT_TOKEN_ISSUED, name)
         box = MessageBox(
             tr("MCP client token"),
             tr("Save this token in your MCP client. Snappy shows it only once.") + "\n\n" + token,
@@ -113,6 +115,8 @@ class McpController(QObject):
             self._store.revoke(name)
         except (OSError, DatabaseError) as error:
             self.show_error(tr("Could not revoke the MCP client token."), error)
+            return
+        log_action(ActionCategory.MCP, ActionType.MCP_CLIENT_ACCESS_REVOKED, name)
 
     def clear_request_history(self) -> bool:
         """Clear stored request metadata and immediately refresh the MCP history view."""
@@ -122,6 +126,7 @@ class McpController(QObject):
         except (OSError, DatabaseError) as error:
             self.show_error(tr("Could not clear MCP request history."), error)
             return False
+        log_action(ActionCategory.MCP, ActionType.MCP_REQUEST_HISTORY_CLEARED)
         return True
 
     def show_error(self, title: str, error: Exception):

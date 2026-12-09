@@ -49,6 +49,7 @@ def export_catalogue(catalogue: SnapshotCatalogue, destination: Path) -> tuple[s
     archive = catalogue.export_catalogue(destination.parent, destination.name)
     if archive is None:
         return tr("Export catalogue"), tr("There are no snapshots to export.")
+    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_EXPORTED, str(archive))
     return tr("Export complete"), tr("Catalogue exported to {path}.", path=str(archive))
 
 
