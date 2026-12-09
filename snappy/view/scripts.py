@@ -93,8 +93,9 @@ class ScriptsPage(SnappyQFrame):
     def _scroll_page(self, section: SectionWidget) -> ScrollArea:
         area = ScrollArea(self.pages)
         area.setWidgetResizable(True)
-        area.enableTransparentBackground()
         content = QWidget(area)
+        content.setObjectName("scriptTabContent")
+        content.setStyleSheet("#scriptTabContent { background: transparent; }")
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 0, 12, 12)
         layout.setSpacing(20)
@@ -102,6 +103,7 @@ class ScriptsPage(SnappyQFrame):
         layout.addWidget(section)
         layout.addStretch(1)
         area.setWidget(content)
+        area.enableTransparentBackground()
         return area
 
     def _switch_script_tab(self, route_key: str) -> None:
