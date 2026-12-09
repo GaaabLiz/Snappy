@@ -677,6 +677,7 @@ _translations: dict[str, dict[str, str]] = {
     "Logs": {"it": "Log"},
     "Permissions": {"it": "Permessi"},
     "Compatibility": {"it": "Compatibilità"},
+    "Shell settings": {"it": "Shell"},
     "Advanced": {"it": "Avanzate"},
     "Automatic backups": {"it": "Backup automatici"},
     "Danger zone": {"it": "Zona di pericolo"},
