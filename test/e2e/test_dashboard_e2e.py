@@ -1,23 +1,12 @@
-def test_dashboard_f5_refresh(qtbot):
-    """
-    Test E2E for the Dashboard page.
-    Simulates the F5 refresh functionality and ensures the UI updates states correctly.
-    """
-    from snappy.controller.dashboard import DashboardController
+from PySide6.QtCore import Qt
 
-    dashboard = DashboardController()
-    qtbot.addWidget(dashboard.view)
-    dashboard.start()
 
-    # Wait for initial load
-    with qtbot.waitSignal(dashboard.model.signal_on_update_complete, timeout=5000):
-        pass
+def test_dashboard_f5_refresh(running_dashboard, qtbot):
+    """Use the real F5 shortcut and wait for the refreshed dashboard data."""
+    dashboard = running_dashboard
+    previous_data = dashboard.cached_data
 
-    # Simulate pressing F5 by directly updating
-    with qtbot.waitSignal(dashboard.model.signal_on_update_complete, timeout=5000):
-        dashboard.model.update()
+    with qtbot.waitSignal(dashboard.model.signal_on_update_complete, timeout=10000):
+        qtbot.keyClick(dashboard.view, Qt.Key.Key_F5)
 
-    # The data should be updated
-    assert dashboard.cached_data is not None
-
-    dashboard.model.runner.thread_pool.waitForDone()
+    assert dashboard.cached_data is not previous_data

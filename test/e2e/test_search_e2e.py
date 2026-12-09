@@ -1,38 +1,57 @@
-def test_search_e2e(qtbot):
-    """
-    Test E2E for the Search page.
-    Navigates to the search page, types a query, and triggers a search.
-    """
-    from snappy.controller.dashboard import DashboardController
+"""Exercise the local snapshot search workflow through Snappy's search page."""
 
-    dashboard = DashboardController()
-    qtbot.addWidget(dashboard.view)
-    dashboard.start()
+from pathlib import Path
 
-    # Wait for the view to be fully loaded
-    with qtbot.waitSignal(dashboard.model.signal_on_update_complete, timeout=5000):
-        pass
+from pylizlib.core.os.snap import SearchTarget
+from PySide6.QtCore import Qt
 
-    # Navigate to Search Page
+
+def test_search_e2e(running_dashboard, qtbot):
+    """Search real snapshot files and open the saved, grouped results."""
+    from snappy.view.catalogue_searcher import SearchResultsWindow
+
+    dashboard = running_dashboard
     dashboard.view.switchTo(dashboard.searcher.view)
-    qtbot.waitUntil(
-        lambda: dashboard.view.stackedWidget.currentWidget() == dashboard.searcher.view,
-        timeout=2000,
-    )
-
     searcher_view = dashboard.searcher.view
 
-    # Type something into the search bar
-    qtbot.keyClicks(searcher_view.search_bar, "test query")
+    # "Any extension" must also search a custom extension such as .md.
+    searcher_view.action_ext_any.trigger()
+    assert searcher_view.get_selected_extensions() == []
+    searcher_view.ignore_case_checkbox.setChecked(True)
+    searcher_view.search_bar.setText("NEEDLE")
 
-    assert searcher_view.search_bar.text() == "test query"
+    with qtbot.waitSignal(dashboard.searcher.model.signal_search_finished, timeout=10000):
+        qtbot.keyClick(searcher_view.search_bar, Qt.Key.Key_Return)
 
-    # Trigger the search directly
-    searcher_view.action_start.trigger()
+    content_run = dashboard.searcher.model.history.runs[0]
+    assert content_run.query == "NEEDLE"
+    assert content_run.matches == 2
+    assert content_run.parameters["ignore_case"] is True
+    content_groups = dashboard.searcher.model.history.load_results(content_run)
+    content_paths = {
+        Path(result.file_path).suffix for _snapshot, results in content_groups for result in results
+    }
+    assert ".md" in content_paths
+    assert searcher_view.results_table.model().rowCount() == 1
 
-    # Give it a short time to process since there are no snapshots
-    qtbot.wait(200)
+    # Search by relative path, then open the run through the results table signal.
+    searcher_view.action_target_map[SearchTarget.FILE_NAME_OR_PATH].trigger()
+    searcher_view.ignore_case_checkbox.setChecked(False)
+    searcher_view.search_bar.setText("config/settings.ini")
+    with qtbot.waitSignal(dashboard.searcher.model.signal_search_finished, timeout=10000):
+        qtbot.keyClick(searcher_view.search_bar, Qt.Key.Key_Return)
 
-    # Cleanup any running threads to avoid teardown crashes
-    dashboard.model.runner.thread_pool.waitForDone()
-    dashboard.searcher.model.runner.thread_pool.waitForDone()
+    path_run = dashboard.searcher.model.history.runs[0]
+    assert path_run.matches == 1
+    assert path_run.parameters["search_target"] == SearchTarget.FILE_NAME_OR_PATH.name
+    assert searcher_view.results_table.model().rowCount() == 2
+
+    searcher_view.signal_search_run_opened.emit(0)
+    qtbot.waitUntil(lambda: bool(searcher_view.findChildren(SearchResultsWindow)), timeout=2000)
+    results_window = searcher_view.findChildren(SearchResultsWindow)[0]
+    assert results_window.isVisible()
+    tree = results_window.tree_view.model()
+    assert tree.rowCount() == 1
+    assert tree.item(0).rowCount() == 1
+    assert tree.item(0).child(0).text() == "settings.ini"
+    results_window.close()
