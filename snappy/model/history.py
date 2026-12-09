@@ -6,7 +6,7 @@ from pathlib import Path
 from loguru import logger
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
 
-from snappy.application.app import app
+from snappy.application.app import PATH_HISTORY
 from snappy.application.i18n import tr
 from snappy.domain.scripts import RunRecord, ScriptPresentation
 
@@ -84,7 +84,7 @@ class ActionType(str, Enum):
     REFRESH = "refresh"
 
 
-PATH_ACTION_HISTORY_DB = Path(app.get_path()).joinpath("ActionHistory.db")
+PATH_ACTION_HISTORY_DB = PATH_HISTORY / "history.db"
 _HIDDEN_ACTION_KEYS = (
     ActionType.DASHBOARD_DATA_LOADED.value,
     ActionType.DASHBOARD_REFRESH_STARTED.value,

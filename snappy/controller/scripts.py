@@ -709,7 +709,7 @@ class ScriptsController(QObject):
                     details = ScriptRunDetails(
                         run.script_name,
                         parent,
-                        logs_root=self.store.path / "Logs",
+                        logs_root=self.store.path / "logs",
                         action=self._find_script(run.script_id),
                     )
                     details.show_result(run)
@@ -788,7 +788,7 @@ class ScriptsController(QObject):
             details = ScriptRunDetails(
                 run.script_name,
                 self.parent_window,
-                logs_root=self.store.path / "Logs",
+                logs_root=self.store.path / "logs",
                 action=self._find_script(run.script_id),
             )
             details.show_result(run)

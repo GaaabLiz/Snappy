@@ -314,7 +314,7 @@ class _ExecutionHistory:
 
     def __init__(self, directory: Path):
         self.database = directory / "history.db"
-        self.logs = RunLogStore(directory / "Logs")
+        self.logs = RunLogStore(directory / "logs")
 
     @staticmethod
     def _has_details(db: sqlite3.Connection) -> bool:

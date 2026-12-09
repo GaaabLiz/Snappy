@@ -76,7 +76,7 @@ class ScriptService(QObject):
         super().__init__()
         self.store = store
         self.application_path = application_path
-        self.run_logs = RunLogStore(store.path / "Logs")
+        self.run_logs = RunLogStore(store.path / "logs")
         self._active_runs = 0
         self._activity_lock = Lock()
         self.shell = ShellRunner(

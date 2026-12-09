@@ -43,14 +43,17 @@ from snappy.project import authors, name, version
 app = PylizApp(name, version, name, authors[0][0])
 
 # Application directories
-PATH_CATALOGUE = Path(app.get_path()).joinpath("Catalogue")
-PATH_CATALOGUE_CLIENT_STATE = Path(app.get_path()).joinpath("CatalogueClientState")
-PATH_SCRIPTS = Path(app.get_path()).joinpath("Scripts")
-PATH_TRASH = Path(app.get_path()).joinpath("Trash")
-PATH_LOGS = Path(app.get_path()).joinpath("Logs")
-PATH_TEMP = Path(app.get_path()).joinpath("Temp")
-PATH_BACKUPS = Path(app.get_path()).joinpath("Backups")
-PATH_JSON_SETTING_FILE = Path(app.get_path()).joinpath("Settings.json")
+PATH_CATALOGUE = Path(app.get_path()) / "catalogue"
+PATH_CATALOGUE_CLIENT_STATE = Path(app.get_path()) / "catalogue_client_state"
+PATH_SCRIPTS = Path(app.get_path()) / "scripts"
+PATH_TRASH = Path(app.get_path()) / "trash"
+PATH_LOGS = Path(app.get_path()) / "logs"
+PATH_TEMP = Path(app.get_path()) / "temp"
+PATH_BACKUPS = Path(app.get_path()) / "backups"
+PATH_HISTORY = Path(app.get_path()) / "history"
+PATH_SEARCHES = Path(app.get_path()) / "searches"
+PATH_MCP = Path(app.get_path()) / "mcp"
+PATH_SETTINGS_FILE = Path(app.get_path()) / "settings.json"
 
 # VALORI DI DEFAULT DELLE IMPOSTAZIONI
 DEFAULT_SETTING_CATALOGUE_PATH = PATH_CATALOGUE.__str__()
@@ -58,7 +61,7 @@ DEFAULT_SETTING_STARRED_DIRS = []
 DEFAULT_SETTING_STARRED_FILES = []
 DEFAULT_SETTING_STARRED_EXES = []
 DEFAULT_SETTING_STARRED_SERVICES = []
-DEFAULT_SETTING_CONFIGURATION_TAGS = []
+DEFAULT_SETTING_SNAPSHOT_TAGS = []
 DEFAULT_SETTING_SEARCH_EXTENSIONS = [".txt", ".log", ".ini", ".json", ".xml"]
 DEFAULT_SETTING_SNAPSHOTS_CUSTOM_DATA = ()
 DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS = [
@@ -77,12 +80,13 @@ DEFAULT_SETTING_THEME_COLOR = AppColor.ACCENT.value[0]
 EXIT_CODE_RESTART = 1000
 
 # DEFINIZIONE DEI GRUPPI DI IMPOSTAZIONI
-SETTING_GROUP_CONFIGS = "Configurazioni"
-SETTING_GROUP_SCRIPTS = "Scripts"
-SETTING_GROUP_FAVORITES = "Preferiti"
-SETTING_GROUP_BACKUPS = "Backups"
-SETTING_GROUP_APP = "App"
-SETTING_GROUP_SEARCH = "Search"
+SETTING_GROUP_SNAPSHOTS = "snapshots"
+SETTING_GROUP_SCRIPTS = "scripts"
+SETTING_GROUP_FAVORITES = "favorites"
+SETTING_GROUP_BACKUPS = "backups"
+SETTING_GROUP_APP = "app"
+SETTING_GROUP_SEARCH = "search"
+SETTING_GROUP_MCP = "mcp"
 BYTES_PER_GIB = 1024**3
 COPY_STRATEGIES = {
     "standard": SequentialFileCopyStrategy,
@@ -163,159 +167,151 @@ class AppSettings(QConfig):
     favorites, backups, and general app settings.
     """
 
-    mcp_enabled = QtFwQConfigItem(True, "MCP", "Enabled", False, BoolValidator())
-    mcp_port = RangeConfigItem("MCP", "Port", 8765, RangeValidator(1024, 65535))
+    mcp_enabled = QtFwQConfigItem(
+        True, SETTING_GROUP_MCP, "enabled", False, BoolValidator()
+    )
+    mcp_port = RangeConfigItem(SETTING_GROUP_MCP, "port", 8765, RangeValidator(1024, 65535))
 
     script_font_size = OptionsConfigItem(
-        "Scripts", "Font size", 15, OptionsValidator([10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24])
+        "scripts", "font_size", 15, OptionsValidator([10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24])
     )
     script_default_working_directory = QtFwQConfigItem(
         True,
         SETTING_GROUP_SCRIPTS,
-        "Default working directory for new scripts",
+        "default_working_directory",
         "",
         NetworkFolderValidator(),
     )
     script_replacement_max_file_mib = OptionsConfigItem(
         SETTING_GROUP_SCRIPTS,
-        "Text replacement maximum file size MiB",
+        "text_replacement_max_file_mib",
         8,
         OptionsValidator([8, 16, 32]),
     )
     script_replacement_regex_timeout_seconds = OptionsConfigItem(
         SETTING_GROUP_SCRIPTS,
-        "Text replacement regex timeout seconds",
+        "text_replacement_regex_timeout_seconds",
         2,
         OptionsValidator([1, 2, 3, 5]),
     )
     script_continue_on_error = QtFwQConfigItem(
-        True, "Scripts", "Continue on command error", False, BoolValidator()
+        True, "scripts", "continue_on_command_error", False, BoolValidator()
     )
     script_cancel_grace_period_seconds = OptionsConfigItem(
         SETTING_GROUP_SCRIPTS,
-        "Command cancellation grace period seconds",
+        "command_cancellation_grace_period_seconds",
         0.5,
         OptionsValidator([0.0, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0]),
     )
     script_log_retention_days = OptionsConfigItem(
-        "Scripts", "Log retention days", 0, OptionsValidator([0, 30, 90, 365])
+        "scripts", "log_retention_days", 0, OptionsValidator([0, 30, 90, 365])
     )
     script_notify_automatic_success = QtFwQConfigItem(
-        True, "Scripts", "Notify automatic success", True, BoolValidator()
+        True, "scripts", "notify_automatic_success", True, BoolValidator()
     )
-    script_shells = QtFwQConfigItem(True, "Scripts", "Shells", [])
+    script_shells = QtFwQConfigItem(True, "scripts", "shells", [])
     ignored_script_shells = QtFwQConfigItem(
-        True, "Scripts", "Ignored shells", [], TextListValidator()
+        True, "scripts", "ignored_shells", [], TextListValidator()
     )
 
     config_tags = QtFwQConfigItem(
         True,
-        SETTING_GROUP_CONFIGS,
-        "Tag configurazioni",
-        DEFAULT_SETTING_CONFIGURATION_TAGS,
+        SETTING_GROUP_SNAPSHOTS,
+        "tags",
+        DEFAULT_SETTING_SNAPSHOT_TAGS,
         TextListValidator(),
     )
     catalogue_path = QtFwQConfigItem(
         True,
-        SETTING_GROUP_CONFIGS,
-        "Catalogue Path",
+        SETTING_GROUP_SNAPSHOTS,
+        "catalogue_path",
         DEFAULT_SETTING_CATALOGUE_PATH,
         CatalogueFolderValidator(),
     )
     catalogue_remote_enabled = QtFwQConfigItem(
-        True, SETTING_GROUP_CONFIGS, "Remote catalogue", False, BoolValidator()
+        True, SETTING_GROUP_SNAPSHOTS, "remote_catalogue_enabled", False, BoolValidator()
     )
     catalogue_remote_filesystem = QtFwQConfigItem(
-        True, SETTING_GROUP_CONFIGS, "Catalogue filesystem", "", NetworkFolderValidator()
+        True, SETTING_GROUP_SNAPSHOTS, "remote_catalogue_filesystem", "", NetworkFolderValidator()
     )
     catalogue_remote_source = QtFwQConfigItem(
-        True, SETTING_GROUP_CONFIGS, "Catalogue share source", "", NetworkFolderValidator()
+        True, SETTING_GROUP_SNAPSHOTS, "remote_catalogue_share_source", "", NetworkFolderValidator()
     )
     catalogue_remote_id = QtFwQConfigItem(
-        True, SETTING_GROUP_CONFIGS, "Catalogue identity", "", NetworkFolderValidator()
+        True, SETTING_GROUP_SNAPSHOTS, "remote_catalogue_identity", "", NetworkFolderValidator()
     )
     backup_before_install = QtFwQConfigItem(
         True,
         SETTING_GROUP_BACKUPS,
-        "Backup Before Install",
+        "backup_before_install",
         DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_INSTALL,
         BoolValidator(),
     )
     backup_before_edit = QtFwQConfigItem(
         True,
         SETTING_GROUP_BACKUPS,
-        "Backup Before Edit",
+        "backup_before_edit",
         DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_EDIT,
         BoolValidator(),
     )
     backup_before_delete = QtFwQConfigItem(
         True,
         SETTING_GROUP_BACKUPS,
-        "Backup Before Delete",
+        "backup_before_delete",
         DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_DELETE,
         BoolValidator(),
     )
     backup_delete_to_trash = QtFwQConfigItem(
         True,
         SETTING_GROUP_BACKUPS,
-        "Move deleted backups to Trash",
+        "move_deleted_backups_to_trash",
         False,
         BoolValidator(),
     )
     backup_path = QtFwQConfigItem(
-        True, SETTING_GROUP_BACKUPS, "Backup Path", PATH_BACKUPS.as_posix(), BackupFolderValidator()
+        True, SETTING_GROUP_BACKUPS, "backup_path", PATH_BACKUPS.as_posix(), BackupFolderValidator()
     )
     backup_compression_level = OptionsConfigItem(
         SETTING_GROUP_BACKUPS,
-        "Backup compression level",
+        "compression_level",
         6,
         OptionsValidator([1, 6, 9]),
     )
     snap_custom_data = QtFwQConfigItem(
         True,
-        SETTING_GROUP_CONFIGS,
-        "Snapshots custom data",
+        SETTING_GROUP_SNAPSHOTS,
+        "custom_data_fields",
         DEFAULT_SETTING_SNAPSHOTS_CUSTOM_DATA,
         serializer=CustomFieldsSerializer(),
     )
     catalogue_hidden_columns = QtFwQConfigItem(
         True,
         SETTING_GROUP_APP,
-        "Hidden catalogue columns",
+        "hidden_catalogue_columns",
         DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS,
         TextListValidator(),
     )
     catalogue_column_order = QtFwQConfigItem(
-        True, SETTING_GROUP_APP, "Catalogue column order", [], TextListValidator()
-    )
-    catalogue_date_columns_initialized = QtFwQConfigItem(
-        True, SETTING_GROUP_APP, "Catalogue date columns initialized", False, BoolValidator()
-    )
-    catalogue_local_availability_column_initialized = QtFwQConfigItem(
-        True,
-        SETTING_GROUP_APP,
-        "Catalogue local availability column initialized",
-        False,
-        BoolValidator(),
+        True, SETTING_GROUP_APP, "catalogue_column_order", [], TextListValidator()
     )
     git_bash_path = QtFwQConfigItem(
         True,
         SETTING_GROUP_SCRIPTS,
-        "Git Bash path",
+        "git_bash_path",
         DEFAULT_SETTING_PATH_GIT_BASH,
         ExecutableValidator(),
     )
     starred_dirs = QtFwQConfigItem(
         True,
         SETTING_GROUP_FAVORITES,
-        "Cartelle preferite",
+        "directories",
         DEFAULT_SETTING_STARRED_DIRS,
         TextListValidator(),
     )
     starred_files = QtFwQConfigItem(
         True,
         SETTING_GROUP_FAVORITES,
-        "File preferiti",
+        "files",
         DEFAULT_SETTING_STARRED_FILES,
         TextListValidator(),
     )
@@ -325,97 +321,100 @@ class AppSettings(QConfig):
     # starred_services = QtFwQConfigItem(True, SETTING_GROUP_FAVORITES, "Servizi Preferiti",
     # DEFAULT_SETTING_STARRED_SERVICES, TextListValidator())
     debug_test_mode = QtFwQConfigItem(
-        False, SETTING_GROUP_APP, "DebugTestMode", False, BoolValidator()
+        False, SETTING_GROUP_APP, "debug_test_mode", False, BoolValidator()
     )
     clear_snap_attached_folders_before_install = QtFwQConfigItem(
         True,
-        SETTING_GROUP_CONFIGS,
-        "Clear snap attached folders before install",
+        SETTING_GROUP_SNAPSHOTS,
+        "clear_attached_folders_before_install",
         DEFAULT_SETTING_CLEAR_SNAP_ATTACHED_FOLDERS_BEFORE_INSTALL,
         BoolValidator(),
     )
     install_with_everyone_full_control = QtFwQConfigItem(
         True,
-        SETTING_GROUP_CONFIGS,
-        "Grant Everyone full control",
+        SETTING_GROUP_SNAPSHOTS,
+        "grant_everyone_full_control",
         sys.platform == "win32",
         BoolValidator(),
     )
     verify_backup_before_removal = QtFwQConfigItem(
-        True, SETTING_GROUP_CONFIGS, "Verify backup before removal", False, BoolValidator()
+        True, SETTING_GROUP_SNAPSHOTS, "verify_backup_before_removal", False, BoolValidator()
     )
     allow_legacy_snapshots = QtFwQConfigItem(
-        True, SETTING_GROUP_CONFIGS, "Allow legacy snapshots", True, BoolValidator()
+        True, SETTING_GROUP_SNAPSHOTS, "allow_legacy_snapshots", True, BoolValidator()
     )
     copy_strategy = OptionsConfigItem(
-        SETTING_GROUP_CONFIGS, "Copy strategy", "standard", OptionsValidator(list(COPY_STRATEGIES))
+        SETTING_GROUP_SNAPSHOTS,
+        "copy_strategy",
+        "standard",
+        OptionsValidator(list(COPY_STRATEGIES)),
     )
     copy_metadata_mode = OptionsConfigItem(
-        SETTING_GROUP_CONFIGS,
-        "Copy metadata mode",
+        SETTING_GROUP_SNAPSHOTS,
+        "copy_metadata_mode",
         CopyMetadataMode.BASIC.value,
         OptionsValidator([mode.value for mode in CopyMetadataMode]),
     )
     archive_temp_directory = QtFwQConfigItem(
-        True, SETTING_GROUP_BACKUPS, "Archive temporary directory", "", NetworkFolderValidator()
+        True, SETTING_GROUP_BACKUPS, "archive_temporary_directory", "", NetworkFolderValidator()
     )
     max_archive_gib = OptionsConfigItem(
         SETTING_GROUP_BACKUPS,
-        "Maximum expanded archive GiB",
+        "max_expanded_archive_gib",
         DEFAULT_MAX_ARCHIVE_UNCOMPRESSED_BYTES // BYTES_PER_GIB,
         OptionsValidator([25, 50, 100, 250, 500]),
     )
     max_archive_entries = OptionsConfigItem(
         SETTING_GROUP_BACKUPS,
-        "Maximum archive entries",
+        "max_archive_entries",
         DEFAULT_MAX_ARCHIVE_ENTRIES,
         OptionsValidator([100_000, 500_000, 1_000_000, 2_000_000]),
     )
     search_extensions = QtFwQConfigItem(
         True,
         SETTING_GROUP_SEARCH,
-        "File Extensions",
+        "file_extensions",
         DEFAULT_SETTING_SEARCH_EXTENSIONS,
         TextListValidator(),
     )
     search_include_hidden = QtFwQConfigItem(
         True,
         SETTING_GROUP_SEARCH,
-        "Include hidden items",
+        "include_hidden_items",
         False,
         BoolValidator(),
     )
     search_hide_empty_snapshots = QtFwQConfigItem(
         True,
         SETTING_GROUP_SEARCH,
-        "Hide snapshots with no results",
+        "hide_snapshots_without_results",
         False,
         BoolValidator(),
     )
     search_max_results = OptionsConfigItem(
         SETTING_GROUP_SEARCH,
-        "Maximum results per snapshot",
+        "max_results_per_snapshot",
         SnapshotSearchParams.max_results,
         OptionsValidator([100, 500, 1_000, 2_500, 5_000, 10_000]),
     )
     search_regex_timeout = OptionsConfigItem(
         SETTING_GROUP_SEARCH,
-        "Regex timeout seconds",
+        "regex_timeout_seconds",
         SnapshotSearchParams.regex_timeout_seconds,
         OptionsValidator([0.05, 0.1, 0.25, 0.5, 1.0, 2.0]),
     )
     search_max_duration_seconds = OptionsConfigItem(
         SETTING_GROUP_SEARCH,
-        "Maximum search duration seconds",
+        "max_duration_seconds",
         300,
         OptionsValidator([30, 60, 120, 300, 600, 900]),
     )
     language = OptionsConfigItem(
-        SETTING_GROUP_APP, "Language", DEFAULT_SETTING_LANGUAGE, OptionsValidator(["en", "it"])
+        SETTING_GROUP_APP, "language", DEFAULT_SETTING_LANGUAGE, OptionsValidator(["en", "it"])
     )
     startup_screen = OptionsConfigItem(
         SETTING_GROUP_APP,
-        "Startup screen",
+        "startup_screen",
         "catalogue",
         OptionsValidator(
             [
@@ -434,44 +433,53 @@ class AppSettings(QConfig):
     start_with_system = QtFwQConfigItem(
         True,
         SETTING_GROUP_APP,
-        "Launch Snappy at system startup",
+        "launch_at_system_startup",
         False,
         BoolValidator(),
     )
     ui_scale = OptionsConfigItem(
         SETTING_GROUP_APP,
-        "Interface scale",
+        "interface_scale",
         "system",
         OptionsValidator(["system", 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]),
     )
     app_log_compression = QtFwQConfigItem(
         True,
         SETTING_GROUP_APP,
-        "Compress application logs",
+        "compress_logs",
         False,
         BoolValidator(),
     )
     app_log_retention_days = OptionsConfigItem(
         SETTING_GROUP_APP,
-        "Log retention days",
+        "log_retention_days",
         30,
         OptionsValidator([1, 3, 7, 15, 30, 60, 90]),
     )
     window_width = RangeConfigItem(
-        SETTING_GROUP_APP, "Window width", 1100, RangeValidator(1, 16384)
+        SETTING_GROUP_APP, "window_width", 1100, RangeValidator(1, 16384)
     )
     window_height = RangeConfigItem(
-        SETTING_GROUP_APP, "Window height", 700, RangeValidator(1, 16384)
+        SETTING_GROUP_APP, "window_height", 700, RangeValidator(1, 16384)
     )
+
+
+# Keep inherited QFluentWidgets settings inside Snappy's lowercase JSON schema.
+QConfig.themeMode.group = "qfluentwidgets"
+QConfig.themeMode.name = "theme_mode"
+QConfig.themeColor.group = "qfluentwidgets"
+QConfig.themeColor.name = "theme_color"
+QConfig.fontFamilies.group = "qfluentwidgets"
+QConfig.fontFamilies.name = "font_families"
 
 
 # CARICAMENTO IMPOSTAZIONI
-# Use the logo accent when Settings.json has no valid ThemeColor value.
+# Use the logo accent when settings.json has no valid theme_color value.
 qconfig.themeColor.defaultValue = QColor(DEFAULT_SETTING_THEME_COLOR)
 cast(ColorValidator, qconfig.themeColor.validator).default = QColor(DEFAULT_SETTING_THEME_COLOR)
 qconfig.themeColor.value = QColor(DEFAULT_SETTING_THEME_COLOR)
 app_settings = AppSettings()
-qconfig.load(PATH_JSON_SETTING_FILE, app_settings)
+qconfig.load(PATH_SETTINGS_FILE, app_settings)
 configure_logging(
     PATH_LOGS,
     sys.stdout,
@@ -479,18 +487,6 @@ configure_logging(
     compress=app_settings.get(AppSettings.app_log_compression),
 )
 logger.info("{} Application Started. Version: {}", app.name, app.version)
-
-if not app_settings.get(AppSettings.catalogue_date_columns_initialized):
-    hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
-    hidden_columns.update(DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS)
-    app_settings.set(AppSettings.catalogue_hidden_columns, sorted(hidden_columns))
-    app_settings.set(AppSettings.catalogue_date_columns_initialized, True)
-
-if not app_settings.get(AppSettings.catalogue_local_availability_column_initialized):
-    hidden_columns = set(app_settings.get(AppSettings.catalogue_hidden_columns) or [])
-    hidden_columns.add("associated_folder_availability")
-    app_settings.set(AppSettings.catalogue_hidden_columns, sorted(hidden_columns))
-    app_settings.set(AppSettings.catalogue_local_availability_column_initialized, True)
 
 
 def _optional_directory(value: str) -> Path | None:

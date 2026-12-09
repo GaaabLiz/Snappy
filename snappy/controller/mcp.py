@@ -2,14 +2,13 @@
 
 from asyncio import run
 from copy import copy
-from pathlib import Path
 from sqlite3 import Error as DatabaseError
 
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
-from snappy.application.app import AppSettings, app, app_settings
+from snappy.application.app import AppSettings, PATH_MCP, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.data import SnappyData
 from snappy.model.mcp.audit import McpStore
@@ -22,7 +21,7 @@ class McpController(QObject):
     def __init__(self, dashboard):
         super().__init__(dashboard)
         self._reader = CatalogueReader()
-        self._store = McpStore(Path(app.get_path()) / "MCP" / "requests.sqlite3")
+        self._store = McpStore(PATH_MCP / "requests.sqlite3")
         self._server = McpHttpServer(self._reader, self._store)
         port = app_settings.get(AppSettings.mcp_port)
         self.view = McpView(run(create_protocol(self._reader, self._store, port).list_tools()))
