@@ -678,6 +678,8 @@ _translations: dict[str, dict[str, str]] = {
     "Permissions": {"it": "Permessi"},
     "Compatibility": {"it": "Compatibilità"},
     "Advanced": {"it": "Avanzate"},
+    "Automatic backups": {"it": "Backup automatici"},
+    "Danger zone": {"it": "Zona di pericolo"},
     "Snapshot tags": {"it": "Tag degli snapshot"},
     "Add one or more tags to assign to snapshots": {
         "it": "Aggiungi uno o più tag da assegnare agli snapshot"
