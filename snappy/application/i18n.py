@@ -380,6 +380,13 @@ _translations: dict[str, dict[str, str]] = {
     "Some stored copies will lose all their files.": {
         "it": "Da alcune copie archiviate verranno rimossi tutti i file."
     },
+    "Pre-update backup: local folders": {"it": "Backup pre-aggiornamento: cartelle locali"},
+    "Existing local folders will be backed up here before updating the snapshot.": {
+        "it": "Le cartelle locali esistenti verranno salvate qui prima di aggiornare lo snapshot."
+    },
+    "Existing local folders will not be backed up before updating the snapshot.": {
+        "it": "Le cartelle locali esistenti non verranno salvate prima di aggiornare lo snapshot."
+    },
     "Local sources that will empty stored copies": {
         "it": "Cartelle locali che svuoteranno le copie archiviate"
     },
@@ -689,6 +696,13 @@ _translations: dict[str, dict[str, str]] = {
     "Shell settings": {"it": "Shell"},
     "Advanced": {"it": "Avanzate"},
     "Automatic backups": {"it": "Backup automatici"},
+    "Enable pre-update backup": {"it": "Abilita il backup pre-aggiornamento"},
+    "Back up the stored snapshot and existing local folders before updating with local files": {
+        "it": "Salva lo snapshot archiviato e le cartelle locali esistenti prima dell’aggiornamento con i file locali"
+    },
+    "Create one backup of the current snapshot and one of its existing local folders before updating it": {
+        "it": "Crea un backup dello snapshot corrente e uno delle cartelle locali esistenti prima di aggiornarlo"
+    },
     "Danger zone": {"it": "Zona di pericolo"},
     "Clear search history": {"it": "Cancella la cronologia delle ricerche"},
     "This permanently deletes all saved searches and their local result files.": {

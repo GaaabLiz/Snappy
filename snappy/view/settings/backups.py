@@ -114,6 +114,25 @@ class BackupsSettingsTab(SettingsTabBase):
             )
             self.add_card(setting_before_edit, self.card_backup_before_edit)
 
+            setting_before_update = AppSettings.backup_before_update
+            self.card_backup_before_update = SwitchSettingCard(
+                icon=FluentIcon.SAVE,
+                title=tr("Enable pre-update backup"),
+                content=tr(
+                    "Back up the stored snapshot and existing local folders before updating "
+                    "with local files"
+                ),
+                configItem=setting_before_update,
+            )
+            self.install_tooltip(
+                self.card_backup_before_update,
+                tr(
+                    "Create one backup of the current snapshot and one of its existing local "
+                    "folders before updating it"
+                ),
+            )
+            self.add_card(setting_before_update, self.card_backup_before_update)
+
             setting_before_delete = AppSettings.backup_before_delete
             self.card_backup_before_delete = SwitchSettingCard(
                 icon=FluentIcon.SAVE,

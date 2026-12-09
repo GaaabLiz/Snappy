@@ -10,13 +10,16 @@ dependencies = [
     "loguru>=0.7.3",
     "loguru-logging-intercept>=0.1.5",
     "mcp>=1.26,<2",
-    "pylizlib[qt]>=1.0.48",
+    "pylizlib[qt]>=1.0.49",
     "pyte>=0.8.2",
     "pyside6>=6.11.0",
     "pyside6-fluent-widgets[full]>=1.11.2",
     "regex",
     "uvicorn>=0.35,<1",
 ]
+
+[tool.uv.sources]
+pylizlib = { path = "../../pyliz/pyliz", editable = true }
 
 [build-system]
 requires = ["setuptools", "wheel"]
@@ -29,7 +32,7 @@ include = ["snappy*"]
 
 [project.optional-dependencies]
 qtfw = [
-    "pylizlib[qtfw]>=1.0.48",
+    "pylizlib[qtfw]>=1.0.49",
 ]
 
 [dependency-groups]

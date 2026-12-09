@@ -240,9 +240,23 @@ def remove_installed_folders(
     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_INSTALLED_FOLDERS_DELETED, snap.name)
 
 
-def sync_snapshot(catalogue: SnapshotCatalogue, snap: Snapshot, plan: SnapshotSyncPlan) -> None:
-    """Recapture the local folders using the plan shown in the confirmation."""
-    result = catalogue.sync_with_result(snap.id, expected_plan=plan)
+def sync_snapshot(
+    catalogue: SnapshotCatalogue,
+    snap: Snapshot,
+    plan: SnapshotSyncPlan,
+    *,
+    backup_before_update: bool = False,
+) -> None:
+    """Recapture local folders and record both pre-update archives when requested."""
+    if backup_before_update:
+        result = catalogue.sync_with_result(
+            snap.id, expected_plan=plan, backup_before_update=True
+        )
+    else:
+        result = catalogue.sync_with_result(snap.id, expected_plan=plan)
     logger.info(f"Associated folders update for {snap.name} completed.")
     _log_automatic_backup(snap, result.backup_path, "update with local")
+    _log_automatic_backup(
+        snap, getattr(result, "local_backup_path", None), "update with local (local folders)"
+    )
     log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_ASSOCIATED_FOLDERS_UPDATED, snap.name)

@@ -134,6 +134,25 @@ class CatalogueController:
         )
         return ConfirmationSection(title, [backup_path], description)
 
+    def __pre_update_local_backup_section(
+        self, catalogue, enabled: bool
+    ) -> ConfirmationSection:
+        """Describe whether the update will archive existing live association folders."""
+        title = tr("Pre-update backup: local folders")
+        backup_path = catalogue.settings.backup_path
+        if not enabled or backup_path is None:
+            return ConfirmationSection(
+                title,
+                description=tr(
+                    "Existing local folders will not be backed up before updating the snapshot."
+                ),
+            )
+        return ConfirmationSection(
+            title,
+            [backup_path],
+            tr("Existing local folders will be backed up here before updating the snapshot."),
+        )
+
     @staticmethod
     def __local_paths(snapshot: Snapshot) -> list[str]:
         return [association.original_path for association in snapshot.directories]
@@ -952,8 +971,12 @@ class CatalogueController:
             description = tr(
                 "You are about to update “{name}” using the current local files.", name=snap.name
             )
+            backup_before_update = app_settings.get(AppSettings.backup_before_update)
             sections = [
-                self.__automatic_backup_section(catalogue.settings.bck_before_modify_enabled),
+                self.__automatic_backup_section(
+                    catalogue.settings.bck_before_modify_enabled or backup_before_update
+                ),
+                self.__pre_update_local_backup_section(catalogue, backup_before_update),
                 ConfirmationSection(
                     tr("Stored snapshot"), [catalogue.path_catalogue / snap.folder_name]
                 ),
@@ -986,7 +1009,13 @@ class CatalogueController:
                     ScriptEvent(
                         Trigger.LOCAL_FOLDERS_UPDATED, catalogue.path_catalogue, snap.id, snap.name
                     ),
-                    partial(catalogue_commands.sync_snapshot, catalogue, snap, plan),
+                    partial(
+                        catalogue_commands.sync_snapshot,
+                        catalogue,
+                        snap,
+                        plan,
+                        backup_before_update=backup_before_update,
+                    ),
                 ),
                 error_msg_title=tr("Update error"),
             )
