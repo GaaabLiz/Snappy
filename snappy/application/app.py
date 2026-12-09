@@ -71,6 +71,7 @@ DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS = [
     "last_installed",
     "last_backup",
     "associated_folder_availability",
+    "installed_on_this_pc",
 ]
 DEFAULT_SETTING_PATH_GIT_BASH = PATH_DEFAULT_GIT_BASH.__str__()
 DEFAULT_SETTING_CONFIG_BACKUP_BEFORE_INSTALL = True
