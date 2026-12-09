@@ -13,6 +13,7 @@ from pylizlib.qtfw.ui.dashboard import (
     ResponsiveGrid,
 )
 from PySide6.QtCore import QDate, QLocale, Qt, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QBoxLayout,
     QHBoxLayout,
@@ -120,7 +121,7 @@ class _StorageCard(DashboardCard):
             icon=FluentIcon.DOCUMENT,
             colors=AppColor.SCRIPT_BLUE.pair(),
         )
-        self.largest_metric = DashboardMetric("", self, value_size=29)
+        self.largest_metric = DashboardMetric("", self)
         self.largest_value = self.largest_metric.value_label
         self.largest_value.setWordWrap(True)
         self.file_name = _secondary("", self)
@@ -197,8 +198,17 @@ class HomeView(SnappyQFrame):
         page.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self._build_catalogue()
         self._build_scripts()
+        self._style_metric_values()
         self.update_statistics(None)
         self.install_scroll_on(self.master_layout)
+
+    def _style_metric_values(self):
+        """Reduce metric size and weight without changing card headings or captions."""
+        for metric in self.findChildren(DashboardMetric):
+            font = metric.value_label.font()
+            font.setPointSize(22)
+            font.setWeight(QFont.Weight.Medium)
+            metric.value_label.setFont(font)
 
     def _build_catalogue(self):
         self.catalogue = _CatalogueBanner(self)
