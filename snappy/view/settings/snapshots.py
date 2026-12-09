@@ -8,7 +8,9 @@ from qfluentwidgets import FluentIcon, PushButton, PushSettingCard, SwitchSettin
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.domain.custom_fields import CustomField
 from snappy.view.common.setting import ComboSettingCard
+from snappy.view.setting_custom import CustomFieldsTable
 from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
 
 
@@ -68,22 +70,18 @@ class SnapshotsSettingsTab(SettingsTabBase):
 
         def build(self) -> None:
             setting_custom_data = AppSettings.snap_custom_data
-            self.card_snap_custom_data = PushSettingCard(
-                tr("Configure"),
-                FluentIcon.QUICK_NOTE,
-                tr("Snapshots - Custom data"),
-                tr("Define custom variables to be used within snapshots"),
+            self.card_snap_custom_data = CustomFieldsTable(
+                app_settings.get(setting_custom_data),
+                self._save_custom_fields,
                 self.tab,
             )
-            self.install_tooltip(
-                self.card_snap_custom_data,
-                tr("Define custom variables to be used within snapshots"),
-            )
-            self.add_card(
-                setting_custom_data,
-                self.card_snap_custom_data,
-                self.tab.settings.signal_configure_custom_fields,
-            )
+            self.add_card(setting_custom_data, self.card_snap_custom_data)
+
+        def _save_custom_fields(self, fields: tuple[CustomField, ...]) -> None:
+            save = self.tab.settings.save_custom_fields
+            if save is None:
+                raise OSError(tr("Custom data save service is unavailable."))
+            save(fields)
 
     class PermissionsSection(SettingsSectionBase):
         title_key = "Permissions"

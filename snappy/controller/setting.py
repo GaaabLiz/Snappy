@@ -50,6 +50,7 @@ class SettingController:
         # Instantiate Model and View
         self.model = SettingModel(dash_model)
         self.view = WidgetSettings()
+        self.view.save_custom_fields = self.model.save_custom_fields
         self._restart_pending = False
         self._startup_update_in_progress = False
 

@@ -197,6 +197,100 @@ class CustomFieldEditor(QDialog):
         super().accept()
 
 
+class CustomFieldsTable(QWidget):
+    """Edit and immediately persist the custom field definitions in a table."""
+
+    def __init__(
+        self,
+        fields: tuple[CustomField, ...],
+        save: Callable[[tuple[CustomField, ...]], None],
+        parent: QWidget | None = None,
+    ):
+        super().__init__(parent)
+        self._fields = list(fields)
+
+        add = PushButton(tr("Add"), self)
+        add.setAutoDefault(False)
+        add.clicked.connect(lambda: self._edit_field())
+        self.remove = PushButton(tr("Remove"), self)
+        self.remove.setAutoDefault(False)
+        self.remove.setEnabled(False)
+        self.remove.clicked.connect(self._remove_field)
+        actions = QHBoxLayout()
+        actions.addWidget(add)
+        actions.addWidget(self.remove)
+        actions.addStretch()
+
+        self.table = SnappyTableWidget(self, column_weights=(1.0, 1.3, 2.7))
+        self.table.setColumnCount(3)
+        self.table.setHorizontalHeaderLabels([tr("Key"), tr("Value type"), tr("Allowed values")])
+        self.table.setMinimumHeight(260)
+        self.table.itemSelectionChanged.connect(
+            lambda: self.remove.setEnabled(bool(self.table.selectedItems()))
+        )
+        self.table.cellDoubleClicked.connect(lambda row, _: self._edit_field(row))
+
+        self.error = BodyLabel(self)
+        self.error.setTextFormat(Qt.TextFormat.PlainText)
+        self.error.setWordWrap(True)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+        layout.addLayout(actions)
+        layout.addWidget(self.table)
+        layout.addWidget(self.error)
+        self._save = save
+        self._reload()
+
+    def _reload(self) -> None:
+        self.table.clearSelection()
+        self.table.setRowCount(len(self._fields))
+        for row, field in enumerate(self._fields):
+            values = ", ".join(field.values)
+            kind = tr("Predefined values") if field.kind == "enum" else tr("Free text")
+            for column, value in enumerate((field.key, kind, values)):
+                item = QTableWidgetItem(value)
+                item.setToolTip(value)
+                self.table.setItem(row, column, item)
+
+    def _save_fields(self, fields: list[CustomField]) -> bool:
+        try:
+            self._save(tuple(fields))
+        except OSError as error:
+            self.error.setText(tr("Unable to save custom fields. {error}", error=str(error)))
+            return False
+        self._fields = fields
+        self.error.clear()
+        self._reload()
+        return True
+
+    def _edit_field(self, row: int | None = None) -> None:
+        original = self._fields[row] if row is not None else None
+        existing_keys = {field.key for field in self._fields if field is not original}
+        editor = CustomFieldEditor(existing_keys, original, self)
+        if not editor.exec() or editor.result_field is None:
+            return
+
+        fields = list(self._fields)
+        if row is None:
+            fields.append(editor.result_field)
+            row = len(fields) - 1
+        else:
+            fields[row] = editor.result_field
+        if self._save_fields(fields):
+            self.table.selectRow(row)
+
+    def _remove_field(self) -> None:
+        row = self.table.currentRow()
+        if row < 0:
+            return
+        fields = list(self._fields)
+        del fields[row]
+        if self._save_fields(fields) and fields:
+            self.table.selectRow(min(row, len(fields) - 1))
+
+
 class CustomFieldsDialog(QDialog):
     """Apply a draft of the field definitions as one settings change."""
 

@@ -1,10 +1,13 @@
 """Tabbed settings page that owns the application's settings sections."""
 
+from collections.abc import Callable
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QStackedWidget, QWidget
 from qfluentwidgets import SegmentedWidget
 
 from snappy.application.i18n import tr
+from snappy.domain.custom_fields import CustomField
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.settings.application import ApplicationSettingsTab
 from snappy.view.settings.backups import BackupsSettingsTab
@@ -41,6 +44,7 @@ class WidgetSettings(SnappyQFrame):
             parent=parent,
             subtitle=tr("Configure the application preferences and default behaviors."),
         )
+        self.save_custom_fields: Callable[[tuple[CustomField, ...]], None] | None = None
         self.mcp_controller = None
         self.install_label_title()
 

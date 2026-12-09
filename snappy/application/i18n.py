@@ -510,6 +510,9 @@ _translations: dict[str, dict[str, str]] = {
     "Unable to save custom fields. {error}": {
         "it": "Impossibile salvare i campi personalizzati. {error}"
     },
+    "Custom data save service is unavailable.": {
+        "it": "Il servizio di salvataggio dei dati personalizzati non è disponibile."
+    },
     "No value": {"it": "Nessun valore"},
     "Historical value: {value}": {"it": "Valore storico: {value}"},
     "Home": {"it": "Home"},
