@@ -5,11 +5,13 @@ from pathlib import Path
 
 from pylizlib.core.os.snap import Snapshot
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     CommandBar,
     FluentIcon,
+    ScrollArea,
+    SegmentedWidget,
 )
 
 from snappy.application.i18n import tr
@@ -59,24 +61,52 @@ class ScriptsPage(SnappyQFrame):
         self.master_layout.addWidget(bar_container)
 
         self.master_layout.addSpacing(10)
-        self.install_scroll_on(self.master_layout)
-        sections = self.get_scroll_layout()
-        sections.setContentsMargins(0, 0, 12, 12)
-        sections.setSpacing(20)
-        sections.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.tabs = SegmentedWidget(self)
+        self.pages = QStackedWidget(self)
         self.automatic = SectionWidget(
             tr("Automatic scripts"), self, empty_text=tr("No automatic scripts yet."), spacing=8
         )
         self.custom = SectionWidget(
             tr("Manual scripts"), self, empty_text=tr("No manual scripts yet."), spacing=8
         )
-        sections.addWidget(self.automatic)
-        sections.addWidget(self.custom)
+        self.automatic.heading.hide()
+        self.custom.heading.hide()
+
+        self.tabs.addItem(routeKey="automatic", text=tr("Automatic scripts"))
+        self.tabs.addItem(routeKey="manual", text=tr("Manual scripts"))
+        self.automatic_page = self._scroll_page(self.automatic)
+        self.manual_page = self._scroll_page(self.custom)
+        self.pages.addWidget(self.automatic_page)
+        self.pages.addWidget(self.manual_page)
+        self.tabs.currentItemChanged.connect(self._switch_script_tab)
+        self.tabs.setCurrentItem("automatic")
+        self.pages.setCurrentWidget(self.automatic_page)
+        self.master_layout.addWidget(self.tabs)
+        self.master_layout.addWidget(self.pages, 1)
+
         self.cards: dict[str, ScriptCard] = {}
         self._running = False
         self._active_script_id = None
         self._stoppable = False
         self._stopping = False
+
+    def _scroll_page(self, section: SectionWidget) -> ScrollArea:
+        area = ScrollArea(self.pages)
+        area.setWidgetResizable(True)
+        area.enableTransparentBackground()
+        content = QWidget(area)
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 12, 12)
+        layout.setSpacing(20)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(section)
+        layout.addStretch(1)
+        area.setWidget(content)
+        return area
+
+    def _switch_script_tab(self, route_key: str) -> None:
+        page = self.automatic_page if route_key == "automatic" else self.manual_page
+        self.pages.setCurrentWidget(page)
 
     def showEvent(self, e):
         super().showEvent(e)
