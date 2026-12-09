@@ -23,7 +23,12 @@ from pylizlib.qt.processes import (
 )
 from PySide6.QtCore import QObject, Signal
 
-from snappy.application.app import AppSettings, app_settings
+from snappy.application.app import (
+    AppSettings,
+    HISTORY_DATABASE_FILENAME,
+    LOGS_FOLDER_NAME,
+    app_settings,
+)
 from snappy.application.i18n import tr
 from snappy.domain.scripts import (
     Command,
@@ -76,7 +81,7 @@ class ScriptService(QObject):
         super().__init__()
         self.store = store
         self.application_path = application_path
-        self.run_logs = RunLogStore(store.path / "logs")
+        self.run_logs = RunLogStore(store.path / LOGS_FOLDER_NAME)
         self._active_runs = 0
         self._activity_lock = Lock()
         self.shell = ShellRunner(
@@ -395,7 +400,7 @@ class ScriptService(QObject):
                         catalogue.settings.backup_path,
                         self.application_path,
                         self.store.config_path,
-                        self.store.path / "history.db",
+                        self.store.path / HISTORY_DATABASE_FILENAME,
                     )
                     paths = replace_text(
                         action,

@@ -16,6 +16,7 @@ from loguru import logger
 from pylizlib.core.log.run_logs import RunLogStore
 from PySide6.QtCore import QLockFile
 
+from snappy.application.app import HISTORY_DATABASE_FILENAME, LOGS_FOLDER_NAME
 from snappy.application.i18n import tr
 from snappy.domain.scripts import (
     LIVE_SNAPSHOT_TRIGGERS,
@@ -313,8 +314,8 @@ class _ExecutionHistory:
     _COLUMNS = "date, script_name, trigger, duration, success, code, reason"
 
     def __init__(self, directory: Path):
-        self.database = directory / "history.db"
-        self.logs = RunLogStore(directory / "logs")
+        self.database = directory / HISTORY_DATABASE_FILENAME
+        self.logs = RunLogStore(directory / LOGS_FOLDER_NAME)
 
     @staticmethod
     def _has_details(db: sqlite3.Connection) -> bool:

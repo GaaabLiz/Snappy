@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 from qfluentwidgets import InfoBarIcon
 from shiboken6 import isValid
 
-from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
+from snappy.application.app import LOGS_FOLDER_NAME, PATH_SCRIPTS, AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.scripts import (
     Command,
@@ -709,7 +709,7 @@ class ScriptsController(QObject):
                     details = ScriptRunDetails(
                         run.script_name,
                         parent,
-                        logs_root=self.store.path / "logs",
+                        logs_root=self.store.path / LOGS_FOLDER_NAME,
                         action=self._find_script(run.script_id),
                     )
                     details.show_result(run)
@@ -788,7 +788,7 @@ class ScriptsController(QObject):
             details = ScriptRunDetails(
                 run.script_name,
                 self.parent_window,
-                logs_root=self.store.path / "logs",
+                logs_root=self.store.path / LOGS_FOLDER_NAME,
                 action=self._find_script(run.script_id),
             )
             details.show_result(run)

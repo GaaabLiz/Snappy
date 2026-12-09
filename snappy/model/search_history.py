@@ -14,7 +14,7 @@ from loguru import logger
 from pylizlib.core.os.snap import Snapshot, SnapshotSearchResult
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
-from snappy.application.app import PATH_SEARCHES
+from snappy.application.app import HISTORY_DATABASE_FILENAME, PATH_SEARCHES
 from snappy.application.i18n import tr
 from snappy.model.search_reports import SearchOutcome
 
@@ -54,7 +54,7 @@ class SearchHistoryModel(QAbstractTableModel):
     def __init__(self, path: Path | None = None):
         super().__init__()
         if path is None:
-            self.path = PATH_SEARCHES / "history.db"
+            self.path = PATH_SEARCHES / HISTORY_DATABASE_FILENAME
             self.searches_path = PATH_SEARCHES
         else:
             self.path = path

@@ -43,11 +43,13 @@ from snappy.project import authors, name, version
 app = PylizApp(name, version, name, authors[0][0])
 
 # Application directories
+LOGS_FOLDER_NAME = "logs"
+HISTORY_DATABASE_FILENAME = "history.db"
 PATH_CATALOGUE = Path(app.get_path()) / "catalogue"
 PATH_CATALOGUE_CLIENT_STATE = Path(app.get_path()) / "catalogue_client_state"
 PATH_SCRIPTS = Path(app.get_path()) / "scripts"
 PATH_TRASH = Path(app.get_path()) / "trash"
-PATH_LOGS = Path(app.get_path()) / "logs"
+PATH_LOGS = Path(app.get_path()) / LOGS_FOLDER_NAME
 PATH_TEMP = Path(app.get_path()) / "temp"
 PATH_BACKUPS = Path(app.get_path()) / "backups"
 PATH_HISTORY = Path(app.get_path()) / "history"
