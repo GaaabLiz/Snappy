@@ -1,12 +1,11 @@
 from pylizlib.core.os.snap import QueryType, SearchTarget
 from PySide6.QtCore import QAbstractItemModel, QModelIndex, Qt, Signal
 from PySide6.QtGui import QActionGroup, QPalette
-from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QToolButton, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     BodyLabel,
     CheckableMenu,
-    CheckBox,
     CommandBar,
     FluentIcon,
     FluentStyleSheet,
@@ -15,6 +14,7 @@ from qfluentwidgets import (
     RoundMenu,
     SubtitleLabel,
     TransparentDropDownPushButton,
+    TransparentToolButton,
     TreeView,
     qconfig,
 )
@@ -70,8 +70,16 @@ class CatalogueSearcherView(SnappyQFrame):
             tr("Search type"), self, FluentIcon.FONT
         )
         self.query_type_button.setMenu(self.__create_query_type_menu())
-        self.ignore_case_checkbox = CheckBox(tr("Ignore case"), self)
-        self.ignore_case_checkbox.setToolTip(tr("Ignore case"))
+        self.search_options_menu = CheckableMenu(parent=self)
+        self.action_case_sensitive = Action(tr("Case sensitive"), self, checkable=True)
+        self.action_case_sensitive.setChecked(True)
+        self.action_match_whole_word = Action(tr("Match whole word"), self, checkable=True)
+        self.search_options_menu.addAction(self.action_case_sensitive)
+        self.search_options_menu.addAction(self.action_match_whole_word)
+        self.search_options_button = TransparentToolButton(FluentIcon.SETTING, self)
+        self.search_options_button.setToolTip(tr("Search settings"))
+        self.search_options_button.setMenu(self.search_options_menu)
+        self.search_options_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
 
         self.extensions_button = TransparentDropDownPushButton(
             tr("Extensions"), self, FluentIcon.FILTER
@@ -96,7 +104,6 @@ class CatalogueSearcherView(SnappyQFrame):
         self.command_bar.addSeparator()
         self.command_bar.addWidget(self.target_button)
         self.command_bar.addWidget(self.query_type_button)
-        self.command_bar.addWidget(self.ignore_case_checkbox)
         self.command_bar.addWidget(self.extensions_button)
         self.command_bar.addWidget(self.snapshot_button)
 
@@ -106,7 +113,8 @@ class CatalogueSearcherView(SnappyQFrame):
         self.search_layout.setContentsMargins(0, 0, 0, 0)
         self.search_bar = LineEdit(self)
         self.search_bar.setPlaceholderText(tr("Enter the text to search..."))
-        self.search_layout.addWidget(self.search_bar)
+        self.search_layout.addWidget(self.search_bar, 1)
+        self.search_layout.addWidget(self.search_options_button, 0, Qt.AlignmentFlag.AlignRight)
 
         self.results_table = SnappyTableView(
             self, column_weights=(0.17, 0.26, 0.24, 0.11, 0.11, 0.11)
@@ -272,7 +280,7 @@ class CatalogueSearcherView(SnappyQFrame):
         """Updates the search bar's placeholder text based on the selected search options."""
         target = self.get_selected_search_target()
         query_type = self.get_selected_query_type()
-        self.ignore_case_checkbox.setVisible(query_type == QueryType.TEXT)
+        self._update_search_settings_state()
 
         if target == SearchTarget.FILE_CONTENT and query_type == QueryType.TEXT:
             self.search_bar.setPlaceholderText(tr("Search the content of a file"))
@@ -315,11 +323,24 @@ class CatalogueSearcherView(SnappyQFrame):
                 return query_type
         return QueryType.TEXT  # Default fallback
 
+    def _update_search_settings_state(self) -> None:
+        """Enable literal-search options only when the query type is text."""
+        is_text_query = self.get_selected_query_type() == QueryType.TEXT
+        self.action_case_sensitive.setEnabled(is_text_query)
+        self.action_match_whole_word.setEnabled(is_text_query)
+
     def get_ignore_case(self) -> bool:
         """Return whether the current literal text query ignores letter case."""
         return (
             self.get_selected_query_type() == QueryType.TEXT
-            and self.ignore_case_checkbox.isChecked()
+            and not self.action_case_sensitive.isChecked()
+        )
+
+    def get_match_whole_word(self) -> bool:
+        """Return whether literal text searches require word boundaries."""
+        return (
+            self.get_selected_query_type() == QueryType.TEXT
+            and self.action_match_whole_word.isChecked()
         )
 
     def get_selected_search_target(self) -> SearchTarget:
@@ -341,8 +362,9 @@ class CatalogueSearcherView(SnappyQFrame):
         search_target: SearchTarget,
         extensions: list[str],
         ignore_case: bool = False,
+        match_whole_word: bool = False,
     ) -> None:
-        """Restore the text, target, query mode, extension filters and case option.
+        """Restore the text, target, query mode, extension filters and text-match options.
 
         The saved values are applied to the corresponding search controls.
         """
@@ -351,7 +373,12 @@ class CatalogueSearcherView(SnappyQFrame):
             action.setChecked(value == query_type)
         for value, action in self.action_target_map.items():
             action.setChecked(value == search_target)
-        self.ignore_case_checkbox.setChecked(ignore_case and query_type == QueryType.TEXT)
+        self.action_case_sensitive.setChecked(
+            not ignore_case if query_type == QueryType.TEXT else True
+        )
+        self.action_match_whole_word.setChecked(
+            match_whole_word and query_type == QueryType.TEXT
+        )
 
         selected_extensions = set(extensions).intersection(self._extension_actions)
         for extension, action in self._extension_actions.items():
@@ -369,12 +396,13 @@ class CatalogueSearcherView(SnappyQFrame):
             self.target_button,
             self.query_type_button,
             self.snapshot_button,
+            self.search_options_button,
         ):
             button.setEnabled(is_enabled)
             menu = button.menu()
             if menu:
                 menu.setEnabled(is_enabled)
-        self.ignore_case_checkbox.setEnabled(is_enabled)
+        self._update_search_settings_state()
 
     def setModel(self, model: QAbstractItemModel):
         """

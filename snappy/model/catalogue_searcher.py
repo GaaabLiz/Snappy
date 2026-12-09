@@ -1,5 +1,6 @@
 """Coordinate snapshot searches and publish results through the Qt models."""
 
+import re
 from dataclasses import replace
 
 from loguru import logger
@@ -50,6 +51,8 @@ class CatalogueSearcherModel(QObject):
         self._search_active = False
         self._search_timed_out = False
         self._last_params: SnapshotSearchParams | None = None
+        self._last_history_query: str | None = None
+        self._last_history_parameters: dict[str, object] | None = None
         self._search_scope_snapshot_ids: list[str] | None = None
         self._op_id_to_snap_id: dict[str, str] = {}
 
@@ -96,6 +99,8 @@ class CatalogueSearcherModel(QObject):
             return False
 
         self._last_params = None
+        self._last_history_query = None
+        self._last_history_parameters = None
         self._search_scope_snapshot_ids = None
         self.runner.clear()
         self._op_id_to_snap_id.clear()
@@ -113,6 +118,7 @@ class CatalogueSearcherModel(QObject):
         search_target: SearchTarget,
         extensions: list[str],
         ignore_case: bool = False,
+        match_whole_word: bool = False,
     ) -> bool:
         """
         Starts a new search operation.
@@ -128,30 +134,59 @@ class CatalogueSearcherModel(QObject):
             extensions (list[str]): A list of file extensions to filter by.
             ignore_case (bool): Ignore letter case for literal text searches; ignored for regex
                 searches.
+            match_whole_word (bool): Require word boundaries around literal text queries.
 
         Returns:
             bool: Whether a new search was started.
         """
+        is_text_query = query_type == QueryType.TEXT
+        history_parameters: dict[str, object] = {
+            "query_type": query_type.name,
+            "search_target": search_target.name,
+            "extensions": list(extensions),
+            "ignore_case": ignore_case if is_text_query else False,
+            "match_whole_word": match_whole_word if is_text_query else False,
+        }
+        effective_query = text
+        effective_query_type = query_type
+        effective_ignore_case = ignore_case if is_text_query else False
+        if is_text_query and match_whole_word:
+            escaped_query = re.escape(text)
+            if ignore_case:
+                escaped_query = f"(?fi:{escaped_query})"
+            effective_query = rf"(?<!\w){escaped_query}(?!\w)"
+            effective_query_type = QueryType.REGEX
+            effective_ignore_case = False
+
         params = SnapshotSearchParams(
-            query=text,
-            query_type=query_type,
+            query=effective_query,
+            query_type=effective_query_type,
             search_target=search_target,
             extensions=extensions,
-            ignore_case=ignore_case,
+            ignore_case=effective_ignore_case,
             include_hidden=app_settings.get(AppSettings.search_include_hidden),
             max_results=app_settings.get(AppSettings.search_max_results),
             regex_timeout_seconds=app_settings.get(AppSettings.search_regex_timeout),
         )
-        return self._start_search(params)
+        return self._start_search(params, text, history_parameters)
 
     def expand_search(self) -> bool:
         """Repeat the last query in this scope with twice as many candidate files."""
         params = self._last_params
         if params is None:
             return False
-        return self._start_search(replace(params, max_files=params.max_files * 2))
+        return self._start_search(
+            replace(params, max_files=params.max_files * 2),
+            self._last_history_query,
+            self._last_history_parameters,
+        )
 
-    def _start_search(self, params: SnapshotSearchParams) -> bool:
+    def _start_search(
+        self,
+        params: SnapshotSearchParams,
+        history_query: str | None = None,
+        history_parameters: dict[str, object] | None = None,
+    ) -> bool:
         if self._search_active:
             logger.info("Ignoring search request because a search is already running.")
             return False
@@ -179,21 +214,30 @@ class CatalogueSearcherModel(QObject):
             self.runner.adds(operations)
             logger.debug("Starting search operations in model")
             self._last_params = params
-            self.history.start(
-                params.query,
+            saved_parameters = dict(history_parameters or {})
+            saved_parameters.update(
                 {
-                    "query_type": params.query_type.name,
-                    "search_target": params.search_target.name,
-                    "extensions": list(params.extensions),
-                    "ignore_case": params.ignore_case
-                    if params.query_type == QueryType.TEXT
-                    else False,
+                    "query_type": saved_parameters.get("query_type", params.query_type.name),
+                    "search_target": saved_parameters.get(
+                        "search_target", params.search_target.name
+                    ),
+                    "extensions": saved_parameters.get("extensions", list(params.extensions)),
+                    "ignore_case": saved_parameters.get("ignore_case", params.ignore_case),
+                    "match_whole_word": saved_parameters.get("match_whole_word", False),
                     "snapshot_ids": self._search_scope_snapshot_ids,
                     "max_duration_seconds": timeout_seconds,
-                },
+                }
+            )
+            self.history.start(
+                history_query if history_query is not None else params.query,
+                saved_parameters,
             )
             self._search_timeout_timer.start(int(timeout_seconds * 1000))
             self.runner.start()
+            self._last_history_query = (
+                history_query if history_query is not None else params.query
+            )
+            self._last_history_parameters = dict(saved_parameters)
             return True
         except Exception as error:
             self._search_timeout_timer.stop()

@@ -190,7 +190,9 @@ _translations: dict[str, dict[str, str]] = {
     "Search error": {"it": "Errore di ricerca"},
     "The search could not be started: {error}": {"it": "Impossibile avviare la ricerca: {error}"},
     "Invalid regular expression: {error}": {"it": "Espressione regolare non valida: {error}"},
-    "Search settings": {"it": "Ricerca"},
+    "Search settings": {"it": "Impostazioni di ricerca"},
+    "Case sensitive": {"it": "Distingui maiuscole/minuscole"},
+    "Match whole word": {"it": "Cerca solo parole intere"},
     "Copy strategy": {"it": "Strategia di copia"},
     "Verified copies retry when the source changes during copying.": {
         "it": "La copia verificata riprova se la sorgente cambia durante la copia."
