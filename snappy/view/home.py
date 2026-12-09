@@ -207,7 +207,7 @@ class HomeView(SnappyQFrame):
         for metric in self.findChildren(DashboardMetric):
             font = metric.value_label.font()
             font.setPointSize(22)
-            font.setWeight(QFont.Weight.Medium)
+            font.setWeight(QFont.Weight.Normal)
             metric.value_label.setFont(font)
 
     def _build_catalogue(self):
