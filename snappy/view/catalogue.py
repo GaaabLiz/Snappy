@@ -158,7 +158,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
             name=tr("Catalogue"),
             parent=parent,
             subtitle=tr(
-                "Manage all your snapshot configurations, import new ones, or install them."
+                "Manage all your snapshots, import new ones, or install them."
             ),
         )
 

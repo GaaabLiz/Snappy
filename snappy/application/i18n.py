@@ -2308,8 +2308,8 @@ _translations: dict[str, dict[str, str]] = {
     "Overview of your application statistics and quick data.": {
         "it": "Panoramica delle statistiche dell'applicazione e dati rapidi."
     },
-    "Manage all your snapshot configurations, import new ones, or install them.": {
-        "it": "Gestisci tutte le tue configurazioni di snapshot, importane di nuove o installale."
+    "Manage all your snapshots, import new ones, or install them.": {
+        "it": "Gestisci tutti i tuoi snapshot, importane di nuovi o installali."
     },
     "Search through the content and files of your snapshots.": {
         "it": "Cerca tra i contenuti e i file dei tuoi snapshot."
