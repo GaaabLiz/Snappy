@@ -58,6 +58,7 @@ class WidgetSettings(SnappyQFrame):
         self.application_tab = ApplicationSettingsTab(self)
         self.information_tab = InformationSettingsTab(self)
         self.settings_tabs = [
+            self.application_tab,
             self.snapshots_tab,
             self.backups_tab,
             self.search_tab,
@@ -65,7 +66,6 @@ class WidgetSettings(SnappyQFrame):
             self.mcp_tab,
             self.history_tab,
             self.favorites_tab,
-            self.application_tab,
             self.information_tab,
         ]
         for tab in self.settings_tabs:

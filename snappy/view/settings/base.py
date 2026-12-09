@@ -69,3 +69,31 @@ class SettingsTabBase(QWidget, metaclass=_SettingsTabMeta):
         """Install the standard delayed tooltip used by settings cards."""
         widget.setToolTip(text)
         widget.installEventFilter(ToolTipFilter(widget, 2500, ToolTipPosition.TOP))
+
+
+class SettingsSectionBase(metaclass=ABCMeta):
+    """Reusable group builder for subsections inside a settings tab."""
+
+    title_key: str
+
+    def __init__(self, tab: SettingsTabBase):
+        self.tab = tab
+        self.group = tab.add_group(tr(self.title_key))
+        self.build()
+        self._publish_cards()
+
+    @abstractmethod
+    def build(self) -> None:
+        """Create the cards that belong to this subsection."""
+
+    def add_card(self, setting, card, signal=None):
+        return self.tab.add_card(self.group, setting, card, signal)
+
+    def install_tooltip(self, widget: QWidget, text: str) -> None:
+        self.tab.install_tooltip(widget, text)
+
+    def _publish_cards(self) -> None:
+        """Keep cards reachable through their owning tab and the legacy page facade."""
+        for name, card in vars(self).items():
+            if name.startswith("card_") and isinstance(card, QWidget):
+                setattr(self.tab, name, card)
