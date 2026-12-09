@@ -224,7 +224,7 @@ class CustomFieldsTable(QWidget):
         self.table = SnappyTableWidget(self, column_weights=(1.0, 1.3, 2.7))
         self.table.setColumnCount(3)
         self.table.setHorizontalHeaderLabels([tr("Key"), tr("Value type"), tr("Allowed values")])
-        self.table.setMinimumHeight(260)
+        self.table.setMinimumHeight(280)
         self.table.itemSelectionChanged.connect(
             lambda: self.remove.setEnabled(bool(self.table.selectedItems()))
         )
@@ -242,6 +242,12 @@ class CustomFieldsTable(QWidget):
         layout.addWidget(self.error)
         self._save = save
         self._reload()
+
+        # SettingCardGroup's expand layout sizes children using their current height,
+        # so give this non-card widget its intended geometry before adding it to the group.
+        height = max(self.sizeHint().height(), 360)
+        self.setMinimumHeight(height)
+        self.resize(max(self.sizeHint().width(), 1), height)
 
     def _reload(self) -> None:
         self.table.clearSelection()
