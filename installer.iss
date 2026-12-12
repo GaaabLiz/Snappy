@@ -6,6 +6,7 @@
 #define MyAppName "Snappy"
 #define MyAppVersion "0.3.0"
 #define MyAppPublisher "Your Company"
+#define MyAppPrivilegesRequired "lowest"
 #define MyAppExe "dist\snappy-windows.exe"
 #define MyAppExeName "snappy-windows.exe"
 #define MyAppIcon "resources\logo4.ico"
@@ -23,6 +24,7 @@ DisableProgramGroupPage=yes
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+PrivilegesRequired={#MyAppPrivilegesRequired}
 DefaultDirName={#MyAppDefaultDirName}
 DefaultGroupName={#MyAppDefaultGroupName}
 OutputDir={#MyAppOutputDir}

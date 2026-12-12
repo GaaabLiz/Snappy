@@ -14,7 +14,9 @@ app_binary_name = $(or $($(1)_NAME),$(1))-$(2)
 app_executable_path = dist/$(call app_binary_name,$(1),$(2))$(if $(filter windows,$(2)),.exe)
 builds_macos_bundle = $(and $(filter macos,$(1)),$(filter 1,$(PYINSTALLER_WINDOWED)))
 app_bundle_path = $(call app_executable_path,$(1),macos).app
-app_release_path = $(if $(call builds_macos_bundle,$(2)),$(call app_bundle_path,$(1)).zip,$(call app_executable_path,$(1),$(2)))
+app_release_path = $(if $(call builds_macos_bundle,$(2)),$(call app_executable_path,$(1),macos)-$(MACOS_ARCH).app.zip,$(call app_executable_path,$(1),$(2)))
+app_macos_dmg_path = dist/$(call app_binary_name,$(1),macos)-$(MACOS_ARCH).dmg
+app_linux_appimage_path = dist/$(call app_binary_name,$(1),linux)-$(LINUX_ARCH).AppImage
 
 ## install-pyinstaller  – Sync the build group containing PyInstaller
 .PHONY: install-pyinstaller
@@ -66,6 +68,7 @@ gen-inno-iss:
 		"$(INNO_SETUP_VERSION_VARIABLE)" \
 		"$(INNO_APP_NAME)" \
 		"$(INNO_APP_PUBLISHER)" \
+		"$(INNO_PRIVILEGES_REQUIRED)" \
 		"$(INNO_APP_ICON)" \
 		"$(INNO_APP_EXE)" \
 		"$(INNO_DEFAULT_DIR_NAME)" \
@@ -111,6 +114,7 @@ build-exe build-exe-onefile:
 			uv run pyinstaller --noconfirm $(if $(filter 1,$(PYINSTALLER_WINDOWED)),--windowed,) \
 				$(if $(filter build-exe-onefile,$@),--onefile) \
 				$(if $(filter macos,$(OS_NAME)),--icon="$($(app)_ICNS)",$(if $(filter windows,$(OS_NAME)),--icon="$($(app)_ICO)")) \
+			$(if $(and $(filter macos,$(OS_NAME)),$($(app)_MACOS_BUNDLE_IDENTIFIER)),--osx-bundle-identifier="$($(app)_MACOS_BUNDLE_IDENTIFIER)") \
 				--name="$(call app_binary_name,$(app),$(OS_NAME))" \
 				"$($(app)_MAIN)"; \
 		) \

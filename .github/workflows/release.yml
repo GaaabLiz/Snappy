@@ -115,7 +115,7 @@ jobs:
       - ci-config
       - ci-gate
     if: needs.ci-config.outputs.build_linux == '1'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
       CI_PYTHON_VERSION: ${{ needs.ci-config.outputs.python_version }}
@@ -133,15 +133,24 @@ jobs:
           artifact-name: release-assets-linux
 
   build-macos:
-    name: Build macOS application assets
+    name: Build macOS application assets (${{ matrix.architecture }})
     needs:
       - ci-config
       - ci-gate
     if: needs.ci-config.outputs.build_macos == '1'
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            architecture: x86_64
+          - runner: macos-15
+            architecture: arm64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
       CI_PYTHON_VERSION: ${{ needs.ci-config.outputs.python_version }}
+      MACOS_ARCH: ${{ matrix.architecture }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,7 +162,7 @@ jobs:
         with:
           uv-version: ${{ needs.ci-config.outputs.uv_version }}
           python-version: ${{ needs.ci-config.outputs.python_version }}
-          artifact-name: release-assets-macos
+          artifact-name: release-assets-macos-${{ matrix.architecture }}
 
   build-windows:
     name: Build Windows application assets
@@ -265,11 +274,18 @@ jobs:
           name: release-assets-linux
           path: release-artifacts
 
-      - name: Download macOS assets
+      - name: Download macOS Intel assets
         if: needs.ci-config.outputs.build_macos == '1'
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: release-assets-macos
+          name: release-assets-macos-x86_64
+          path: release-artifacts
+
+      - name: Download macOS Apple Silicon assets
+        if: needs.ci-config.outputs.build_macos == '1'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-assets-macos-arm64
           path: release-artifacts
 
       - name: Download Windows assets

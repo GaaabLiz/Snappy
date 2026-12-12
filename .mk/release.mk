@@ -229,6 +229,9 @@ ci-build-release-assets:
 		$(MAKE) --no-print-directory install-inno; \
 		$(MAKE) --no-print-directory build-exe-onefile; \
 		$(MAKE) --no-print-directory installer; \
+	elif [ "$(OS_NAME)" = "macos" ] && [ "$(PYINSTALLER_WINDOWED)" = "1" ] && [ -n "$(strip $(APPS_LIST))" ]; then \
+		echo "[ci-build-release-assets] Building macOS app bundles in one-folder mode for distribution"; \
+		$(MAKE) --no-print-directory build-exe; \
 	elif [ -n "$(strip $(APPS_LIST))" ]; then \
 		echo "[ci-build-release-assets] APPS_LIST is set -> building onefile executables"; \
 		$(MAKE) --no-print-directory build-exe-onefile; \
@@ -236,17 +239,46 @@ ci-build-release-assets:
 		echo "[ci-build-release-assets] No platform assets configured; package distributions are built once by CI."; \
 	fi; \
 	if [ -n "$(call builds_macos_bundle,$(OS_NAME))" ] && [ -n "$(strip $(APPS_LIST))" ]; then \
-		echo "[ci-build-release-assets] Archiving windowed macOS app bundles for release"; \
+		echo "[ci-build-release-assets] Archiving windowed macOS app bundles and creating DMG installers"; \
 		$(foreach app,$(APPS_LIST),\
 			APP_DIR="$(call app_bundle_path,$(app))"; \
 			if [ ! -d "$$APP_DIR" ]; then echo "Error: expected macOS app bundle $$APP_DIR was not built."; exit 1; fi; \
-			ditto -c -k --sequesterRsrc --keepParent "$$APP_DIR" "$$APP_DIR.zip"; \
+			APP_ZIP="$(call app_release_path,$(app),$(OS_NAME))"; \
+			DMG="$(call app_macos_dmg_path,$(app))"; \
+			ditto -c -k --sequesterRsrc --keepParent "$$APP_DIR" "$$APP_ZIP"; \
+			hdiutil create -quiet -volname "$($(app)_NAME)" -srcfolder "$$APP_DIR" -ov -format UDZO "$$DMG"; \
 			rm -rf "$$APP_DIR"; \
+		) \
+	fi; \
+	if [ "$(OS_NAME)" = "linux" ] && [ "$(PYINSTALLER_WINDOWED)" = "1" ] && [ -n "$(strip $(APPS_LIST))" ]; then \
+		echo "[ci-build-release-assets] Packaging Linux GUI apps as pinned x86_64 AppImages"; \
+		if [ "$(LINUX_ARCH)" != "x86_64" ]; then echo "Error: the AppImage builder currently supports only LINUX_ARCH=x86_64."; exit 1; fi; \
+		SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct)"; \
+		$(foreach app,$(APPS_LIST),\
+			uv run --no-sync python .mk/appimage.py \
+				--executable "$(call app_executable_path,$(app),linux)" \
+				--icon "$($(app)_PNG)" \
+				--output "$(call app_linux_appimage_path,$(app))" \
+				--app-id "$(app)" \
+				--app-name "$($(app)_NAME)" \
+				--version "$$(uv version --short)" \
+				--repository-url "$(PROJECT_REPOSITORY_URL)" \
+				--source-date-epoch "$$SOURCE_DATE_EPOCH"; \
 		) \
 	fi; \
 	$(MAKE) --no-print-directory ci-list-build-artifacts
 
 expected_release_files = $(foreach app,$(APPS_LIST),"$(call app_release_path,$(app),$(OS_NAME))")
+ifeq ($(OS_NAME),macos)
+ifeq ($(PYINSTALLER_WINDOWED),1)
+expected_release_files += $(foreach app,$(APPS_LIST),"$(call app_macos_dmg_path,$(app))")
+endif
+endif
+ifeq ($(OS_NAME),linux)
+ifeq ($(PYINSTALLER_WINDOWED),1)
+expected_release_files += $(foreach app,$(APPS_LIST),"$(call app_linux_appimage_path,$(app))" "$(call app_linux_appimage_path,$(app)).zsync")
+endif
+endif
 ifeq ($(OS_NAME),windows)
 ifeq ($(ENABLE_WINDOWS_INSTALLER),1)
 expected_release_files += "$(CI_CONFIG_INSTALLER_PATH)"

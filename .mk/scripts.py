@@ -356,6 +356,7 @@ def build_parser() -> argparse.ArgumentParser:
     gen_inno_iss_parser.add_argument("version_define")
     gen_inno_iss_parser.add_argument("app_name")
     gen_inno_iss_parser.add_argument("app_publisher")
+    gen_inno_iss_parser.add_argument("privileges_required", choices=("admin", "lowest"))
     gen_inno_iss_parser.add_argument("app_icon")
     gen_inno_iss_parser.add_argument("app_exe")
     gen_inno_iss_parser.add_argument("default_dir_name")
@@ -371,6 +372,7 @@ def build_parser() -> argparse.ArgumentParser:
             args.version_define,
             args.app_name,
             args.app_publisher,
+            args.privileges_required,
             args.app_icon,
             args.app_exe,
             args.default_dir_name,

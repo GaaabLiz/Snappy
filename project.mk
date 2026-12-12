@@ -116,6 +116,13 @@ snappy_NAME := snappy
 snappy_MAIN := snappy/main.py
 snappy_ICO := resources/logo4.ico
 snappy_ICNS := resources/logo4.icns
+snappy_PNG := resources/logo4-256x256.png
+snappy_MACOS_BUNDLE_IDENTIFIER := com.gabliz.snappy
+
+# Native update assets currently target Linux x86_64 and both macOS architectures.
+# GitHub Actions overrides MACOS_ARCH for its Intel and Apple Silicon build jobs.
+LINUX_ARCH ?= x86_64
+MACOS_ARCH ?= $(shell uname -m)
 
 # Set to 1 only for GUI apps; CLI applications should keep a visible console.
 PYINSTALLER_WINDOWED ?= 1
@@ -160,6 +167,9 @@ INNO_APP_NAME ?= Snappy
 # Publisher/company name shown in installer metadata.
 INNO_APP_PUBLISHER ?= Your Company
 
+# Run the Snappy installer as a per-user install so updates do not need UAC.
+INNO_PRIVILEGES_REQUIRED ?= lowest
+
 # Relative path (from repo root) to the app icon used by SetupIconFile.
 # Must point to a .ico file for Windows installers.
 INNO_APP_ICON ?= resources/logo4.ico
@@ -167,8 +177,8 @@ INNO_APP_ICON ?= resources/logo4.ico
 # One-file executable that the installer packages.
 INNO_APP_EXE ?= dist/snappy-windows.exe
 
-# Default install directory under Program Files.
-# Typical value: {autopf}\My App
+# Default install directory; auto constants resolve for the selected privilege mode.
+# Typical value: {autopf}\My App (user-local when INNO_PRIVILEGES_REQUIRED=lowest).
 INNO_DEFAULT_DIR_NAME ?= {autopf}\$(INNO_APP_NAME)
 
 # Default Start Menu group/folder name.
