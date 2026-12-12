@@ -2189,8 +2189,12 @@ _translations: dict[str, dict[str, str]] = {
     "Add one or more starred files": {"it": "Aggiungi uno o più file preferiti"},
     "Select file": {"it": "Seleziona file"},
     "All Files (*.*)": {"it": "Tutti i file (*.*)"},
+    "All Files (*)": {"it": "Tutti i file (*)"},
     "Starred executables": {"it": "Eseguibili preferiti"},
     "Choose an executable": {"it": "Scegli un eseguibile"},
+    "Add executable files to your favorites.": {
+        "it": "Aggiungi file eseguibili ai tuoi preferiti."
+    },
     "Add one or more starred executables to monitor on the home screen": {
         "it": "Aggiungi uno o più file preferiti da monitorare nella home"
     },
@@ -2200,6 +2204,21 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Starred services": {"it": "Servizi preferiti"},
     "Add service": {"it": "Aggiungi servizio"},
+    (
+        "Save a Windows service name, a macOS launchd label, or a Linux systemd unit "
+        "as a favorite."
+    ): {
+        "it": (
+            "Salva nei preferiti un nome di servizio Windows, un'etichetta launchd di macOS "
+            "o un'unità systemd di Linux."
+        )
+    },
+    "Enter a service name or identifier": {
+        "it": "Inserisci il nome o l'identificatore del servizio"
+    },
+    "Use the service identifier for this operating system.": {
+        "it": "Usa l'identificatore del servizio previsto da questo sistema operativo."
+    },
     "Add one or more Windows services to monitor on the home screen": {
         "it": "Aggiungi uno o più servizi di Windows da monitorare nella home"
     },

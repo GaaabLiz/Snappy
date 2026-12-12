@@ -326,11 +326,20 @@ class AppSettings(QConfig):
         DEFAULT_SETTING_STARRED_FILES,
         TextListValidator(),
     )
-    # Eseguibili e servizi non sono impostazioni attive né vengono serializzati.
-    # starred_exes = QtFwQConfigItem(True, SETTING_GROUP_FAVORITES, "Eseguibili Preferiti",
-    # DEFAULT_SETTING_STARRED_EXES, TextListValidator())
-    # starred_services = QtFwQConfigItem(True, SETTING_GROUP_FAVORITES, "Servizi Preferiti",
-    # DEFAULT_SETTING_STARRED_SERVICES, TextListValidator())
+    starred_exes = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_FAVORITES,
+        "executables",
+        DEFAULT_SETTING_STARRED_EXES,
+        TextListValidator(),
+    )
+    starred_services = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_FAVORITES,
+        "services",
+        DEFAULT_SETTING_STARRED_SERVICES,
+        TextListValidator(),
+    )
     debug_test_mode = QtFwQConfigItem(
         False, SETTING_GROUP_APP, "debug_test_mode", False, BoolValidator()
     )
