@@ -8,6 +8,50 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Check for updates automatically": {"it": "Controlla automaticamente gli aggiornamenti"},
+    "Check GitHub Releases daily and download available updates.": {
+        "it": "Controlla ogni giorno le release di GitHub e scarica gli aggiornamenti disponibili."
+    },
+    "Check now": {"it": "Controlla ora"},
+    "Application updates": {"it": "Aggiornamenti dell’applicazione"},
+    "Download an available update and install it when Snappy closes.": {
+        "it": "Scarica gli aggiornamenti disponibili e installali alla chiusura di Snappy."
+    },
+    "Automatic updates": {"it": "Aggiornamenti automatici"},
+    "Updates are available in the installed Snappy application.": {
+        "it": "Gli aggiornamenti sono disponibili nell’applicazione Snappy installata."
+    },
+    "An update check is already running.": {"it": "È già in corso un controllo degli aggiornamenti."},
+    "Updates are not available for this operating system or architecture.": {
+        "it": "Gli aggiornamenti non sono disponibili per questo sistema operativo o architettura."
+    },
+    "Checking for updates…": {"it": "Controllo degli aggiornamenti…"},
+    "Snappy is up to date.": {"it": "Snappy è aggiornato."},
+    "You are using the latest Snappy version.": {
+        "it": "Stai usando la versione più recente di Snappy."
+    },
+    "The update was downloaded, but its install folder is not writable.": {
+        "it": "L’aggiornamento è stato scaricato, ma la cartella di installazione non è scrivibile."
+    },
+    (
+        "The update is ready, but Snappy is installed in a protected folder. "
+        "Move it to a folder writable by your user to enable automatic updates."
+    ): {
+        "it": (
+            "L’aggiornamento è pronto, ma Snappy è installato in una cartella protetta. "
+            "Spostalo in una cartella scrivibile dal tuo utente per abilitare gli aggiornamenti automatici."
+        )
+    },
+    "Update downloaded": {"it": "Aggiornamento scaricato"},
+    "Update ready": {"it": "Aggiornamento pronto"},
+    "Version {version} will install when Snappy closes.": {
+        "it": "La versione {version} verrà installata alla chiusura di Snappy."
+    },
+    "Snappy {version} has been downloaded. It will install automatically when you close Snappy.": {
+        "it": "Snappy {version} è stato scaricato. Verrà installato automaticamente alla chiusura di Snappy."
+    },
+    "Could not check for updates.": {"it": "Impossibile controllare gli aggiornamenti."},
+    "Update check failed": {"it": "Controllo degli aggiornamenti non riuscito"},
     "Execution mode": {"it": "Modalità di esecuzione"},
     "In background": {"it": "In background"},
     "Interactive terminal": {"it": "Terminale interattivo"},

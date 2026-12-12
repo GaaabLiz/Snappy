@@ -16,6 +16,7 @@ from snappy.application.startup import configure_startup
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, clear_action_history, log_action
 from snappy.model.setting import SettingModel
+from snappy.model.self_updater import AutoUpdateController
 from snappy.view.setting import WidgetSettings
 from snappy.view.setting_catalogue import CatalogueStorageDialog
 from snappy.view.setting_custom import CustomFieldsDialog
@@ -35,7 +36,11 @@ class SettingController:
     """
 
     def __init__(
-        self, dash_model: DashboardModel, *, cli_running: Callable[[], bool] | None = None
+        self,
+        dash_model: DashboardModel,
+        *,
+        cli_running: Callable[[], bool] | None = None,
+        auto_updater: AutoUpdateController | None = None,
     ):
         """
         Initializes the SettingController.
@@ -53,6 +58,7 @@ class SettingController:
         self.view.save_custom_fields = self.model.save_custom_fields
         self._restart_pending = False
         self._startup_update_in_progress = False
+        self.auto_updater = auto_updater
 
         # Connections: View -> Controller/Model
         self.view.signal_configure_custom_fields.connect(self.__configure_custom_fields)
@@ -64,6 +70,9 @@ class SettingController:
         self.view.signal_clear_history_request.connect(self.__clear_action_history)
         self.view.signal_clear_mcp_history_request.connect(self.__clear_mcp_history)
         self.view.signal_open_about_dialog_request.connect(self.__open_info_dialog)
+        if self.auto_updater is not None:
+            self.view.signal_check_updates_request.connect(self.auto_updater.check_now)
+            self.auto_updater.notification.connect(self.__show_update_notification)
         self.view.signal_language_changed.connect(self.__on_language_or_theme_changed)
         self.view.signal_theme_changed.connect(self.__on_language_or_theme_changed)
         AppSettings.start_with_system.valueChanged.connect(self.__on_startup_changed)
@@ -74,6 +83,19 @@ class SettingController:
         # Connections: Model -> View/Controller
         self.model.catalogue_path_updated.connect(self.__on_catalogue_path_updated)
         self.model.backup_path_updated.connect(self.__on_backup_path_updated)
+
+    def __show_update_notification(self, title: str, content: str, warning: bool):
+        """Display status messages from the background release updater."""
+        show_message = InfoBar.warning if warning else InfoBar.info
+        show_message(
+            title=title,
+            content=content,
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP_RIGHT,
+            duration=10000,
+            parent=self.view,
+        )
 
     def __configure_custom_fields(self):
         dialog = CustomFieldsDialog(

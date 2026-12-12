@@ -26,6 +26,7 @@ class WidgetSettings(SnappyQFrame):
     signal_open_dir_request = Signal()
     signal_close_and_clear_request = Signal()
     signal_open_about_dialog_request = Signal()
+    signal_check_updates_request = Signal()
     signal_request_update = Signal()
     signal_ask_catalogue_path = Signal()
     signal_open_tags_dialog = Signal()

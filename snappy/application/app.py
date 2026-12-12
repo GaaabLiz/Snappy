@@ -57,6 +57,13 @@ PATH_SEARCHES = Path(app.get_path()) / "searches"
 PATH_MCP = Path(app.get_path()) / "mcp"
 PATH_SETTINGS_FILE = Path(app.get_path()) / "settings.json"
 
+# Automatic update configuration
+GITHUB_OWNER = "GaaabLiz"
+GITHUB_REPOSITORY = "Snappy"
+CHECK_INTERVAL_SECONDS = 24 * 60 * 60
+UPDATE_DIRECTORY = PATH_TEMP / "updates"
+LAST_CHECK_FILE = UPDATE_DIRECTORY / "last-check.txt"
+
 # VALORI DI DEFAULT DELLE IMPOSTAZIONI
 DEFAULT_SETTING_CATALOGUE_PATH = PATH_CATALOGUE.__str__()
 DEFAULT_SETTING_STARRED_DIRS = []
@@ -455,6 +462,13 @@ class AppSettings(QConfig):
         SETTING_GROUP_APP,
         "launch_at_system_startup",
         False,
+        BoolValidator(),
+    )
+    auto_check_updates = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_APP,
+        "check_for_updates_automatically",
+        True,
         BoolValidator(),
     )
     ui_scale = OptionsConfigItem(

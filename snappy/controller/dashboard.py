@@ -24,6 +24,7 @@ from snappy.domain.data import SnappyData, SnappySnapshotData
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.operation import operation_status
+from snappy.model.self_updater import AutoUpdateController
 from snappy.view.dashboard import DashboardView
 
 
@@ -47,6 +48,7 @@ class DashboardController:
 
         self.view = DashboardView()
         self.model = DashboardModel(catalogue)
+        self.auto_updater = AutoUpdateController()
 
         self.home = HomeController()
         self.searcher = CatalogueSearcherController(
@@ -71,7 +73,11 @@ class DashboardController:
         self.view.cli_running = lambda: self.scripts.cli_running
         self.view.stop_cli_requested.connect(self.scripts.stop_active_cli)
         self.scripts.cli_finished.connect(self.view.finish_pending_close)
-        self.settings = SettingController(self.model, cli_running=lambda: self.scripts.cli_running)
+        self.settings = SettingController(
+            self.model,
+            cli_running=lambda: self.scripts.cli_running,
+            auto_updater=self.auto_updater,
+        )
         self.settings.view.signal_clear_search_history_request.connect(
             self.searcher.clear_search_history
         )
@@ -302,6 +308,7 @@ class DashboardController:
         startup_screen = app_settings.get(AppSettings.startup_screen)
         self.view.switchTo(startup_pages.get(startup_screen, self.catalogue.view))
         self.view.show()
+        self.auto_updater.start()
         self.__connect_signals()
         self.model.update()
         self.catalogue.init()
