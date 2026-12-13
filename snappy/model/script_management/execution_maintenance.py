@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, Signal
 from snappy.model.script_management.execution_cleanup import clean_expired_directories
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_log_retention import expire_execution_logs
+from snappy.model.script_management.execution_publication import ExecutionPublications
 
 
 class ExecutionMaintenance(QObject):
@@ -42,12 +43,15 @@ class ExecutionMaintenance(QObject):
 
         def work():
             unresolved = self.history.recover_interrupted()
+            publications = ExecutionPublications(self.history)
             report = clean_expired_directories(
                 self.history,
                 self.root,
                 retention_days=retention_days,
                 recovery_safe=lambda run_id, path: (
-                    run_id not in unresolved and recovery_safe(run_id, path)
+                    run_id not in unresolved
+                    and not publications.has_unresolved(run_id)
+                    and recovery_safe(run_id, path)
                 ),
                 protected=protected,
             )

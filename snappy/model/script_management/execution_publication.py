@@ -69,6 +69,28 @@ class ExecutionPublications:
                 (state, run_id, node_id),
             )
 
+    def has_unresolved(self, run_id: str) -> bool:
+        """Keep managed directories until the user resolves retained file copies."""
+        with self.history._connect() as connection:
+            return (
+                connection.execute(
+                    "SELECT 1 FROM script_publications WHERE run_id = ? AND state != 'resolved' LIMIT 1",
+                    (run_id,),
+                ).fetchone()
+                is not None
+            )
+
+    def acknowledge(self, run_id: str, node_id: str) -> None:
+        """Mark an inspected result as reviewed; never remove its recovery copy."""
+        with self.history._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE script_publications SET state = 'resolved' "
+                "WHERE run_id = ? AND node_id = ? AND state != 'pending'",
+                (run_id, node_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Publication needs inspection before it can be acknowledged")
+
     def records(self, run_id: str) -> tuple[PublicationRecord, ...]:
         """Inspect pending entries without changing or reopening any target."""
         with self.history._connect() as connection:
@@ -80,8 +102,9 @@ class ExecutionPublications:
             data = json.loads(encoded)
             if state == "pending":
                 state = _inspect(data)
-            records.append(PublicationRecord(run_id, node, Path(data["path"]),
-                                             Path(data["recovery"]), state))
+            records.append(
+                PublicationRecord(run_id, node, Path(data["path"]), Path(data["recovery"]), state)
+            )
         return tuple(records)
 
 

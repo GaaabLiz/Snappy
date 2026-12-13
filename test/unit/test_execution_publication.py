@@ -42,7 +42,7 @@ def test_forced_exit_before_and_after_atomic_exchange(tmp_path):
     import sys
     import textwrap
 
-    program = textwrap.dedent('''
+    program = textwrap.dedent("""
         import os, sys
         from datetime import UTC, datetime
         from pathlib import Path
@@ -72,7 +72,7 @@ def test_forced_exit_before_and_after_atomic_exchange(tmp_path):
         if phase == "after":
             replacement.exchange_file = crash_after_exchange
         replacement.replace_text_files([target], lambda _: "new", max_size=100, before_publish=before)
-    ''')
+    """)
     for phase, expected in (("before", "not_published"), ("after", "published")):
         root = tmp_path / phase
         root.mkdir()
@@ -86,3 +86,28 @@ def test_forced_exit_before_and_after_atomic_exchange(tmp_path):
         assert (root / "file.txt").read_text() == ("old" if phase == "before" else "new")
         if phase == "after":
             assert record.recovery_path.read_text() == "old"
+
+
+def test_recovery_record_requires_review_before_cleanup(tmp_path):
+    now = datetime.now(UTC)
+    script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"),))
+    execution = d.Execution(uuid4().hex, script, "play", now)
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    lease = history.begin(execution)
+    journal = ExecutionPublications(history)
+    target = tmp_path / "file.txt"
+    target.write_text("old")
+    try:
+        replace_text_files(
+            [target],
+            lambda _: "new",
+            max_size=100,
+            before_publish=lambda intent: journal.begin(execution.id, "node", intent),
+        )
+        assert journal.has_unresolved(execution.id)
+        journal.finish(execution.id, "node", "published")
+        journal.acknowledge(execution.id, "node")
+        assert not journal.has_unresolved(execution.id)
+        assert journal.records(execution.id)[0].recovery_path.read_text() == "old"
+    finally:
+        lease.close()
