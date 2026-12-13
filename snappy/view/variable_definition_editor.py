@@ -1,0 +1,129 @@
+"""Edit one script variable as an unsaved draft."""
+
+import getpass
+from dataclasses import replace
+from datetime import datetime, timezone
+
+from pylizlib.qtfw.ui.forms import FormDialog
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QWidget
+from qfluentwidgets import ComboBox, LineEdit, PushButton
+
+from snappy.application.i18n import tr
+from snappy.domain.script_definitions import (
+    PreviousValue,
+    Variable,
+    VariableType,
+    validate_variable,
+)
+from snappy.model.script_management.variable_editing import compatible_history, update_variable
+
+
+class VariableDefinitionEditor(FormDialog):
+    """Edit a variable without persisting it; the enclosing draft owns the result.
+
+    Previous values remain suggestions and are filtered when the type changes.
+    A selected file path can be new; existence is checked by the action using it.
+    """
+
+    def __init__(self, parent: QWidget, variable: Variable | None = None):
+        super().__init__(tr("Script variable"), parent, translate=tr)
+        self.original = variable
+        self.key = LineEdit(self)
+        self.kind = ComboBox(self)
+        self.value = LineEdit(self)
+        self.description = LineEdit(self)
+        self.suggestions = ComboBox(self)
+        self.browse = PushButton(tr("Browse…"), self)
+        for label, kind in (
+            (tr("String"), VariableType.STRING),
+            (tr("Number"), VariableType.NUMBER),
+            (tr("Path"), VariableType.PATH),
+        ):
+            self.kind.addItem(label, userData=kind)
+        path_row = QWidget(self)
+        layout = QHBoxLayout(path_row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.value)
+        layout.addWidget(self.browse)
+        form = self.form()
+        form.addRow(tr("Key"), self.key)
+        form.addRow(tr("Type"), self.kind)
+        form.addRow(tr("Value"), path_row)
+        form.addRow(tr("Previous values"), self.suggestions)
+        form.addRow(tr("Description"), self.description)
+        if variable:
+            self.key.setText(variable.key)
+            self.key.setReadOnly(True)
+            self.kind.setCurrentIndex(list(VariableType).index(variable.type))
+            if variable.value is not None:
+                self.value.setText(str(variable.value))
+            self.description.setText(variable.description)
+            form.addRow(tr("Author"), QLabel(variable.author, self))
+            form.addRow(tr("Created"), QLabel(variable.created_at.isoformat(), self))
+            form.addRow(tr("Modified"), QLabel(variable.modified_at.isoformat(), self))
+        self.kind.currentIndexChanged.connect(self._refresh_suggestions)
+        self.suggestions.currentIndexChanged.connect(self._select_suggestion)
+        self.browse.clicked.connect(self._choose_path)
+        self._refresh_suggestions()
+
+    def _refresh_suggestions(self):
+        self.browse.setVisible(self.kind.currentData() == VariableType.PATH)
+        self.suggestions.blockSignals(True)
+        self.suggestions.clear()
+        self.suggestions.addItem(tr("Choose a previous value"), userData=None)
+        if self.original:
+            for previous in compatible_history(self.original, self.kind.currentData()):
+                timestamp = previous.changed_at.astimezone().isoformat(timespec="seconds")
+                self.suggestions.addItem(
+                    f"{previous.value}  ·  {timestamp}",
+                    userData=previous.value,
+                )
+        self.suggestions.blockSignals(False)
+        self.suggestions.setEnabled(self.suggestions.count() > 1)
+
+    def _select_suggestion(self):
+        value = self.suggestions.currentData()
+        if value is not None:
+            self.value.setText(str(value))
+
+    def _choose_path(self):
+        path, _ = QFileDialog.getSaveFileName(self, tr("Select a path"), self.value.text())
+        if path:
+            self.value.setText(path)
+
+    def get_variable(self) -> Variable:
+        kind = self.kind.currentData()
+        text = self.value.text()
+        if kind == VariableType.NUMBER:
+            try:
+                value = int(text) if text.strip().lstrip("+-").isdigit() else float(text)
+            except ValueError as error:
+                raise ValueError(tr("Enter a valid number.")) from error
+        else:
+            value = text
+        now = datetime.now(timezone.utc)
+        if self.original:
+            result = update_variable(self.original, value=value, kind=kind, changed_at=now)
+            result = replace(result, description=self.description.text())
+        else:
+            result = Variable(
+                self.key.text().strip(),
+                kind,
+                getpass.getuser(),
+                now,
+                now,
+                self.description.text(),
+                value,
+                (PreviousValue(value, now),),
+            )
+        validate_variable(result, local=True)
+        return result
+
+    def validate(self) -> bool:
+        try:
+            self.get_variable()
+        except ValueError as error:
+            self.show_error(str(error))
+            return False
+        self.show_error("")
+        return True
