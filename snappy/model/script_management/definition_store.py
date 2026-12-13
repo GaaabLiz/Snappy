@@ -16,10 +16,16 @@ from enum import StrEnum
 from pathlib import Path
 
 from pylizlib.core.os.filesystem.atomic import AtomicFile
+from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.domain import script_definitions as definitions
+from snappy.model.script_management.definition_journal import (
+    DefinitionJournal,
+    JournalEntry,
+    JournalProblem,
+)
 from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 from snappy.model.script_management.validation import find_local_problems
 
@@ -71,11 +77,24 @@ class UnavailableDefinition:
 
 
 @dataclass(frozen=True)
+class DefinitionChange:
+    """A proposed definition and the revision on which editing started.
+
+    ``expected_revision=None`` creates only if no resource with the same
+    identity exists. Existing definitions require their last-read revision.
+    """
+
+    definition: Definition
+    expected_revision: str | None
+
+
+@dataclass(frozen=True)
 class DefinitionSnapshot:
     """Consistent view of available resources and isolated unavailable entries."""
 
     definitions: dict[DefinitionKey, StoredDefinition]
     unavailable: tuple[UnavailableDefinition, ...] = ()
+    recovery: tuple[JournalProblem, ...] = ()
 
 
 class RevisionConflict(Exception):
@@ -150,15 +169,27 @@ class DefinitionStore:
         self.scripts_dir = self.root / "scripts"
         self.definitions_dir = self.scripts_dir / "definitions"
         self.execution_dir = self.scripts_dir / "execution"
+        self.transaction_dir = self.scripts_dir / "transactions"
         self.repositories_dir = self.root / "repositories"
         self.history_path = self.scripts_dir / "history.db"
         self._ensure_directory(self.scripts_dir)
         self._lock_path = self.scripts_dir / ".definitions.lock"
         with self._lock():
-            for path in (self.definitions_dir, self.execution_dir, self.repositories_dir):
+            for path in (
+                self.definitions_dir,
+                self.execution_dir,
+                self.repositories_dir,
+                self.transaction_dir,
+            ):
                 self._ensure_directory(path)
             for kind in DefinitionKind:
                 self._ensure_directory(self.definitions_dir / kind.value)
+        self._journal = DefinitionJournal(
+            self.transaction_dir, self._journal_path, self._check_path
+        )
+
+    def _journal_path(self, kind: str, identity: str) -> Path:
+        return self._path(DefinitionKey(DefinitionKind(kind), identity))
 
     def _check_root(self) -> None:
         assert_no_link_components(self.root)
@@ -174,7 +205,10 @@ class DefinitionStore:
         if not path.is_relative_to(self.root):
             raise ValueError("Directory is outside the data root")
         assert_no_link_components(path)
+        existed = path.exists()
         path.mkdir(mode=0o700, exist_ok=True)
+        if not existed:
+            sync_directory(path.parent)
         current = path.lstat()
         if not stat.S_ISDIR(current.st_mode):
             raise ValueError("Managed path is not a real directory")
@@ -227,9 +261,20 @@ class DefinitionStore:
         self._check_path(path)
         return AtomicFile.read_bytes(path)
 
-    def _snapshot_unlocked(self) -> DefinitionSnapshot:
+    def _snapshot_unlocked(self, recovery: tuple[JournalProblem, ...] = ()) -> DefinitionSnapshot:
         entries: dict[DefinitionKey, StoredDefinition] = {}
         unavailable: list[UnavailableDefinition] = []
+        recovery_keys = {
+            DefinitionKey(DefinitionKind(entry.kind), entry.identity)
+            for problem in recovery
+            for entry in problem.entries
+        }
+        for key in recovery_keys:
+            unavailable.append(
+                UnavailableDefinition(
+                    str(self._path(key).relative_to(self.root)), "recovery_required", key
+                )
+            )
         for kind in DefinitionKind:
             directory = self.definitions_dir / kind.value
             self._check_path(directory)
@@ -240,7 +285,8 @@ class DefinitionStore:
                     key = definition_key(definition)
                     if key.kind is not kind or self._path(key).name != path.name or key in entries:
                         raise ValueError("Definition identity does not match its file")
-                    entries[key] = StoredDefinition(key, definition, _digest(data))
+                    if key not in recovery_keys:
+                        entries[key] = StoredDefinition(key, definition, _digest(data))
                 except (ValueError, OSError, TypeError) as error:
                     unavailable.append(
                         UnavailableDefinition(
@@ -283,13 +329,15 @@ class DefinitionStore:
                         blocked.add(key)
                         break
         return DefinitionSnapshot(
-            {key: value for key, value in entries.items() if key not in blocked}, tuple(unavailable)
+            {key: value for key, value in entries.items() if key not in blocked},
+            tuple(unavailable),
+            recovery,
         )
 
     def snapshot(self) -> DefinitionSnapshot:
         """Read one consistent view; corrupt entries do not hide independent ones."""
         with self._lock():
-            return self._snapshot_unlocked()
+            return self._snapshot_unlocked(self._journal.recover())
 
     def get(self, key: DefinitionKey) -> StoredDefinition | None:
         """Return a usable definition or None when its file does not exist.
@@ -298,57 +346,121 @@ class DefinitionStore:
         damaged; callers must not mistake that situation for an absent resource.
         """
         with self._lock():
-            snapshot = self._snapshot_unlocked()
+            snapshot = self._snapshot_unlocked(self._journal.recover())
             if key in snapshot.definitions:
                 return snapshot.definitions[key]
             path = self._path(key)
             self._check_path(path)
-            if path.exists():
+            if path.exists() or any(item.key == key for item in snapshot.unavailable):
                 raise DefinitionUnavailableError(
                     f"Definition {key.kind.value}/{key.identity} is unavailable"
                 )
             return None
 
     def save(self, resource: Definition, *, expected_revision: str | None) -> StoredDefinition:
-        """Validate and atomically save one resource under optimistic concurrency.
+        """Save one definition using the same recovery protocol as a group."""
+        return self.save_many((DefinitionChange(resource, expected_revision),))[0]
 
-        ``expected_revision=None`` creates only if absent. Updates require the
-        revision returned by a previous read. No values are included in errors.
+    def save_many(self, changes: tuple[DefinitionChange, ...]) -> tuple[StoredDefinition, ...]:
+        """Publish a set of definitions together, or keep it pending for recovery.
+
+        Each change carries its own observed revision. Every revision and the
+        complete proposed configuration are checked under the native lock before
+        any definition is published. A conflict names the resource and versions
+        while leaving the caller's draft untouched. Readers acquire the same lock.
         """
-        key = definition_key(resource)
-        data = serialize_resource(resource)
+        if not changes:
+            raise ValueError("At least one definition is required")
+        keys = tuple(definition_key(change.definition) for change in changes)
+        if len(set(keys)) != len(keys):
+            raise ValueError("A definition appears more than once in a transaction")
+        payloads = tuple(serialize_resource(change.definition) for change in changes)
         with self._lock():
-            path = self._path(key)
-            self._check_path(path)
-            try:
-                current = self._read_bytes(path)
-            except FileNotFoundError:
-                current = None
-            actual = _digest(current) if current is not None else None
-            if actual != expected_revision:
-                raise RevisionConflict(key, expected_revision, actual)
-            snapshot = self._snapshot_unlocked()
-            if current is not None and key not in snapshot.definitions:
-                raise DefinitionUnavailableError(
-                    f"Definition {key.kind.value}/{key.identity} is unavailable"
+            recovery = self._journal.recover()
+            blocked = {
+                DefinitionKey(DefinitionKind(entry.kind), entry.identity)
+                for problem in recovery
+                for entry in problem.entries
+            }
+            snapshot = self._snapshot_unlocked(recovery)
+            entries = []
+            for key, change, data in zip(keys, changes, payloads, strict=True):
+                if key in blocked:
+                    raise DefinitionUnavailableError(
+                        f"Definition {key.kind.value}/{key.identity} requires recovery"
+                    )
+                path = self._path(key)
+                try:
+                    current = self._read_bytes(path)
+                except FileNotFoundError:
+                    current = None
+                actual = _digest(current) if current is not None else None
+                if actual != change.expected_revision:
+                    raise RevisionConflict(key, change.expected_revision, actual)
+                if current is not None:
+                    try:
+                        existing = deserialize_resource(current)
+                        if definition_key(existing) != key:
+                            raise ValueError("Definition identity mismatch")
+                    except (ValueError, TypeError) as error:
+                        raise DefinitionUnavailableError(
+                            f"Definition {key.kind.value}/{key.identity} is unavailable"
+                        ) from error
+                entries.append(JournalEntry(key.kind.value, key.identity, actual, _digest(data)))
+            proposed = {key: item.definition for key, item in snapshot.definitions.items()}
+            proposed.update(
+                {key: change.definition for key, change in zip(keys, changes, strict=True)}
+            )
+            commands = tuple(
+                value for value in proposed.values() if isinstance(value, definitions.Command)
+            )
+            variables = tuple(
+                value for value in proposed.values() if isinstance(value, definitions.Variable)
+            )
+            for key, resource in proposed.items():
+                problems = find_local_problems(resource, commands=commands, variables=variables)
+                if problems:
+                    raise DefinitionValidationError(key, problems)
+            # A script depends on its commands, which in turn depend on their
+            # variables. Protect unchanged dependencies until a pending decision
+            # has been recovered, so a later edit cannot invalidate that decision.
+            guarded = set()
+            for change in changes:
+                resource = change.definition
+                if isinstance(resource, definitions.Script):
+                    for node in resource.nodes:
+                        if isinstance(node, definitions.RunCommand):
+                            guarded.add(DefinitionKey(DefinitionKind.COMMAND, node.command_id))
+                elif isinstance(resource, definitions.Command):
+                    guarded.update(
+                        DefinitionKey(DefinitionKind.VARIABLE, key) for key in resource.variables
+                    )
+            for guard in tuple(guarded):
+                command = proposed.get(guard)
+                if isinstance(command, definitions.Command):
+                    guarded.update(
+                        DefinitionKey(DefinitionKind.VARIABLE, key) for key in command.variables
+                    )
+            guard_payloads = []
+            for guard in sorted(
+                guarded - set(keys), key=lambda value: (value.kind.value, value.identity)
+            ):
+                previous = snapshot.definitions.get(guard)
+                if previous is None:
+                    raise DefinitionUnavailableError(
+                        f"Dependency {guard.kind.value}/{guard.identity} is unavailable"
+                    )
+                data = self._read_bytes(self._path(guard))
+                if _digest(data) != previous.revision:
+                    raise RevisionConflict(guard, previous.revision, _digest(data))
+                entries.append(
+                    JournalEntry(
+                        guard.kind.value, guard.identity, previous.revision, previous.revision
+                    )
                 )
-            commands = [
-                item.definition
-                for item in snapshot.definitions.values()
-                if item.key.kind is DefinitionKind.COMMAND and item.key != key
-            ]
-            variables = [
-                item.definition
-                for item in snapshot.definitions.values()
-                if item.key.kind is DefinitionKind.VARIABLE and item.key != key
-            ]
-            if isinstance(resource, definitions.Command):
-                commands.append(resource)
-            if isinstance(resource, definitions.Variable):
-                variables.append(resource)
-            problems = find_local_problems(resource, commands=commands, variables=variables)
-            if problems:
-                raise DefinitionValidationError(key, problems)
-            self._check_path(path)
-            AtomicFile.write_bytes(path, data, opener=_private_open)
-            return StoredDefinition(key, resource, _digest(data))
+                guard_payloads.append(data)
+            self._journal.publish(tuple(entries), (*payloads, *guard_payloads))
+            return tuple(
+                StoredDefinition(key, change.definition, _digest(data))
+                for key, change, data in zip(keys, changes, payloads, strict=True)
+            )
