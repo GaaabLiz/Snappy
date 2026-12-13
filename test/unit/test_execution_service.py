@@ -101,3 +101,55 @@ def test_service_stops_one_run_and_records_both(qtbot, tmp_path):
         service.stop(first.execution.id)
         service.stop(second.execution.id)
         service.pool.pool.waitForDone(7000)
+
+
+def test_interactive_terminal_receives_input(qtbot, tmp_path):
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    command = d.Command(
+        "cmd",
+        "Interactive",
+        "Ada",
+        now,
+        now,
+        'printf "ready\\n"; read answer; printf "answer:%s\\n" "$answer"',
+        "sh",
+        executable,
+        interactive=True,
+    )
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Interactive", command_id="cmd")),
+    )
+    execution = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        results=(d.ActionResult("node", "Interactive", d.ActionStatus.WAITING),),
+    )
+    root = tmp_path / "execution"
+    root.mkdir()
+    service = ExecutionService(ExecutionHistory(tmp_path / "history.sqlite"), root)
+    sessions, results = [], []
+    service.terminal_requested.connect(
+        lambda run_id, node, session: sessions.append((run_id, node, session))
+    )
+    service.finished.connect(lambda run_id, result: results.append(result))
+    service.start(PreparedExecution(execution, (command,), ()))
+    try:
+        qtbot.waitUntil(lambda: bool(sessions), timeout=5000)
+        assert sessions[0][:2] == (execution.id, "node")
+        sessions[0][2].send("example\n")
+        qtbot.waitUntil(lambda: bool(results), timeout=5000)
+        assert results[0].status == d.ExecutionStatus.SUCCEEDED
+        assert "answer:example" in results[0].results[0].output
+    finally:
+        service.stop(execution.id)
+        service.pool.pool.waitForDone(7000)
