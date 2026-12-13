@@ -51,6 +51,8 @@ class ExecutionService(QObject):
     Signals identify each run and action. Initial directory/history work and
     final history publication run in workers. ``start_failed`` reports an
     initialization error; ``history_error`` reports a final recording error.
+    An optional snapshot association scope receives the target and the captured
+    event context, and must coordinate access for the entire file action.
     """
 
     output = Signal(str, str, str)
@@ -191,7 +193,15 @@ class ExecutionService(QObject):
                             run_id,
                             directory.path,
                             protected=(*self.protected, self.history.path, self.logs.root),
-                            association_scope=self.association_scope,
+                            association_scope=(
+                                (
+                                    lambda target: self.association_scope(
+                                        target, prepared.execution.context
+                                    )
+                                )
+                                if self.association_scope is not None
+                                else None
+                            ),
                             confirmed_targets=state["confirmed_targets"],
                         )
                         value = file_handler(action, task)

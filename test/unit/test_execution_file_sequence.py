@@ -101,3 +101,50 @@ def test_command_generates_file_before_edit(
     assert (Path(result.working_directory) / filename).read_text() == expected
     assert "recovery copy:" in result.results[1].detail
     assert "recovery copy:" in history.entries()[0].results
+
+
+def test_service_passes_captured_event_to_association_scope(qtbot, tmp_path):
+    from contextlib import contextmanager
+
+    from snappy.model.script_management.execution_snapshot import PreparedExecution
+
+    now = datetime.now(UTC)
+    folder = tmp_path / "associated"
+    folder.mkdir()
+    (folder / "file.txt").write_text("old")
+    target = d.FileTarget(
+        d.FileLocation.SNAPSHOT_FOLDER,
+        "file.txt",
+        association_source=d.AssociationSource.INSTALLATION,
+        folder_id="folder",
+    )
+    action = d.ReplaceText("node", "Edit", target=target, find="old", replacement="new")
+    script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"), action))
+    context = d.EventContext(d.EventType.SNAPSHOT_INSTALLED, "cat")
+    execution = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        context=context,
+        results=(d.ActionResult("node", "Edit", d.ActionStatus.WAITING),),
+    )
+    seen = []
+
+    @contextmanager
+    def scope(actual_target, actual_context):
+        seen.append((actual_target, actual_context))
+        yield folder
+
+    root = tmp_path / "execution"
+    root.mkdir()
+    service = ExecutionService(
+        ExecutionHistory(tmp_path / "history.sqlite"), root, association_scope=scope
+    )
+    results = []
+    service.finished.connect(lambda run_id, result: results.append(result))
+    service.start(PreparedExecution(execution, (), ()))
+    qtbot.waitUntil(lambda: bool(results), timeout=5000)
+    assert results[0].status == d.ExecutionStatus.SUCCEEDED
+    assert seen == [(target, context)]
+    assert (folder / "file.txt").read_text() == "new"
