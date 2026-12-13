@@ -72,9 +72,15 @@ class DependencyReviewDialog(FormDialog):
         self.list.clear()
         for item in self.decisions:
             detail = ", ".join(item.differences)
+            status = {
+                DependencyStatus.REUSE: tr("Reuse"),
+                DependencyStatus.MISSING: tr("Missing"),
+                DependencyStatus.CONFLICT: tr("Conflict"),
+                DependencyStatus.NEEDS_VALUE: tr("Value required"),
+            }[item.status]
+            kind = tr("Variable") if item.kind == "variable" else tr("Command")
             self.list.addItem(
-                f"{item.kind}: {item.identity} — {item.status.value}"
-                + (f" ({detail})" if detail else "")
+                f"{kind}: {item.identity} — {status}" + (f" ({detail})" if detail else "")
             )
         self.resolve_button.setEnabled(False)
 

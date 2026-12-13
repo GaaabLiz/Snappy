@@ -8,6 +8,53 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Affected scripts": {"it": "Script interessati"},
+    "Disable automatic starts for: ": {"it": "Disattivare gli avvii automatici per: "},
+    "Manage definitions": {"it": "Gestisci definizioni"},
+    "Used by: ": {"it": "Utilizzata da: "},
+    "Author:": {"it": "Autore:"},
+    "Choose the local command or create a copy of the imported command.": {
+        "it": "Scegli il comando locale o crea una copia del comando importato."
+    },
+    "Command conflict": {"it": "Conflitto tra comandi"},
+    "Create copy": {"it": "Crea copia"},
+    "Imported command:": {"it": "Comando importato:"},
+    "Local command:": {"it": "Comando locale:"},
+    "Replace this variable? Commands using it: ": {
+        "it": "Sostituire la variabile? Comandi che la utilizzano: "
+    },
+    "Resolve all dependencies before continuing.": {
+        "it": "Risolvi tutte le dipendenze prima di continuare."
+    },
+    "Resolve dependencies": {"it": "Risolvi dipendenze"},
+    "Resolve selected": {"it": "Risolvi selezionata"},
+    "Resolve this command conflict before continuing.": {
+        "it": "Risolvi il conflitto tra comandi prima di continuare."
+    },
+    "Review command": {"it": "Esamina comando"},
+    "Shell:": {"it": "Shell:"},
+    "Use local": {"it": "Usa locale"},
+    "Variable conflict": {"it": "Conflitto tra variabili"},
+    "Choose a previous value": {"it": "Scegli un valore precedente"},
+    "Created": {"it": "Creato"},
+    "Enter a valid number.": {"it": "Inserisci un numero valido."},
+    "Modified": {"it": "Modificato"},
+    "Number": {"it": "Numero"},
+    "Path": {"it": "Percorso"},
+    "Previous values": {"it": "Valori precedenti"},
+    "Select a path": {"it": "Seleziona un percorso"},
+    "String": {"it": "Stringa"},
+    "Type": {"it": "Tipo"},
+    "Choose a shell available on this computer.": {
+        "it": "Scegli una shell disponibile su questo computer."
+    },
+    "Reuse": {"it": "Riutilizza"},
+    "Missing": {"it": "Mancante"},
+    "Conflict": {"it": "Conflitto"},
+    "Value required": {"it": "Valore richiesto"},
+    "Variable": {"it": "Variabile"},
+    "Command": {"it": "Comando"},
+
     "Check for updates automatically": {"it": "Controlla automaticamente gli aggiornamenti"},
     "Check GitHub Releases daily and download available updates.": {
         "it": "Controlla ogni giorno le release di GitHub e scarica gli aggiornamenti disponibili."
