@@ -79,3 +79,42 @@ def test_automatic_duplication_filters_source_and_result_tags(tmp_path):
         prepare_execution(
             store, "job", "auto", context=replace(event, source=replace(source, id="other"))
         )
+
+
+def test_automatic_event_runs_captured_command_and_saves_context(qtbot, tmp_path):
+    import shutil
+
+    from snappy.model.script_management.execution_history import ExecutionHistory
+    from snappy.model.script_management.execution_service import ExecutionService
+
+    shell = shutil.which("sh")
+    if not shell:
+        pytest.skip("POSIX shell is unavailable")
+    trigger = d.AutomaticTrigger(
+        "auto", "Auto", event=d.EventType.SNAPSHOT_INSTALLED,
+        catalogue_scope=d.CatalogueScope.SELECTED, catalogue_id="cat",
+        snapshot_ids=("source",),
+    )
+    command = replace(CMD, executable=shell)
+    script = replace(SCRIPT, nodes=(trigger, SCRIPT.nodes[1]), automatic_enabled=True)
+    env = LocalEnvironment(frozenset({("sh", shell)}), {"cat": frozenset({"source"})})
+    (tmp_path / "definitions").mkdir()
+    store = DefinitionStore(tmp_path / "definitions", environment=env)
+    store.save_many(tuple(DefinitionChange(item, None) for item in (VAR, command, script)))
+    context = d.EventContext(
+        d.EventType.SNAPSHOT_INSTALLED, "cat", d.SnapshotContext("source", "Source")
+    )
+    prepared = prepare_execution(store, "job", "auto", context=context)
+    root = tmp_path / "execution"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    service = ExecutionService(history, root)
+    results = []
+    service.finished.connect(lambda run_id, result: results.append(result))
+    service.start(prepared)
+    qtbot.waitUntil(lambda: bool(results), timeout=5000)
+    assert results[0].status == d.ExecutionStatus.SUCCEEDED
+    assert "hi" in results[0].results[0].output
+    record = history.entries()[0]
+    assert record.trigger_id == "auto"
+    assert "source" in record.context
