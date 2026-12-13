@@ -71,7 +71,7 @@ class DefinitionManagerDialog(FormDialog):
         self.edit_button.setEnabled(selected)
         self.remove_button.setEnabled(selected)
 
-    def _editor(self, resource=None):
+    def _editor(self, resource=None, *, add_variable_draft=None):
         if self.kind is DefinitionKind.VARIABLE:
             return VariableDefinitionEditor(self, resource)
         variables = tuple(
@@ -80,8 +80,11 @@ class DefinitionManagerDialog(FormDialog):
         return CommandDefinitionEditor(self, variables, resource, add_variable_draft=self.draft.put)
 
     def _edit_resource(self, resource=None):
-        dialog = self._editor(resource)
+        pending_variables = []
+        dialog = self._editor(resource, add_variable_draft=pending_variables.append)
         if dialog.exec():
+            for variable in pending_variables:
+                self.draft.put(variable)
             self.draft.put(
                 dialog.get_variable()
                 if self.kind is DefinitionKind.VARIABLE

@@ -36,3 +36,24 @@ def test_save_removes_selected_definition(qtbot, tmp_path):
     dialog._remove()
     assert dialog.validate()
     assert store.get(record.key) is None
+
+
+def test_cancel_command_discards_nested_variable(qtbot, tmp_path, monkeypatch):
+    store = DefinitionStore(tmp_path)
+    draft = DefinitionDraft(store)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.COMMAND)
+
+    class CancelledEditor:
+        def exec(self):
+            return False
+
+    def editor(resource=None, *, add_variable_draft=None):
+        add_variable_draft(VAR)
+        return CancelledEditor()
+
+    monkeypatch.setattr(dialog, "_editor", editor)
+    dialog._add()
+    assert not draft.changes
+    assert not store.snapshot().definitions

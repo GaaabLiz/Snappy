@@ -166,8 +166,13 @@ class DependencyReviewDialog(FormDialog):
                 self._refresh()
             return
         _, variables, _ = self._local()
-        dialog = CommandDefinitionEditor(self, variables, add_variable_draft=self.draft.put)
+        pending_variables = []
+        dialog = CommandDefinitionEditor(
+            self, variables, add_variable_draft=pending_variables.append
+        )
         if dialog.exec():
+            for variable in pending_variables:
+                self.draft.put(variable)
             self.draft.put(replace(dialog.get_definition(), id=decision.identity))
             self._refresh()
 
