@@ -75,7 +75,6 @@ def test_queued_stop_does_not_start_action(qtbot):
 
 def test_failed_runner_start_does_not_leave_active_run(qtbot, monkeypatch):
     import pytest
-
     from pylizlib.qt.handler.operation_runner import OperationRunner
 
     def fail(_runner):
