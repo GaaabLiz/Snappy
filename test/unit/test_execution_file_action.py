@@ -40,3 +40,81 @@ def test_publish_file_action_records_recovery_copy(tmp_path):
         assert path.read_text() == "new"
     finally:
         lease.close()
+
+
+def test_stop_after_record_before_exchange_leaves_original(qtbot, tmp_path, monkeypatch):
+    now = datetime.now(UTC)
+    script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"),))
+    execution = d.Execution(uuid4().hex, script, "play", now)
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    lease = history.begin(execution)
+    publications = ExecutionPublications(history)
+    path = tmp_path / "file.txt"
+    path.write_text("old")
+    action = d.ReplaceText(
+        "node",
+        "Text",
+        target=d.FileTarget(d.FileLocation.WORKING_DIRECTORY, "file.txt"),
+        find="old",
+        replacement="new",
+    )
+    task = SimpleNamespace(is_cancelled=False)
+    original_begin = publications.begin
+
+    def begin(*args):
+        original_begin(*args)
+        task.is_cancelled = True
+
+    monkeypatch.setattr(publications, "begin", begin)
+    handler = FileActionHandler(publications, execution.id, tmp_path)
+    try:
+        with pytest.raises(FileActionCancelled):
+            handler(action, task)
+        assert path.read_text() == "old"
+        assert publications.records(execution.id)[0].state == "not_published"
+    finally:
+        lease.close()
+
+
+def test_stop_after_exchange_keeps_published_action_result(tmp_path, monkeypatch):
+    from pylizlib.core.os.filesystem import text_replacement
+
+    from snappy.model.script_management.execution_operation import (
+        build_operation,
+        summarize_operation,
+    )
+    from snappy.model.script_management.execution_snapshot import PreparedExecution
+
+    now = datetime.now(UTC)
+    action = d.ReplaceText(
+        "node",
+        "Text",
+        target=d.FileTarget(d.FileLocation.WORKING_DIRECTORY, "file.txt"),
+        find="old",
+        replacement="new",
+    )
+    script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"), action))
+    execution = d.Execution(uuid4().hex, script, "play", now)
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    lease = history.begin(execution)
+    path = tmp_path / "file.txt"
+    path.write_text("old")
+    handler = FileActionHandler(ExecutionPublications(history), execution.id, tmp_path)
+    prepared = PreparedExecution(execution, (), ())
+    operation = build_operation(prepared, handler)
+    exchange = text_replacement.exchange_file
+
+    def stop_after_exchange(*args):
+        exchange(*args)
+        operation.stop()
+
+    monkeypatch.setattr(text_replacement, "exchange_file", stop_after_exchange)
+    try:
+        operation.execute()
+        result = summarize_operation(prepared, operation)
+        assert result.status == d.ExecutionStatus.CANCELLED
+        assert result.results[0].status == d.ActionStatus.COMPLETED
+        assert path.read_text() == "new"
+        assert operation.tasks[0].result.recovery_path.read_text() == "old"
+    finally:
+        lease.close()
