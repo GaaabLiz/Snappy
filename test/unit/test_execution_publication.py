@@ -34,3 +34,55 @@ def test_pending_publication_is_identified_from_retained_file(tmp_path):
         assert journal.records(execution.id)[0].state == "published"
     finally:
         lease.close()
+
+
+def test_forced_exit_before_and_after_atomic_exchange(tmp_path):
+    import os
+    import subprocess
+    import sys
+    import textwrap
+
+    program = textwrap.dedent('''
+        import os, sys
+        from datetime import UTC, datetime
+        from pathlib import Path
+        from uuid import uuid4
+        from pylizlib.core.os.filesystem import text_replacement as replacement
+        from snappy.domain import script_definitions as d
+        from snappy.model.script_management.execution_history import ExecutionHistory
+        from snappy.model.script_management.execution_publication import ExecutionPublications
+
+        root, phase = Path(sys.argv[1]), sys.argv[2]
+        now = datetime.now(UTC)
+        script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"),))
+        execution = d.Execution(uuid4().hex, script, "play", now)
+        history = ExecutionHistory(root / "history.sqlite")
+        lease = history.begin(execution)
+        journal = ExecutionPublications(history)
+        target = root / "file.txt"
+        target.write_text("old")
+        exchange = replacement.exchange_file
+        def crash_after_exchange(*args):
+            exchange(*args)
+            os._exit(73)
+        def before(intent):
+            journal.begin(execution.id, "node", intent)
+            if phase == "before":
+                os._exit(73)
+        if phase == "after":
+            replacement.exchange_file = crash_after_exchange
+        replacement.replace_text_files([target], lambda _: "new", max_size=100, before_publish=before)
+    ''')
+    for phase, expected in (("before", "not_published"), ("after", "published")):
+        root = tmp_path / phase
+        root.mkdir()
+        result = subprocess.run([sys.executable, "-c", program, str(root), phase], timeout=15)
+        assert result.returncode == 73
+        history = ExecutionHistory(root / "history.sqlite")
+        entry = history.entries()[0]
+        assert history.recover_interrupted() == ()
+        record = ExecutionPublications(history).records(entry.id)[0]
+        assert record.state == expected
+        assert (root / "file.txt").read_text() == ("old" if phase == "before" else "new")
+        if phase == "after":
+            assert record.recovery_path.read_text() == "old"
