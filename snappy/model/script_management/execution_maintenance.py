@@ -1,0 +1,73 @@
+"""Run history recovery and managed-directory cleanup outside the GUI thread."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+from pylizlib.qt.handler.operation_core import GenericTask, Operation
+from pylizlib.qt.handler.operation_domain import OperationInfo
+from pylizlib.qt.handler.operation_runner import OperationRunner
+from PySide6.QtCore import QObject, Signal
+
+from snappy.model.script_management.execution_cleanup import clean_expired_directories
+from snappy.model.script_management.execution_history import ExecutionHistory
+
+
+class ExecutionMaintenance(QObject):
+    """Recover interrupted runs and clean only explicitly safe expired folders.
+
+    ``completed`` carries unresolved run IDs and the cleanup report. The caller
+    supplies the configured retention and the recovery-safety check; unknown
+    recovery state must be treated as unsafe by that check.
+    """
+
+    completed = Signal(object, object)
+    failed = Signal(str)
+
+    def __init__(self, history: ExecutionHistory, root: Path, *, parent: QObject | None = None):
+        super().__init__(parent)
+        self.history = history
+        self.root = Path(root)
+        self._runner = None
+        self._operation = None
+
+    def start(
+        self, *, recovery_safe: Callable, retention_days: int = 30, protected: tuple[Path, ...] = ()
+    ) -> None:
+        """Schedule maintenance on a PylizLib worker; reject overlapping runs."""
+        if self._runner is not None:
+            raise ValueError("Maintenance is already running")
+
+        def work():
+            unresolved = self.history.recover_interrupted()
+            report = clean_expired_directories(
+                self.history,
+                self.root,
+                retention_days=retention_days,
+                recovery_safe=lambda run_id, path: (
+                    run_id not in unresolved and recovery_safe(run_id, path)
+                ),
+                protected=protected,
+            )
+            return unresolved, report
+
+        operation = Operation(
+            [GenericTask("execution-maintenance", work)],
+            OperationInfo("execution-maintenance", "Recover script runs"),
+        )
+        runner = OperationRunner(max_threads=1)
+        runner.setParent(self)
+        runner.runner_finish.connect(self._finish)
+        self._operation = operation
+        self._runner = runner
+        runner.add(operation)
+        runner.start()
+
+    def _finish(self, statistics) -> None:
+        operation, runner = self._operation, self._runner
+        self._operation = self._runner = None
+        if operation.is_failed():
+            self.failed.emit(operation.error or "Execution maintenance failed")
+        else:
+            unresolved, report = operation.tasks[0].result
+            self.completed.emit(unresolved, report)
+        runner.deleteLater()
