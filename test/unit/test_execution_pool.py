@@ -1,0 +1,73 @@
+from dataclasses import replace
+from datetime import UTC, datetime
+from threading import Event
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.execution_pool import ExecutionPool
+from snappy.model.script_management.execution_snapshot import PreparedExecution
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+SCRIPT = d.Script(
+    "job",
+    "Job",
+    "Ada",
+    NOW,
+    NOW,
+    (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Same", command_id="cmd")),
+)
+
+
+def test_concurrent_runs_stop_only_selected(qtbot):
+    pool = ExecutionPool(max_threads=2)
+    first_started, second_started, release = Event(), Event(), Event()
+    results = {}
+    pool.finished.connect(lambda run_id, result: results.update({run_id: result}))
+    first = PreparedExecution(d.Execution("one", SCRIPT, "play", NOW), (), ())
+    second = replace(first, execution=replace(first.execution, id="two"))
+
+    def action(started):
+        def execute(node, task):
+            started.set()
+            while not release.wait(0.01):
+                if task.is_cancelled:
+                    return
+
+        return execute
+
+    pool.start(first, action(first_started))
+    pool.start(second, action(second_started))
+    try:
+        qtbot.waitUntil(lambda: first_started.is_set() and second_started.is_set(), timeout=5000)
+        assert pool.stop("one")
+        qtbot.waitUntil(lambda: "one" in results, timeout=5000)
+        assert results["one"].status == d.ExecutionStatus.CANCELLED
+        assert "two" in pool.active_ids()
+    finally:
+        release.set()
+    qtbot.waitUntil(lambda: "two" in results, timeout=5000)
+    assert results["two"].status == d.ExecutionStatus.SUCCEEDED
+    assert not pool.active_ids()
+
+
+def test_queued_stop_does_not_start_action(qtbot):
+    pool = ExecutionPool(max_threads=1)
+    started, release = Event(), Event()
+    seen, results = [], {}
+    pool.finished.connect(lambda run_id, result: results.update({run_id: result}))
+    first = PreparedExecution(d.Execution("one", SCRIPT, "play", NOW), (), ())
+    second = replace(first, execution=replace(first.execution, id="two"))
+
+    def blocking(action, task):
+        started.set()
+        release.wait(5)
+
+    pool.start(first, blocking)
+    pool.start(second, lambda action, task: seen.append(action.id))
+    try:
+        qtbot.waitUntil(started.is_set, timeout=5000)
+        assert pool.stop("two")
+    finally:
+        release.set()
+    qtbot.waitUntil(lambda: len(results) == 2, timeout=5000)
+    assert results["two"].status == d.ExecutionStatus.CANCELLED
+    assert not seen
