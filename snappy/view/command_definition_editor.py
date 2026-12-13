@@ -36,11 +36,17 @@ class CommandDefinitionEditor(CommandEditor):
         self.original_definition = command
         self.add_variable_draft = add_variable_draft
         old_command = None
+        unknown_shell = False
         if command is not None:
+            try:
+                family = Shell(command.shell)
+            except ValueError:
+                family = Shell.POSIX
+                unknown_shell = True
             old_command = ExistingCommand(
                 command.id,
                 command.name,
-                Shell(command.shell),
+                family,
                 command.executable,
                 command.text,
                 command.variables,
@@ -55,6 +61,9 @@ class CommandDefinitionEditor(CommandEditor):
             old_command,
             save_variable=(lambda value: None) if add_variable_draft else None,
         )
+        if unknown_shell:
+            # Never silently reinterpret an unknown imported shell family.
+            self.shell.setCurrentIndex(-1)
         self.description = LineEdit(self.widget)
         if command:
             self.description.setText(command.description)

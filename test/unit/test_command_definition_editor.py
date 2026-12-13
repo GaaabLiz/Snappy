@@ -33,3 +33,19 @@ def test_saved_shell_must_be_available_locally(qtbot, monkeypatch):
     qtbot.addWidget(parent)
     editor = editor_module.CommandDefinitionEditor(parent, (), COMMAND)
     assert not editor.validate()
+
+
+def test_unknown_imported_shell_requires_local_choice(qtbot, monkeypatch):
+    from dataclasses import replace
+
+    profiles = [ShellProfile("Shell", "/bin/sh", Shell.POSIX)]
+    monkeypatch.setattr(scripts_commands, "shell_profiles", lambda: profiles)
+    monkeypatch.setattr(editor_module, "shell_profiles", lambda: profiles)
+    parent = QWidget()
+    parent.resize(900, 800)
+    qtbot.addWidget(parent)
+    editor = editor_module.CommandDefinitionEditor(parent, (), replace(COMMAND, shell="other"))
+    assert not editor.validate()
+    editor.shell.setCurrentIndex(0)
+    assert editor.validate()
+    assert editor.get_definition().shell == "sh"
