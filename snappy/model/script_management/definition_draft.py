@@ -63,6 +63,8 @@ class DefinitionDraft:
             raise KeyError(key)
         resources = {item: record.definition for item, record in self.base.definitions.items()}
         resources.update(self.changes)
+        for removed in self.removals:
+            resources.pop(removed, None)
         commands = tuple(item for item in resources.values() if isinstance(item, d.Command))
         scripts = tuple(item for item in resources.values() if isinstance(item, d.Script))
         kind = {DefinitionKind.VARIABLE: "variable", DefinitionKind.COMMAND: "command"}.get(
@@ -111,6 +113,8 @@ class DefinitionDraft:
                 changed.add(resource.id)
         affected = []
         for key, record in self.base.definitions.items():
+            if key in self.removals:
+                continue
             script = self.changes.get(key, record.definition)
             if (
                 isinstance(script, d.Script)

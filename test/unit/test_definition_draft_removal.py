@@ -29,3 +29,14 @@ def test_removal_stays_in_draft_until_save(tmp_path):
     draft.save()
     assert store.get(variable.key) is None
     assert store.get(command.key).definition.variables == ()
+
+
+def test_remove_command_and_variable_together(tmp_path):
+    store = DefinitionStore(tmp_path, environment=ENV)
+    variable, command = store.save_many(tuple(DefinitionChange(x, None) for x in (VAR, CMD)))
+    draft = DefinitionDraft(store)
+    draft.remove(command.key)
+    draft.remove(variable.key)
+    draft.save()
+    assert store.get(command.key) is None
+    assert store.get(variable.key) is None
