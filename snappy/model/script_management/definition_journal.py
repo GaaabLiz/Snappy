@@ -180,10 +180,17 @@ class DefinitionJournal:
             raise ValueError("Duplicate transaction entry")
         return raw["state"], tuple(entries)
 
-    def _cleanup(self, transaction_id: str, entries: tuple[JournalEntry, ...]) -> None:
+    def _cleanup(
+        self, transaction_id: str, entries: tuple[JournalEntry, ...], *, committed: bool = False
+    ) -> None:
         # The decision marker is removed last. A crash during cleanup leaves a
         # retryable manifest; committed destination files are never deleted.
         paths = [self._stage_path(transaction_id, index) for index in range(len(entries))]
+        # A completed deletion must also remove the private previous-version
+        # sidecar; otherwise a deleted variable's old value remains on disk.
+        for entry in entries:
+            if committed and entry.after is None:
+                paths.append(AtomicFile.previous_path(self._path_for(entry.kind, entry.identity)))
         manifest = self._manifest_path(transaction_id)
         paths.extend([AtomicFile.previous_path(manifest), manifest])
         for path in paths:
@@ -220,7 +227,7 @@ class DefinitionJournal:
             self._check_path(path.parent)
             sync_directory(path.parent)
         self._write_manifest(transaction_id, "done", entries)
-        self._cleanup(transaction_id, entries)
+        self._cleanup(transaction_id, entries, committed=True)
 
     def publish(self, entries: tuple[JournalEntry, ...], data: tuple[bytes, ...]) -> None:
         """Stage and publish a validated set; raise if its outcome needs recovery."""

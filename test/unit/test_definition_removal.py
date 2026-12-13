@@ -113,3 +113,20 @@ store.save_many(
     assert reopened.get(variable.key) is None
     assert reopened.get(command.key).definition.variables == ()
     assert not reopened.snapshot().recovery
+
+
+def test_removing_definition_cleans_previous_value_sidecar(tmp_path):
+    from pylizlib.core.os.filesystem.atomic import AtomicFile
+
+    store = DefinitionStore(tmp_path, environment=ENV)
+    original = store.save(VAR, expected_revision=None)
+    updated = store.save(replace(VAR, value="new"), expected_revision=original.revision)
+    previous = AtomicFile.previous_path(store._path(updated.key))
+    assert previous.exists()
+    snapshot = store.snapshot()
+    store.save_many(
+        (),
+        removals=(DefinitionRemoval(updated.key, updated.revision),),
+        expected_snapshot_revision=snapshot.revision,
+    )
+    assert not previous.exists()

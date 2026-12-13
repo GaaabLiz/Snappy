@@ -48,3 +48,30 @@ def test_deletion_preserves_conflicting_destination(tmp_path):
         journal.publish((entry,), (b"original",))
     assert target.read_bytes() == b"newer"
     assert len(journal.recover()) == 1
+
+
+def test_rollback_before_decision_keeps_existing_previous_copy(tmp_path, monkeypatch):
+    from pylizlib.core.os.filesystem.atomic import AtomicFile
+
+    directory = tmp_path / "journal"
+    directory.mkdir()
+    target = tmp_path / "definition.json"
+    target.write_bytes(b"current")
+    previous = AtomicFile.previous_path(target)
+    previous.write_bytes(b"previous")
+    journal = DefinitionJournal(directory, lambda kind, identity: target, lambda path: None)
+    entry = JournalEntry("variables", "EXAMPLE", hashlib.sha256(b"current").hexdigest(), None)
+    write = journal._write
+
+    def fail_stage(path, data):
+        if path.suffix == ".data":
+            raise OSError("staging failure")
+        write(path, data)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(journal, "_write", fail_stage)
+        with pytest.raises(PendingTransactionError):
+            journal.publish((entry,), (b"current",))
+    assert journal.recover() == ()
+    assert target.read_bytes() == b"current"
+    assert previous.read_bytes() == b"previous"
