@@ -45,3 +45,53 @@ def test_real_shell_receives_only_selected_variables(qtbot, tmp_path, monkeypatc
     assert summarize_operation(prepared, operation).status == d.ExecutionStatus.SUCCEEDED
     assert "".join(text for _, text in output) == "hello:unset"
     assert {node for node, _ in output} == {"node"}
+
+
+def test_two_shells_stop_only_one(qtbot, tmp_path):
+    from dataclasses import replace
+
+    from snappy.model.script_management.execution_pool import ExecutionPool
+
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    command = d.Command("cmd", "Echo", "Ada", now, now, "printf started; sleep 5", "sh", executable)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Echo", command_id="cmd")),
+    )
+    first = PreparedExecution(d.Execution("run-one", script, "play", now), (command,), ())
+    second = replace(
+        first,
+        execution=replace(first.execution, id="run-two"),
+        commands=(replace(command, text="printf finished"),),
+    )
+    pool = ExecutionPool(max_threads=2)
+    output, results = [], {}
+    pool.finished.connect(lambda run_id, result: results.update({run_id: result}))
+    handler_one = ShellActionHandler(
+        first, tmp_path, output=lambda node, text: output.append(("one", text))
+    )
+    handler_two = ShellActionHandler(
+        second, tmp_path, output=lambda node, text: output.append(("two", text))
+    )
+    pool.start(first, handler_one)
+    pool.start(second, handler_two)
+    try:
+        qtbot.waitUntil(
+            lambda: any(run == "one" and "started" in text for run, text in output), timeout=5000
+        )
+        assert pool.stop("run-one")
+        qtbot.waitUntil(lambda: len(results) == 2, timeout=8000)
+        assert results["run-one"].status == d.ExecutionStatus.CANCELLED
+        assert results["run-two"].status == d.ExecutionStatus.SUCCEEDED
+        assert any(run == "two" and "finished" in text for run, text in output)
+    finally:
+        pool.stop("run-one")
+        pool.stop("run-two")
+        pool.pool.waitForDone(7000)
