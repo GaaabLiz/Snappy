@@ -214,6 +214,18 @@ class AppSettings(QConfig):
         0.5,
         OptionsValidator([0.0, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0]),
     )
+    script_execution_retention_days = OptionsConfigItem(
+        SETTING_GROUP_SCRIPTS,
+        "execution_retention_days",
+        30,
+        OptionsValidator([7, 30, 90, 365]),
+    )
+    script_terminal_close_behavior = OptionsConfigItem(
+        SETTING_GROUP_SCRIPTS,
+        "terminal_close_behavior",
+        "confirm",
+        OptionsValidator(["confirm", "keep"]),
+    )
     script_log_retention_days = OptionsConfigItem(
         "scripts", "log_retention_days", 0, OptionsValidator([0, 30, 90, 365])
     )
