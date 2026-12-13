@@ -1,7 +1,8 @@
 """Build a PylizLib operation for one captured script execution.
 
-This component accepts injected action handlers for controlled service tests.
-It does not provide CLI execution, persistent history, or a terminal yet.
+Each action becomes a PylizLib task identified by the saved node ID. The
+execution service supplies handlers for commands, output, and history; this
+module only builds and summarizes the ordered operation.
 """
 
 from collections.abc import Callable
