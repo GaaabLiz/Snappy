@@ -27,7 +27,7 @@ class JournalEntry:
     kind: str
     identity: str
     before: str | None
-    after: str
+    after: str | None
 
 
 @dataclass(frozen=True)
@@ -163,8 +163,11 @@ class DefinitionJournal:
                 or type(identity) is not str
                 or not identity
                 or "\x00" in identity
-                or type(after) is not str
-                or not re.fullmatch(r"[0-9a-f]{64}", after)
+                or (
+                    after is not None
+                    and (type(after) is not str or not re.fullmatch(r"[0-9a-f]{64}", after))
+                )
+                or (after is None and before is None)
                 or (
                     before is not None
                     and (type(before) is not str or not re.fullmatch(r"[0-9a-f]{64}", before))
@@ -200,13 +203,18 @@ class DefinitionJournal:
                 raise ValueError("A destination differs from both recorded revisions")
             if current != entry.after:
                 data = self._read(self._stage_path(transaction_id, index))
-                if _hash(data) != entry.after:
+                expected = entry.before if entry.after is None else entry.after
+                if _hash(data) != expected:
                     raise ValueError("Staged data differs from its recorded revision")
                 staged[index] = data
             targets.append(path)
         for index, path in enumerate(targets):
             if index in staged:
-                self._write(path, staged[index])
+                if entries[index].after is None:
+                    self._check_path(path)
+                    path.unlink()
+                else:
+                    self._write(path, staged[index])
             # Retry a previously unconfirmed directory flush even if the new
             # bytes were already present when recovery began.
             self._check_path(path.parent)
@@ -222,7 +230,9 @@ class DefinitionJournal:
         try:
             self._write_manifest(transaction_id, "preparing", entries)
             for index, contents in enumerate(data):
-                if _hash(contents) != entries[index].after:
+                entry = entries[index]
+                expected = entry.before if entry.after is None else entry.after
+                if _hash(contents) != expected:
                     raise ValueError("Transaction payload does not match its revision")
                 self._write(self._stage_path(transaction_id, index), contents)
             self._write_manifest(transaction_id, "commit", entries)
