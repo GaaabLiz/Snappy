@@ -381,3 +381,47 @@ def test_forced_process_exit_marks_actual_running_command_interrupted(tmp_path):
     record = history.entries()[0]
     assert record.status == "interrupted"
     assert "running" in record.results
+
+
+def test_two_interactive_sessions_keep_input_separate(qtbot, tmp_path):
+    from dataclasses import replace
+
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime.now(UTC)
+    command = d.Command(
+        "cmd", "Interactive", "Ada", now, now,
+        'read answer; printf "answer:%s\\n" "$answer"', "sh", executable, interactive=True,
+    )
+    script = d.Script(
+        "job", "Job", "Ada", now, now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Interactive", command_id="cmd")),
+    )
+    first = d.Execution(
+        uuid4().hex, script, "play", now,
+        results=(d.ActionResult("node", "Interactive", d.ActionStatus.WAITING),),
+    )
+    second = replace(first, id=uuid4().hex)
+    root = tmp_path / "execution"
+    root.mkdir()
+    service = ExecutionService(ExecutionHistory(tmp_path / "history.sqlite"), root)
+    sessions, results = {}, {}
+    service.terminal_requested.connect(
+        lambda run_id, node, session: sessions.update({run_id: session})
+    )
+    service.finished.connect(lambda run_id, result: results.update({run_id: result}))
+    service.start(PreparedExecution(first, (command,), ()))
+    service.start(PreparedExecution(second, (command,), ()))
+    try:
+        qtbot.waitUntil(lambda: len(sessions) == 2, timeout=5000)
+        sessions[first.id].send("first\n")
+        sessions[second.id].send("second\n")
+        qtbot.waitUntil(lambda: len(results) == 2, timeout=5000)
+        assert "answer:first" in results[first.id].results[0].output
+        assert "answer:second" in results[second.id].results[0].output
+        assert all(result.status == d.ExecutionStatus.SUCCEEDED for result in results.values())
+    finally:
+        service.stop(first.id)
+        service.stop(second.id)
+        service.pool.pool.waitForDone(7000)
