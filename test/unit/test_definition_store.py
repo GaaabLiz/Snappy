@@ -227,3 +227,22 @@ def test_local_environment_takes_a_stable_copy():
     catalogue_map.clear()
     assert environment.shell_profiles == frozenset({("sh", "/bin/sh")})
     assert environment.catalogues == {"cat": frozenset({"one"})}
+
+
+def test_unsupported_resource_version_is_preserved_and_isolated(tmp_path):
+    import json
+
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
+    variable = store.save(VAR, expected_revision=None)
+    independent = store.save(replace(VAR, key="OTHER"), expected_revision=None)
+    path = store._path(variable.key)
+    raw = json.loads(path.read_bytes())
+    raw["schema_version"] = 999
+    damaged = json.dumps(raw).encode("utf-8")
+    path.write_bytes(damaged)
+    snapshot = store.snapshot()
+    assert independent.key in snapshot.definitions
+    assert any(item.filename.endswith(path.name) for item in snapshot.unavailable)
+    with pytest.raises(DefinitionUnavailableError):
+        store.get(variable.key)
+    assert path.read_bytes() == damaged

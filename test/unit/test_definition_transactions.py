@@ -447,3 +447,15 @@ def test_partial_publication_retains_previous_and_staged_copies(tmp_path, monkey
     recovered = store.snapshot()
     assert recovered.definitions[variable.key].definition == new_var
     assert recovered.definitions[script.key].definition == new_script
+
+
+def test_unidentified_journal_preserves_material_and_blocks_reads(tmp_path):
+    from snappy.model.script_management.definition_journal import UnidentifiedJournalError
+
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
+    store.save(VAR, expected_revision=None)
+    manifest = store.transaction_dir / (("a" * 32) + ".json")
+    manifest.write_bytes(b"corrupt")
+    with pytest.raises(UnidentifiedJournalError):
+        store.snapshot()
+    assert manifest.read_bytes() == b"corrupt"
