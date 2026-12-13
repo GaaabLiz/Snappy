@@ -54,6 +54,8 @@ class DependencyReviewDialog(FormDialog):
     def _local(self):
         resources = {key: record.definition for key, record in self.draft.base.definitions.items()}
         resources.update(self.draft.changes)
+        for key in self.draft.removals:
+            resources.pop(key, None)
         return (
             tuple(item for item in resources.values() if isinstance(item, d.Command)),
             tuple(item for item in resources.values() if isinstance(item, d.Variable)),

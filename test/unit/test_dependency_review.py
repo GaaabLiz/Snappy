@@ -31,3 +31,18 @@ def test_preview_blocks_missing_dependencies_without_writes(qtbot, tmp_path):
     draft.put(VAR)
     assert dialog.validate()
     assert not store.snapshot().definitions
+
+
+def test_dependency_scheduled_for_removal_is_not_reused(qtbot, tmp_path):
+    from snappy.model.script_management.definition_store import definition_key
+
+    store = DefinitionStore(tmp_path)
+    variable = store.save(VAR, expected_revision=None)
+    draft = DefinitionDraft(store)
+    draft.remove(variable.key)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DependencyReviewDialog(parent, CMD, draft)
+    assert not dialog.validate()
+    assert dialog.decisions[0].identity == "ROOT"
+    assert definition_key(VAR) in draft.removals
