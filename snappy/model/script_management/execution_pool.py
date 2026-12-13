@@ -46,8 +46,13 @@ class ExecutionPool(QObject):
         )
         runner.runner_finish.connect(lambda statistics: self._complete(run_id))
         self._active[run_id] = (prepared, operation, runner)
-        runner.add(operation)
-        runner.start()
+        try:
+            runner.add(operation)
+            runner.start()
+        except Exception:
+            self._active.pop(run_id, None)
+            runner.deleteLater()
+            raise
         return run_id
 
     def stop(self, run_id: str) -> bool:

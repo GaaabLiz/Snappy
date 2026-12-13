@@ -71,3 +71,19 @@ def test_queued_stop_does_not_start_action(qtbot):
     qtbot.waitUntil(lambda: len(results) == 2, timeout=5000)
     assert results["two"].status == d.ExecutionStatus.CANCELLED
     assert not seen
+
+
+def test_failed_runner_start_does_not_leave_active_run(qtbot, monkeypatch):
+    import pytest
+
+    from pylizlib.qt.handler.operation_runner import OperationRunner
+
+    def fail(_runner):
+        raise RuntimeError("could not start")
+
+    monkeypatch.setattr(OperationRunner, "start", fail)
+    pool = ExecutionPool()
+    prepared = PreparedExecution(d.Execution("one", SCRIPT, "play", NOW), (), ())
+    with pytest.raises(RuntimeError, match="could not start"):
+        pool.start(prepared, lambda action, task: None)
+    assert pool.active_ids() == ()
