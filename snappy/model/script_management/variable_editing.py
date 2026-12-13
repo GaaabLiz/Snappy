@@ -28,13 +28,20 @@ def update_variable(
 
 
 def compatible_history(variable: Variable, kind: VariableType) -> tuple[PreviousValue, ...]:
-    """Return previous values compatible with the selected type, newest first."""
+    """Return compatible distinct values with their latest usage time, newest first."""
     result = []
-    for previous in reversed(variable.history):
+    seen = set()
+    ordered = sorted(
+        enumerate(variable.history), key=lambda item: (item[1].changed_at, item[0]), reverse=True
+    )
+    for _, previous in ordered:
         candidate = replace(variable, type=kind, value=previous.value)
         try:
             validate_variable(candidate, local=True)
         except ValueError:
             continue
-        result.append(previous)
+        identity = (type(previous.value), previous.value)
+        if identity not in seen:
+            seen.add(identity)
+            result.append(previous)
     return tuple(result)
