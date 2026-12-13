@@ -53,7 +53,6 @@ _translations: dict[str, dict[str, str]] = {
     "Conflict": {"it": "Conflitto"},
     "Value required": {"it": "Valore richiesto"},
     "Variable": {"it": "Variabile"},
-    "Command": {"it": "Comando"},
 
     "Check for updates automatically": {"it": "Controlla automaticamente gli aggiornamenti"},
     "Check GitHub Releases daily and download available updates.": {
