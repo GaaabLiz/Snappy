@@ -25,6 +25,7 @@ class ShellActionHandler:
         *,
         output: Callable | None = None,
         on_terminal: Callable | None = None,
+        stream_output: Callable | None = None,
         runner: ShellRunner | None = None,
     ):
         self.commands = {command.id: command for command in prepared.commands}
@@ -32,6 +33,7 @@ class ShellActionHandler:
         self.directory = Path(directory)
         self.output = output
         self.on_terminal = on_terminal
+        self.stream_output = stream_output
         self.runner = runner or ShellRunner()
 
     def __call__(self, action: d.Action, task):
@@ -64,6 +66,11 @@ class ShellActionHandler:
         return self.runner.run(
             request,
             output=(lambda text: self.output(action.id, text)) if self.output else None,
+            stream_output=(
+                (lambda stream, data: self.stream_output(action.id, stream, data))
+                if self.stream_output
+                else None
+            ),
             is_cancelled=lambda: task.is_cancelled,
             on_terminal=self.on_terminal,
         )

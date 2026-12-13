@@ -95,3 +95,32 @@ def test_two_shells_stop_only_one(qtbot, tmp_path):
         pool.stop("run-one")
         pool.stop("run-two")
         pool.pool.waitForDone(7000)
+
+
+def test_shell_preserves_separate_raw_output_streams(qtbot, tmp_path):
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    command = d.Command(
+        "cmd", "Echo", "Ada", now, now, "printf out; printf err >&2", "sh", executable
+    )
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Echo", command_id="cmd")),
+    )
+    prepared = PreparedExecution(d.Execution("run", script, "play", now), (command,), ())
+    streams = []
+    handler = ShellActionHandler(
+        prepared,
+        tmp_path,
+        stream_output=lambda node, stream, data: streams.append((node, stream, data)),
+    )
+    operation = build_operation(prepared, handler)
+    operation.execute()
+    assert b"".join(data for _, stream, data in streams if stream == "stdout") == b"out"
+    assert b"".join(data for _, stream, data in streams if stream == "stderr") == b"err"
