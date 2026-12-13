@@ -59,9 +59,11 @@ class _TerminalScreen(PlainTextEdit):
 
 
 class ScriptTerminal(QDialog):
-    def __init__(self, session, parent):
+    def __init__(self, session, parent, *, keep_running=False, on_stop=None):
         super().__init__(parent)
         self.session = session
+        self.keep_running = keep_running
+        self.on_stop = on_stop
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowTitle(tr("Script terminal"))
         self.resize(800, 480)
@@ -96,6 +98,12 @@ class ScriptTerminal(QDialog):
         super().keyPressEvent(event)
 
     def closeEvent(self, event):
+        if not self.session.finished.is_set() and self.keep_running:
+            # Keep draining terminal output while hidden, so reopening retains
+            # the same screen and does not fill the session's output queue.
+            event.ignore()
+            self.hide()
+            return
         if not self.session.finished.is_set():
             from qfluentwidgets import MessageBox
 
@@ -107,5 +115,8 @@ class ScriptTerminal(QDialog):
             if not box.exec():
                 event.ignore()
                 return
-            self.session.stop()
+            if self.on_stop is not None:
+                self.on_stop()
+            else:
+                self.session.stop()
         super().closeEvent(event)
