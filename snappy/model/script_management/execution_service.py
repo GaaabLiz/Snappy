@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event
 
+from pylizlib.core.log.run_logs import RunLogStore
+from pylizlib.core.os.paths.safety import assert_no_link_components
 from pylizlib.qt.processes import CommandCancelled, CommandResult
 from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
@@ -64,6 +66,7 @@ class ExecutionService(QObject):
         self.history = history
         self.execution_root = Path(execution_root)
         self.protected = protected
+        self.logs = RunLogStore(history.path.parent / "logs")
         self.pool = ExecutionPool(max_threads=max_threads, parent=self)
         self.pool.finished.connect(self._finish)
         self._runs = {}
@@ -93,8 +96,19 @@ class ExecutionService(QObject):
                 prepared,
                 execution=replace(prepared.execution, working_directory=str(directory.path)),
             )
-            lease = self.history.begin(captured.execution, managed_directory=directory.managed)
-            return captured, directory, lease
+            assert_no_link_components(self.logs.root)
+            capture_context = self.logs.capture()
+            capture = capture_context.__enter__()
+            try:
+                lease = self.history.begin(
+                    captured.execution,
+                    managed_directory=directory.managed,
+                    log_identifier=capture.identifier,
+                )
+            except BaseException:
+                capture_context.__exit__(None, None, None)
+                raise
+            return captured, directory, lease, capture_context, capture
 
         try:
             self._submit(run_id, "prepare", prepare)
@@ -110,20 +124,26 @@ class ExecutionService(QObject):
                 self._runs.pop(run_id, None)
                 self.start_failed.emit(run_id, type(error).__name__)
                 return
-            prepared, directory, lease = result
+            prepared, directory, lease, capture_context, capture = result
             state = self._runs[run_id]
             state["lease"] = lease
+            state["capture_context"] = capture_context
             state["phase"] = "running"
             actions = [
                 node for node in prepared.execution.script.nodes if isinstance(node, d.Action)
             ]
             outputs = {node.id: "" for node in actions}
             details = {node.id: "" for node in actions}
+            truncated = {node.id: False for node in actions}
+            indices = {node.id: index for index, node in enumerate(actions)}
             state["outputs"] = outputs
             state["details"] = details
+            state["truncated"] = truncated
 
             def emit_output(node_id, text):
-                outputs[node_id] += text
+                remaining = max(0, 65536 - len(outputs[node_id]))
+                outputs[node_id] += text[:remaining]
+                truncated[node_id] |= len(text) > remaining
                 self.output.emit(run_id, node_id, text)
                 node = next(item for item in actions if item.id == node_id)
                 lease.update_action(
@@ -144,7 +164,9 @@ class ExecutionService(QObject):
                     run_id, action.id, session
                 )
                 try:
-                    value = handler(action, task)
+                    with capture.open_command(indices[action.id]) as stream:
+                        handler.stream_output = lambda node_id, name, data: stream(name, data)
+                        value = handler(action, task)
                 except CommandCancelled:
                     lease.update_action(
                         d.ActionResult(
@@ -169,6 +191,8 @@ class ExecutionService(QObject):
                     raise
                 if isinstance(value, CommandResult):
                     details[action.id] = f"Exit code: {value.exit_code}"
+                if truncated[action.id]:
+                    details[action.id] += " (output preview truncated; see logs)"
                 status = (
                     d.ActionStatus.CANCELLED
                     if task.is_cancelled and not isinstance(value, CommandResult)
@@ -188,9 +212,19 @@ class ExecutionService(QObject):
             try:
                 self.pool.start(prepared, run_action, initially_cancelled=state["stop"].is_set())
             except Exception as failure:
-                lease.close()
-                self._runs.pop(run_id, None)
-                self.start_failed.emit(run_id, type(failure).__name__)
+                state["phase"] = "aborting"
+                state["start_error"] = type(failure).__name__
+
+                def abort():
+                    try:
+                        lease.close()
+                    finally:
+                        capture_context.__exit__(None, None, None)
+
+                self._submit(run_id, "abort", abort)
+        elif phase == "abort":
+            state = self._runs.pop(run_id)
+            self.start_failed.emit(run_id, state["start_error"])
         else:
             state = self._runs.pop(run_id)
             if error is not None:
@@ -212,6 +246,9 @@ class ExecutionService(QObject):
         state = self._runs[run_id]
         state["phase"] = "finishing"
         outputs, details, lease = state["outputs"], state["details"], state["lease"]
+        for node_id, was_truncated in state["truncated"].items():
+            if was_truncated and "output preview truncated" not in details[node_id]:
+                details[node_id] += " (output preview truncated; see logs)"
         results = tuple(
             replace(
                 item, output=outputs.get(item.node_id, ""), detail=details.get(item.node_id, "")
@@ -222,7 +259,10 @@ class ExecutionService(QObject):
         state["result"] = execution
 
         def publish():
-            lease.finish(execution)
+            try:
+                lease.finish(execution)
+            finally:
+                state["capture_context"].__exit__(None, None, None)
             return execution
 
         self._submit(run_id, "finish", publish)

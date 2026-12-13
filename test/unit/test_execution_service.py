@@ -262,3 +262,42 @@ def test_history_and_directory_io_run_outside_gui_thread(qtbot, tmp_path, monkey
     qtbot.waitUntil(lambda: bool(results), timeout=5000)
     assert {name for name, _ in observed} == {"directory", "begin", "finish"}
     assert all(thread != main_thread for _, thread in observed)
+
+
+def test_full_output_is_kept_in_logs_with_bounded_preview(qtbot, tmp_path):
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    command = d.Command(
+        "cmd", "Echo", "Ada", now, now, "printf '%070000d' 0; printf error >&2", "sh", executable
+    )
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Echo", command_id="cmd")),
+    )
+    execution = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        results=(d.ActionResult("node", "Echo", d.ActionStatus.WAITING),),
+    )
+    root = tmp_path / "execution"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    service = ExecutionService(history, root)
+    results = []
+    service.finished.connect(lambda run_id, result: results.append(result))
+    service.start(PreparedExecution(execution, (command,), ()))
+    qtbot.waitUntil(lambda: bool(results), timeout=8000)
+    entry = history.entries()[0]
+    paths = service.logs.paths(entry.log_identifier, 0)
+    assert len(paths["stdout"].read_bytes()) == 70000
+    assert paths["stderr"].read_bytes() == b"error"
+    assert len(results[0].results[0].output) == 65536
+    assert "truncated" in results[0].results[0].detail
