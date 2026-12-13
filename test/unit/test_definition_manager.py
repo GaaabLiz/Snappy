@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+import pytest
 from PySide6.QtWidgets import QWidget
 
 from snappy.domain import script_definitions as d
@@ -141,3 +142,38 @@ def test_cancel_dependency_review_keeps_previous_draft(qtbot, tmp_path, monkeypa
     dialog._add()
     assert not draft.changes
     assert not store.snapshot().definitions
+
+
+@pytest.mark.parametrize("disable", [True, False])
+def test_automation_choice_in_manager(qtbot, tmp_path, monkeypatch, disable):
+    from dataclasses import replace
+
+    from PySide6.QtWidgets import QMessageBox
+
+    from snappy.model.script_management.definition_store import DefinitionChange, LocalEnvironment
+
+    env = LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
+    store = DefinitionStore(tmp_path, environment=env)
+    command = d.Command("cmd", "Prepare", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        NOW,
+        NOW,
+        (d.AutomaticTrigger("auto", "Auto"), d.RunCommand("run", "Run", command_id="cmd")),
+        automatic_enabled=True,
+    )
+    command_record, script_record = store.save_many(
+        (DefinitionChange(command, None), DefinitionChange(script, None))
+    )
+    draft = DefinitionDraft(store)
+    draft.put(replace(command, text="echo changed"))
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.COMMAND)
+    answer = QMessageBox.StandardButton.Yes if disable else QMessageBox.StandardButton.No
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: answer)
+    assert dialog.validate()
+    assert store.get(command_record.key).definition.text == "echo changed"
+    assert store.get(script_record.key).definition.automatic_enabled is (not disable)
