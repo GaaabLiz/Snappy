@@ -28,3 +28,5 @@ Il documento `exchange` ha `resource` e liste `commands` e `variables`: tutte le
 I percorsi file relativi sono validati sintatticamente, ma risolti al momento d'uso. Le destinazioni distinguono file locali, cartella di lavoro e cartella associata a snapshot configurato, evento o installazione. Le azioni con snapshot configurato richiedono un filtro automatico dello stesso catalogo; le associazioni dell'installazione richiedono il trigger installazione. Le azioni basate sullo snapshot dell'evento non sono compatibili con Play o con eventi che non garantiscono uno snapshot disponibile.
 
 `EventContext` separa lo snapshot sorgente e il risultato della duplicazione, conserva identità e tag acquisiti prima dell'eliminazione e registra le associazioni effettive dell'installazione. Per la cancellazione di un backup conserva l'ID del backup e l'ID dello snapshot associato anche se i metadati dello snapshot non sono più disponibili. `EVENT_CAPABILITIES` definisce le disponibilità garantite per ogni evento; la fase 6 collega questo contratto ai produttori.
+
+Per il salvataggio coordinato, le revisioni e il recupero, vedere `docs/scripts-storage.md`.
