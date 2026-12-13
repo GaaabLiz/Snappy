@@ -153,3 +153,112 @@ def test_interactive_terminal_receives_input(qtbot, tmp_path):
     finally:
         service.stop(execution.id)
         service.pool.pool.waitForDone(7000)
+
+
+def test_stop_during_preparation_does_not_start_command(qtbot, tmp_path, monkeypatch):
+    from threading import Event
+
+    from snappy.model.script_management import execution_service as module
+
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    command = d.Command("cmd", "Echo", "Ada", now, now, "printf should-not-run", "sh", executable)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Echo", command_id="cmd")),
+    )
+    execution = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        results=(d.ActionResult("node", "Echo", d.ActionStatus.WAITING),),
+    )
+    root = tmp_path / "execution"
+    root.mkdir()
+    service = ExecutionService(ExecutionHistory(tmp_path / "history.sqlite"), root)
+    started, release = Event(), Event()
+    original = module.select_working_directory
+
+    def delayed(*args, **kwargs):
+        started.set()
+        release.wait(5)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(module, "select_working_directory", delayed)
+    results = []
+    service.finished.connect(lambda run_id, result: results.append(result))
+    service.start(PreparedExecution(execution, (command,), ()))
+    try:
+        qtbot.waitUntil(started.is_set, timeout=5000)
+        assert service.stop(execution.id)
+    finally:
+        release.set()
+    qtbot.waitUntil(lambda: bool(results), timeout=5000)
+    assert results[0].status == d.ExecutionStatus.CANCELLED
+    assert results[0].results[0].output == ""
+
+
+def test_history_and_directory_io_run_outside_gui_thread(qtbot, tmp_path, monkeypatch):
+    import threading
+
+    from snappy.model.script_management import execution_service as module
+    from snappy.model.script_management.execution_history import HistoryLease
+
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    command = d.Command("cmd", "Echo", "Ada", now, now, "printf ok", "sh", executable)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Echo", command_id="cmd")),
+    )
+    execution = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        results=(d.ActionResult("node", "Echo", d.ActionStatus.WAITING),),
+    )
+    root = tmp_path / "execution"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    service = ExecutionService(history, root)
+    main_thread = threading.get_ident()
+    observed = []
+    original_directory = module.select_working_directory
+    original_begin = history.begin
+    original_finish = HistoryLease.finish
+
+    def directory(*args, **kwargs):
+        observed.append(("directory", threading.get_ident()))
+        return original_directory(*args, **kwargs)
+
+    def begin(*args, **kwargs):
+        observed.append(("begin", threading.get_ident()))
+        return original_begin(*args, **kwargs)
+
+    def finish(*args, **kwargs):
+        observed.append(("finish", threading.get_ident()))
+        return original_finish(*args, **kwargs)
+
+    monkeypatch.setattr(module, "select_working_directory", directory)
+    monkeypatch.setattr(history, "begin", begin)
+    monkeypatch.setattr(HistoryLease, "finish", finish)
+    results = []
+    service.finished.connect(lambda run_id, result: results.append(result))
+    service.start(PreparedExecution(execution, (command,), ()))
+    qtbot.waitUntil(lambda: bool(results), timeout=5000)
+    assert {name for name, _ in observed} == {"directory", "begin", "finish"}
+    assert all(thread != main_thread for _, thread in observed)

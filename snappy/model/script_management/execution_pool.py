@@ -28,12 +28,16 @@ class ExecutionPool(QObject):
         self.pool.setMaxThreadCount(max_threads)
         self._active = {}
 
-    def start(self, prepared: PreparedExecution, handler: Callable) -> str:
+    def start(
+        self, prepared: PreparedExecution, handler: Callable, *, initially_cancelled: bool = False
+    ) -> str:
         """Queue one operation; return its stable execution ID."""
         run_id = prepared.execution.id
         if run_id in self._active:
             raise ValueError("Execution is already active")
         operation = build_operation(prepared, handler)
+        if initially_cancelled:
+            operation.stop()
         runner = OperationRunner(max_threads=self.pool.maxThreadCount(), abort_all_on_error=False)
         runner.setParent(self)
         runner.thread_pool = self.pool

@@ -1,12 +1,12 @@
 """Coordinate captured CLI executions, working directories and local history."""
 
-import sqlite3
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Event
 
 from pylizlib.qt.processes import CommandCancelled, CommandResult
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_directory import select_working_directory
@@ -16,17 +16,39 @@ from snappy.model.script_management.execution_shell import ShellActionHandler
 from snappy.model.script_management.execution_snapshot import PreparedExecution
 
 
-class ExecutionService(QObject):
-    """Start captured command sequences and persist each run independently.
+class _WorkerSignals(QObject):
+    completed = Signal(str, str, object, object)
 
-    Signals identify the run and node. The terminal signal carries the session
-    supplied by PylizLib; a GUI can connect to it on its own thread. The service
-    is independent of the production page and does not access a catalogue.
+
+class _Worker(QRunnable):
+    def __init__(self, run_id, phase, callback):
+        super().__init__()
+        self.run_id = run_id
+        self.phase = phase
+        self.callback = callback
+        self.signals = _WorkerSignals()
+
+    def run(self):
+        try:
+            result = self.callback()
+        except Exception as error:
+            self.signals.completed.emit(self.run_id, self.phase, None, error)
+        else:
+            self.signals.completed.emit(self.run_id, self.phase, result, None)
+
+
+class ExecutionService(QObject):
+    """Run captured commands without filesystem work on the GUI thread.
+
+    Signals identify each run and action. Initial directory/history work and
+    final history publication run in workers. ``start_failed`` reports an
+    initialization error; ``history_error`` reports a final recording error.
     """
 
     output = Signal(str, str, str)
     terminal_requested = Signal(str, str, object)
     finished = Signal(str, object)
+    start_failed = Signal(str, str)
     history_error = Signal(str, str)
 
     def __init__(
@@ -45,106 +67,162 @@ class ExecutionService(QObject):
         self.pool = ExecutionPool(max_threads=max_threads, parent=self)
         self.pool.finished.connect(self._finish)
         self._runs = {}
+        self._workers = {}
+
+    def _submit(self, run_id, phase, callback):
+        worker = _Worker(run_id, phase, callback)
+        worker.signals.completed.connect(self._worker_finished, Qt.ConnectionType.QueuedConnection)
+        self._workers[(run_id, phase)] = worker
+        self.pool.pool.start(worker)
 
     def start(self, prepared: PreparedExecution) -> str:
-        """Persist the run and queue its command actions on the worker pool."""
+        """Queue preparation and return the run ID immediately."""
         run_id = prepared.execution.id
         if run_id in self._runs:
             raise ValueError("Execution is already active")
         actions = [node for node in prepared.execution.script.nodes if isinstance(node, d.Action)]
         if not actions or any(not isinstance(node, d.RunCommand) for node in actions):
             raise ValueError("Only command actions are available")
-        directory = select_working_directory(
-            prepared, self.execution_root, protected=self.protected
-        )
-        prepared = replace(
-            prepared, execution=replace(prepared.execution, working_directory=str(directory.path))
-        )
-        lease = self.history.begin(prepared.execution, managed_directory=directory.managed)
-        outputs = {node.id: "" for node in actions}
-        details = {node.id: "" for node in actions}
+        self._runs[run_id] = {"stop": Event(), "phase": "preparing"}
 
-        def emit_output(node_id, text):
-            outputs[node_id] += text
-            self.output.emit(run_id, node_id, text)
-            node = next(item for item in actions if item.id == node_id)
-            lease.update_action(
-                d.ActionResult(node.id, node.name, d.ActionStatus.RUNNING, output=outputs[node.id])
+        def prepare():
+            directory = select_working_directory(
+                prepared, self.execution_root, protected=self.protected
             )
+            captured = replace(
+                prepared,
+                execution=replace(prepared.execution, working_directory=str(directory.path)),
+            )
+            lease = self.history.begin(captured.execution, managed_directory=directory.managed)
+            return captured, directory, lease
 
-        handler = ShellActionHandler(prepared, directory.path, output=emit_output)
+        try:
+            self._submit(run_id, "prepare", prepare)
+        except BaseException:
+            self._runs.pop(run_id, None)
+            raise
+        return run_id
 
-        def run_action(action, task):
-            lease.update_action(
-                d.ActionResult(
-                    action.id, action.name, d.ActionStatus.RUNNING, output=outputs[action.id]
-                )
-            )
-            handler.on_terminal = lambda session: self.terminal_requested.emit(
-                run_id, action.id, session
-            )
-            try:
-                value = handler(action, task)
-            except CommandCancelled:
+    def _worker_finished(self, run_id, phase, result, error):
+        self._workers.pop((run_id, phase), None)
+        if phase == "prepare":
+            if error is not None:
+                self._runs.pop(run_id, None)
+                self.start_failed.emit(run_id, type(error).__name__)
+                return
+            prepared, directory, lease = result
+            state = self._runs[run_id]
+            state["lease"] = lease
+            state["phase"] = "running"
+            actions = [
+                node for node in prepared.execution.script.nodes if isinstance(node, d.Action)
+            ]
+            outputs = {node.id: "" for node in actions}
+            details = {node.id: "" for node in actions}
+            state["outputs"] = outputs
+            state["details"] = details
+
+            def emit_output(node_id, text):
+                outputs[node_id] += text
+                self.output.emit(run_id, node_id, text)
+                node = next(item for item in actions if item.id == node_id)
                 lease.update_action(
                     d.ActionResult(
-                        action.id, action.name, d.ActionStatus.CANCELLED, output=outputs[action.id]
+                        node.id, node.name, d.ActionStatus.RUNNING, output=outputs[node.id]
                     )
                 )
-                raise
-            except Exception as error:
-                details[action.id] = str(error)
+
+            handler = ShellActionHandler(prepared, directory.path, output=emit_output)
+
+            def run_action(action, task):
+                lease.update_action(
+                    d.ActionResult(
+                        action.id, action.name, d.ActionStatus.RUNNING, output=outputs[action.id]
+                    )
+                )
+                handler.on_terminal = lambda session: self.terminal_requested.emit(
+                    run_id, action.id, session
+                )
+                try:
+                    value = handler(action, task)
+                except CommandCancelled:
+                    lease.update_action(
+                        d.ActionResult(
+                            action.id,
+                            action.name,
+                            d.ActionStatus.CANCELLED,
+                            output=outputs[action.id],
+                        )
+                    )
+                    raise
+                except Exception as failure:
+                    details[action.id] = str(failure)
+                    lease.update_action(
+                        d.ActionResult(
+                            action.id,
+                            action.name,
+                            d.ActionStatus.FAILED,
+                            detail=str(failure),
+                            output=outputs[action.id],
+                        )
+                    )
+                    raise
+                if isinstance(value, CommandResult):
+                    details[action.id] = f"Exit code: {value.exit_code}"
+                status = (
+                    d.ActionStatus.CANCELLED
+                    if task.is_cancelled and not isinstance(value, CommandResult)
+                    else d.ActionStatus.COMPLETED
+                )
                 lease.update_action(
                     d.ActionResult(
                         action.id,
                         action.name,
-                        d.ActionStatus.FAILED,
-                        detail=str(error),
+                        status,
+                        detail=details[action.id],
                         output=outputs[action.id],
                     )
                 )
-                raise
-            if hasattr(value, "exit_code"):
-                details[action.id] = f"Exit code: {value.exit_code}"
-            lease.update_action(
-                d.ActionResult(
-                    action.id,
-                    action.name,
-                    d.ActionStatus.CANCELLED
-                    if task.is_cancelled and not isinstance(value, CommandResult)
-                    else d.ActionStatus.COMPLETED,
-                    detail=details[action.id],
-                    output=outputs[action.id],
-                )
-            )
-            return value
+                return value
 
-        self._runs[run_id] = (lease, outputs, details)
-        try:
-            return self.pool.start(prepared, run_action)
-        except BaseException:
-            self._runs.pop(run_id, None)
-            lease.close()
-            raise
+            try:
+                self.pool.start(prepared, run_action, initially_cancelled=state["stop"].is_set())
+            except Exception as failure:
+                lease.close()
+                self._runs.pop(run_id, None)
+                self.start_failed.emit(run_id, type(failure).__name__)
+        else:
+            state = self._runs.pop(run_id)
+            if error is not None:
+                state["lease"].close()
+                self.history_error.emit(run_id, type(error).__name__)
+            self.finished.emit(run_id, result if error is None else state["result"])
 
     def stop(self, run_id: str) -> bool:
-        """Request Stop for one queued or running execution."""
-        return self.pool.stop(run_id)
+        """Request Stop for one preparing, queued or running execution."""
+        state = self._runs.get(run_id)
+        if state is None or state["phase"] == "finishing":
+            return False
+        state["stop"].set()
+        if state["phase"] == "running":
+            self.pool.stop(run_id)
+        return True
 
     def _finish(self, run_id: str, execution: d.Execution):
-        lease, outputs, details = self._runs.pop(run_id)
+        state = self._runs[run_id]
+        state["phase"] = "finishing"
+        outputs, details, lease = state["outputs"], state["details"], state["lease"]
         results = tuple(
             replace(
-                result,
-                output=outputs.get(result.node_id, ""),
-                detail=details.get(result.node_id, ""),
+                item, output=outputs.get(item.node_id, ""), detail=details.get(item.node_id, "")
             )
-            for result in execution.results
+            for item in execution.results
         )
         execution = replace(execution, finished_at=datetime.now(timezone.utc), results=results)
-        try:
+        state["result"] = execution
+
+        def publish():
             lease.finish(execution)
-        except (OSError, ValueError, sqlite3.Error) as error:
-            lease.close()
-            self.history_error.emit(run_id, type(error).__name__)
-        self.finished.emit(run_id, execution)
+            return execution
+
+        self._submit(run_id, "finish", publish)
