@@ -10,7 +10,7 @@ from snappy.model.script_management.definition_store import (
     DefinitionStore,
     definition_key,
 )
-from snappy.model.script_management.dependencies import command_differences
+from snappy.model.script_management.dependencies import command_differences, usages
 
 
 class AutomationChoiceRequired(ValueError):
@@ -19,6 +19,15 @@ class AutomationChoiceRequired(ValueError):
     def __init__(self, script_ids: tuple[str, ...]):
         super().__init__("Choose whether affected automatic scripts remain active")
         self.script_ids = script_ids
+
+
+class DefinitionInUse(ValueError):
+    """An unsaved resource is still referenced by other definitions."""
+
+    def __init__(self, key: DefinitionKey, dependents: tuple[str, ...]):
+        super().__init__(f"Definition {key.identity} is in use")
+        self.key = key
+        self.dependents = dependents
 
 
 class DefinitionDraft:
@@ -36,6 +45,31 @@ class DefinitionDraft:
     def put(self, resource: d.Variable | d.Command | d.Script) -> None:
         """Add or replace a definition in the draft only."""
         self.changes[definition_key(resource)] = resource
+
+    def remove_new(self, key: DefinitionKey) -> None:
+        """Discard an unsaved new definition after checking draft dependencies.
+
+        Published definitions require transactional deletion and are not
+        removed by this operation. The caller can display the dependent IDs
+        from the exception before changing the draft.
+        """
+        if key in self.base.definitions:
+            raise ValueError("Published definitions require transactional deletion")
+        if key not in self.changes:
+            raise KeyError(key)
+        resources = {item: record.definition for item, record in self.base.definitions.items()}
+        resources.update(self.changes)
+        commands = tuple(item for item in resources.values() if isinstance(item, d.Command))
+        scripts = tuple(item for item in resources.values() if isinstance(item, d.Script))
+        kind = {DefinitionKind.VARIABLE: "variable", DefinitionKind.COMMAND: "command"}.get(
+            key.kind
+        )
+        dependent = (
+            usages(key.identity, commands=commands, scripts=scripts, kind=kind) if kind else ()
+        )
+        if dependent:
+            raise DefinitionInUse(key, dependent)
+        del self.changes[key]
 
     def affected_automations(self) -> tuple[str, ...]:
         """Return enabled automatic scripts affected by a command behavior change."""

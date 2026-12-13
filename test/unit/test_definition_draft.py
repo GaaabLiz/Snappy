@@ -83,3 +83,29 @@ def test_new_automatic_script_after_preview_requires_review(tmp_path):
         draft.save()
     assert draft.changes[command.key].text == "echo changed"
     assert store.get(command.key).definition == CMD
+
+
+def test_discard_new_definition_checks_draft_references(tmp_path):
+    from snappy.model.script_management.definition_draft import DefinitionInUse
+    from snappy.model.script_management.definition_store import definition_key
+
+    store = DefinitionStore(tmp_path, environment=ENV)
+    draft = DefinitionDraft(store)
+    draft.put(VAR)
+    draft.put(CMD)
+    with pytest.raises(DefinitionInUse) as error:
+        draft.remove_new(definition_key(VAR))
+    assert error.value.dependents == (CMD.id,)
+    draft.remove_new(definition_key(CMD))
+    draft.remove_new(definition_key(VAR))
+    assert not draft.changes
+    assert not store.snapshot().definitions
+
+
+def test_discard_cannot_remove_published_definition(tmp_path):
+    store = DefinitionStore(tmp_path, environment=ENV)
+    record = store.save(VAR, expected_revision=None)
+    draft = DefinitionDraft(store)
+    with pytest.raises(ValueError, match="transactional deletion"):
+        draft.remove_new(record.key)
+    assert store.get(record.key) == record
