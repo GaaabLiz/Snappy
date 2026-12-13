@@ -192,12 +192,15 @@ def test_stop_during_preparation_does_not_start_command(qtbot, tmp_path, monkeyp
         return original(*args, **kwargs)
 
     monkeypatch.setattr(module, "select_working_directory", delayed)
-    results = []
+    results, stopping = [], []
     service.finished.connect(lambda run_id, result: results.append(result))
+    service.stopping.connect(stopping.append)
     service.start(PreparedExecution(execution, (command,), ()))
     try:
         qtbot.waitUntil(started.is_set, timeout=5000)
         assert service.stop(execution.id)
+        assert not service.stop(execution.id)
+        assert stopping == [execution.id]
     finally:
         release.set()
     qtbot.waitUntil(lambda: bool(results), timeout=5000)

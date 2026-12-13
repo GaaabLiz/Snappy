@@ -49,6 +49,7 @@ class ExecutionService(QObject):
 
     output = Signal(str, str, str)
     terminal_requested = Signal(str, str, object)
+    stopping = Signal(str)
     finished = Signal(str, object)
     start_failed = Signal(str, str)
     history_error = Signal(str, str)
@@ -90,7 +91,8 @@ class ExecutionService(QObject):
 
         def prepare():
             directory = select_working_directory(
-                prepared, self.execution_root, protected=self.protected
+                prepared, self.execution_root,
+                protected=(*self.protected, self.history.path, self.logs.root),
             )
             captured = replace(
                 prepared,
@@ -235,9 +237,10 @@ class ExecutionService(QObject):
     def stop(self, run_id: str) -> bool:
         """Request Stop for one preparing, queued or running execution."""
         state = self._runs.get(run_id)
-        if state is None or state["phase"] == "finishing":
+        if state is None or state["phase"] in ("finishing", "aborting") or state["stop"].is_set():
             return False
         state["stop"].set()
+        self.stopping.emit(run_id)
         if state["phase"] == "running":
             self.pool.stop(run_id)
         return True
