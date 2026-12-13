@@ -37,7 +37,6 @@ def test_pending_publication_is_identified_from_retained_file(tmp_path):
 
 
 def test_forced_exit_before_and_after_atomic_exchange(tmp_path):
-    import os
     import subprocess
     import sys
     import textwrap
@@ -71,7 +70,9 @@ def test_forced_exit_before_and_after_atomic_exchange(tmp_path):
                 os._exit(73)
         if phase == "after":
             replacement.exchange_file = crash_after_exchange
-        replacement.replace_text_files([target], lambda _: "new", max_size=100, before_publish=before)
+        replacement.replace_text_files(
+            [target], lambda _: "new", max_size=100, before_publish=before
+        )
     """)
     for phase, expected in (("before", "not_published"), ("after", "published")):
         root = tmp_path / phase

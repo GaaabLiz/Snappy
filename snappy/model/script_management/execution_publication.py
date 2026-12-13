@@ -74,7 +74,8 @@ class ExecutionPublications:
         with self.history._connect() as connection:
             return (
                 connection.execute(
-                    "SELECT 1 FROM script_publications WHERE run_id = ? AND state != 'resolved' LIMIT 1",
+                    "SELECT 1 FROM script_publications "
+                    "WHERE run_id = ? AND state != 'resolved' LIMIT 1",
                     (run_id,),
                 ).fetchone()
                 is not None
