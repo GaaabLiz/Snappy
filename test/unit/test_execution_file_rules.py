@@ -38,6 +38,12 @@ def test_json_preserves_format_and_value_type():
     source = '{\n  "key": 1,\n  "other": "yes"\n}\n'
     expected = '{\n  "key": {"ok":true},\n  "other": "yes"\n}\n'
     assert transform_file_action(action, source, Path("x.json")) == expected
-    for value in ('{"other":1}', '{broken'):
+    for value in ('{"other":1}', "{broken"):
         with pytest.raises(ValueError):
             transform_file_action(action, value, Path("x.json"))
+
+
+def test_size_limit_applies_to_input():
+    action = d.ReplaceText("a", "Text", find="old", replacement="new")
+    with pytest.raises(ValueError):
+        transform_file_action(action, "old exceeds limit", Path("x.txt"), max_size=4)

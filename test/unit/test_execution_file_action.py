@@ -151,3 +151,82 @@ def test_changed_confirmed_target_is_not_overwritten(tmp_path):
         assert path.read_text() == "old changed externally"
     finally:
         lease.close()
+
+
+@pytest.mark.parametrize("source", list(d.AssociationSource))
+def test_association_scope_is_held_during_publication(tmp_path, source, monkeypatch):
+    from contextlib import contextmanager
+
+    from pylizlib.core.os.filesystem import text_replacement
+
+    now = datetime.now(UTC)
+    script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"),))
+    execution = d.Execution(uuid4().hex, script, "play", now)
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    lease = history.begin(execution)
+    path = tmp_path / "file.txt"
+    path.write_text("old")
+    target = d.FileTarget(
+        d.FileLocation.SNAPSHOT_FOLDER,
+        "file.txt",
+        association_source=source,
+        catalogue_id="cat" if source is d.AssociationSource.CONFIGURED_SNAPSHOT else "",
+        snapshot_id="snap" if source is d.AssociationSource.CONFIGURED_SNAPSHOT else "",
+        folder_id="folder",
+    )
+    action = d.ReplaceText("node", "Text", target=target, find="old", replacement="new")
+    held = []
+
+    @contextmanager
+    def scope(received):
+        assert received == target
+        held.append(True)
+        try:
+            yield tmp_path
+        finally:
+            held.clear()
+
+    exchange = text_replacement.exchange_file
+
+    def checked_exchange(*args):
+        assert held
+        return exchange(*args)
+
+    monkeypatch.setattr(text_replacement, "exchange_file", checked_exchange)
+    handler = FileActionHandler(
+        ExecutionPublications(history), execution.id, tmp_path, association_scope=scope
+    )
+    try:
+        result = handler(action, SimpleNamespace(is_cancelled=False))
+        assert result.changed and path.read_text() == "new"
+        assert not held
+    finally:
+        lease.close()
+
+
+def test_protected_file_is_not_modified(tmp_path):
+    now = datetime.now(UTC)
+    script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"),))
+    execution = d.Execution(uuid4().hex, script, "play", now)
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    lease = history.begin(execution)
+    protected = tmp_path / "protected"
+    protected.mkdir()
+    path = protected / "file.txt"
+    path.write_text("old")
+    action = d.ReplaceText(
+        "node",
+        "Text",
+        target=d.FileTarget(d.FileLocation.LOCAL, str(path)),
+        find="old",
+        replacement="new",
+    )
+    handler = FileActionHandler(
+        ExecutionPublications(history), execution.id, tmp_path, protected=(protected,)
+    )
+    try:
+        with pytest.raises(ValueError, match="protected"):
+            handler(action, SimpleNamespace(is_cancelled=False))
+        assert path.read_text() == "old"
+    finally:
+        lease.close()
