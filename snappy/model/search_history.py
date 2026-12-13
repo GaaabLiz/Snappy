@@ -329,7 +329,7 @@ class SearchHistoryModel(QAbstractTableModel):
     def clear_all(self) -> None:
         """Delete every saved search and exported result file."""
         if self.active is not None:
-            raise RuntimeError("Cannot clear search history while a search is running.")
+            raise RuntimeError(tr("Cannot clear search history while a search is running."))
 
         with closing(self._connect()) as db, db:
             db.execute("DELETE FROM search_runs")

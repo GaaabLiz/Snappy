@@ -50,7 +50,7 @@ class ShellEditor(FormDialog):
         for shell, label in (
             (Shell.POSIX, "sh / Bash / Zsh / Fish"),
             (Shell.POWERSHELL, "PowerShell"),
-            (Shell.CMD, "Command Prompt"),
+            (Shell.CMD, tr("Command Prompt")),
         ):
             self.family.addItem(label, userData=shell)
         self.profile: ShellProfile | None = None

@@ -189,7 +189,7 @@ class ScriptCard(SimpleCardWidget):
     @staticmethod
     def _format_last_execution(value: str | None) -> str:
         if not value:
-            return "N/A"
+            return tr("N/A")
         return format_long_datetime(value)
 
     def _show_details(self, expanded: bool):

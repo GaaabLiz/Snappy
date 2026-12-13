@@ -415,5 +415,9 @@ class SettingController:
         Opens the 'About' dialog displaying application information and version details.
         """
         w = AboutMessageBox(QIcon(RESOURCE_ID_LOGO), app.name, app.version or "", self.view)
+        if hasattr(w, "versionLabel"):
+            w.versionLabel.setText(tr("Version {version}", version=app.version or ""))
+        if hasattr(w, "yesButton"):
+            w.yesButton.setText(tr("Close"))
         if w.exec_():
             pass

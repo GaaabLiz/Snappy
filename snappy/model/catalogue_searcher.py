@@ -84,8 +84,8 @@ class CatalogueSearcherModel(QObject):
                 [current_task],
                 OperationInfo(
                     delay_each_task=0.0,
-                    name=f"Search in {snap.name})",
-                    description="Searching snapshot contents",
+                    name=tr("Search in {name}", name=snap.name),
+                    description=tr("Searching snapshot contents"),
                 ),
             )
             self._op_id_to_snap_id[op.id] = snap.id

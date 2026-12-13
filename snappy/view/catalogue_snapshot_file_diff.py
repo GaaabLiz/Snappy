@@ -28,7 +28,7 @@ class SnapshotFileDiffWindow(AlignedTextDiffWindow):
             right_lines=local_lines,
             left_heading="Snapshot version",
             right_heading="Local version",
-            window_title=f"File differences — {relative_path}",
+            window_title=tr("File differences — {path}", path=relative_path),
             translate=tr,
             load_incrementally=load_incrementally,
             delete_on_close=delete_on_close,

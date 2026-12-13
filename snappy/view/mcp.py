@@ -166,7 +166,10 @@ class McpToolCard(SimpleCardWidget):
 
 class McpView(SnappyQFrame):
     def __init__(self, tools):
-        super().__init__(name="MCP", subtitle=tr("Monitor requests to the snapshot MCP server."))
+        super().__init__(
+            name=tr("MCP"),
+            subtitle=tr("Monitor requests to the snapshot MCP server."),
+        )
         self.install_label_title()
         self._add_server_card()
         self.tabs = SegmentedWidget(self)
@@ -292,7 +295,7 @@ class McpView(SnappyQFrame):
                 client,
                 tool,
                 status_label,
-                "—" if elapsed is None else f"{elapsed} ms",
+                "—" if elapsed is None else tr("{ms} ms", ms=elapsed),
             )
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)

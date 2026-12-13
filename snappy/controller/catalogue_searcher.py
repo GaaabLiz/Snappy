@@ -205,16 +205,16 @@ class CatalogueSearcherController:
             if not isinstance(extensions, list) or not all(
                 isinstance(extension, str) for extension in extensions
             ):
-                raise ValueError("Invalid extension filters")
+                raise ValueError(tr("Invalid extension filters"))
             if not isinstance(ignore_case, bool):
-                raise ValueError("Invalid case-insensitive search setting")
+                raise ValueError(tr("Invalid case-insensitive search setting"))
             if not isinstance(match_whole_word, bool):
-                raise ValueError("Invalid whole-word search setting")
+                raise ValueError(tr("Invalid whole-word search setting"))
             if snapshot_ids is not None and (
                 not isinstance(snapshot_ids, list)
                 or not all(isinstance(snapshot_id, str) for snapshot_id in snapshot_ids)
             ):
-                raise ValueError("Invalid snapshot selection")
+                raise ValueError(tr("Invalid snapshot selection"))
         except (KeyError, TypeError, ValueError) as error:
             MessageBox(
                 tr("Search parameters error"),

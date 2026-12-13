@@ -12,6 +12,7 @@ from pylizlib.core.os.snap import (
 )
 from pylizlib.qt.handler.operation_core import Task
 
+from snappy.application.i18n import tr
 from snappy.model.operation import operation_status
 
 
@@ -22,7 +23,7 @@ class SnapSearchTask(Task):
         self, params: SnapshotSearchParams, snapshot: Snapshot, catalogue: SnapshotCatalogue
     ):
         """Keep the requested snapshot and search parameters for the worker."""
-        super().__init__(f"Search in {snapshot.name}")
+        super().__init__(tr("Search in {name}", name=snapshot.name))
         self.params = params
         self.snapshot = snapshot
         self.searcher = SnapshotSearcher(catalogue)

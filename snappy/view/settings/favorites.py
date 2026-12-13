@@ -66,7 +66,7 @@ class FavoritesSettingsTab(SettingsTabBase):
                 dialog_file_filter=(
                     tr("Executable Files (*.exe);;All Files (*.*)")
                     if sys.platform == "win32"
-                    else "All Files (*)"
+                    else tr("All Files (*)")
                 ),
             )
             self.add_card(setting_fav_exes, self.card_fav_exes)
