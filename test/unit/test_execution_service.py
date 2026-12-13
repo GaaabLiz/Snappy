@@ -304,3 +304,33 @@ def test_full_output_is_kept_in_logs_with_bounded_preview(qtbot, tmp_path):
     assert paths["stderr"].read_bytes() == b"error"
     assert len(results[0].results[0].output) == 65536
     assert "truncated" in results[0].results[0].detail
+
+
+def test_command_timeout_is_recorded_as_failure(qtbot, tmp_path):
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime.now(UTC)
+    command = d.Command(
+        "cmd", "Slow", "Ada", now, now, "sleep 5", "sh", executable, timeout_seconds=1
+    )
+    script = d.Script(
+        "job", "Job", "Ada", now, now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Slow", command_id="cmd")),
+    )
+    execution = d.Execution(
+        uuid4().hex, script, "play", now,
+        results=(d.ActionResult("node", "Slow", d.ActionStatus.WAITING),),
+    )
+    root = tmp_path / "execution"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    service = ExecutionService(history, root)
+    results = []
+    service.finished.connect(lambda run_id, result: results.append(result))
+    service.start(PreparedExecution(execution, (command,), ()))
+    qtbot.waitUntil(lambda: bool(results), timeout=8000)
+    assert results[0].status == d.ExecutionStatus.FAILED
+    assert results[0].results[0].status == d.ActionStatus.FAILED
+    assert "timeout" in results[0].results[0].detail.lower()
+    assert history.entries()[0].status == "failed"
