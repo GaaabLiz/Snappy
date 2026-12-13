@@ -18,6 +18,7 @@ from snappy.model.script_management.definition_store import (
     definition_key,
 )
 from snappy.view.command_definition_editor import CommandDefinitionEditor
+from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
 
 
@@ -112,8 +113,16 @@ class DefinitionManagerDialog(FormDialog):
             if len(set(keys)) != len(keys) or any(key in existing for key in keys):
                 self.show_error(tr("A definition with this identity already exists."))
                 return
+            previous_changes = dict(self.draft.changes)
+            previous_removals = dict(self.draft.removals)
             for variable in pending_variables:
                 self.draft.put(variable)
+            if isinstance(result, d.Command):
+                review = DependencyReviewDialog(self, result, self.draft)
+                if not review.exec():
+                    self.draft.changes = previous_changes
+                    self.draft.removals = previous_removals
+                    return
             self.draft.put(result)
             self._refresh()
 

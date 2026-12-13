@@ -110,3 +110,34 @@ def test_cancel_nested_manager_restores_enclosing_draft(qtbot, tmp_path):
     assert not draft.removals
     assert len(draft.changes) == 1
     assert store.get(record.key) == record
+
+
+def test_cancel_dependency_review_keeps_previous_draft(qtbot, tmp_path, monkeypatch):
+    from snappy.view import definition_manager as module
+
+    store = DefinitionStore(tmp_path)
+    draft = DefinitionDraft(store)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.COMMAND)
+    command = d.Command("cmd", "Prepare", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")
+
+    class Editor:
+        def exec(self):
+            return True
+
+        def get_definition(self):
+            return command
+
+    class CancelledReview:
+        def __init__(self, parent, resource, draft):
+            draft.put(VAR)
+
+        def exec(self):
+            return False
+
+    monkeypatch.setattr(dialog, "_editor", lambda *args, **kwargs: Editor())
+    monkeypatch.setattr(module, "DependencyReviewDialog", CancelledReview)
+    dialog._add()
+    assert not draft.changes
+    assert not store.snapshot().definitions
