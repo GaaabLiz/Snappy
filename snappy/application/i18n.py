@@ -8,6 +8,11 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Executable": {"it": "Eseguibile"},
+    "Variables": {"it": "Variabili"},
+    "Local value": {"it": "Valore locale"},
+    "Shared value": {"it": "Valore condiviso"},
+    "Shell profile": {"it": "Profilo shell"},
     "A definition with this identity already exists.": {
         "it": "Esiste già una definizione con questa identità."
     },

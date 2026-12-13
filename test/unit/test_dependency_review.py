@@ -46,3 +46,15 @@ def test_dependency_scheduled_for_removal_is_not_reused(qtbot, tmp_path):
     assert not dialog.validate()
     assert dialog.decisions[0].identity == "ROOT"
     assert definition_key(VAR) in draft.removals
+
+
+def test_shared_value_difference_is_visible(qtbot, tmp_path):
+    from dataclasses import replace
+
+    draft = DefinitionDraft(DefinitionStore(tmp_path))
+    draft.put(VAR)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DependencyReviewDialog(parent, CMD, draft, variables=(replace(VAR, value="shared"),))
+    assert "shared" in dialog.list.item(0).text()
+    assert "Local value" in dialog.list.item(0).text()

@@ -73,7 +73,31 @@ class DependencyReviewDialog(FormDialog):
         )
         self.list.clear()
         for item in self.decisions:
-            detail = ", ".join(item.differences)
+            labels = {
+                "value": tr("Value"),
+                "type": tr("Type"),
+                "text": tr("Command"),
+                "shell": tr("Shell"),
+                "executable": tr("Executable"),
+                "variables": tr("Variables"),
+                "timeout_seconds": tr("Timeout"),
+                "output_encoding": tr("Output encoding"),
+                "load_profile": tr("Shell profile"),
+                "interactive": tr("Interactive terminal"),
+            }
+            detail = ", ".join(labels.get(name, name) for name in item.differences)
+            if (
+                isinstance(item.incoming, d.Variable)
+                and isinstance(item.local, d.Variable)
+                and "value" in item.differences
+            ):
+                detail += (
+                    f"; {tr('Local value')}: {item.local.value!s}"
+                    f"; {tr('Shared value')}: {item.incoming.value!s}"
+                )
+            if item.incoming is not None:
+                detail += f"; {tr('Author')}: {item.incoming.author}"
+            detail = detail.strip("; ")
             status = {
                 DependencyStatus.REUSE: tr("Reuse"),
                 DependencyStatus.MISSING: tr("Missing"),
