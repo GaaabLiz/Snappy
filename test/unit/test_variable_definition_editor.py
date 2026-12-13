@@ -41,3 +41,16 @@ def test_type_change_filters_previous_values(qtbot):
     editor.value.setText("wrong")
     assert not editor.validate()
     assert variable.value == "hello"
+
+
+def test_select_folder_path(qtbot, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    editor = VariableDefinitionEditor(parent)
+    editor.key.setText("TARGET")
+    editor.kind.setCurrentIndex(2)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: "/chosen/folder")
+    editor._choose_folder()
+    assert editor.get_variable().value == "/chosen/folder"

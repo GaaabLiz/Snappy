@@ -33,7 +33,8 @@ class VariableDefinitionEditor(FormDialog):
         self.value = LineEdit(self)
         self.description = LineEdit(self)
         self.suggestions = ComboBox(self)
-        self.browse = PushButton(tr("Browse…"), self)
+        self.browse = PushButton(tr("File…"), self)
+        self.browse_folder = PushButton(tr("Folder…"), self)
         for label, kind in (
             (tr("String"), VariableType.STRING),
             (tr("Number"), VariableType.NUMBER),
@@ -45,6 +46,7 @@ class VariableDefinitionEditor(FormDialog):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.value)
         layout.addWidget(self.browse)
+        layout.addWidget(self.browse_folder)
         form = self.form()
         form.addRow(tr("Key"), self.key)
         form.addRow(tr("Type"), self.kind)
@@ -64,10 +66,13 @@ class VariableDefinitionEditor(FormDialog):
         self.kind.currentIndexChanged.connect(self._refresh_suggestions)
         self.suggestions.currentIndexChanged.connect(self._select_suggestion)
         self.browse.clicked.connect(self._choose_path)
+        self.browse_folder.clicked.connect(self._choose_folder)
         self._refresh_suggestions()
 
     def _refresh_suggestions(self):
-        self.browse.setVisible(self.kind.currentData() == VariableType.PATH)
+        is_path = self.kind.currentData() == VariableType.PATH
+        self.browse.setVisible(is_path)
+        self.browse_folder.setVisible(is_path)
         self.suggestions.blockSignals(True)
         self.suggestions.clear()
         self.suggestions.addItem(tr("Choose a previous value"), userData=None)
@@ -88,6 +93,11 @@ class VariableDefinitionEditor(FormDialog):
 
     def _choose_path(self):
         path, _ = QFileDialog.getSaveFileName(self, tr("Select a path"), self.value.text())
+        if path:
+            self.value.setText(path)
+
+    def _choose_folder(self):
+        path = QFileDialog.getExistingDirectory(self, tr("Select a folder"), self.value.text())
         if path:
             self.value.setText(path)
 

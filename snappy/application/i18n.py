@@ -8,6 +8,8 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "File…": {"it": "File…"},
+    "Folder…": {"it": "Cartella…"},
     "Executable": {"it": "Eseguibile"},
     "Variables": {"it": "Variabili"},
     "Local value": {"it": "Valore locale"},
