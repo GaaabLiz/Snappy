@@ -1,0 +1,118 @@
+"""Remove expired, explicitly managed execution directories conservatively."""
+
+import os
+import re
+import shutil
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from pylizlib.core.os.filesystem.atomic import AtomicFile
+from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
+from pylizlib.core.os.paths.safety import assert_no_link_components
+
+from snappy.domain.script_definitions import ExecutionStatus
+from snappy.model.script_management.execution_history import ExecutionHistory
+
+
+@dataclass(frozen=True)
+class CleanupReport:
+    """Run IDs removed and skipped with their reason; no file contents are logged."""
+
+    removed: tuple[str, ...]
+    skipped: tuple[tuple[str, str], ...]
+
+
+def clean_expired_directories(
+    history: ExecutionHistory,
+    root: Path,
+    *,
+    retention_days: int = 30,
+    recovery_safe: Callable[[str, Path], bool],
+    protected: tuple[Path, ...] = (),
+    now: datetime | None = None,
+) -> CleanupReport:
+    """Remove expired managed directories only when recovery is explicitly safe.
+
+    Custom directories, active runs, unknown markers, protected paths and runs
+    with recovery material are retained. The caller decides recovery safety;
+    it must not return True when recovery state is unknown.
+    """
+    if type(retention_days) is not int or retention_days < 1:
+        raise ValueError("Retention must be a positive number of days")
+    now = now or datetime.now(timezone.utc)
+    if now.utcoffset() is None:
+        raise ValueError("Current time must be timezone aware")
+    root = Path(root).absolute()
+    assert_no_link_components(root)
+    root = root.resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("Execution root must be a directory")
+    protected_paths = tuple(Path(path).resolve(strict=False) for path in protected)
+    removed, skipped = [], []
+    for entry in history.entries():
+        if (
+            not entry.managed_directory
+            or entry.status == ExecutionStatus.RUNNING.value
+            or not entry.finished_at
+        ):
+            continue
+        try:
+            finished = datetime.fromisoformat(entry.finished_at)
+            if finished.utcoffset() is None:
+                raise ValueError("Invalid completion timestamp")
+            if finished > now - timedelta(days=retention_days):
+                continue
+            if not re.fullmatch(r"[0-9a-f]{32}", entry.id):
+                raise ValueError("Invalid run ID")
+            candidate = root / entry.id
+            if Path(entry.working_directory) != candidate:
+                raise ValueError("Stored directory does not match the managed location")
+            assert_no_link_components(candidate)
+            if not candidate.exists():
+                continue
+            if not candidate.is_dir():
+                raise ValueError("Managed entry is not a directory")
+            if any(
+                candidate == path
+                or candidate.is_relative_to(path)
+                or path.is_relative_to(candidate)
+                for path in protected_paths
+            ):
+                raise ValueError("Directory overlaps a protected location")
+            marker = candidate / ".snappy-execution"
+            assert_no_link_components(marker)
+            if AtomicFile.read_bytes(marker) != (entry.id + "\n").encode("ascii"):
+                raise ValueError("Managed directory marker does not match")
+            if not recovery_safe(entry.id, candidate):
+                skipped.append((entry.id, "recovery_required"))
+                continue
+            if not shutil.rmtree.avoids_symlink_attacks or not hasattr(os, "O_DIRECTORY"):
+                skipped.append((entry.id, "safe_cleanup_unavailable"))
+                continue
+            lock = FileLock(history._lock_path(entry.id), create_mode=None)
+            with lock:
+                assert_no_link_components(root)
+                assert_no_link_components(candidate)
+                assert_no_link_components(marker)
+                if AtomicFile.read_bytes(marker) != (entry.id + "\n").encode("ascii"):
+                    raise ValueError("Managed directory marker changed")
+                if not recovery_safe(entry.id, candidate):
+                    skipped.append((entry.id, "recovery_required"))
+                    continue
+                descriptor = os.open(
+                    root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+                )
+                try:
+                    if not os.path.samestat(root.stat(), os.fstat(descriptor)):
+                        raise ValueError("Execution root changed")
+                    shutil.rmtree(entry.id, dir_fd=descriptor)
+                finally:
+                    os.close(descriptor)
+            removed.append(entry.id)
+        except FileLockBusyError:
+            skipped.append((entry.id, "active"))
+        except (OSError, ValueError) as error:
+            skipped.append((entry.id, type(error).__name__))
+    return CleanupReport(tuple(removed), tuple(skipped))
