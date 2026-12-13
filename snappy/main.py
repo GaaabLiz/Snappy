@@ -45,6 +45,10 @@ def main():
     translator = FluentTranslator(locale)
     qt_app.installTranslator(translator)
 
+    from snappy.application.qt_i18n import install_extra_translators
+
+    install_extra_translators(qt_app, locale, lang)
+
     PATH_TEMP.mkdir(parents=True, exist_ok=True)
     instance_lock = QLockFile(str(PATH_TEMP / "snappy-instance.lock"))
     if not instance_lock.tryLock(0):

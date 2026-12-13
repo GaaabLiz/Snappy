@@ -74,7 +74,7 @@ _translations: dict[str, dict[str, str]] = {
     "Tool": {"it": "Strumento"},
     "Partial": {"it": "Parziale"},
     "Change": {"it": "Modifica"},
-    "Starting…": {"it": "Avvio in corso"},
+    "Starting…": {"it": "Avvio in corso…"},
     "The server is disabled in Settings.": {"it": "Il server è disattivato nelle impostazioni."},
     "The server is initializing.": {"it": "Inizializzazione del server."},
     "The server accepts authenticated clients.": {"it": "Il server accetta client autenticati."},
@@ -122,7 +122,7 @@ _translations: dict[str, dict[str, str]] = {
     "Optional": {"it": "Facoltativo"},
     "Response": {"it": "Risposta"},
     "Copy request example": {"it": "Copia esempio richiesta"},
-    "Request history": {"it": "Storico"},
+    "Request history": {"it": "Cronologia richieste"},
     "Tools": {"it": "Strumenti"},
     "MCP server": {"it": "Server MCP"},
     "HTTP endpoint": {"it": "Endpoint HTTP"},
@@ -800,7 +800,7 @@ _translations: dict[str, dict[str, str]] = {
     "Duplicate": {"it": "Duplica"},
     "Description": {"it": "Descrizione"},
     "Date/Time": {"it": "Data/Ora"},
-    "Tags": {"it": "Tags"},
+    "Tags": {"it": "Tag"},
     "Import a configuration": {"it": "Importa una configurazione"},
     "Edit a configuration": {"it": "Modifica una configurazione"},
     "CREATE CONFIGURATION": {"it": "CREA CONFIGURAZIONE"},
@@ -821,7 +821,7 @@ _translations: dict[str, dict[str, str]] = {
     "ID:": {"it": "ID:"},
     "Name:": {"it": "Nome:"},
     "Description:": {"it": "Descrizione:"},
-    "Tags:": {"it": "Tags:"},
+    "Tags:": {"it": "Tag:"},
     "Add tag...": {"it": "Aggiungi tag..."},
     "No tags": {"it": "Nessun tag"},
     "No tags found. Please create them in the Settings.": {
@@ -833,7 +833,7 @@ _translations: dict[str, dict[str, str]] = {
     "Add folder": {"it": "Aggiungi cartella"},
     "Remove selected folder": {"it": "Rimuovi cartella selezionata"},
     "Add starred folder": {"it": "Aggiungi cartella preferita"},
-    "Select a folder to add to the list": {"it": "Seleziona una cartella ad aggiungere alla lista"},
+    "Select a folder to add to the list": {"it": "Seleziona una cartella da aggiungere alla lista"},
     "Warning": {"it": "Attenzione"},
     "The selected folder is already in the list.": {
         "it": "La cartella selezionata è già presente nella lista."
@@ -881,7 +881,7 @@ _translations: dict[str, dict[str, str]] = {
         "deleted in "
     ): {
         "it": (
-            "Sei sicuro di voler eliminare lo snapshot selezionato ?\n\n Verranno eliminati "
+            "Sei sicuro di voler eliminare lo snapshot selezionato?\n\nVerranno eliminati "
             "tutti i file associati in "
         )
     },
@@ -895,7 +895,7 @@ _translations: dict[str, dict[str, str]] = {
     "{name} Copy": {"it": "Copia di {name}"},
     "Duplicate configuration": {"it": "Duplica configurazione"},
     "Are you sure you want to duplicate the selected configuration?": {
-        "it": "Sei sicuro di voler duplicare la configurazione selezionata ?"
+        "it": "Sei sicuro di voler duplicare la configurazione selezionata?"
     },
     "Duplication error": {"it": "Errore di duplicazione"},
     "An error occurred during duplication: {error}": {
@@ -903,7 +903,7 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Export snapshot": {"it": "Esporta snapshot"},
     "Are you sure you want to export the selected snapshot?": {
-        "it": "Sei sicuro di voler esportare lo snapshot selezionato ?"
+        "it": "Sei sicuro di voler esportare lo snapshot selezionato?"
     },
     "Select the save folder for the snapshot": {
         "it": "Seleziona la cartella di salvataggio dello snapshot"
@@ -914,7 +914,7 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Export associated folders": {"it": "Esporta cartelle associate"},
     "Are you sure you want to export the folders associated with the selected snapshot?": {
-        "it": "Sei sicuro di voler esportare le cartelle associate allo snapshot selezionato ?"
+        "it": "Sei sicuro di voler esportare le cartelle associate allo snapshot selezionato?"
     },
     "Select the save folder for the associated folders": {
         "it": "Seleziona la cartella di salvataggio delle cartelle associate"
@@ -1027,7 +1027,7 @@ _translations: dict[str, dict[str, str]] = {
     ): {
         "it": (
             "Sei sicuro di voler aggiornare le cartelle associate allo snapshot selezionato "
-            "con quelle attualmente installate nel sistema ?"
+            "con quelle attualmente installate nel sistema?"
         )
     },
     "Update error": {"it": "Errore di aggiornamento"},
@@ -1227,7 +1227,7 @@ _translations: dict[str, dict[str, str]] = {
     },
     "This page explains all key features of Snappy and the recommended workflow.": {
         "it": (
-            "Questa pagina spiega tutte le funzionalita principali di Snappy e il flusso di "
+            "Questa pagina spiega tutte le funzionalità principali di Snappy e il flusso di "
             "lavoro consigliato."
         )
     },
@@ -1276,7 +1276,7 @@ _translations: dict[str, dict[str, str]] = {
     ): {
         "it": (
             "Home mostra un riepilogo rapido: numero di snapshot, dimensione totale, numero di "
-            "file/cartelle e file piu pesante tra i dati salvati."
+            "file/cartelle e file più pesante tra i dati salvati."
         )
     },
     "Catalogue screen": {"it": "Schermata Catalogo"},
@@ -1352,7 +1352,7 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Overview details": {
         "it": (
-            "Snappy e uno strumento per salvare e gestire stati di lavoro tramite snapshot. "
+            "Snappy è uno strumento per salvare e gestire stati di lavoro tramite snapshot. "
             "Ogni snapshot rappresenta una configurazione composta da metadati (nome, "
             "descrizione, tag, campi personalizzati) e associazioni verso cartelle "
             "locali.\n\nFunzioni principali:\n- centralizzare configurazioni in un catalogo\n- "
@@ -1367,7 +1367,7 @@ _translations: dict[str, dict[str, str]] = {
         "it": (
             "La schermata Home mostra una panoramica rapida dello stato del catalogo:\n- numero "
             "totale snapshot\n- dimensione complessiva dei dati\n- numero totale file e "
-            "cartelle\n- file piu pesante\n\nUtilita operativa:\n- verifica immediata della "
+            "cartelle\n- file più pesante\n\nUtilità operativa:\n- verifica immediata della "
             "crescita dati\n- controllo della dimensione del catalogo\n- identificazione di file "
             "anomali o troppo grandi\n\nAggiornamento:\n- premendo F5 la Home entra in stato di "
             "aggiornamento\n- a fine refresh vengono ricalcolate tutte le statistiche"
@@ -1375,7 +1375,7 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Catalogue details": {
         "it": (
-            "Catalogo e la schermata principale di gestione snapshot.\n\nAzioni disponibili:\n- "
+            "Catalogo è la schermata principale di gestione snapshot.\n\nAzioni disponibili:\n- "
             "Import: crea una nuova configurazione snapshot\n- Edit: modifica snapshot "
             "esistente\n- Sort: ordina per nome, autore, date, dimensione\n- Search content: "
             "apre la schermata Cerca\n\nMenu contestuale per snapshot:\n- Install\n- "
@@ -2182,10 +2182,10 @@ _translations: dict[str, dict[str, str]] = {
     "Are you sure you want to delete this tag?": {
         "it": "Sei sicuro di voler eliminare questo tag?"
     },
-    "Snapshots - Custom data": {"it": "Snapshots - Dati personalizzati"},
+    "Snapshots - Custom data": {"it": "Snapshot - Dati personalizzati"},
     "Add variable": {"it": "Aggiungi variabile"},
     "Add one or more custom variables to assign to snapshots": {
-        "it": "Aggiungi una o un più variabili personalizzate da assegnare agli snapshots"
+        "it": "Aggiungi una o più variabili personalizzate da assegnare agli snapshot"
     },
     "Enter the variable name": {"it": "Inserisci il nome della variabile"},
     "The variable cannot be empty or already existing": {
@@ -2224,7 +2224,7 @@ _translations: dict[str, dict[str, str]] = {
             "(presenti su questo pc)"
         )
     },
-    "Snapshots": {"it": "Snapshots"},
+    "Snapshots": {"it": "Snapshot"},
     "Starred folders": {"it": "Cartelle preferite"},
     "Add one or more starred folders": {"it": "Aggiungi una o più cartelle preferite"},
     "Select folder": {"it": "Seleziona cartella"},
@@ -2278,8 +2278,8 @@ _translations: dict[str, dict[str, str]] = {
     "Favorites": {"it": "Preferiti"},
     "Open Folder": {"it": "Apri Cartella"},
     "Working folder of {name}": {"it": "Cartella di lavoro di {name}"},
-    "Clear backups": {"it": "Cancella backups"},
-    "Clear Backups of {name}": {"it": "Cancella Backups di {name}"},
+    "Clear backups": {"it": "Cancella backup"},
+    "Clear Backups of {name}": {"it": "Cancella Backup di {name}"},
     "This operation will delete all backup files created by the application.": {
         "it": "Questa operazione eliminerà tutti i file di backup creati dall'applicazione."
     },
@@ -2336,8 +2336,8 @@ _translations: dict[str, dict[str, str]] = {
     "Dashboard Update": {"it": "Aggiornamento Dashboard"},
     "Dashboard data update": {"it": "Aggiornamento dati della dashboard"},
     "Retrieving Monitored Software": {"it": "Recupero Software Monitorati"},
-    "Retrieving saved snapshots": {"it": "Recupero snapshots salvati"},
-    "Updating, please wait": {"it": "Aggiornamento in corso attendere"},
+    "Retrieving saved snapshots": {"it": "Recupero snapshot salvati"},
+    "Updating, please wait": {"it": "Aggiornamento in corso, attendere"},
     "Language": {"it": "Lingua"},
     "Select the application language": {"it": "Seleziona la lingua dell'applicazione"},
     "English": {"it": "Inglese"},
@@ -2360,12 +2360,12 @@ _translations: dict[str, dict[str, str]] = {
     "The new application process could not be started: {error}": {
         "it": "Impossibile avviare il nuovo processo dell’applicazione: {error}"
     },
-    "Backups": {"it": "Backups"},
+    "Backups": {"it": "Backup"},
     "File Name": {"it": "Nome file"},
     "Snapshot ID": {"it": "ID Snapshot"},
     "Backup Type": {"it": "Tipo Backup"},
     "Created At": {"it": "Data creazione"},
-    "Total backups: {count}": {"it": "Totale backups: {count}"},
+    "Total backups: {count}": {"it": "Totale backup: {count}"},
     "Open in Finder": {"it": "Apri nel Finder"},
     "Restore": {"it": "Ripristina"},
     "Confirm Restore": {"it": "Conferma ripristino"},
@@ -2767,8 +2767,8 @@ _translations: dict[str, dict[str, str]] = {
         "Favorites: Register directories and files you use often for quick access throughout "
         "the app.\n• Safety & Backups: Toggle the automatic backup triggers (Before Install, "
         "Before Edit, Before Delete). You can also define the directory where these temporary "
-        "safety backups are kept.\n• Installation Rules: Toggle 'Clear snap attached folders "
-        "before install'. When enabled, Snappy will completely wipe the target directory "
+        "safety backups are kept.\n• Installation Rules: Toggle 'Clear attached folders "
+        "before installation'. When enabled, Snappy will completely wipe the target directory "
         "before copying the snapshot files, preventing stale files from lingering.\n• "
         "Appearance & Locale: Choose Auto, Light or Dark, and change the application language. "
         "(Note: Theme and language changes require an application restart)."
@@ -2860,7 +2860,7 @@ _translations: dict[str, dict[str, str]] = {
         "Catalogue path (preferably on a fast drive). Set up your standard 'Tags' (e.g., "
         "'Production', 'Testing', 'Broken') so you don't have to type them manually every "
         "time.\n\n2. Capture Base States\nOnce your local project is working perfectly, open the "
-        "Catalogue and choose 'Create configuration'. Give it a descriptive name and tag it as "
+        "Catalogue and choose 'Create snapshot'. Give it a descriptive name and tag it as "
         "'Base' or 'Stable'. This is your anchor.\n\n3. Branching and Experimentation\nWhen you "
         "need to test a risky change, 'Duplicate' your base snapshot in the Catalogue. Install "
         "the duplicate. You can now break things locally. If it fails, simply re-install the "
@@ -2885,9 +2885,90 @@ _translations: dict[str, dict[str, str]] = {
             "'Stabile' per tornare indietro istantaneamente. Se ha successo, usa 'Aggiorna con "
             "locali' per salvare il nuovo stato.\n\n4. Revisione e Manutenzione\nControlla "
             "periodicamente la schermata Home per monitorare l'utilizzo dello spazio. Visita "
-            "la schermata Backups per ripulire i vecchi backup di sicurezza ed elimina gli "
+            "la schermata Backup per ripulire i vecchi backup di sicurezza ed elimina gli "
             "snapshot obsoleti dal Catalogo per mantenere il tuo ambiente leggero e reattivo."
         )
+    },
+    "Choose a snapshot.": {"it": "Scegli uno snapshot."},
+    "Insert": {"it": "Inserisci"},
+    "Local folder · {path}": {"it": "Cartella locale · {path}"},
+    "MCP": {"it": "MCP"},
+    "No local folder is configured for this snapshot folder.": {
+        "it": "Nessuna cartella locale è configurata per questa cartella dello snapshot."
+    },
+    "Open folder": {"it": "Apri cartella"},
+    "Remote share · {filesystem} · {source}\n{path}\nUUID {catalogue_id}": {
+        "it": "Condivisione remota · {filesystem} · {source}\n{path}\nUUID {catalogue_id}"
+    },
+    "Replace": {"it": "Sostituisci"},
+    "Replace the existing file?": {"it": "Sostituire il file esistente?"},
+    "Script running": {"it": "Script in esecuzione"},
+    "Shell": {"it": "Shell"},
+    (
+        "Snappy has no confirmed installation record for this snapshot on this computer. "
+        "Install it once before removing installed folders."
+    ): {
+        "it": (
+            "Snappy non ha alcun registro di installazione confermato per questo snapshot su "
+            "questo computer. Installalo almeno una volta prima di rimuovere le cartelle installate."
+        )
+    },
+    (
+        "Snappy kept the saved catalogue selection.\n\nExpected share: {filesystem} · "
+        "{source}\nCatalogue folder: {path}\nCatalogue UUID: {catalogue_id}\n\n{error}\n\n"
+        "Mount or correct the expected share, then retry."
+    ): {
+        "it": (
+            "Snappy ha mantenuto la selezione del catalogo salvata.\n\n"
+            "Condivisione attesa: {filesystem} · {source}\n"
+            "Cartella del catalogo: {path}\n"
+            "UUID del catalogo: {catalogue_id}\n\n"
+            "{error}\n\n"
+            "Monta o correggi la condivisione attesa, poi riprova."
+        )
+    },
+    "The backup folder changed. Review the backup again.": {
+        "it": "La cartella dei backup è cambiata. Rivedi nuovamente il backup."
+    },
+    (
+        "The local catalogue could not be opened:\n{path}\n\n{error}\n\n"
+        "Do you want to use the default catalogue or close the program?"
+    ): {
+        "it": (
+            "Impossibile aprire il catalogo locale:\n{path}\n\n{error}\n\n"
+            "Vuoi usare il catalogo predefinito o chiudere il programma?"
+        )
+    },
+    (
+        "The local folders differ from the backup. Deletion was cancelled and the folders "
+        "were left in place. {error}"
+    ): {
+        "it": (
+            "Le cartelle locali differiscono dal backup. L’eliminazione è stata annullata "
+            "e le cartelle sono state lasciate al loro posto. {error}"
+        )
+    },
+    "The snapshot changed. Reload it and review the backup again.": {
+        "it": "Lo snapshot è cambiato. Ricaricalo e rivedi nuovamente il backup."
+    },
+    "Timeout": {"it": "Timeout"},
+    "OK": {"it": "OK"},
+    "Version {version}": {"it": "Versione {version}"},
+    "Command Prompt": {"it": "Prompt dei comandi"},
+    "File differences — {path}": {"it": "Differenze del file — {path}"},
+    "N/A": {"it": "N/D"},
+    "Search in {name}": {"it": "Ricerca in {name}"},
+    "Searching snapshot contents": {"it": "Ricerca nei contenuti dello snapshot"},
+    "Invalid extension filters": {"it": "Filtri estensione non validi"},
+    "Invalid case-insensitive search setting": {
+        "it": "Impostazione ricerca senza distinzione maiuscole/minuscole non valida"
+    },
+    "Invalid whole-word search setting": {
+        "it": "Impostazione ricerca parole intere non valida"
+    },
+    "Invalid snapshot selection": {"it": "Selezione snapshot non valida"},
+    "Cannot clear search history while a search is running.": {
+        "it": "Impossibile cancellare la cronologia delle ricerche mentre è in corso una ricerca."
     },
 }
 
