@@ -29,12 +29,23 @@ class DefinitionManagerDialog(FormDialog):
     with a test profile or inside a later script editor.
     """
 
-    def __init__(self, parent: QWidget, draft: DefinitionDraft, kind: DefinitionKind):
+    def __init__(
+        self,
+        parent: QWidget,
+        draft: DefinitionDraft,
+        kind: DefinitionKind,
+        *,
+        save_on_accept: bool = True,
+    ):
         if kind not in (DefinitionKind.VARIABLE, DefinitionKind.COMMAND):
             raise ValueError("Only variables and commands have definition editors")
         super().__init__(tr("Manage definitions"), parent, translate=tr)
         self.draft = draft
+        self._initial_changes = dict(draft.changes)
+        self._initial_removals = dict(draft.removals)
+        self.rejected.connect(self._restore_draft)
         self.kind = kind
+        self.save_on_accept = save_on_accept
         self.list = ListWidget(self)
         self.add_button = PushButton(tr("Add"), self)
         self.edit_button = PushButton(tr("Edit"), self)
@@ -48,6 +59,11 @@ class DefinitionManagerDialog(FormDialog):
         self.edit_button.clicked.connect(self._edit)
         self.remove_button.clicked.connect(self._remove)
         self._refresh()
+
+    def _restore_draft(self):
+        """Cancel this dialog's edits without discarding the enclosing draft."""
+        self.draft.changes = dict(self._initial_changes)
+        self.draft.removals = dict(self._initial_removals)
 
     def _resources(self):
         result = {key: item.definition for key, item in self.draft.base.definitions.items()}
@@ -122,6 +138,8 @@ class DefinitionManagerDialog(FormDialog):
         self._refresh()
 
     def validate(self) -> bool:
+        if not self.save_on_accept:
+            return True
         if not self.draft.changes and not self.draft.removals:
             return True
         try:

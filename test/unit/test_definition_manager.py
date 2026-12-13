@@ -78,3 +78,35 @@ def test_adding_duplicate_variable_does_not_replace_existing(qtbot, tmp_path, mo
     dialog._add()
     assert not draft.changes
     assert store.get(record.key) == record
+
+
+def test_nested_manager_accepts_without_publishing(qtbot, tmp_path):
+    store = DefinitionStore(tmp_path)
+    record = store.save(VAR, expected_revision=None)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    draft = DefinitionDraft(store)
+    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.VARIABLE, save_on_accept=False)
+    dialog.list.setCurrentRow(0)
+    dialog._remove()
+    assert dialog.validate()
+    assert store.get(record.key) == record
+    assert record.key in draft.removals
+
+
+def test_cancel_nested_manager_restores_enclosing_draft(qtbot, tmp_path):
+    store = DefinitionStore(tmp_path)
+    record = store.save(VAR, expected_revision=None)
+    draft = DefinitionDraft(store)
+    draft.put(d.Variable("OTHER", d.VariableType.STRING, "Ada", NOW, NOW, value="draft"))
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.VARIABLE, save_on_accept=False)
+    dialog.list.setCurrentRow(dialog.keys.index(record.key))
+    dialog._remove()
+    assert record.key in draft.removals
+    dialog.reject()
+    qtbot.waitUntil(lambda: not draft.removals, timeout=1000)
+    assert not draft.removals
+    assert len(draft.changes) == 1
+    assert store.get(record.key) == record
