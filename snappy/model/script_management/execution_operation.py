@@ -1,0 +1,83 @@
+"""Build a PylizLib operation for one captured script execution.
+
+This component accepts injected action handlers for controlled service tests.
+It does not provide CLI execution, persistent history, or a terminal yet.
+"""
+
+from collections.abc import Callable
+from dataclasses import replace
+
+from pylizlib.qt.handler.operation_core import Operation, Task
+from pylizlib.qt.handler.operation_domain import OperationInfo, OperationStatus
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.execution_snapshot import PreparedExecution
+
+
+class ActionTask(Task):
+    """One uniquely identified action and its injected execution handler."""
+
+    def __init__(self, action: d.Action, handler: Callable, *, stop_on_error: bool):
+        # PylizLib correlates task signals by name, so use the stable node ID.
+        super().__init__(action.id, abort_all_on_error=stop_on_error)
+        self.action = action
+        self.handler = handler
+
+    def execute(self):
+        return self.handler(self.action, self)
+
+
+def build_operation(prepared: PreparedExecution, handler: Callable) -> Operation:
+    """Create one operation and one task per action, in the saved order."""
+    actions = [node for node in prepared.execution.script.nodes if isinstance(node, d.Action)]
+    if not actions:
+        raise ValueError("An execution needs at least one action")
+    tasks = [
+        ActionTask(action, handler, stop_on_error=prepared.execution.script.stop_on_error)
+        for action in actions
+    ]
+    return Operation(tasks, OperationInfo(prepared.execution.id, prepared.execution.script.name))
+
+
+def summarize_operation(prepared: PreparedExecution, operation: Operation) -> d.Execution:
+    """Translate finished task states into the product's local execution record.
+
+    Call only after the operation has stopped. Pending tasks after an error are
+    skipped; PylizLib's failed operation can represent completed-with-errors.
+    """
+    if operation.running or operation.status in (
+        OperationStatus.Pending,
+        OperationStatus.InProgress,
+    ):
+        raise ValueError("Operation is not finished")
+    actions = [node for node in prepared.execution.script.nodes if isinstance(node, d.Action)]
+    if operation.info.name != prepared.execution.id or len(operation.tasks) != len(actions):
+        raise ValueError("Operation does not belong to this execution")
+    if any(
+        not isinstance(task, ActionTask) or task.action != action
+        for task, action in zip(operation.tasks, actions, strict=True)
+    ):
+        raise ValueError("Operation actions do not match this execution")
+    results = []
+    for task in operation.tasks:
+        if not isinstance(task, ActionTask):
+            raise ValueError("Unexpected task type")
+        status = {
+            OperationStatus.Pending: d.ActionStatus.SKIPPED,
+            OperationStatus.InProgress: d.ActionStatus.RUNNING,
+            OperationStatus.Completed: d.ActionStatus.COMPLETED,
+            OperationStatus.Failed: d.ActionStatus.FAILED,
+            OperationStatus.Cancelled: d.ActionStatus.CANCELLED,
+        }[task.status]
+        results.append(d.ActionResult(task.action.id, task.action.name, status))
+    if operation.status is OperationStatus.Cancelled:
+        outcome = d.ExecutionStatus.CANCELLED
+    elif operation.status is OperationStatus.Failed:
+        outcome = (
+            d.ExecutionStatus.FAILED
+            if prepared.execution.script.stop_on_error
+            else d.ExecutionStatus.COMPLETED_WITH_ERRORS
+        )
+    else:
+        outcome = d.ExecutionStatus.SUCCEEDED
+    return replace(prepared.execution, status=outcome, results=tuple(results))
