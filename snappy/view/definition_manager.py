@@ -1,0 +1,144 @@
+"""Manage command or variable definitions through one private draft."""
+
+from pylizlib.qtfw.ui.forms import FormDialog
+from PySide6.QtWidgets import QMessageBox, QWidget
+from qfluentwidgets import ListWidget, PushButton
+
+from snappy.application.i18n import tr
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_draft import (
+    AutomationChoiceRequired,
+    DefinitionDraft,
+    DefinitionInUse,
+)
+from snappy.model.script_management.definition_store import (
+    DefinitionKind,
+    RevisionConflict,
+    SnapshotConflict,
+)
+from snappy.view.command_definition_editor import CommandDefinitionEditor
+from snappy.view.variable_definition_editor import VariableDefinitionEditor
+
+
+class DefinitionManagerDialog(FormDialog):
+    """Edit one resource list and save its draft only after confirmation.
+
+    Closing the dialog discards the draft. Removing a resource in use reports
+    its dependents and leaves it intact. The same dialog is usable standalone
+    with a test profile or inside a later script editor.
+    """
+
+    def __init__(self, parent: QWidget, draft: DefinitionDraft, kind: DefinitionKind):
+        if kind not in (DefinitionKind.VARIABLE, DefinitionKind.COMMAND):
+            raise ValueError("Only variables and commands have definition editors")
+        super().__init__(tr("Manage definitions"), parent, translate=tr)
+        self.draft = draft
+        self.kind = kind
+        self.list = ListWidget(self)
+        self.add_button = PushButton(tr("Add"), self)
+        self.edit_button = PushButton(tr("Edit"), self)
+        self.remove_button = PushButton(tr("Remove"), self)
+        form = self.form()
+        form.addRow(self.list)
+        form.addRow(self.add_button, self.edit_button)
+        form.addRow(self.remove_button)
+        self.list.currentRowChanged.connect(self._selection)
+        self.add_button.clicked.connect(self._add)
+        self.edit_button.clicked.connect(self._edit)
+        self.remove_button.clicked.connect(self._remove)
+        self._refresh()
+
+    def _resources(self):
+        result = {key: item.definition for key, item in self.draft.base.definitions.items()}
+        result.update(self.draft.changes)
+        for key in self.draft.removals:
+            result.pop(key, None)
+        return result
+
+    def _refresh(self):
+        resources = self._resources()
+        self.keys = sorted(
+            (key for key in resources if key.kind == self.kind), key=lambda key: key.identity
+        )
+        self.list.clear()
+        for key in self.keys:
+            item = resources[key]
+            self.list.addItem(item.key if isinstance(item, d.Variable) else item.name)
+        self._selection(-1)
+
+    def _selection(self, row):
+        selected = 0 <= row < len(self.keys)
+        self.edit_button.setEnabled(selected)
+        self.remove_button.setEnabled(selected)
+
+    def _editor(self, resource=None):
+        if self.kind is DefinitionKind.VARIABLE:
+            return VariableDefinitionEditor(self, resource)
+        variables = tuple(
+            item for item in self._resources().values() if isinstance(item, d.Variable)
+        )
+        return CommandDefinitionEditor(self, variables, resource, add_variable_draft=self.draft.put)
+
+    def _edit_resource(self, resource=None):
+        dialog = self._editor(resource)
+        if dialog.exec():
+            self.draft.put(
+                dialog.get_variable()
+                if self.kind is DefinitionKind.VARIABLE
+                else dialog.get_definition()
+            )
+            self._refresh()
+
+    def _add(self):
+        self._edit_resource()
+
+    def _edit(self):
+        row = self.list.currentRow()
+        if 0 <= row < len(self.keys):
+            self._edit_resource(self._resources()[self.keys[row]])
+
+    def _remove(self):
+        row = self.list.currentRow()
+        if not 0 <= row < len(self.keys):
+            return
+        try:
+            self.draft.remove(self.keys[row])
+        except DefinitionInUse as error:
+            self.show_error(tr("Used by: ") + ", ".join(error.dependents))
+            return
+        self.show_error("")
+        self._refresh()
+
+    def validate(self) -> bool:
+        if not self.draft.changes and not self.draft.removals:
+            return True
+        try:
+            self.draft.save()
+        except AutomationChoiceRequired as error:
+            message = tr("Disable automatic starts for: ") + ", ".join(error.script_ids)
+            result = QMessageBox.question(
+                self,
+                tr("Affected scripts"),
+                message,
+                QMessageBox.StandardButton.Yes
+                | QMessageBox.StandardButton.No
+                | QMessageBox.StandardButton.Cancel,
+            )
+            if result == QMessageBox.StandardButton.Cancel:
+                return False
+            try:
+                self.draft.save(disable_automations=result == QMessageBox.StandardButton.Yes)
+            except (
+                ValueError,
+                OSError,
+                RuntimeError,
+                RevisionConflict,
+                SnapshotConflict,
+            ) as failure:
+                self.show_error(str(failure))
+                return False
+        except (ValueError, OSError, RuntimeError, RevisionConflict, SnapshotConflict) as failure:
+            self.show_error(str(failure))
+            return False
+        self.show_error("")
+        return True
