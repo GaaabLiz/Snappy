@@ -334,3 +334,50 @@ def test_command_timeout_is_recorded_as_failure(qtbot, tmp_path):
     assert results[0].results[0].status == d.ActionStatus.FAILED
     assert "timeout" in results[0].results[0].detail.lower()
     assert history.entries()[0].status == "failed"
+
+
+def test_forced_process_exit_marks_actual_running_command_interrupted(tmp_path):
+    import os
+    import subprocess
+    import sys
+    import textwrap
+
+    if not shutil.which("sh"):
+        pytest.skip("POSIX shell is unavailable")
+    program = textwrap.dedent('''
+        import os, shutil, sys
+        from datetime import UTC, datetime
+        from uuid import uuid4
+        from pathlib import Path
+        from PySide6.QtWidgets import QApplication
+        from snappy.domain import script_definitions as d
+        from snappy.model.script_management.execution_history import ExecutionHistory
+        from snappy.model.script_management.execution_service import ExecutionService
+        from snappy.model.script_management.execution_snapshot import PreparedExecution
+
+        app = QApplication([])
+        now = datetime.now(UTC)
+        command = d.Command("cmd", "Slow", "Ada", now, now,
+                            "printf started; sleep 1", "sh", shutil.which("sh"))
+        script = d.Script("job", "Job", "Ada", now, now,
+                          (d.ManualTrigger("play", "Play"),
+                           d.RunCommand("node", "Slow", command_id="cmd")))
+        execution = d.Execution(uuid4().hex, script, "play", now,
+                                results=(d.ActionResult("node", "Slow", d.ActionStatus.WAITING),))
+        root = Path(sys.argv[1]) / "execution"
+        root.mkdir()
+        history = ExecutionHistory(Path(sys.argv[1]) / "history.sqlite")
+        service = ExecutionService(history, root)
+        service.output.connect(lambda *_: os._exit(73))
+        service.start(PreparedExecution(execution, (command,), ()))
+        app.exec()
+    ''')
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    result = subprocess.run([sys.executable, "-c", program, str(tmp_path)], env=env, timeout=15)
+    assert result.returncode == 73
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    assert history.entries()[0].status == "running"
+    assert history.recover_interrupted() == ()
+    record = history.entries()[0]
+    assert record.status == "interrupted"
+    assert "running" in record.results
