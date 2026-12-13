@@ -1,0 +1,140 @@
+"""Storage tests use only pytest's disposable data profiles."""
+
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import pytest
+from pylizlib.core.os.filesystem.atomic import AtomicFile
+from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_store import (
+    DefinitionKey,
+    DefinitionKind,
+    DefinitionStore,
+    DefinitionUnavailableError,
+    DefinitionValidationError,
+    RevisionConflict,
+)
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+VAR = d.Variable("ROOT", d.VariableType.STRING, "Ada", NOW, NOW, value="secret")
+CMD = d.Command("command", "Prepare", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh", ("ROOT",))
+SCRIPT = d.Script(
+    "script",
+    "Job",
+    "Ada",
+    NOW,
+    NOW,
+    (d.ManualTrigger("start", "Start"), d.RunCommand("run", "Run", command_id="command")),
+)
+
+
+def test_save_and_read_per_resource(tmp_path):
+    store = DefinitionStore(tmp_path)
+    variable = store.save(VAR, expected_revision=None)
+    command = store.save(CMD, expected_revision=None)
+    script = store.save(SCRIPT, expected_revision=None)
+    fresh = DefinitionStore(tmp_path).snapshot()
+    assert fresh.definitions == {record.key: record for record in (variable, command, script)}
+    assert not fresh.unavailable
+    assert store.execution_dir.is_dir() and store.repositories_dir.is_dir()
+    assert not store.history_path.exists()
+    assert not (store.scripts_dir / "scripts.json").exists()
+    assert store.get(variable.key) == variable
+
+
+def test_revision_conflict_preserves_newer_value(tmp_path):
+    first = DefinitionStore(tmp_path)
+    second = DefinitionStore(tmp_path)
+    original = first.save(VAR, expected_revision=None)
+    newer = first.save(replace(VAR, value="new"), expected_revision=original.revision)
+    with pytest.raises(RevisionConflict) as exc:
+        second.save(replace(VAR, value="old draft"), expected_revision=original.revision)
+    assert exc.value.key == original.key
+    assert exc.value.expected == original.revision and exc.value.actual == newer.revision
+    assert first.get(original.key) == newer
+    assert "secret" not in str(exc.value)
+    with pytest.raises(RevisionConflict):
+        first.save(VAR, expected_revision=None)
+
+
+def test_missing_dependencies_are_rejected_before_publication(tmp_path):
+    store = DefinitionStore(tmp_path)
+    with pytest.raises(DefinitionValidationError) as exc:
+        store.save(SCRIPT, expected_revision=None)
+    assert {problem.code for problem in exc.value.problems} == {"missing_command"}
+    assert not list((store.definitions_dir / "scripts").glob("*.json"))
+    with pytest.raises(DefinitionValidationError):
+        store.save(CMD, expected_revision=None)
+
+
+def test_corrupt_file_blocks_dependents_but_not_independent_resources(tmp_path):
+    store = DefinitionStore(tmp_path)
+    variable = store.save(VAR, expected_revision=None)
+    command = store.save(CMD, expected_revision=None)
+    script = store.save(SCRIPT, expected_revision=None)
+    independent = store.save(replace(VAR, key="OTHER", value="independent"), expected_revision=None)
+    path = store._path(variable.key)
+    path.write_text("{broken", encoding="utf-8")
+    snapshot = store.snapshot()
+    assert independent.key in snapshot.definitions
+    assert command.key not in snapshot.definitions and script.key not in snapshot.definitions
+    assert any(
+        item.key == command.key and "missing_variable" in item.reason
+        for item in snapshot.unavailable
+    )
+    assert any(
+        item.key == script.key and item.reason in ("unavailable_command", "missing_variable")
+        for item in snapshot.unavailable
+    )
+    with pytest.raises(DefinitionUnavailableError):
+        store.get(variable.key)
+    with pytest.raises(DefinitionUnavailableError):
+        store.get(command.key)
+    assert path.read_text(encoding="utf-8") == "{broken"
+
+
+def test_opaque_filename_cannot_escape_and_distinguishes_case(tmp_path):
+    store = DefinitionStore(tmp_path)
+    one = replace(CMD, id="../Outside", variables=())
+    two = replace(CMD, id="../outside", variables=())
+    a = store.save(one, expected_revision=None)
+    b = store.save(two, expected_revision=None)
+    assert store._path(a.key).parent == store.definitions_dir / "commands"
+    assert store._path(a.key) != store._path(b.key)
+    assert not (tmp_path / "Outside.json").exists()
+
+
+def test_rejects_linked_data_root(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "linked"
+    link.symlink_to(real, target_is_directory=True)
+    with pytest.raises(ValueError):
+        DefinitionStore(link)
+
+
+def test_lock_contention_is_reported(tmp_path):
+    store = DefinitionStore(tmp_path, lock_timeout=0)
+    with FileLock(store._lock_path):
+        with pytest.raises(FileLockBusyError):
+            store.snapshot()
+
+
+def test_failed_atomic_publication_preserves_previous_data(tmp_path, monkeypatch):
+    store = DefinitionStore(tmp_path)
+    original = store.save(VAR, expected_revision=None)
+
+    def fail(*args, **kwargs):
+        raise OSError("injected write failure")
+
+    monkeypatch.setattr(AtomicFile, "write_bytes", fail)
+    with pytest.raises(OSError):
+        store.save(replace(VAR, value="draft"), expected_revision=original.revision)
+    assert store.get(original.key) == original
+
+
+def test_get_absent_identity_returns_none(tmp_path):
+    store = DefinitionStore(tmp_path)
+    assert store.get(DefinitionKey(DefinitionKind.VARIABLE, "MISSING")) is None
