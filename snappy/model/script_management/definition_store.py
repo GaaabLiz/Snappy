@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import stat
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -121,6 +122,18 @@ class DefinitionValidationError(ValueError):
 
 class DefinitionUnavailableError(RuntimeError):
     """A requested resource exists but cannot be safely read or validated."""
+
+
+class DependencyRevisionRequired(ValueError):
+    """An unchanged dependency was not included in the caller's preview.
+
+    ``key`` identifies the dependency whose observed revision must be supplied.
+    This prevents saving a script against a command that changed since review.
+    """
+
+    def __init__(self, key: DefinitionKey):
+        super().__init__(f"Preview revision required for {key.kind.value}/{key.identity}")
+        self.key = key
 
 
 def definition_key(resource: Definition) -> DefinitionKey:
@@ -357,17 +370,38 @@ class DefinitionStore:
                 )
             return None
 
-    def save(self, resource: Definition, *, expected_revision: str | None) -> StoredDefinition:
-        """Save one definition using the same recovery protocol as a group."""
-        return self.save_many((DefinitionChange(resource, expected_revision),))[0]
+    def save(
+        self,
+        resource: Definition,
+        *,
+        expected_revision: str | None,
+        expected_dependencies: Mapping[DefinitionKey, str] | None = None,
+    ) -> StoredDefinition:
+        """Save one definition using the same recovery protocol as a group.
 
-    def save_many(self, changes: tuple[DefinitionChange, ...]) -> tuple[StoredDefinition, ...]:
+        ``expected_dependencies`` contains the revisions actually reviewed by
+        the caller for each referenced definition that is not itself changed.
+        """
+        return self.save_many(
+            (DefinitionChange(resource, expected_revision),),
+            expected_dependencies=expected_dependencies,
+        )[0]
+
+    def save_many(
+        self,
+        changes: tuple[DefinitionChange, ...],
+        *,
+        expected_dependencies: Mapping[DefinitionKey, str] | None = None,
+    ) -> tuple[StoredDefinition, ...]:
         """Publish a set of definitions together, or keep it pending for recovery.
 
         Each change carries its own observed revision. Every revision and the
         complete proposed configuration are checked under the native lock before
         any definition is published. A conflict names the resource and versions
         while leaving the caller's draft untouched. Readers acquire the same lock.
+        ``expected_dependencies`` must include the observed revision of every
+        referenced command and variable not being written in this transaction.
+        Additional entries are also checked and protected until recovery.
         """
         if not changes:
             raise ValueError("At least one definition is required")
@@ -382,6 +416,22 @@ class DefinitionStore:
                 for problem in recovery
                 for entry in problem.entries
             }
+            reviewed = dict(expected_dependencies or {})
+            for dependency, expected in reviewed.items():
+                if dependency in blocked:
+                    raise DefinitionUnavailableError(
+                        f"Dependency {dependency.kind.value}/{dependency.identity} "
+                        "requires recovery"
+                    )
+                try:
+                    current_dependency = self._read_bytes(self._path(dependency))
+                except FileNotFoundError:
+                    current_dependency = None
+                actual_dependency = (
+                    _digest(current_dependency) if current_dependency is not None else None
+                )
+                if actual_dependency != expected:
+                    raise RevisionConflict(dependency, expected, actual_dependency)
             snapshot = self._snapshot_unlocked(recovery)
             entries = []
             for key, change, data in zip(keys, changes, payloads, strict=True):
@@ -441,6 +491,7 @@ class DefinitionStore:
                     guarded.update(
                         DefinitionKey(DefinitionKind.VARIABLE, key) for key in command.variables
                     )
+            guarded.update(reviewed)
             guard_payloads = []
             for guard in sorted(
                 guarded - set(keys), key=lambda value: (value.kind.value, value.identity)
@@ -450,9 +501,13 @@ class DefinitionStore:
                     raise DefinitionUnavailableError(
                         f"Dependency {guard.kind.value}/{guard.identity} is unavailable"
                     )
+                expected = reviewed.get(guard)
+                if expected is None:
+                    raise DependencyRevisionRequired(guard)
                 data = self._read_bytes(self._path(guard))
-                if _digest(data) != previous.revision:
-                    raise RevisionConflict(guard, previous.revision, _digest(data))
+                actual = _digest(data)
+                if actual != expected:
+                    raise RevisionConflict(guard, expected, actual)
                 entries.append(
                     JournalEntry(
                         guard.kind.value, guard.identity, previous.revision, previous.revision

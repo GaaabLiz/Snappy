@@ -80,7 +80,8 @@ def test_update_command_and_disable_automation_in_one_commit(tmp_path):
             DefinitionChange(extra, None),
             DefinitionChange(updated, command.revision),
             DefinitionChange(disabled, existing_script.revision),
-        )
+        ),
+        expected_dependencies={variable.key: variable.revision},
     )
     snapshot = store.snapshot()
     assert snapshot.definitions[command.key].definition == updated
@@ -255,7 +256,9 @@ def test_corrupt_manifest_keeps_material_and_blocks_affected_resources(tmp_path)
 def test_pending_script_protects_unchanged_dependencies(tmp_path, monkeypatch):
     store = DefinitionStore(tmp_path)
     variable = store.save(VAR, expected_revision=None)
-    command = store.save(CMD, expected_revision=None)
+    command = store.save(
+        CMD, expected_revision=None, expected_dependencies={variable.key: variable.revision}
+    )
     original_write = AtomicFile.write_bytes
 
     def fail_script(path, data, **kwargs):
@@ -266,7 +269,14 @@ def test_pending_script_protects_unchanged_dependencies(tmp_path, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(AtomicFile, "write_bytes", fail_script)
         with pytest.raises(PendingTransactionError):
-            store.save(SCRIPT, expected_revision=None)
+            store.save(
+                SCRIPT,
+                expected_revision=None,
+                expected_dependencies={
+                    variable.key: variable.revision,
+                    command.key: command.revision,
+                },
+            )
 
     stage = next(store.transaction_dir.glob("*.0.data"))
     staged_bytes = stage.read_bytes()
@@ -365,3 +375,72 @@ def test_unconfirmed_directory_flush_remains_recoverable(tmp_path, monkeypatch):
         with pytest.raises(PendingTransactionError):
             store.save_many(bundle())
     assert len(store.snapshot().definitions) == 3
+
+
+def test_changed_dependency_after_preview_is_a_conflict(tmp_path):
+    store = DefinitionStore(tmp_path)
+    variable, command, script = store.save_many(bundle())
+    changed_command = replace(CMD, text="echo changed")
+    store.save(
+        changed_command,
+        expected_revision=command.revision,
+        expected_dependencies={variable.key: variable.revision},
+    )
+    with pytest.raises(RevisionConflict) as exc:
+        store.save(
+            replace(SCRIPT, notes="draft"),
+            expected_revision=script.revision,
+            expected_dependencies={command.key: command.revision, variable.key: variable.revision},
+        )
+    assert exc.value.key == command.key
+    assert store.get(script.key) == script
+
+
+def test_unchanged_dependencies_require_a_preview_revision(tmp_path):
+    from snappy.model.script_management.definition_store import DependencyRevisionRequired
+
+    store = DefinitionStore(tmp_path)
+    variable = store.save(VAR, expected_revision=None)
+    with pytest.raises(DependencyRevisionRequired) as exc:
+        store.save(CMD, expected_revision=None)
+    assert exc.value.key == variable.key
+    assert store.get(DefinitionKey(DefinitionKind.COMMAND, CMD.id)) is None
+
+
+def test_partial_publication_retains_previous_and_staged_copies(tmp_path, monkeypatch):
+    from snappy.model.script_management.serialization import deserialize_resource
+
+    store = DefinitionStore(tmp_path)
+    variable, command, script = store.save_many(bundle())
+    new_var = replace(VAR, value="new value")
+    new_script = replace(SCRIPT, notes="new notes")
+    write = AtomicFile.write_bytes
+
+    def fail_script(path, data, **kwargs):
+        if path.parent == store.definitions_dir / "scripts":
+            raise OSError("injected publication failure")
+        return write(path, data, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(AtomicFile, "write_bytes", fail_script)
+        with pytest.raises(PendingTransactionError):
+            store.save_many(
+                (
+                    DefinitionChange(new_var, variable.revision),
+                    DefinitionChange(new_script, script.revision),
+                ),
+                expected_dependencies={command.key: command.revision},
+            )
+    stage = next(store.transaction_dir.glob("*.1.data"))
+    content = stage.read_bytes()
+    stage.write_bytes(b"corrupt")
+    snapshot = store.snapshot()
+    old_copy = AtomicFile.previous_path(store._path(variable.key))
+    assert deserialize_resource(old_copy.read_bytes()) == VAR
+    assert old_copy in snapshot.recovery[0].material
+    with pytest.raises(DefinitionUnavailableError):
+        store.get(variable.key)
+    stage.write_bytes(content)
+    recovered = store.snapshot()
+    assert recovered.definitions[variable.key].definition == new_var
+    assert recovered.definitions[script.key].definition == new_script

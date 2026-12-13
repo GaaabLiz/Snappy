@@ -33,8 +33,14 @@ SCRIPT = d.Script(
 def test_save_and_read_per_resource(tmp_path):
     store = DefinitionStore(tmp_path)
     variable = store.save(VAR, expected_revision=None)
-    command = store.save(CMD, expected_revision=None)
-    script = store.save(SCRIPT, expected_revision=None)
+    command = store.save(
+        CMD, expected_revision=None, expected_dependencies={variable.key: variable.revision}
+    )
+    script = store.save(
+        SCRIPT,
+        expected_revision=None,
+        expected_dependencies={variable.key: variable.revision, command.key: command.revision},
+    )
     fresh = DefinitionStore(tmp_path).snapshot()
     assert fresh.definitions == {record.key: record for record in (variable, command, script)}
     assert not fresh.unavailable
@@ -72,8 +78,14 @@ def test_missing_dependencies_are_rejected_before_publication(tmp_path):
 def test_corrupt_file_blocks_dependents_but_not_independent_resources(tmp_path):
     store = DefinitionStore(tmp_path)
     variable = store.save(VAR, expected_revision=None)
-    command = store.save(CMD, expected_revision=None)
-    script = store.save(SCRIPT, expected_revision=None)
+    command = store.save(
+        CMD, expected_revision=None, expected_dependencies={variable.key: variable.revision}
+    )
+    script = store.save(
+        SCRIPT,
+        expected_revision=None,
+        expected_dependencies={variable.key: variable.revision, command.key: command.revision},
+    )
     independent = store.save(replace(VAR, key="OTHER", value="independent"), expected_revision=None)
     path = store._path(variable.key)
     path.write_text("{broken", encoding="utf-8")
@@ -138,3 +150,15 @@ def test_failed_atomic_publication_preserves_previous_data(tmp_path, monkeypatch
 def test_get_absent_identity_returns_none(tmp_path):
     store = DefinitionStore(tmp_path)
     assert store.get(DefinitionKey(DefinitionKind.VARIABLE, "MISSING")) is None
+
+
+def test_replaced_directory_link_is_rejected(tmp_path):
+    store = DefinitionStore(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    directory = store.definitions_dir / "variables"
+    directory.rename(tmp_path / "displaced")
+    directory.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError):
+        store.save(VAR, expected_revision=None)
+    assert not list(outside.iterdir())
