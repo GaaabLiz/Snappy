@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, Signal
 
 from snappy.model.script_management.execution_cleanup import clean_expired_directories
 from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.model.script_management.execution_log_retention import expire_execution_logs
 
 
 class ExecutionMaintenance(QObject):
@@ -21,6 +22,7 @@ class ExecutionMaintenance(QObject):
     """
 
     completed = Signal(object, object)
+    logs_expired = Signal(object)
     failed = Signal(str)
 
     def __init__(self, history: ExecutionHistory, root: Path, *, parent: QObject | None = None):
@@ -31,7 +33,8 @@ class ExecutionMaintenance(QObject):
         self._operation = None
 
     def start(
-        self, *, recovery_safe: Callable, retention_days: int = 30, protected: tuple[Path, ...] = ()
+        self, *, recovery_safe: Callable, retention_days: int = 30,
+        log_retention_days: int = 0, protected: tuple[Path, ...] = ()
     ) -> None:
         """Schedule maintenance on a PylizLib worker; reject overlapping runs."""
         if self._runner is not None:
@@ -48,7 +51,10 @@ class ExecutionMaintenance(QObject):
                 ),
                 protected=protected,
             )
-            return unresolved, report
+            logs = expire_execution_logs(
+                self.history, self.history.path.parent / "logs", retention_days=log_retention_days
+            )
+            return unresolved, report, logs
 
         operation = Operation(
             [GenericTask("execution-maintenance", work)],
@@ -68,6 +74,7 @@ class ExecutionMaintenance(QObject):
         if operation.is_failed():
             self.failed.emit(operation.error or "Execution maintenance failed")
         else:
-            unresolved, report = operation.tasks[0].result
+            unresolved, report, logs = operation.tasks[0].result
+            self.logs_expired.emit(logs)
             self.completed.emit(unresolved, report)
         runner.deleteLater()

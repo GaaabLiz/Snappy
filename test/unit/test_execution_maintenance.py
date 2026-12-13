@@ -29,9 +29,13 @@ def test_maintenance_recovers_interrupted_run_and_preserves_its_data(qtbot, tmp_
     lease.close()
     maintenance = ExecutionMaintenance(history, root)
     results = []
+    log_reports = []
+    maintenance.logs_expired.connect(log_reports.append)
     maintenance.completed.connect(lambda unresolved, report: results.append((unresolved, report)))
     maintenance.start(recovery_safe=lambda run_id, path: False)
     qtbot.waitUntil(lambda: bool(results), timeout=5000)
+    assert len(log_reports) == 1
+    assert not log_reports[0].removed
     assert history.entries()[0].status == "interrupted"
     assert directory.path.exists()
     assert not results[0][1].removed
