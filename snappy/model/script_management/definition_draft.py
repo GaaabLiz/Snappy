@@ -110,7 +110,18 @@ class DefinitionDraft:
             )
             for key, resource in proposed.items()
         )
-        saved = self.store.save_many(changes, expected_dependencies=revisions)
+        command_changed = any(
+            isinstance(resource, d.Command)
+            and key in self.base.definitions
+            and isinstance(self.base.definitions[key].definition, d.Command)
+            and command_differences(resource, self.base.definitions[key].definition)
+            for key, resource in proposed.items()
+        )
+        saved = self.store.save_many(
+            changes,
+            expected_dependencies=revisions,
+            expected_snapshot_revision=self.base.revision if command_changed else None,
+        )
         self.base = self.store.snapshot()
         self.changes.clear()
         return saved

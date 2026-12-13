@@ -65,3 +65,21 @@ def test_concurrent_edit_keeps_draft(tmp_path):
     with pytest.raises(RevisionConflict):
         draft.save()
     assert draft.changes[variable.key].value == "draft"
+
+
+def test_new_automatic_script_after_preview_requires_review(tmp_path):
+    from snappy.model.script_management.definition_store import SnapshotConflict
+
+    store = DefinitionStore(tmp_path, environment=ENV)
+    variable, command = store.save_many(tuple(DefinitionChange(item, None) for item in (VAR, CMD)))
+    draft = DefinitionDraft(store)
+    draft.put(replace(CMD, text="echo changed"))
+    store.save(
+        SCRIPT,
+        expected_revision=None,
+        expected_dependencies={variable.key: variable.revision, command.key: command.revision},
+    )
+    with pytest.raises(SnapshotConflict):
+        draft.save()
+    assert draft.changes[command.key].text == "echo changed"
+    assert store.get(command.key).definition == CMD

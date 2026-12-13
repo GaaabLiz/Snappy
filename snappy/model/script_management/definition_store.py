@@ -9,6 +9,7 @@ writers use the same native lock and never access values through the log.
 from __future__ import annotations
 
 import hashlib
+import json
 import stat
 import time
 from collections.abc import Mapping
@@ -119,6 +120,16 @@ class DefinitionSnapshot:
     definitions: dict[DefinitionKey, StoredDefinition]
     unavailable: tuple[UnavailableDefinition, ...] = ()
     recovery: tuple[JournalProblem, ...] = ()
+    revision: str = ""
+
+
+class SnapshotConflict(Exception):
+    """The set of definitions changed after a cross-resource preview."""
+
+    def __init__(self, expected: str, actual: str):
+        super().__init__("Definitions changed after the preview")
+        self.expected = expected
+        self.actual = actual
 
 
 class RevisionConflict(Exception):
@@ -313,6 +324,7 @@ class DefinitionStore:
     def _snapshot_unlocked(self, recovery: tuple[JournalProblem, ...] = ()) -> DefinitionSnapshot:
         entries: dict[DefinitionKey, StoredDefinition] = {}
         unavailable: list[UnavailableDefinition] = []
+        fingerprints = []
         recovery_keys = {
             DefinitionKey(DefinitionKind(entry.kind), entry.identity)
             for problem in recovery
@@ -328,8 +340,11 @@ class DefinitionStore:
             directory = self.definitions_dir / kind.value
             self._check_path(directory)
             for path in sorted(directory.glob("*.json")):
+                read_succeeded = False
                 try:
                     data = self._read_bytes(path)
+                    read_succeeded = True
+                    fingerprints.append((kind.value, path.name, _digest(data)))
                     definition = deserialize_resource(data)
                     key = definition_key(definition)
                     if key.kind is not kind or self._path(key).name != path.name or key in entries:
@@ -337,6 +352,8 @@ class DefinitionStore:
                     if key not in recovery_keys:
                         entries[key] = StoredDefinition(key, definition, _digest(data))
                 except (ValueError, OSError, TypeError) as error:
+                    if not read_succeeded:
+                        fingerprints.append((kind.value, path.name, "unreadable"))
                     unavailable.append(
                         UnavailableDefinition(
                             str(path.relative_to(self.root)), type(error).__name__
@@ -381,6 +398,11 @@ class DefinitionStore:
             {key: value for key, value in entries.items() if key not in blocked},
             tuple(unavailable),
             recovery,
+            _digest(
+                json.dumps(
+                    [fingerprints, sorted(problem.transaction_id for problem in recovery)]
+                ).encode("utf-8")
+            ),
         )
 
     def snapshot(self) -> DefinitionSnapshot:
@@ -428,6 +450,7 @@ class DefinitionStore:
         changes: tuple[DefinitionChange, ...],
         *,
         expected_dependencies: Mapping[DefinitionKey, str] | None = None,
+        expected_snapshot_revision: str | None = None,
     ) -> tuple[StoredDefinition, ...]:
         """Publish a set of definitions together, or keep it pending for recovery.
 
@@ -469,6 +492,11 @@ class DefinitionStore:
                 if actual_dependency != expected:
                     raise RevisionConflict(dependency, expected, actual_dependency)
             snapshot = self._snapshot_unlocked(recovery)
+            if (
+                expected_snapshot_revision is not None
+                and snapshot.revision != expected_snapshot_revision
+            ):
+                raise SnapshotConflict(expected_snapshot_revision, snapshot.revision)
             entries = []
             for key, change, data in zip(keys, changes, payloads, strict=True):
                 if key in blocked:
