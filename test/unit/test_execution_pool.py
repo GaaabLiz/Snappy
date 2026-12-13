@@ -86,3 +86,32 @@ def test_failed_runner_start_does_not_leave_active_run(qtbot, monkeypatch):
     with pytest.raises(RuntimeError, match="could not start"):
         pool.start(prepared, lambda action, task: None)
     assert pool.active_ids() == ()
+
+
+def test_stop_interrupts_simulated_lock_wait(qtbot):
+    from threading import Lock
+
+    lock, entered = Lock(), Event()
+    lock.acquire()
+    pool = ExecutionPool()
+    results = []
+    pool.finished.connect(lambda run_id, result: results.append(result))
+    prepared = PreparedExecution(d.Execution("one", SCRIPT, "play", NOW), (), ())
+
+    def waiting_action(action, task):
+        entered.set()
+        while not task.is_cancelled:
+            if lock.acquire(timeout=0.01):
+                lock.release()
+                return
+
+    pool.start(prepared, waiting_action)
+    try:
+        qtbot.waitUntil(entered.is_set, timeout=5000)
+        assert pool.stop("one")
+        qtbot.waitUntil(lambda: bool(results), timeout=5000)
+        assert results[0].status == d.ExecutionStatus.CANCELLED
+        assert lock.locked()
+    finally:
+        lock.release()
+        pool.pool.waitForDone(5000)
