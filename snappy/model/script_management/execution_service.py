@@ -12,8 +12,14 @@ from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_directory import select_working_directory
+from snappy.model.script_management.execution_file_action import (
+    FileActionCancelled,
+    FileActionHandler,
+    FileActionResult,
+)
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_pool import ExecutionPool
+from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.execution_shell import ShellActionHandler
 from snappy.model.script_management.execution_snapshot import PreparedExecution
 
@@ -61,12 +67,14 @@ class ExecutionService(QObject):
         *,
         protected: tuple[Path, ...] = (),
         max_threads: int = 4,
+        association_scope=None,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
         self.history = history
         self.execution_root = Path(execution_root)
         self.protected = protected
+        self.association_scope = association_scope
         self.logs = RunLogStore(history.path.parent / "logs")
         self.pool = ExecutionPool(max_threads=max_threads, parent=self)
         self.pool.finished.connect(self._finish)
@@ -85,13 +93,15 @@ class ExecutionService(QObject):
         if run_id in self._runs:
             raise ValueError("Execution is already active")
         actions = [node for node in prepared.execution.script.nodes if isinstance(node, d.Action)]
-        if not actions or any(not isinstance(node, d.RunCommand) for node in actions):
-            raise ValueError("Only command actions are available")
+        supported = (d.RunCommand, d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)
+        if not actions or any(not isinstance(node, supported) for node in actions):
+            raise ValueError("The execution contains unsupported actions")
         self._runs[run_id] = {"stop": Event(), "phase": "preparing"}
 
         def prepare():
             directory = select_working_directory(
-                prepared, self.execution_root,
+                prepared,
+                self.execution_root,
                 protected=(*self.protected, self.history.path, self.logs.root),
             )
             captured = replace(
@@ -166,10 +176,20 @@ class ExecutionService(QObject):
                     run_id, action.id, session
                 )
                 try:
-                    with capture.open_command(indices[action.id]) as stream:
-                        handler.stream_output = lambda node_id, name, data: stream(name, data)
-                        value = handler(action, task)
-                except CommandCancelled:
+                    if isinstance(action, d.RunCommand):
+                        with capture.open_command(indices[action.id]) as stream:
+                            handler.stream_output = lambda node_id, name, data: stream(name, data)
+                            value = handler(action, task)
+                    else:
+                        file_handler = FileActionHandler(
+                            ExecutionPublications(self.history),
+                            run_id,
+                            directory.path,
+                            protected=(*self.protected, self.history.path, self.logs.root),
+                            association_scope=self.association_scope,
+                        )
+                        value = file_handler(action, task)
+                except (CommandCancelled, FileActionCancelled):
                     lease.update_action(
                         d.ActionResult(
                             action.id,
@@ -193,11 +213,18 @@ class ExecutionService(QObject):
                     raise
                 if isinstance(value, CommandResult):
                     details[action.id] = f"Exit code: {value.exit_code}"
+                elif isinstance(value, FileActionResult):
+                    details[action.id] = f"File: {value.path}"
+                    if value.recovery_path:
+                        details[action.id] += f"; recovery copy: {value.recovery_path}"
+                    elif not value.changed:
+                        details[action.id] += "; unchanged"
                 if truncated[action.id]:
                     details[action.id] += " (output preview truncated; see logs)"
                 status = (
                     d.ActionStatus.CANCELLED
-                    if task.is_cancelled and not isinstance(value, CommandResult)
+                    if task.is_cancelled
+                    and not isinstance(value, (CommandResult, FileActionResult))
                     else d.ActionStatus.COMPLETED
                 )
                 lease.update_action(
