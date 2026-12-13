@@ -97,7 +97,10 @@ class DependencyReviewDialog(FormDialog):
                     != QMessageBox.StandardButton.Yes
                 ):
                     return
-            dialog = VariableDefinitionEditor(self, decision.incoming)
+            incoming_variable = decision.incoming
+            if incoming_variable is not None and not isinstance(incoming_variable, d.Variable):
+                raise ValueError("Invalid variable dependency")
+            dialog = VariableDefinitionEditor(self, incoming_variable)
             if decision.incoming is None:
                 dialog.key.setText(decision.identity)
             if dialog.exec():
@@ -107,14 +110,25 @@ class DependencyReviewDialog(FormDialog):
         if decision.status == DependencyStatus.CONFLICT:
             if (
                 not isinstance(self.resource, d.Script)
-                or decision.incoming is None
-                or decision.local is None
+                or not isinstance(decision.incoming, d.Command)
+                or not isinstance(decision.local, d.Command)
             ):
                 self.show_error(tr("Resolve this command conflict before continuing."))
                 return
             box = QMessageBox(self)
             box.setWindowTitle(tr("Command conflict"))
-            box.setText(tr("Choose the local command or create a copy of the imported command."))
+            box.setTextFormat(Qt.TextFormat.PlainText)
+            box.setText(
+                tr("Choose the local command or create a copy of the imported command.")
+                + "\n\n"
+                + tr("Imported command:")
+                + "\n"
+                + decision.incoming.text
+                + "\n\n"
+                + tr("Local command:")
+                + "\n"
+                + decision.local.text
+            )
             reuse = box.addButton(tr("Use local"), QMessageBox.ButtonRole.AcceptRole)
             copy = box.addButton(tr("Create copy"), QMessageBox.ButtonRole.ActionRole)
             box.addButton(QMessageBox.StandardButton.Cancel)
@@ -128,6 +142,8 @@ class DependencyReviewDialog(FormDialog):
             self._refresh()
             return
         if decision.incoming is not None:
+            if not isinstance(decision.incoming, d.Command):
+                raise ValueError("Invalid command dependency")
             box = QMessageBox(self)
             box.setWindowTitle(tr("Review command"))
             box.setTextFormat(Qt.TextFormat.PlainText)

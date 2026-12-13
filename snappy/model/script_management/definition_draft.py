@@ -110,13 +110,14 @@ class DefinitionDraft:
             )
             for key, resource in proposed.items()
         )
-        command_changed = any(
-            isinstance(resource, d.Command)
-            and key in self.base.definitions
-            and isinstance(self.base.definitions[key].definition, d.Command)
-            and command_differences(resource, self.base.definitions[key].definition)
-            for key, resource in proposed.items()
-        )
+        command_changed = False
+        for key, resource in proposed.items():
+            previous = self.base.definitions.get(key)
+            if isinstance(resource, d.Command) and previous is not None:
+                original = previous.definition
+                if isinstance(original, d.Command) and command_differences(resource, original):
+                    command_changed = True
+                    break
         saved = self.store.save_many(
             changes,
             expected_dependencies=revisions,
