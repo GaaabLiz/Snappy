@@ -19,10 +19,12 @@ from snappy.model.script_management.definition_store import (
     DefinitionKind,
     DefinitionStore,
     DefinitionUnavailableError,
+    LocalEnvironment,
     RevisionConflict,
 )
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
+ENVIRONMENT = LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
 VAR = d.Variable("ROOT", d.VariableType.STRING, "Ada", NOW, NOW, value="root")
 CMD = d.Command("cmd", "Prepare", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh", ("ROOT",))
 SCRIPT = d.Script(
@@ -40,7 +42,7 @@ def bundle():
 
 
 def test_save_related_resources_together(tmp_path):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     results = store.save_many(bundle())
     snapshot = store.snapshot()
     assert tuple(record.definition for record in results) == (VAR, CMD, SCRIPT)
@@ -50,7 +52,7 @@ def test_save_related_resources_together(tmp_path):
 
 
 def test_conflict_after_preview_publishes_nothing(tmp_path):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     original = store.save(VAR, expected_revision=None)
     store.save(replace(VAR, value="concurrent"), expected_revision=original.revision)
     with pytest.raises(RevisionConflict):
@@ -66,7 +68,7 @@ def test_conflict_after_preview_publishes_nothing(tmp_path):
 
 
 def test_update_command_and_disable_automation_in_one_commit(tmp_path):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     auto = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_INSTALLED)
     script = replace(SCRIPT, nodes=(auto, SCRIPT.nodes[1]), automatic_enabled=True)
     variable, command, existing_script = store.save_many(
@@ -90,7 +92,7 @@ def test_update_command_and_disable_automation_in_one_commit(tmp_path):
 
 
 def test_preparation_failure_is_rolled_back_on_read(tmp_path, monkeypatch):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     original_write = AtomicFile.write_bytes
 
     def fail_stage(path, data, **kwargs):
@@ -107,7 +109,7 @@ def test_preparation_failure_is_rolled_back_on_read(tmp_path, monkeypatch):
 
 
 def test_publish_failure_is_completed_on_next_read(tmp_path, monkeypatch):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     original_write = AtomicFile.write_bytes
 
     def fail_destination(path, data, **kwargs):
@@ -133,9 +135,10 @@ from datetime import UTC, datetime
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
 from snappy.domain import script_definitions as d
-from snappy.model.script_management.definition_store import DefinitionStore, DefinitionChange
+from snappy.model.script_management.definition_store import (
+    DefinitionStore, DefinitionChange, LocalEnvironment)
 root, phase, ready = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
-store = DefinitionStore(root)
+store = DefinitionStore(root, environment=LocalEnvironment(frozenset({("sh", "/bin/sh")}), {}))
 now = datetime(2026, 1, 1, tzinfo=UTC)
 var = d.Variable("ROOT", d.VariableType.STRING, "Ada", now, now, value="root")
 cmd = d.Command("cmd", "Prepare", "Ada", now, now, "echo hi", "sh", "/bin/sh", ("ROOT",))
@@ -182,10 +185,10 @@ def kill_child(process):
     "phase,expected_count", [("preparing", 0), ("commit", 3), ("first_file", 3)]
 )
 def test_process_termination_recovers_whole_transaction(tmp_path, phase, expected_count):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     process = paused_child(tmp_path, phase)
     kill_child(process)
-    snapshot = DefinitionStore(tmp_path).snapshot()
+    snapshot = DefinitionStore(tmp_path, environment=ENVIRONMENT).snapshot()
     assert len(snapshot.definitions) == expected_count
     assert not snapshot.recovery
     assert len(store.snapshot().definitions) == expected_count
@@ -193,7 +196,7 @@ def test_process_termination_recovers_whole_transaction(tmp_path, phase, expecte
 
 
 def test_reader_waits_until_incomplete_transaction_is_recovered(tmp_path):
-    store = DefinitionStore(tmp_path, lock_timeout=5)
+    store = DefinitionStore(tmp_path, lock_timeout=5, environment=ENVIRONMENT)
     process = paused_child(tmp_path, "first_file")
     done = threading.Event()
     values = []
@@ -216,7 +219,7 @@ def test_reader_waits_until_incomplete_transaction_is_recovered(tmp_path):
 
 
 def test_ambiguous_staging_blocks_only_affected_resources(tmp_path):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     independent = store.save(replace(VAR, key="OTHER"), expected_revision=None)
     process = paused_child(tmp_path, "commit")
     kill_child(process)
@@ -238,7 +241,7 @@ def test_ambiguous_staging_blocks_only_affected_resources(tmp_path):
 
 
 def test_corrupt_manifest_keeps_material_and_blocks_affected_resources(tmp_path):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     independent = store.save(replace(VAR, key="OTHER"), expected_revision=None)
     process = paused_child(tmp_path, "commit")
     kill_child(process)
@@ -254,7 +257,7 @@ def test_corrupt_manifest_keeps_material_and_blocks_affected_resources(tmp_path)
 
 
 def test_pending_script_protects_unchanged_dependencies(tmp_path, monkeypatch):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     variable = store.save(VAR, expected_revision=None)
     command = store.save(
         CMD, expected_revision=None, expected_dependencies={variable.key: variable.revision}
@@ -313,7 +316,7 @@ except RevisionConflict:
 
 
 def test_two_processes_race_on_the_same_revision(tmp_path):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     original = store.save(VAR, expected_revision=None)
     go = tmp_path / "go"
     processes = []
@@ -358,7 +361,7 @@ def test_two_processes_race_on_the_same_revision(tmp_path):
 def test_unconfirmed_directory_flush_remains_recoverable(tmp_path, monkeypatch):
     from pylizlib.core.os.filesystem.atomic import FileDurabilityError
 
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     original_write = AtomicFile.write_bytes
     raised = False
 
@@ -378,7 +381,7 @@ def test_unconfirmed_directory_flush_remains_recoverable(tmp_path, monkeypatch):
 
 
 def test_changed_dependency_after_preview_is_a_conflict(tmp_path):
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     variable, command, script = store.save_many(bundle())
     changed_command = replace(CMD, text="echo changed")
     store.save(
@@ -399,7 +402,7 @@ def test_changed_dependency_after_preview_is_a_conflict(tmp_path):
 def test_unchanged_dependencies_require_a_preview_revision(tmp_path):
     from snappy.model.script_management.definition_store import DependencyRevisionRequired
 
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     variable = store.save(VAR, expected_revision=None)
     with pytest.raises(DependencyRevisionRequired) as exc:
         store.save(CMD, expected_revision=None)
@@ -410,7 +413,7 @@ def test_unchanged_dependencies_require_a_preview_revision(tmp_path):
 def test_partial_publication_retains_previous_and_staged_copies(tmp_path, monkeypatch):
     from snappy.model.script_management.serialization import deserialize_resource
 
-    store = DefinitionStore(tmp_path)
+    store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     variable, command, script = store.save_many(bundle())
     new_var = replace(VAR, value="new value")
     new_script = replace(SCRIPT, notes="new notes")

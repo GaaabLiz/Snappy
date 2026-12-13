@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from types import MappingProxyType
 
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.durability import sync_directory
@@ -78,6 +79,28 @@ class UnavailableDefinition:
 
 
 @dataclass(frozen=True)
+class LocalEnvironment:
+    """Locally available shell profiles and snapshots at the time of saving.
+
+    ``shell_profiles`` contains (shell family, executable path) pairs.
+    ``catalogues`` maps catalogue IDs to their known snapshot IDs. The caller
+    supplies a fresh view; this class does not open a shell or a catalogue.
+    """
+
+    shell_profiles: frozenset[tuple[str, str]]
+    catalogues: Mapping[str, frozenset[str]]
+
+    def __post_init__(self) -> None:
+        # Do not let a caller mutate the environment while it is being checked.
+        object.__setattr__(self, "shell_profiles", frozenset(self.shell_profiles))
+        object.__setattr__(
+            self,
+            "catalogues",
+            MappingProxyType({key: frozenset(ids) for key, ids in self.catalogues.items()}),
+        )
+
+
+@dataclass(frozen=True)
 class DefinitionChange:
     """A proposed definition and the revision on which editing started.
 
@@ -124,6 +147,10 @@ class DefinitionUnavailableError(RuntimeError):
     """A requested resource exists but cannot be safely read or validated."""
 
 
+class LocalEnvironmentRequired(ValueError):
+    """Local shell or catalogue information is needed to validate a save."""
+
+
 class DependencyRevisionRequired(ValueError):
     """An unchanged dependency was not included in the caller's preview.
 
@@ -167,13 +194,22 @@ class DefinitionStore:
     Args:
         data_root: Existing directory belonging to the caller's data profile.
         lock_timeout: Maximum seconds to wait for another cooperating process.
+        environment: Optional snapshot of local shells and catalogue identities.
+            Supply it when saving a command or a script needing those resources.
     """
 
-    def __init__(self, data_root: Path, *, lock_timeout: float = 5.0):
+    def __init__(
+        self,
+        data_root: Path,
+        *,
+        lock_timeout: float = 5.0,
+        environment: LocalEnvironment | None = None,
+    ):
         self.root = Path(data_root).absolute()
         if lock_timeout < 0:
             raise ValueError("Lock timeout must not be negative")
         self.lock_timeout = lock_timeout
+        self.environment = environment
         assert_no_link_components(self.root)
         info = self.root.lstat()
         if not stat.S_ISDIR(info.st_mode):
@@ -471,6 +507,56 @@ class DefinitionStore:
                 problems = find_local_problems(resource, commands=commands, variables=variables)
                 if problems:
                     raise DefinitionValidationError(key, problems)
+            # The structural pass above works without opening a catalogue.
+            # Saving a command or a configured target also needs a caller-supplied
+            # snapshot of the local environment, checked before staging anything.
+            environment = self.environment
+            for key, change in zip(keys, changes, strict=True):
+                resource = change.definition
+                needs_shell = isinstance(resource, definitions.Command) or (
+                    isinstance(resource, definitions.Script)
+                    and any(isinstance(node, definitions.RunCommand) for node in resource.nodes)
+                )
+                needs_catalogue = isinstance(resource, definitions.Script) and any(
+                    (
+                        isinstance(node, definitions.AutomaticTrigger)
+                        and node.catalogue_scope is definitions.CatalogueScope.SELECTED
+                    )
+                    or (
+                        isinstance(node, definitions.CreateBackup)
+                        and node.source is definitions.TargetSource.CONFIGURED
+                    )
+                    or (
+                        isinstance(
+                            node,
+                            (
+                                definitions.ReplaceText,
+                                definitions.ReplaceRegex,
+                                definitions.SetIni,
+                                definitions.SetJson,
+                            ),
+                        )
+                        and node.target is not None
+                        and node.target.location is definitions.FileLocation.SNAPSHOT_FOLDER
+                        and node.target.association_source
+                        is definitions.AssociationSource.CONFIGURED_SNAPSHOT
+                    )
+                    for node in resource.nodes
+                )
+                if (needs_shell or needs_catalogue) and environment is None:
+                    raise LocalEnvironmentRequired(
+                        f"Local environment required for {key.kind.value}/{key.identity}"
+                    )
+                if environment is not None:
+                    problems = find_local_problems(
+                        resource,
+                        commands=commands,
+                        variables=variables,
+                        available_shells=environment.shell_profiles,
+                        available_catalogues=environment.catalogues,
+                    )
+                    if problems:
+                        raise DefinitionValidationError(key, problems)
             # A script depends on its commands, which in turn depend on their
             # variables. Protect unchanged dependencies until a pending decision
             # has been recovered, so a later edit cannot invalidate that decision.

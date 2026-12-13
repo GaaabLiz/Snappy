@@ -7,6 +7,7 @@ Questo documento descrive il servizio di salvataggio delle definizioni, utilizza
 - `DefinitionStore` gestisce un profilo dati scelto dal chiamante. Il percorso deve essere una directory esistente. Per prove e test usare un profilo dedicato e vuoto.
 - `DefinitionKey` identifica una variabile tramite chiave, un comando o uno script tramite ID. Il nome del file è un hash dell'identità: nomi visualizzati uguali, differenze di maiuscole e caratteri speciali non determinano il percorso.
 - `StoredDefinition` contiene la definizione e la sua `revision`, un'impronta dei byte letti. La revisione permette di rilevare modifiche dopo l'apertura dell'editor o di un'anteprima.
+- `LocalEnvironment` contiene una fotografia delle shell configurate e degli ID di cataloghi e snapshot disponibili localmente. Il chiamante la aggiorna quando cambia la configurazione; il servizio non apre shell né cataloghi.
 - `DefinitionChange` associa una definizione proposta alla revisione da cui è partita la modifica. Per creare una risorsa, la revisione attesa è `None`, che richiede che la risorsa sia assente.
 - `DefinitionSnapshot` presenta un insieme coerente di definizioni utilizzabili, risorse `unavailable` e, se necessario, dettagli sul `recovery`. `UnavailableDefinition` indica un file danneggiato o una definizione la cui dipendenza è indisponibile.
 - `RevisionConflict` segnala la chiave e le revisioni attesa e corrente. `DependencyRevisionRequired` indica che manca la revisione di una dipendenza nell'anteprima. Entrambe lasciano la bozza al chiamante.
@@ -33,6 +34,8 @@ L'archivio non legge né converte configurazioni aggregate. `execution`, `histor
 ## Lettura, salvataggio e anteprima
 
 `snapshot()` restituisce la vista disponibile; `get(key)` restituisce una risorsa e la sua revisione, `None` se è assente, o `DefinitionUnavailableError` se esiste ma non è utilizzabile. Un JSON corrotto o sconosciuto è conservato. Le definizioni che lo richiedono sono segnalate come indisponibili, mentre le risorse indipendenti restano leggibili.
+
+Per salvare un comando, uno script con comandi o uno script che seleziona un catalogo o snapshot, il chiamante fornisce a `DefinitionStore` un `LocalEnvironment` aggiornato. Senza questa fotografia il servizio solleva `LocalEnvironmentRequired`; se la shell o lo snapshot non risultano disponibili restituisce problemi di validazione. I percorsi effettivi e l'identità delle cartelle associate sono verificati dai servizi che le useranno.
 
 `save()` salva una risorsa; `save_many()` accetta più `DefinitionChange` e le pubblica insieme. La struttura e la configurazione risultante vengono validate prima di pubblicare. Per ogni risorsa modificata il chiamante fornisce la revisione osservata. Per comandi e variabili **riutilizzati**, che non sono compresi tra le modifiche, `expected_dependencies` deve contenere le revisioni viste nell'anteprima. La verifica comprende le variabili usate dai comandi dello script. Se una revisione è cambiata, `RevisionConflict` permette di aggiornare l'anteprima mantenendo la bozza.
 
