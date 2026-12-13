@@ -114,6 +114,14 @@ class DefinitionChange:
 
 
 @dataclass(frozen=True)
+class DefinitionRemoval:
+    """A saved resource and the revision reviewed before removing it."""
+
+    key: DefinitionKey
+    expected_revision: str
+
+
+@dataclass(frozen=True)
 class DefinitionSnapshot:
     """Consistent view of available resources and isolated unavailable entries."""
 
@@ -451,6 +459,7 @@ class DefinitionStore:
         *,
         expected_dependencies: Mapping[DefinitionKey, str] | None = None,
         expected_snapshot_revision: str | None = None,
+        removals: tuple[DefinitionRemoval, ...] = (),
     ) -> tuple[StoredDefinition, ...]:
         """Publish a set of definitions together, or keep it pending for recovery.
 
@@ -462,10 +471,13 @@ class DefinitionStore:
         referenced command and variable not being written in this transaction.
         Additional entries are also checked and protected until recovery.
         """
-        if not changes:
+        if not changes and not removals:
             raise ValueError("At least one definition is required")
+        if removals and expected_snapshot_revision is None:
+            raise ValueError("A deletion requires a reviewed snapshot revision")
         keys = tuple(definition_key(change.definition) for change in changes)
-        if len(set(keys)) != len(keys):
+        removal_keys = tuple(item.key for item in removals)
+        if len(set((*keys, *removal_keys))) != len(keys) + len(removal_keys):
             raise ValueError("A definition appears more than once in a transaction")
         payloads = tuple(serialize_resource(change.definition) for change in changes)
         with self._lock():
@@ -521,7 +533,29 @@ class DefinitionStore:
                             f"Definition {key.kind.value}/{key.identity} is unavailable"
                         ) from error
                 entries.append(JournalEntry(key.kind.value, key.identity, actual, _digest(data)))
+            deletion_payloads = []
+            if removals and snapshot.unavailable:
+                raise DefinitionUnavailableError(
+                    "Cannot verify dependencies while definitions are unavailable"
+                )
+            for removal in removals:
+                key = removal.key
+                if key in blocked:
+                    raise DefinitionUnavailableError(f"Definition {key.identity} requires recovery")
+                try:
+                    current = self._read_bytes(self._path(key))
+                except FileNotFoundError:
+                    raise RevisionConflict(key, removal.expected_revision, None) from None
+                actual = _digest(current)
+                if actual != removal.expected_revision:
+                    raise RevisionConflict(key, removal.expected_revision, actual)
+                if key not in snapshot.definitions:
+                    raise DefinitionUnavailableError(f"Definition {key.identity} is unavailable")
+                entries.append(JournalEntry(key.kind.value, key.identity, actual, None))
+                deletion_payloads.append(current)
             proposed = {key: item.definition for key, item in snapshot.definitions.items()}
+            for key in removal_keys:
+                proposed.pop(key, None)
             proposed.update(
                 {key: change.definition for key, change in zip(keys, changes, strict=True)}
             )
@@ -608,7 +642,8 @@ class DefinitionStore:
             guarded.update(reviewed)
             guard_payloads = []
             for guard in sorted(
-                guarded - set(keys), key=lambda value: (value.kind.value, value.identity)
+                guarded - set(keys) - set(removal_keys),
+                key=lambda value: (value.kind.value, value.identity),
             ):
                 previous = snapshot.definitions.get(guard)
                 if previous is None:
@@ -628,7 +663,7 @@ class DefinitionStore:
                     )
                 )
                 guard_payloads.append(data)
-            self._journal.publish(tuple(entries), (*payloads, *guard_payloads))
+            self._journal.publish(tuple(entries), (*payloads, *deletion_payloads, *guard_payloads))
             return tuple(
                 StoredDefinition(key, change.definition, _digest(data))
                 for key, change, data in zip(keys, changes, payloads, strict=True)
