@@ -7,6 +7,7 @@ from snappy.model.script_management.definition_store import (
     DefinitionChange,
     DefinitionKey,
     DefinitionKind,
+    DefinitionRemoval,
     DefinitionStore,
     definition_key,
 )
@@ -41,10 +42,13 @@ class DefinitionDraft:
         self.store = store
         self.base = store.snapshot()
         self.changes: dict[DefinitionKey, d.Variable | d.Command | d.Script] = {}
+        self.removals: dict[DefinitionKey, DefinitionRemoval] = {}
 
     def put(self, resource: d.Variable | d.Command | d.Script) -> None:
         """Add or replace a definition in the draft only."""
-        self.changes[definition_key(resource)] = resource
+        key = definition_key(resource)
+        self.removals.pop(key, None)
+        self.changes[key] = resource
 
     def remove_new(self, key: DefinitionKey) -> None:
         """Discard an unsaved new definition after checking draft dependencies.
@@ -70,6 +74,28 @@ class DefinitionDraft:
         if dependent:
             raise DefinitionInUse(key, dependent)
         del self.changes[key]
+
+    def remove(self, key: DefinitionKey) -> None:
+        """Stage deletion; it takes effect only when the whole draft is saved."""
+        if key not in self.base.definitions:
+            self.remove_new(key)
+            return
+        resources = {item: record.definition for item, record in self.base.definitions.items()}
+        resources.update(self.changes)
+        for removed in self.removals:
+            resources.pop(removed, None)
+        commands = tuple(item for item in resources.values() if isinstance(item, d.Command))
+        scripts = tuple(item for item in resources.values() if isinstance(item, d.Script))
+        kind = {DefinitionKind.VARIABLE: "variable", DefinitionKind.COMMAND: "command"}.get(
+            key.kind
+        )
+        dependent = (
+            usages(key.identity, commands=commands, scripts=scripts, kind=kind) if kind else ()
+        )
+        if dependent:
+            raise DefinitionInUse(key, dependent)
+        self.changes.pop(key, None)
+        self.removals[key] = DefinitionRemoval(key, self.base.definitions[key].revision)
 
     def affected_automations(self) -> tuple[str, ...]:
         """Return enabled automatic scripts affected by a command behavior change."""
@@ -110,7 +136,7 @@ class DefinitionDraft:
                 script = proposed.get(key, self.base.definitions[key].definition)
                 assert isinstance(script, d.Script)
                 proposed[key] = replace(script, automatic_enabled=False)
-        if not proposed:
+        if not proposed and not self.removals:
             raise ValueError("The draft has no changes")
         resources = {key: record.definition for key, record in self.base.definitions.items()}
         resources.update(proposed)
@@ -155,8 +181,12 @@ class DefinitionDraft:
         saved = self.store.save_many(
             changes,
             expected_dependencies=revisions,
-            expected_snapshot_revision=self.base.revision if command_changed else None,
+            expected_snapshot_revision=self.base.revision
+            if command_changed or self.removals
+            else None,
+            removals=tuple(self.removals.values()),
         )
         self.base = self.store.snapshot()
         self.changes.clear()
+        self.removals.clear()
         return saved
