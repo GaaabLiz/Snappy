@@ -76,3 +76,19 @@ def test_rejects_result_from_another_execution():
     operation.execute()
     with pytest.raises(ValueError, match="does not belong"):
         summarize_operation(other, operation)
+
+
+def test_stop_after_prior_failure_is_cancelled():
+    run = prepared(False)
+    operation = None
+
+    def handler(action, task):
+        if action.id == "a":
+            raise ValueError("controlled failure")
+        operation.stop()
+
+    operation = build_operation(run, handler)
+    operation.execute()
+    result = summarize_operation(run, operation)
+    assert result.status == d.ExecutionStatus.CANCELLED
+    assert result.results[0].status == d.ActionStatus.FAILED

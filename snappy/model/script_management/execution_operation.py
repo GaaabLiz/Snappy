@@ -76,7 +76,9 @@ def summarize_operation(prepared: PreparedExecution, operation: Operation) -> d.
             OperationStatus.Cancelled: d.ActionStatus.CANCELLED,
         }[task.status]
         results.append(d.ActionResult(task.action.id, task.action.name, status))
-    if operation.status is OperationStatus.Cancelled:
+    if operation.is_cancelled():
+        # PylizLib can report Failed when an earlier task failed before Stop.
+        # The user's final request still determines the overall run outcome.
         outcome = d.ExecutionStatus.CANCELLED
     elif operation.status is OperationStatus.Failed:
         outcome = (
