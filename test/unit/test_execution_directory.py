@@ -47,3 +47,9 @@ def test_rejects_unsafe_execution_identity(tmp_path):
     run = replace(run, execution=replace(run.execution, id="../escape"))
     with pytest.raises(ValueError, match="ID"):
         select_working_directory(run, tmp_path)
+
+
+def test_managed_directory_has_execution_marker(tmp_path):
+    run = prepared()
+    directory = select_working_directory(run, tmp_path)
+    assert (directory.path / ".snappy-execution").read_text() == run.execution.id + "\n"

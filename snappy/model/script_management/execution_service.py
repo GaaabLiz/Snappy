@@ -60,7 +60,7 @@ class ExecutionService(QObject):
         prepared = replace(
             prepared, execution=replace(prepared.execution, working_directory=str(directory.path))
         )
-        lease = self.history.begin(prepared.execution)
+        lease = self.history.begin(prepared.execution, managed_directory=directory.managed)
         outputs = {node.id: "" for node in actions}
         details = {node.id: "" for node in actions}
 

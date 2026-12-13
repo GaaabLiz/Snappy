@@ -90,3 +90,32 @@ os._exit(73)
     assert history.recover_interrupted() == ()
     assert history.entries()[0].status == "interrupted"
     assert '"running"' in history.entries()[0].results
+
+
+def test_existing_history_defaults_to_unmanaged_directory(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "history.sqlite"
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "CREATE TABLE script_runs (id TEXT PRIMARY KEY, script BLOB NOT NULL, "
+            "trigger_id TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT, "
+            "status TEXT NOT NULL, working_directory TEXT NOT NULL, "
+            "context TEXT, results TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO script_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                "old",
+                b"{}",
+                "play",
+                NOW.isoformat(),
+                NOW.isoformat(),
+                "succeeded",
+                "/custom",
+                None,
+                "[]",
+            ),
+        )
+    history = ExecutionHistory(path)
+    assert history.entries()[0].managed_directory == 0

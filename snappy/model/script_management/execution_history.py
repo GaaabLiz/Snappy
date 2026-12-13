@@ -35,6 +35,7 @@ class HistoryEntry:
     working_directory: str
     context: str | None
     results: str
+    managed_directory: int
 
 
 class ExecutionHistory:
@@ -66,8 +67,15 @@ class ExecutionHistory:
                 "CREATE TABLE IF NOT EXISTS script_runs (id TEXT PRIMARY KEY, "
                 "script BLOB NOT NULL, trigger_id TEXT NOT NULL, started_at TEXT NOT NULL, "
                 "finished_at TEXT, status TEXT NOT NULL, working_directory TEXT NOT NULL, "
-                "context TEXT, results TEXT NOT NULL)"
+                "context TEXT, results TEXT NOT NULL, "
+                "managed_directory INTEGER NOT NULL DEFAULT 0)"
             )
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(script_runs)")}
+            if "managed_directory" not in columns:
+                connection.execute(
+                    "ALTER TABLE script_runs ADD COLUMN managed_directory "
+                    "INTEGER NOT NULL DEFAULT 0"
+                )
 
     @contextmanager
     def _connect(self):
@@ -87,7 +95,7 @@ class ExecutionHistory:
         assert_no_link_components(path)
         return path
 
-    def begin(self, execution: d.Execution):
+    def begin(self, execution: d.Execution, *, managed_directory: bool = False):
         """Record a run and hold its lock until the returned lease is finished."""
         if execution.status is not d.ExecutionStatus.RUNNING:
             raise ValueError("Only running executions can be started")
@@ -102,7 +110,9 @@ class ExecutionHistory:
             results = json.dumps([asdict(item) for item in execution.results], ensure_ascii=False)
             with self._connect() as connection:
                 connection.execute(
-                    "INSERT INTO script_runs VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)",
+                    "INSERT INTO script_runs (id, script, trigger_id, started_at, finished_at, "
+                    "status, working_directory, context, results, managed_directory) "
+                    "VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)",
                     (
                         execution.id,
                         serialize_resource(execution.script),
@@ -112,6 +122,7 @@ class ExecutionHistory:
                         execution.working_directory,
                         context,
                         results,
+                        int(managed_directory),
                     ),
                 )
         except BaseException:
@@ -124,7 +135,8 @@ class ExecutionHistory:
         with self._connect() as connection:
             rows = connection.execute(
                 "SELECT id, script, trigger_id, started_at, finished_at, status, "
-                "working_directory, context, results FROM script_runs ORDER BY started_at, id"
+                "working_directory, context, results, managed_directory "
+                "FROM script_runs ORDER BY started_at, id"
             ).fetchall()
         return tuple(HistoryEntry(*row) for row in rows)
 

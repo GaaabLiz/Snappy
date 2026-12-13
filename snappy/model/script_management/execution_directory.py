@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -55,5 +56,7 @@ def select_working_directory(
     if not custom:
         assert_no_link_components(candidate)
         candidate.mkdir(mode=0o700, exist_ok=False)
+        marker = candidate / ".snappy-execution"
+        AtomicFile.write_bytes(marker, (run_id + "\n").encode("ascii"))
         return ExecutionDirectory(candidate, True)
     return ExecutionDirectory(candidate, False)
