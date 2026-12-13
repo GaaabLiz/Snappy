@@ -2,7 +2,8 @@
 
 Il motore della fase 4 è un servizio isolato: la pagina Scripts attuale continua
 ad usare il proprio controller fino alla sostituzione prevista nella fase 7.
-Le azioni sui file e l'integrazione con il catalogo arriveranno nelle fasi 5 e 6.
+Le azioni sui file sono disponibili nel motore; l'integrazione con il catalogo
+reale arriverà nella fase 6.
 
 ## Componenti
 
@@ -21,6 +22,20 @@ Le azioni sui file e l'integrazione con il catalogo arriveranno nelle fasi 5 e 6
   encoding, processi e terminali interattivi. `terminal_manager.py` associa
   ogni finestra alla coppia esecuzione/nodo e permette di riaprire una sessione
   nascosta quando è scelta la modalità che la mantiene attiva.
+- `execution_file_rules.py` applica le quattro trasformazioni: testo con una
+  sola corrispondenza, regex con prima/tutte, chiave INI esistente e proprietà
+  JSON esistente preservando tipo e formattazione circostante.
+- `execution_file_target.py` risolve file locali e relativi alla cartella di
+  lavoro, rifiutando collegamenti e percorsi fuori dalla cartella. Per uno
+  snapshot richiede un servizio che mantenga l'accesso coordinato fino al termine
+  della sostituzione; in assenza del servizio l'azione viene rifiutata.
+- `execution_file_action.py` riusa la sostituzione di PylizLib, che controlla
+  dimensione, codifica, identità, destinazioni protette e scritture concorrenti.
+  Conserva una copia originale accanto al file e riporta il percorso nel risultato.
+- `execution_publication.py` registra nello storico le identità prima dello
+  scambio atomico. Dopo un'interruzione permette di distinguere una sostituzione
+  pubblicata, non pubblicata o non accertabile, senza rieseguirla. Le copie di
+  recupero non vengono eliminate automaticamente finché non sono state esaminate.
 - `execution_history.py` conserva su SQLite la definizione acquisita, trigger,
   contesto, risultati, directory e riferimento ai log. Ogni esecuzione attiva
   mantiene un lock; al recupero solo i record senza lock diventano interrotti.
@@ -60,7 +75,7 @@ fase 7; non modificano il comportamento della pagina precedente.
 ## Verifica
 
 I test `test/unit/test_execution_*.py` coprono servizi, storico, pulizia,
-concorrenza, Stop, timeout e terminazione forzata; `test_terminal_manager.py`
+concorrenza, Stop, timeout, sostituzioni di file e terminazione forzata; `test_terminal_manager.py`
 verifica la riapertura del terminale. Le prove CLI e interattive automatizzate
 sono state eseguite su macOS con shell POSIX e Qt offscreen. Non equivalgono a
 una verifica manuale della finestra nativa né a prove su Windows o Linux.
