@@ -1,0 +1,33 @@
+from datetime import UTC, datetime
+
+from PySide6.QtWidgets import QWidget
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_draft import DefinitionDraft
+from snappy.model.script_management.definition_store import DefinitionStore
+from snappy.view.dependency_review import DependencyReviewDialog
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+VAR = d.Variable("ROOT", d.VariableType.STRING, "Ada", NOW, NOW, value="")
+CMD = d.Command("cmd", "Prepare", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh", ("ROOT",))
+SCRIPT = d.Script(
+    "job",
+    "Job",
+    "Ada",
+    NOW,
+    NOW,
+    (d.ManualTrigger("play", "Play"), d.RunCommand("run", "Run", command_id="cmd")),
+)
+
+
+def test_preview_blocks_missing_dependencies_without_writes(qtbot, tmp_path):
+    store = DefinitionStore(tmp_path)
+    draft = DefinitionDraft(store)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DependencyReviewDialog(parent, SCRIPT, draft, commands=(CMD,), variables=(VAR,))
+    assert not dialog.validate()
+    draft.put(CMD)
+    draft.put(VAR)
+    assert dialog.validate()
+    assert not store.snapshot().definitions

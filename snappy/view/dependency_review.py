@@ -1,0 +1,164 @@
+"""Review a script or command's dependencies without publishing changes."""
+
+from dataclasses import replace
+
+from pylizlib.qtfw.ui.forms import FormDialog
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QMessageBox, QWidget
+from qfluentwidgets import ListWidget, PushButton
+
+from snappy.application.i18n import tr
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_draft import DefinitionDraft
+from snappy.model.script_management.dependencies import (
+    DependencyStatus,
+    analyze_dependencies,
+    copy_command_for_script,
+    usages,
+)
+from snappy.view.command_definition_editor import CommandDefinitionEditor
+from snappy.view.variable_definition_editor import VariableDefinitionEditor
+
+
+class DependencyReviewDialog(FormDialog):
+    """Show dependencies and collect explicit resolutions in the enclosing draft.
+
+    Shared variable values are not accepted automatically: the variable editor
+    asks the user to confirm a value before the definition is added to the draft.
+    No definitions are written until the enclosing draft is saved.
+    """
+
+    def __init__(
+        self,
+        parent: QWidget,
+        resource: d.Script | d.Command,
+        draft: DefinitionDraft,
+        *,
+        commands: tuple[d.Command, ...] = (),
+        variables: tuple[d.Variable, ...] = (),
+    ):
+        super().__init__(tr("Resolve dependencies"), parent, translate=tr)
+        self.resource = resource
+        self.draft = draft
+        self.incoming_commands = {item.id: item for item in commands}
+        self.incoming_variables = {item.key: item for item in variables}
+        self.list = ListWidget(self)
+        self.resolve_button = PushButton(tr("Resolve selected"), self)
+        self.resolve_button.clicked.connect(self._resolve_selected)
+        self.list.currentRowChanged.connect(lambda row: self.resolve_button.setEnabled(row >= 0))
+        form = self.form()
+        form.addRow(self.list)
+        form.addRow(self.resolve_button)
+        self._refresh()
+
+    def _local(self):
+        resources = {key: record.definition for key, record in self.draft.base.definitions.items()}
+        resources.update(self.draft.changes)
+        return (
+            tuple(item for item in resources.values() if isinstance(item, d.Command)),
+            tuple(item for item in resources.values() if isinstance(item, d.Variable)),
+            tuple(item for item in resources.values() if isinstance(item, d.Script)),
+        )
+
+    def _refresh(self):
+        commands, variables, _ = self._local()
+        self.decisions = analyze_dependencies(
+            self.resource,
+            tuple(self.incoming_commands.values()),
+            tuple(self.incoming_variables.values()),
+            commands,
+            variables,
+        )
+        self.list.clear()
+        for item in self.decisions:
+            detail = ", ".join(item.differences)
+            self.list.addItem(
+                f"{item.kind}: {item.identity} — {item.status.value}"
+                + (f" ({detail})" if detail else "")
+            )
+        self.resolve_button.setEnabled(False)
+
+    def _resolve_selected(self):
+        row = self.list.currentRow()
+        if row < 0:
+            return
+        decision = self.decisions[row]
+        if decision.status == DependencyStatus.REUSE:
+            return
+        if decision.kind == "variable":
+            commands, _, scripts = self._local()
+            if decision.status == DependencyStatus.CONFLICT:
+                affected = usages(
+                    decision.identity, commands=commands, scripts=scripts, kind="variable"
+                )
+                message = tr("Replace this variable? Commands using it: ") + ", ".join(affected)
+                if (
+                    QMessageBox.question(self, tr("Variable conflict"), message)
+                    != QMessageBox.StandardButton.Yes
+                ):
+                    return
+            dialog = VariableDefinitionEditor(self, decision.incoming)
+            if decision.incoming is None:
+                dialog.key.setText(decision.identity)
+            if dialog.exec():
+                self.draft.put(dialog.get_variable())
+                self._refresh()
+            return
+        if decision.status == DependencyStatus.CONFLICT:
+            if (
+                not isinstance(self.resource, d.Script)
+                or decision.incoming is None
+                or decision.local is None
+            ):
+                self.show_error(tr("Resolve this command conflict before continuing."))
+                return
+            box = QMessageBox(self)
+            box.setWindowTitle(tr("Command conflict"))
+            box.setText(tr("Choose the local command or create a copy of the imported command."))
+            reuse = box.addButton(tr("Use local"), QMessageBox.ButtonRole.AcceptRole)
+            copy = box.addButton(tr("Create copy"), QMessageBox.ButtonRole.ActionRole)
+            box.addButton(QMessageBox.StandardButton.Cancel)
+            box.exec()
+            if box.clickedButton() is reuse:
+                self.incoming_commands[decision.identity] = decision.local
+            elif box.clickedButton() is copy:
+                self.resource, copied = copy_command_for_script(self.resource, decision.incoming)
+                self.draft.put(copied)
+                self.incoming_commands[copied.id] = copied
+            self._refresh()
+            return
+        if decision.incoming is not None:
+            box = QMessageBox(self)
+            box.setWindowTitle(tr("Review command"))
+            box.setTextFormat(Qt.TextFormat.PlainText)
+            box.setText(
+                tr("Author:")
+                + " "
+                + decision.incoming.author
+                + "\n"
+                + tr("Shell:")
+                + " "
+                + decision.incoming.executable
+                + "\n\n"
+                + decision.incoming.text
+            )
+            box.setStandardButtons(
+                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel
+            )
+            if box.exec() == QMessageBox.StandardButton.Ok:
+                self.draft.put(decision.incoming)
+                self._refresh()
+            return
+        _, variables, _ = self._local()
+        dialog = CommandDefinitionEditor(self, variables, add_variable_draft=self.draft.put)
+        if dialog.exec():
+            self.draft.put(replace(dialog.get_definition(), id=decision.identity))
+            self._refresh()
+
+    def validate(self) -> bool:
+        self._refresh()
+        if any(item.status != DependencyStatus.REUSE for item in self.decisions):
+            self.show_error(tr("Resolve all dependencies before continuing."))
+            return False
+        self.show_error("")
+        return True
