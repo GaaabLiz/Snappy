@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from pylizlib.qt.handler.operation_core import Operation, Task
 from pylizlib.qt.handler.operation_domain import OperationInfo, OperationStatus
+from pylizlib.qt.processes import CommandCancelled
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -24,7 +25,12 @@ class ActionTask(Task):
         self.handler = handler
 
     def execute(self):
-        return self.handler(self.action, self)
+        try:
+            return self.handler(self.action, self)
+        except CommandCancelled:
+            if not self.is_cancelled:
+                raise
+            return None
 
 
 def build_operation(prepared: PreparedExecution, handler: Callable) -> Operation:
