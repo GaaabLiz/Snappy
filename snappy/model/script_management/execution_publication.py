@@ -1,0 +1,110 @@
+"""Remember file replacement identities so interrupted writes can be inspected.
+
+This is script execution history, not a second filesystem implementation. The
+actual exchange and retained original are managed by PylizLib. A pending entry
+is never replayed: inspection reports only what the recorded identities prove.
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from pylizlib.core.os.filesystem.text_replacement import PublicationIntent
+from pylizlib.core.os.paths.safety import assert_no_link_components
+
+from snappy.model.script_management.execution_history import ExecutionHistory
+
+
+@dataclass(frozen=True)
+class PublicationRecord:
+    """One action's replacement and the known or inspected publication state."""
+
+    run_id: str
+    node_id: str
+    path: Path
+    recovery_path: Path
+    state: str
+
+
+class ExecutionPublications:
+    """Store pre-exchange identities alongside local execution history."""
+
+    def __init__(self, history: ExecutionHistory):
+        self.history = history
+        with history._connect() as connection:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS script_publications ("
+                "run_id TEXT NOT NULL, node_id TEXT NOT NULL, intent TEXT NOT NULL, "
+                "state TEXT NOT NULL, PRIMARY KEY (run_id, node_id))"
+            )
+
+    def begin(self, run_id: str, node_id: str, intent: PublicationIntent) -> None:
+        """Durably record identities before PylizLib exchanges the entries."""
+        data = {
+            "path": str(intent.path),
+            "recovery": str(intent.recovery_path),
+            "staged_path": str(intent.staged_path),
+            "original": [intent.original.st_dev, intent.original.st_ino],
+            "staged": [intent.staged.st_dev, intent.staged.st_ino],
+            "parent": [intent.parent.st_dev, intent.parent.st_ino],
+        }
+        with self.history._connect() as connection:
+            active = connection.execute(
+                "SELECT status FROM script_runs WHERE id = ?", (run_id,)
+            ).fetchone()
+            if active is None or active[0] != "running":
+                raise ValueError("Publication does not belong to an active execution")
+            connection.execute(
+                "INSERT INTO script_publications VALUES (?, ?, ?, 'pending')",
+                (run_id, node_id, json.dumps(data)),
+            )
+
+    def finish(self, run_id: str, node_id: str, state: str) -> None:
+        """Save a confirmed result after the filesystem operation returns."""
+        if state not in ("published", "not_published", "uncertain"):
+            raise ValueError("Invalid publication state")
+        with self.history._connect() as connection:
+            connection.execute(
+                "UPDATE script_publications SET state = ? WHERE run_id = ? AND node_id = ?",
+                (state, run_id, node_id),
+            )
+
+    def records(self, run_id: str) -> tuple[PublicationRecord, ...]:
+        """Inspect pending entries without changing or reopening any target."""
+        with self.history._connect() as connection:
+            rows = connection.execute(
+                "SELECT node_id, intent, state FROM script_publications WHERE run_id = ?", (run_id,)
+            ).fetchall()
+        records = []
+        for node, encoded, state in rows:
+            data = json.loads(encoded)
+            if state == "pending":
+                state = _inspect(data)
+            records.append(PublicationRecord(run_id, node, Path(data["path"]),
+                                             Path(data["recovery"]), state))
+        return tuple(records)
+
+
+def _identity(path: Path) -> list[int]:
+    assert_no_link_components(path)
+    stat = path.lstat()
+    return [stat.st_dev, stat.st_ino]
+
+
+def _inspect(data: dict) -> str:
+    """Classify only identities still matching the pre-exchange observation."""
+    try:
+        path = Path(data["path"])
+        if _identity(path.parent) != data["parent"]:
+            return "uncertain"
+        destination = _identity(path)
+        if destination == data["staged"] and _identity(Path(data["recovery"])) == data["original"]:
+            return "published"
+        if (
+            destination == data["original"]
+            and _identity(Path(data["staged_path"])) == data["staged"]
+        ):
+            return "not_published"
+    except (OSError, ValueError):
+        pass
+    return "uncertain"
