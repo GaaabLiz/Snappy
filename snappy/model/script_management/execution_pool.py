@@ -51,7 +51,7 @@ class ExecutionPool(QObject):
             runner.start()
         except Exception:
             self._active.pop(run_id, None)
-            runner.deleteLater()
+            runner.setParent(None)
             raise
         return run_id
 
