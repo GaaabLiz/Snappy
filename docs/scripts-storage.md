@@ -2,6 +2,14 @@
 
 Questo documento descrive il servizio di salvataggio delle definizioni, utilizzabile senza aprire l'interfaccia, il catalogo o i dati dell'applicazione. Le classi sono in `snappy.model.script_management.definition_store` e `definition_journal`.
 
+## Perché serve agli script
+
+Uno script può riferirsi a un comando, e il comando può riferirsi a una variabile. Quando l'utente crea o importa tutte e tre le definizioni insieme, Snappy deve conservarle in modo che siano disponibili insieme: uno script salvato senza il comando richiesto sarebbe incompleto. L'archivio è il servizio che legge e salva questi file JSON nel profilo di Snappy.
+
+Il diario delle transazioni è un piccolo registro locale usato durante un salvataggio composto. Registra se Snappy sta ancora preparando i file oppure ha deciso di pubblicarli. Se Snappy viene terminato a metà, alla riapertura il servizio può capire se lasciare le vecchie definizioni o completare la pubblicazione delle nuove. Non è il diario degli snapshot e non contiene le esecuzioni degli script.
+
+Questa è una regola propria del salvataggio delle definizioni Scripts. Le operazioni generiche di scrittura atomica e lock sono invece fornite da PylizLib (`AtomicFile` e `FileLock`). Non ho modificato la logica di snapshot di PylizLib: i riferimenti agli snapshot nelle definizioni indicano soltanto quale snapshot un futuro nodo dovrà usare.
+
 ## Concetti
 
 - `DefinitionStore` gestisce un profilo dati scelto dal chiamante. Il percorso deve essere una directory esistente. Per prove e test usare un profilo dedicato e vuoto.
