@@ -62,6 +62,7 @@ class ExecutionService(QObject):
         )
         lease = self.history.begin(prepared.execution)
         outputs = {node.id: "" for node in actions}
+        details = {node.id: "" for node in actions}
 
         def emit_output(node_id, text):
             outputs[node_id] += text
@@ -92,6 +93,7 @@ class ExecutionService(QObject):
                 )
                 raise
             except Exception as error:
+                details[action.id] = str(error)
                 lease.update_action(
                     d.ActionResult(
                         action.id,
@@ -102,17 +104,20 @@ class ExecutionService(QObject):
                     )
                 )
                 raise
+            if hasattr(value, "exit_code"):
+                details[action.id] = f"Exit code: {value.exit_code}"
             lease.update_action(
                 d.ActionResult(
                     action.id,
                     action.name,
                     d.ActionStatus.CANCELLED if task.is_cancelled else d.ActionStatus.COMPLETED,
+                    detail=details[action.id],
                     output=outputs[action.id],
                 )
             )
             return value
 
-        self._runs[run_id] = (lease, outputs)
+        self._runs[run_id] = (lease, outputs, details)
         try:
             return self.pool.start(prepared, run_action)
         except BaseException:
@@ -125,9 +130,14 @@ class ExecutionService(QObject):
         return self.pool.stop(run_id)
 
     def _finish(self, run_id: str, execution: d.Execution):
-        lease, outputs = self._runs.pop(run_id)
+        lease, outputs, details = self._runs.pop(run_id)
         results = tuple(
-            replace(result, output=outputs.get(result.node_id, "")) for result in execution.results
+            replace(
+                result,
+                output=outputs.get(result.node_id, ""),
+                detail=details.get(result.node_id, ""),
+            )
+            for result in execution.results
         )
         execution = replace(execution, finished_at=datetime.now(timezone.utc), results=results)
         try:
