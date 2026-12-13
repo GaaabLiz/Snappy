@@ -118,3 +118,36 @@ def test_stop_after_exchange_keeps_published_action_result(tmp_path, monkeypatch
         assert operation.tasks[0].result.recovery_path.read_text() == "old"
     finally:
         lease.close()
+
+
+def test_changed_confirmed_target_is_not_overwritten(tmp_path):
+    from pylizlib.core.os.filesystem.text_replacement import plan_replacement
+
+    now = datetime.now(UTC)
+    script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"),))
+    execution = d.Execution(uuid4().hex, script, "play", now)
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    lease = history.begin(execution)
+    path = tmp_path / "file.txt"
+    path.write_text("old")
+    [confirmed] = plan_replacement([path])
+    path.write_text("old changed externally")
+    action = d.ReplaceText(
+        "node",
+        "Text",
+        target=d.FileTarget(d.FileLocation.LOCAL, str(path)),
+        find="old",
+        replacement="new",
+    )
+    handler = FileActionHandler(
+        ExecutionPublications(history),
+        execution.id,
+        tmp_path,
+        confirmed_targets={"node": confirmed},
+    )
+    try:
+        with pytest.raises(ValueError, match="changed"):
+            handler(action, SimpleNamespace(is_cancelled=False))
+        assert path.read_text() == "old changed externally"
+    finally:
+        lease.close()

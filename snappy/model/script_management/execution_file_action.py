@@ -44,12 +44,14 @@ class FileActionHandler:
         *,
         protected: tuple[Path, ...] = (),
         association_scope: Callable | None = None,
+        confirmed_targets: dict | None = None,
     ):
         self.publications = publications
         self.run_id = run_id
         self.working_directory = working_directory
         self.protected = protected
         self.association_scope = association_scope
+        self.confirmed_targets = dict(confirmed_targets or {})
 
     def __call__(self, action: d.Action, task) -> FileActionResult:
         if not isinstance(action, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
@@ -86,6 +88,11 @@ class FileActionHandler:
                     recovery_prefix=".snappy-replacement-",
                     protected=self.protected,
                     before_publish=before,
+                    confirmed_targets=(
+                        [self.confirmed_targets[action.id]]
+                        if action.id in self.confirmed_targets
+                        else None
+                    ),
                 )
             except FileActionCancelled:
                 if recorded:

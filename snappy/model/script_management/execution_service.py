@@ -87,16 +87,21 @@ class ExecutionService(QObject):
         self._workers[(run_id, phase)] = worker
         self.pool.pool.start(worker)
 
-    def start(self, prepared: PreparedExecution) -> str:
+    def start(self, prepared: PreparedExecution, *, confirmed_targets: dict | None = None) -> str:
         """Queue preparation and return the run ID immediately."""
         run_id = prepared.execution.id
+        confirmed_targets = dict(confirmed_targets or {})
         if run_id in self._runs:
             raise ValueError("Execution is already active")
         actions = [node for node in prepared.execution.script.nodes if isinstance(node, d.Action)]
         supported = (d.RunCommand, d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)
         if not actions or any(not isinstance(node, supported) for node in actions):
             raise ValueError("The execution contains unsupported actions")
-        self._runs[run_id] = {"stop": Event(), "phase": "preparing"}
+        self._runs[run_id] = {
+            "stop": Event(),
+            "phase": "preparing",
+            "confirmed_targets": confirmed_targets,
+        }
 
         def prepare():
             directory = select_working_directory(
@@ -187,6 +192,7 @@ class ExecutionService(QObject):
                             directory.path,
                             protected=(*self.protected, self.history.path, self.logs.root),
                             association_scope=self.association_scope,
+                            confirmed_targets=state["confirmed_targets"],
                         )
                         value = file_handler(action, task)
                 except (CommandCancelled, FileActionCancelled):
