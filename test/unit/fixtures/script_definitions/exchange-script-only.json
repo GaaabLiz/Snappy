@@ -1,0 +1,145 @@
+{
+  "commands": [],
+  "resource": {
+    "data": {
+      "author": "Ada",
+      "automatic_enabled": false,
+      "created_at": "2026-01-01T00:00:00Z",
+      "description": "",
+      "id": "script",
+      "modified_at": "2026-01-01T00:00:00Z",
+      "name": "Example",
+      "nodes": [
+        {
+          "category": "trigger",
+          "description": "",
+          "id": "play",
+          "name": "Play",
+          "parameters": {},
+          "type": "manual"
+        },
+        {
+          "category": "trigger",
+          "description": "",
+          "id": "auto",
+          "name": "Installed",
+          "parameters": {
+            "catalogue_id": "",
+            "catalogue_scope": "all",
+            "event": "snapshot_installed",
+            "snapshot_ids": [],
+            "snapshot_tags": []
+          },
+          "type": "automatic"
+        },
+        {
+          "category": "action",
+          "description": "",
+          "id": "cli",
+          "name": "Command",
+          "parameters": {
+            "command_id": "cmd"
+          },
+          "type": "run_command"
+        },
+        {
+          "category": "action",
+          "description": "",
+          "id": "text",
+          "name": "Text",
+          "parameters": {
+            "find": "before",
+            "replacement": "after",
+            "target": {
+              "association_source": "configured_snapshot",
+              "catalogue_id": "",
+              "folder_id": "",
+              "location": "working_directory",
+              "path": "output/config.json",
+              "snapshot_id": ""
+            }
+          },
+          "type": "replace_text"
+        },
+        {
+          "category": "action",
+          "description": "",
+          "id": "regex",
+          "name": "Regex",
+          "parameters": {
+            "first_only": false,
+            "pattern": "a+",
+            "replacement": "b",
+            "target": {
+              "association_source": "configured_snapshot",
+              "catalogue_id": "",
+              "folder_id": "",
+              "location": "working_directory",
+              "path": "output/config.json",
+              "snapshot_id": ""
+            }
+          },
+          "type": "replace_regex"
+        },
+        {
+          "category": "action",
+          "description": "",
+          "id": "ini",
+          "name": "INI",
+          "parameters": {
+            "key": "key",
+            "section": "main",
+            "target": {
+              "association_source": "configured_snapshot",
+              "catalogue_id": "",
+              "folder_id": "",
+              "location": "working_directory",
+              "path": "output/config.json",
+              "snapshot_id": ""
+            },
+            "value": "value"
+          },
+          "type": "set_ini"
+        },
+        {
+          "category": "action",
+          "description": "",
+          "id": "json",
+          "name": "JSON",
+          "parameters": {
+            "key": "enabled",
+            "target": {
+              "association_source": "configured_snapshot",
+              "catalogue_id": "",
+              "folder_id": "",
+              "location": "working_directory",
+              "path": "output/config.json",
+              "snapshot_id": ""
+            },
+            "value": {
+              "items": [
+                true,
+                4,
+                null
+              ]
+            }
+          },
+          "type": "set_json"
+        }
+      ],
+      "notes": "",
+      "provenance": {
+        "repository": "repo",
+        "revision": "abc123",
+        "template_id": "template"
+      },
+      "stop_on_error": true,
+      "working_directory": ""
+    },
+    "resource_type": "script",
+    "schema_version": 1
+  },
+  "resource_type": "exchange",
+  "schema_version": 1,
+  "variables": []
+}

@@ -1,0 +1,10 @@
+{
+  "data": {
+    "created_at": "2026-01-01T00:00:00Z",
+    "description": "Templates",
+    "modified_at": "2026-01-01T00:00:00Z",
+    "name": "Shared"
+  },
+  "resource_type": "repository",
+  "schema_version": 1
+}

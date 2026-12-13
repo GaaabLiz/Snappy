@@ -1,0 +1,43 @@
+{
+  "commands": [],
+  "resource": {
+    "data": {
+      "author": "Ada",
+      "created_at": "2026-01-01T00:00:00Z",
+      "description": "",
+      "executable": "/bin/sh",
+      "id": "cmd",
+      "interactive": false,
+      "load_profile": false,
+      "modified_at": "2026-01-01T00:00:00Z",
+      "name": "Prepare",
+      "output_encoding": "",
+      "shell": "sh",
+      "text": "echo hi",
+      "timeout_seconds": 60,
+      "variables": [
+        "ROOT"
+      ]
+    },
+    "resource_type": "command",
+    "schema_version": 1
+  },
+  "resource_type": "exchange",
+  "schema_version": 1,
+  "variables": [
+    {
+      "data": {
+        "author": "Ada",
+        "created_at": "2026-01-01T00:00:00Z",
+        "description": "",
+        "history": [],
+        "key": "ROOT",
+        "modified_at": "2026-01-01T00:00:00Z",
+        "type": "string",
+        "value": ""
+      },
+      "resource_type": "variable",
+      "schema_version": 1
+    }
+  ]
+}

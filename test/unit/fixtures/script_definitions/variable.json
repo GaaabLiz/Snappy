@@ -1,0 +1,14 @@
+{
+  "data": {
+    "author": "Ada",
+    "created_at": "2026-01-01T00:00:00Z",
+    "description": "",
+    "history": [],
+    "key": "ROOT",
+    "modified_at": "2026-01-01T00:00:00Z",
+    "type": "string",
+    "value": ""
+  },
+  "resource_type": "variable",
+  "schema_version": 1
+}
