@@ -68,3 +68,18 @@ def test_cancel_closing_keeps_terminal_running(qtbot, monkeypatch):
     assert not session.cancelled.is_set()
     session.finished.set()
     terminal.close()
+
+
+def test_automatic_terminal_opens_when_parent_is_minimized(qtbot):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    parent.showMinimized()
+    service = Service()
+    manager = TerminalManager(service, parent, keep_running=True)
+    session = TerminalSession()
+    service.terminal_requested.emit("run", "node", session)
+    terminal = manager.windows[("run", "node")]
+    assert terminal.isVisible()
+    assert not terminal.isMinimized()
+    session.finished.set()
+    terminal.close()
