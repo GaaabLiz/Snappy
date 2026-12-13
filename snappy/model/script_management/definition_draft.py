@@ -1,0 +1,116 @@
+"""Collect related definition edits until the user chooses to save them."""
+
+from dataclasses import replace
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_store import (
+    DefinitionChange,
+    DefinitionKey,
+    DefinitionKind,
+    DefinitionStore,
+    definition_key,
+)
+from snappy.model.script_management.dependencies import command_differences
+
+
+class AutomationChoiceRequired(ValueError):
+    """The caller must choose whether affected automatic starts stay active."""
+
+    def __init__(self, script_ids: tuple[str, ...]):
+        super().__init__("Choose whether affected automatic scripts remain active")
+        self.script_ids = script_ids
+
+
+class DefinitionDraft:
+    """A private group of edits based on one consistent store snapshot.
+
+    Creating, changing, or discarding this object does not write definitions.
+    Save checks the original revisions and publishes all edits together.
+    """
+
+    def __init__(self, store: DefinitionStore):
+        self.store = store
+        self.base = store.snapshot()
+        self.changes: dict[DefinitionKey, d.Variable | d.Command | d.Script] = {}
+
+    def put(self, resource: d.Variable | d.Command | d.Script) -> None:
+        """Add or replace a definition in the draft only."""
+        self.changes[definition_key(resource)] = resource
+
+    def affected_automations(self) -> tuple[str, ...]:
+        """Return enabled automatic scripts affected by a command behavior change."""
+        changed = set()
+        for key, resource in self.changes.items():
+            previous = self.base.definitions.get(key)
+            if (
+                isinstance(resource, d.Command)
+                and previous is not None
+                and isinstance(previous.definition, d.Command)
+                and command_differences(resource, previous.definition)
+            ):
+                changed.add(resource.id)
+        affected = []
+        for key, record in self.base.definitions.items():
+            script = self.changes.get(key, record.definition)
+            if (
+                isinstance(script, d.Script)
+                and script.automatic_enabled
+                and any(isinstance(node, d.AutomaticTrigger) for node in script.nodes)
+                and any(
+                    isinstance(node, d.RunCommand) and node.command_id in changed
+                    for node in script.nodes
+                )
+            ):
+                affected.append(script.id)
+        return tuple(sorted(affected))
+
+    def save(self, *, disable_automations: bool | None = None):
+        """Save all draft resources, with an explicit choice for affected scripts."""
+        affected = self.affected_automations()
+        if affected and disable_automations is None:
+            raise AutomationChoiceRequired(affected)
+        proposed = dict(self.changes)
+        if disable_automations:
+            for script_id in affected:
+                key = DefinitionKey(DefinitionKind.SCRIPT, script_id)
+                script = proposed.get(key, self.base.definitions[key].definition)
+                assert isinstance(script, d.Script)
+                proposed[key] = replace(script, automatic_enabled=False)
+        if not proposed:
+            raise ValueError("The draft has no changes")
+        resources = {key: record.definition for key, record in self.base.definitions.items()}
+        resources.update(proposed)
+        required = set()
+        for resource in proposed.values():
+            if isinstance(resource, d.Script):
+                required.update(
+                    DefinitionKey(DefinitionKind.COMMAND, node.command_id)
+                    for node in resource.nodes
+                    if isinstance(node, d.RunCommand)
+                )
+            elif isinstance(resource, d.Command):
+                required.update(
+                    DefinitionKey(DefinitionKind.VARIABLE, key) for key in resource.variables
+                )
+        for key in tuple(required):
+            command = resources.get(key)
+            if isinstance(command, d.Command):
+                required.update(
+                    DefinitionKey(DefinitionKind.VARIABLE, name) for name in command.variables
+                )
+        revisions = {
+            key: self.base.definitions[key].revision
+            for key in required - proposed.keys()
+            if key in self.base.definitions
+        }
+        changes = tuple(
+            DefinitionChange(
+                resource,
+                self.base.definitions[key].revision if key in self.base.definitions else None,
+            )
+            for key, resource in proposed.items()
+        )
+        saved = self.store.save_many(changes, expected_dependencies=revisions)
+        self.base = self.store.snapshot()
+        self.changes.clear()
+        return saved
