@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from pylizlib.qt.processes import CommandCancelled
+from pylizlib.qt.processes import CommandCancelled, CommandResult
 from PySide6.QtCore import QObject, Signal
 
 from snappy.domain import script_definitions as d
@@ -110,7 +110,9 @@ class ExecutionService(QObject):
                 d.ActionResult(
                     action.id,
                     action.name,
-                    d.ActionStatus.CANCELLED if task.is_cancelled else d.ActionStatus.COMPLETED,
+                    d.ActionStatus.CANCELLED
+                    if task.is_cancelled and not isinstance(value, CommandResult)
+                    else d.ActionStatus.COMPLETED,
                     detail=details[action.id],
                     output=outputs[action.id],
                 )

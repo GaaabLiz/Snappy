@@ -9,7 +9,7 @@ from dataclasses import replace
 
 from pylizlib.qt.handler.operation_core import Operation, Task
 from pylizlib.qt.handler.operation_domain import OperationInfo, OperationStatus
-from pylizlib.qt.processes import CommandCancelled
+from pylizlib.qt.processes import CommandCancelled, CommandResult
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -75,6 +75,10 @@ def summarize_operation(prepared: PreparedExecution, operation: Operation) -> d.
             OperationStatus.Failed: d.ActionStatus.FAILED,
             OperationStatus.Cancelled: d.ActionStatus.CANCELLED,
         }[task.status]
+        # A shell that returned a successful result completed its action even
+        # if Stop arrived just before PylizLib updated the task status.
+        if status is d.ActionStatus.CANCELLED and isinstance(task.result, CommandResult):
+            status = d.ActionStatus.COMPLETED
         results.append(d.ActionResult(task.action.id, task.action.name, status))
     if operation.is_cancelled():
         # PylizLib can report Failed when an earlier task failed before Stop.

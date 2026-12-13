@@ -92,3 +92,21 @@ def test_stop_after_prior_failure_is_cancelled():
     result = summarize_operation(run, operation)
     assert result.status == d.ExecutionStatus.CANCELLED
     assert result.results[0].status == d.ActionStatus.FAILED
+
+
+def test_stop_after_confirmed_shell_completion_preserves_node_result():
+    from pylizlib.qt.processes import CommandResult
+
+    run = prepared(True)
+    operation = None
+
+    def handler(action, task):
+        operation.stop()
+        return CommandResult(0)
+
+    operation = build_operation(run, handler)
+    operation.execute()
+    result = summarize_operation(run, operation)
+    assert result.status == d.ExecutionStatus.CANCELLED
+    assert result.results[0].status == d.ActionStatus.COMPLETED
+    assert result.results[1].status == d.ActionStatus.CANCELLED
