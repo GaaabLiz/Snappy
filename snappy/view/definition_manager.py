@@ -15,6 +15,7 @@ from snappy.model.script_management.definition_store import (
     DefinitionKind,
     RevisionConflict,
     SnapshotConflict,
+    definition_key,
 )
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
@@ -83,13 +84,21 @@ class DefinitionManagerDialog(FormDialog):
         pending_variables = []
         dialog = self._editor(resource, add_variable_draft=pending_variables.append)
         if dialog.exec():
-            for variable in pending_variables:
-                self.draft.put(variable)
-            self.draft.put(
+            result = (
                 dialog.get_variable()
                 if self.kind is DefinitionKind.VARIABLE
                 else dialog.get_definition()
             )
+            existing = self._resources()
+            keys = [definition_key(item) for item in pending_variables]
+            if resource is None:
+                keys.append(definition_key(result))
+            if len(set(keys)) != len(keys) or any(key in existing for key in keys):
+                self.show_error(tr("A definition with this identity already exists."))
+                return
+            for variable in pending_variables:
+                self.draft.put(variable)
+            self.draft.put(result)
             self._refresh()
 
     def _add(self):

@@ -8,6 +8,9 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "A definition with this identity already exists.": {
+        "it": "Esiste già una definizione con questa identità."
+    },
     "Affected scripts": {"it": "Script interessati"},
     "Disable automatic starts for: ": {"it": "Disattivare gli avvii automatici per: "},
     "Manage definitions": {"it": "Gestisci definizioni"},

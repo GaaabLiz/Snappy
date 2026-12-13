@@ -57,3 +57,24 @@ def test_cancel_command_discards_nested_variable(qtbot, tmp_path, monkeypatch):
     dialog._add()
     assert not draft.changes
     assert not store.snapshot().definitions
+
+
+def test_adding_duplicate_variable_does_not_replace_existing(qtbot, tmp_path, monkeypatch):
+    store = DefinitionStore(tmp_path)
+    record = store.save(VAR, expected_revision=None)
+    draft = DefinitionDraft(store)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.VARIABLE)
+
+    class DuplicateEditor:
+        def exec(self):
+            return True
+
+        def get_variable(self):
+            return d.Variable("ROOT", d.VariableType.STRING, "Ada", NOW, NOW, value="replacement")
+
+    monkeypatch.setattr(dialog, "_editor", lambda *args, **kwargs: DuplicateEditor())
+    dialog._add()
+    assert not draft.changes
+    assert store.get(record.key) == record
