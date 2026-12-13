@@ -58,3 +58,16 @@ def test_shared_value_difference_is_visible(qtbot, tmp_path):
     dialog = DependencyReviewDialog(parent, CMD, draft, variables=(replace(VAR, value="shared"),))
     assert "shared" in dialog.list.item(0).text()
     assert "Local value" in dialog.list.item(0).text()
+
+
+def test_cancel_review_restores_initial_draft(qtbot, tmp_path):
+    store = DefinitionStore(tmp_path)
+    draft = DefinitionDraft(store)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DependencyReviewDialog(parent, SCRIPT, draft, commands=(CMD,))
+    draft.put(CMD)
+    assert draft.changes
+    dialog.reject()
+    qtbot.waitUntil(lambda: not draft.changes, timeout=1000)
+    assert not store.snapshot().definitions

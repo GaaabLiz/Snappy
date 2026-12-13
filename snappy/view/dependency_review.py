@@ -40,6 +40,9 @@ class DependencyReviewDialog(FormDialog):
         super().__init__(tr("Resolve dependencies"), parent, translate=tr)
         self.resource = resource
         self.draft = draft
+        self._initial_changes = dict(draft.changes)
+        self._initial_removals = dict(draft.removals)
+        self.rejected.connect(self._restore_draft)
         self.incoming_commands = {item.id: item for item in commands}
         self.incoming_variables = {item.key: item for item in variables}
         self.list = ListWidget(self)
@@ -50,6 +53,11 @@ class DependencyReviewDialog(FormDialog):
         form.addRow(self.list)
         form.addRow(self.resolve_button)
         self._refresh()
+
+    def _restore_draft(self):
+        """Discard choices made inside a cancelled dependency review."""
+        self.draft.changes = dict(self._initial_changes)
+        self.draft.removals = dict(self._initial_removals)
 
     def _local(self):
         resources = {key: record.definition for key, record in self.draft.base.definitions.items()}
