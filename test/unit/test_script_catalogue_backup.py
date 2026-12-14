@@ -79,3 +79,48 @@ def test_backup_rejects_unknown_catalogue():
     action = d.CreateBackup("node", "Backup", catalogue_id="cat", snapshot_id="snap")
     with pytest.raises(ValueError, match="unavailable"):
         CatalogueBackupHandler(lambda _: None, None)(action, SimpleNamespace(is_cancelled=False))
+
+
+def test_execution_service_creates_real_script_backup(qtbot):
+    from datetime import UTC, datetime
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from uuid import uuid4
+
+    from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
+
+    from snappy.model.script_management.execution_history import ExecutionHistory
+    from snappy.model.script_management.execution_service import ExecutionService
+    from snappy.model.script_management.execution_snapshot import PreparedExecution
+
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".script-backup-test-", dir=project) as temp:
+        root = Path(temp)
+        backup_dir = root / "backups"
+        backup_dir.mkdir()
+        catalogue = SnapshotCatalogue(root / "catalogue", SnapshotSettings(backup_path=backup_dir))
+        catalogue.create_snapshot(snap_id="snap", name="Original", directory_paths=[])
+        history = ExecutionHistory(root / "history.sqlite")
+        execution_root = root / "execution"
+        execution_root.mkdir()
+        now = datetime.now(UTC)
+        action = d.CreateBackup("backup", "Backup", catalogue_id="cat", snapshot_id="snap")
+        script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"), action))
+        run = d.Execution(
+            uuid4().hex,
+            script,
+            "play",
+            now,
+            results=(d.ActionResult("backup", "Backup", d.ActionStatus.WAITING),),
+        )
+        service = ExecutionService(history, execution_root, resolve_catalogue=lambda _: catalogue)
+        results = []
+        service.finished.connect(lambda run_id, result: results.append(result))
+        service.start(PreparedExecution(run, (), ()))
+        qtbot.waitUntil(lambda: bool(results), timeout=8000)
+        assert results[0].status == d.ExecutionStatus.SUCCEEDED
+        assert results[0].results[0].status == d.ActionStatus.COMPLETED
+        archives = list(backup_dir.glob("*.zip"))
+        assert len(archives) == 1
+        assert str(archives[0]) in results[0].results[0].detail
+        assert history.entries()[0].status == "succeeded"
