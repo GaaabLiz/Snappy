@@ -1,0 +1,97 @@
+"""Create script backups under the shared catalogue access protocol."""
+
+import platform
+from dataclasses import dataclass
+from pathlib import Path
+
+from pylizlib.core.os.filesystem.tree import exclude_source_directories
+from pylizlib.core.os.snap import BackupType, SnapshotManager
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.catalogue_access import run_catalogue_action
+
+
+@dataclass(frozen=True)
+class ScriptBackupResult:
+    """The archive published for one completed script backup action."""
+
+    archive: Path
+    snapshot_id: str
+
+
+class CatalogueBackupHandler:
+    """Back up the current stored snapshot without emitting a manual-backup event.
+
+    The caller resolves the catalogue ID to the local catalogue instance. For
+    event snapshots, ``verify_event_snapshot`` must verify a stable incarnation
+    identity captured with the event: it must reject a deleted/recreated snapshot.
+    Missing verification fails closed until that identity is available.
+    """
+
+    def __init__(self, resolve_catalogue, context, *, verify_event_snapshot=None, on_update=None):
+        self.resolve_catalogue = resolve_catalogue
+        self.context = context
+        self.verify_event_snapshot = verify_event_snapshot
+        self.on_update = on_update
+
+    def __call__(self, action: d.CreateBackup, task) -> ScriptBackupResult:
+        if action.source is d.TargetSource.EVENT:
+            if self.context is None or self.context.snapshot is None:
+                raise ValueError("The event has no snapshot to back up")
+            if self.verify_event_snapshot is None:
+                raise ValueError("Event snapshot identity cannot be verified")
+            catalogue_id = self.context.catalogue_id
+            snapshot_id = self.context.snapshot.id
+        elif action.source is d.TargetSource.CONFIGURED:
+            catalogue_id, snapshot_id = action.catalogue_id, action.snapshot_id
+        else:
+            raise ValueError("Invalid backup source")
+        if not catalogue_id or not snapshot_id:
+            raise ValueError("A catalogue and snapshot are required")
+        catalogue = self.resolve_catalogue(catalogue_id)
+        if catalogue is None:
+            raise ValueError("The selected catalogue is unavailable")
+        expected_backup_path = catalogue.settings.backup_path
+        if expected_backup_path is None:
+            raise ValueError("The backup directory is not configured")
+        backup_type = {
+            d.BackupType.SNAPSHOT: BackupType.SNAPSHOT_DIRECTORY,
+            d.BackupType.LOCAL_FOLDERS: BackupType.ASSOCIATED_DIRECTORIES,
+        }.get(action.backup_type)
+        if backup_type is None:
+            raise ValueError("Invalid backup type")
+
+        def create():
+            if catalogue.settings.backup_path != expected_backup_path:
+                raise ValueError("The backup directory changed while waiting")
+            snapshot = catalogue.get_by_id(snapshot_id)
+            if snapshot is None:
+                raise ValueError("The snapshot is no longer available")
+            if action.source is d.TargetSource.EVENT:
+                self.verify_event_snapshot(catalogue, snapshot, self.context)
+            roots = []
+            if backup_type is BackupType.ASSOCIATED_DIRECTORIES:
+                if catalogue.settings.client_state_directory is not None:
+                    mapping = catalogue.get_client_paths(snapshot.id)
+                    try:
+                        roots = [mapping[folder.folder_id] for folder in snapshot.directories]
+                    except KeyError as error:
+                        raise ValueError("A local folder mapping is missing") from error
+                elif (
+                    catalogue.remote_identity is not None
+                    or snapshot.os_created != platform.system()
+                ):
+                    raise ValueError("Local folder mappings are unavailable for this client")
+                else:
+                    roots = [Path(folder.original_path) for folder in snapshot.directories]
+            with exclude_source_directories(
+                roots, catalogue.settings.local_source_excluded_directory_prefixes
+            ):
+                archive = SnapshotManager(
+                    snapshot, catalogue.path_catalogue, catalogue.settings
+                ).create_backup(expected_backup_path, "script", backup_type)
+            return ScriptBackupResult(Path(archive), snapshot.id)
+
+        return run_catalogue_action(
+            catalogue, create, is_cancelled=lambda: task.is_cancelled, on_update=self.on_update
+        )
