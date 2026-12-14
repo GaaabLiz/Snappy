@@ -9,6 +9,9 @@ from pylizlib.qt.handler.operation_runner import OperationRunner
 from PySide6.QtCore import QObject, Signal
 
 from snappy.model.script_management.execution_cleanup import clean_expired_directories
+from snappy.model.script_management.execution_deferred_publication import (
+    recover_deferred_publications,
+)
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_log_retention import expire_execution_logs
 from snappy.model.script_management.execution_publication import ExecutionPublications
@@ -34,15 +37,26 @@ class ExecutionMaintenance(QObject):
         self._operation = None
 
     def start(
-        self, *, recovery_safe: Callable, retention_days: int = 30,
-        log_retention_days: int = 0, protected: tuple[Path, ...] = ()
+        self,
+        *,
+        recovery_safe: Callable,
+        retention_days: int = 30,
+        log_retention_days: int = 0,
+        protected: tuple[Path, ...] = (),
     ) -> None:
         """Schedule maintenance on a PylizLib worker; reject overlapping runs."""
         if self._runner is not None:
             raise ValueError("Maintenance is already running")
 
         def work():
-            unresolved = self.history.recover_interrupted()
+            unresolved = tuple(
+                dict.fromkeys(
+                    (
+                        *self.history.recover_interrupted(),
+                        *recover_deferred_publications(self.history),
+                    )
+                )
+            )
             publications = ExecutionPublications(self.history)
             report = clean_expired_directories(
                 self.history,

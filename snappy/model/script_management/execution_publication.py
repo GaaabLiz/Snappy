@@ -71,6 +71,13 @@ class ExecutionPublications:
 
     def has_unresolved(self, run_id: str) -> bool:
         """Keep managed directories until the user resolves retained file copies."""
+        directory = self.history.path.parent / "publication_intents" / run_id
+        try:
+            assert_no_link_components(directory)
+            if directory.exists() and any(directory.glob("*.json")):
+                return True
+        except (OSError, ValueError):
+            return True
         with self.history._connect() as connection:
             return (
                 connection.execute(

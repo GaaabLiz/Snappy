@@ -101,3 +101,32 @@ def import_deferred_publication(history, path: Path) -> None:
         elif json.loads(existing[0]) != data or existing[1] != state:
             raise ValueError("Conflicting publication record")
     path.unlink()
+
+
+def recover_deferred_publications(history) -> tuple[str, ...]:
+    """Import unlocked execution intents without replaying file actions.
+
+    Unsafe or malformed records are retained and their run IDs are reported.
+    Active executions hold their run lock and are left to finish themselves.
+    """
+    from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
+
+    root = history.path.parent / "publication_intents"
+    assert_no_link_components(root)
+    if not root.exists():
+        return ()
+    problems = []
+    for directory in root.iterdir():
+        try:
+            assert_no_link_components(directory)
+            if not directory.is_dir():
+                raise ValueError("Invalid intent directory")
+            lock = FileLock(history._lock_path(directory.name), create_mode=None)
+            with lock:
+                for path in directory.glob("*.json"):
+                    import_deferred_publication(history, path)
+        except FileLockBusyError:
+            continue
+        except (OSError, ValueError, KeyError, TypeError):
+            problems.append(directory.name)
+    return tuple(problems)
