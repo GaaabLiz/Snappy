@@ -16,6 +16,7 @@ def execute_catalogue_event(
     publish: Callable,
     *,
     is_cancelled: Callable[[], bool],
+    before: Callable | None = None,
     on_update=None,
     on_delivery_error=None,
 ):
@@ -23,14 +24,24 @@ def execute_catalogue_event(
 
     ``operation`` performs the source action and raises on failure. ``capture``
     receives its result and can read transient metadata while the same worker
-    still owns the gate. The event is delivered only after release. Failure to
-    capture or deliver is reported separately from the successful source action.
+    still owns the gate. For a deletion, ``before`` captures data before the
+    operation and its result is passed as a second argument to ``capture``.
+    Delivery happens only after release. Capture or delivery failures are
+    reported separately from the successful source action.
     """
 
     def under_lock():
-        result = operation()
         try:
-            return result, capture(result), None
+            captured_before = before() if before is not None else None
+            capture_error = None
+        except Exception as error:
+            captured_before, capture_error = None, error
+        result = operation()
+        if capture_error is not None:
+            return result, None, capture_error
+        try:
+            context = capture(result, captured_before) if before is not None else capture(result)
+            return result, context, None
         except Exception as error:
             return result, None, error
 

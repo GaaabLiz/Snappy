@@ -188,3 +188,35 @@ def test_event_capture_failure_does_not_reverse_source_result(tmp_path):
     )
     assert not delivered
     assert str(errors[0]) == "missing event metadata"
+
+
+def test_deletion_event_uses_metadata_captured_before_removal(tmp_path):
+    from snappy.domain import script_definitions as d
+    from snappy.model.script_management.catalogue_events import execute_catalogue_event
+
+    catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
+    item = tmp_path / "snapshot.txt"
+    item.write_text("original-tag")
+    delivered = []
+
+    def before():
+        return item.read_text()
+
+    def delete():
+        item.unlink()
+        return "deleted"
+
+    def capture(result, tag):
+        assert result == "deleted"
+        assert not item.exists()
+        return d.EventContext(
+            d.EventType.SNAPSHOT_DELETED, "cat", d.SnapshotContext("id", "Deleted", (tag,))
+        )
+
+    assert (
+        execute_catalogue_event(
+            catalogue, delete, capture, delivered.append, before=before, is_cancelled=lambda: False
+        )
+        == "deleted"
+    )
+    assert delivered[0].snapshot.tags == ("original-tag",)
