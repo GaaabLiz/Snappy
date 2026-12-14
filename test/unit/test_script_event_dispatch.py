@@ -274,3 +274,36 @@ def test_deleted_backup_prepares_run_without_snapshot_metadata(tmp_path):
     batch = select_event_runs(store, context)
     assert len(batch.runs) == 1
     assert not batch.failures
+
+
+def test_event_capture_freezes_snapshot_tags_and_installation_paths(tmp_path):
+    from types import SimpleNamespace
+
+    from snappy.model.script_management.event_capture import build_event, capture_snapshot
+
+    snapshot = SimpleNamespace(id="snap", name="Original", tags=["one"])
+    captured = capture_snapshot(snapshot)
+    context = build_event(
+        d.EventType.SNAPSHOT_INSTALLED,
+        "cat",
+        snapshot=captured,
+        associations=(("folder", tmp_path),),
+    )
+    snapshot.name = "Changed"
+    snapshot.tags.append("two")
+    assert context.snapshot.name == "Original"
+    assert context.snapshot.tags == ("one",)
+    assert context.associations == (d.Association("folder", str(tmp_path)),)
+
+
+def test_event_capture_preserves_distinct_duplicate_and_deleted_backup_data():
+    from snappy.model.script_management.event_capture import build_event
+
+    source = d.SnapshotContext("source", "Source", ("original",))
+    result = d.SnapshotContext("copy", "Copy", ("copy-tag",))
+    duplicate = build_event(d.EventType.SNAPSHOT_DUPLICATED, "cat", snapshot=result, source=source)
+    assert duplicate.source.id == "source" and duplicate.snapshot.id == "copy"
+    removed = build_event(
+        d.EventType.BACKUP_DELETED, "cat", backup_id="archive", associated_snapshot_id="gone"
+    )
+    assert removed.snapshot is None and removed.associated_snapshot_id == "gone"
