@@ -283,3 +283,35 @@ def test_other_process_waits_for_script_catalogue_operation(tmp_path):
         if child is not None and child.poll() is None:
             child.kill()
             child.communicate(timeout=10)
+
+
+def test_real_snapshot_deletion_captures_tags_before_removal():
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from pylizlib.core.os.snap import SnapshotCatalogue
+
+    from snappy.domain import script_definitions as d
+    from snappy.model.script_management.catalogue_events import execute_catalogue_event
+    from snappy.model.script_management.event_capture import build_event, capture_snapshot
+
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".script-event-test-", dir=project) as temp:
+        catalogue = SnapshotCatalogue(Path(temp) / "catalogue")
+        snapshot = catalogue.create_snapshot(
+            snap_id="snapshot", name="Original", tags=["important"], directory_paths=[]
+        )
+        events = []
+        execute_catalogue_event(
+            catalogue,
+            lambda: catalogue.delete(snapshot),
+            lambda result, before: build_event(
+                d.EventType.SNAPSHOT_DELETED, "cat", snapshot=before
+            ),
+            events.append,
+            before=lambda: capture_snapshot(catalogue.get_by_id(snapshot.id)),
+            is_cancelled=lambda: False,
+        )
+        assert catalogue.get_by_id(snapshot.id) is None
+        assert events[0].snapshot.tags == ("important",)
+        assert events[0].snapshot.id == "snapshot"
