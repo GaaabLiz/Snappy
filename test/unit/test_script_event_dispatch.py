@@ -133,3 +133,52 @@ def test_delivery_happens_after_source_access_is_released():
 
     assert perform_and_publish(operation, publish) == "deleted"
     assert delivered[0].snapshot.tags == ("ready",)
+
+
+def test_event_delivery_selects_in_worker_and_starts_on_gui(qtbot, tmp_path):
+    import threading
+
+    from PySide6.QtCore import QObject
+
+    from snappy.model.script_management.definition_store import LocalEnvironment
+    from snappy.model.script_management.event_delivery import EventDelivery
+
+    trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        NOW,
+        NOW,
+        (trigger, d.RunCommand("node", "Command", command_id="cmd")),
+        automatic_enabled=True,
+    )
+    command = d.Command("cmd", "Echo", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")
+    store = DefinitionStore(
+        tmp_path, environment=LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
+    )
+    store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
+    main_thread = threading.get_ident()
+    observed = []
+    original = store.snapshot
+
+    def snapshot():
+        observed.append(("selection", threading.get_ident()))
+        return original()
+
+    store.snapshot = snapshot
+
+    class Service(QObject):
+        def start(self, prepared):
+            observed.append(("start", threading.get_ident()))
+
+    service = Service()
+    delivery = EventDelivery(store, service)
+    accepted = []
+    delivery.accepted.connect(lambda *args: accepted.append(args))
+    delivery.publish(event(d.EventType.SNAPSHOT_CREATED))
+    qtbot.waitUntil(lambda: bool(accepted), timeout=5000)
+    assert observed[0][0] == "selection" and observed[0][1] != main_thread
+    assert observed[1] == ("start", main_thread)
+    assert accepted[0][1:] == ("job", "auto")
+    delivery.pool.waitForDone(5000)
