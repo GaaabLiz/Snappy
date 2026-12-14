@@ -222,3 +222,55 @@ def test_missing_dependency_for_one_script_does_not_block_another(tmp_path):
     batch = select_event_runs(Store(), event(d.EventType.SNAPSHOT_CREATED))
     assert [run.execution.script.id for run in batch.runs] == ["valid"]
     assert [(item.script_id, item.trigger_id) for item in batch.failures] == [("invalid", "auto")]
+
+
+def test_deleted_backup_matches_known_snapshot_id_without_unavailable_tags():
+    context = d.EventContext(
+        d.EventType.BACKUP_DELETED,
+        "cat",
+        backup_id="backup",
+        associated_snapshot_id="missing-snapshot",
+    )
+    trigger = d.AutomaticTrigger(
+        "auto", "Auto", event=d.EventType.BACKUP_DELETED, snapshot_ids=("missing-snapshot",)
+    )
+    assert matches_event(trigger, context)
+    assert not matches_event(replace(trigger, snapshot_ids=("other",)), context)
+    assert not matches_event(replace(trigger, snapshot_tags=("tag",)), context)
+
+
+def test_deleted_backup_prepares_run_without_snapshot_metadata(tmp_path):
+    from snappy.model.script_management.definition_store import LocalEnvironment
+
+    trigger = d.AutomaticTrigger(
+        "auto",
+        "Auto",
+        event=d.EventType.BACKUP_DELETED,
+        catalogue_scope=d.CatalogueScope.SELECTED,
+        catalogue_id="cat",
+        snapshot_ids=("missing-snapshot",),
+    )
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        NOW,
+        NOW,
+        (trigger, d.RunCommand("node", "Command", command_id="cmd")),
+        automatic_enabled=True,
+    )
+    command = d.Command("cmd", "Echo", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")
+    environment = LocalEnvironment(
+        frozenset({("sh", "/bin/sh")}), {"cat": frozenset({"missing-snapshot"})}
+    )
+    store = DefinitionStore(tmp_path, environment=environment)
+    store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
+    context = d.EventContext(
+        d.EventType.BACKUP_DELETED,
+        "cat",
+        backup_id="backup",
+        associated_snapshot_id="missing-snapshot",
+    )
+    batch = select_event_runs(store, context)
+    assert len(batch.runs) == 1
+    assert not batch.failures

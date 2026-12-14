@@ -48,7 +48,14 @@ def matches_event(trigger: d.AutomaticTrigger, context: d.EventContext) -> bool:
     filtered = (
         context.source if context.event is d.EventType.SNAPSHOT_DUPLICATED else context.snapshot
     )
-    if trigger.snapshot_ids and (filtered is None or filtered.id not in trigger.snapshot_ids):
+    filtered_id = (
+        context.associated_snapshot_id
+        if filtered is None and context.event is d.EventType.BACKUP_DELETED
+        else filtered.id
+        if filtered is not None
+        else ""
+    )
+    if trigger.snapshot_ids and filtered_id not in trigger.snapshot_ids:
         return False
     if trigger.snapshot_tags and (
         context.snapshot is None
