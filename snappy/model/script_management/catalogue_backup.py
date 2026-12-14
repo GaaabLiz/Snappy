@@ -24,8 +24,8 @@ class CatalogueBackupHandler:
 
     The caller resolves the catalogue ID to the local catalogue instance. For
     event snapshots, ``verify_event_snapshot`` must verify a stable incarnation
-    identity captured with the event: it must reject a deleted/recreated snapshot.
-    Missing verification fails closed until that identity is available.
+    identity captured with the event: it must return True only for the same
+    snapshot incarnation. Missing or inconclusive verification fails closed.
     """
 
     def __init__(self, resolve_catalogue, context, *, verify_event_snapshot=None, on_update=None):
@@ -68,7 +68,8 @@ class CatalogueBackupHandler:
             if snapshot is None:
                 raise ValueError("The snapshot is no longer available")
             if action.source is d.TargetSource.EVENT:
-                self.verify_event_snapshot(catalogue, snapshot, self.context)
+                if self.verify_event_snapshot(catalogue, snapshot, self.context) is not True:
+                    raise ValueError("Event snapshot identity changed or is unavailable")
             roots = []
             if backup_type is BackupType.ASSOCIATED_DIRECTORIES:
                 if catalogue.settings.client_state_directory is not None:

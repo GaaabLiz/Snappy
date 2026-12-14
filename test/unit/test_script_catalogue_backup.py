@@ -31,6 +31,7 @@ def test_backup_uses_latest_snapshot_under_catalogue_lock(tmp_path, monkeypatch)
     def verify(actual_catalogue, snapshot, actual_event):
         assert (actual_catalogue, snapshot, actual_event) == (catalogue, latest, event)
         verified.append(True)
+        return True
 
     class Manager:
         def __init__(self, snapshot, path, received_settings):
@@ -196,3 +197,28 @@ def test_stop_cancels_backup_wait_without_starting_backup(qtbot, tmp_path):
         release.set()
         owner.join(5)
         service.pool.pool.waitForDone(5000)
+
+
+def test_event_backup_rejects_recreated_or_unverified_snapshot(tmp_path, monkeypatch):
+    root = tmp_path / "catalogue"
+    root.mkdir()
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    settings = SimpleNamespace(
+        backup_path=backups,
+        client_state_directory=None,
+        local_source_excluded_directory_prefixes=(),
+    )
+    snapshot = SimpleNamespace(id="snap", directories=[])
+    catalogue = SimpleNamespace(
+        path_catalogue=root, remote_identity=None, settings=settings, get_by_id=lambda _: snapshot
+    )
+    event = d.EventContext(d.EventType.SNAPSHOT_CREATED, "cat", d.SnapshotContext("snap", "Old"))
+    action = d.CreateBackup("node", "Backup", source=d.TargetSource.EVENT)
+    for verification in (False, None):
+        handler = CatalogueBackupHandler(
+            lambda _: catalogue, event, verify_event_snapshot=lambda *_: verification
+        )
+        with pytest.raises(ValueError, match="identity"):
+            handler(action, SimpleNamespace(is_cancelled=False))
+    assert not list(backups.iterdir())
