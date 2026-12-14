@@ -290,3 +290,71 @@ def test_execution_edits_real_association_without_history_under_catalogue_lock(q
         assert path.read_text() == "[main]\nkey = new\n"
         assert observed
         assert "recovery copy:" in results[0].results[0].detail
+
+
+def test_event_association_rejects_recreated_snapshot(qtbot):
+    from datetime import UTC, datetime
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from uuid import uuid4
+
+    from pylizlib.core.os.snap import SnapshotCatalogue
+
+    from snappy.model.script_management.event_capture import capture_catalogue_snapshot
+    from snappy.model.script_management.execution_history import ExecutionHistory
+    from snappy.model.script_management.execution_service import ExecutionService
+    from snappy.model.script_management.execution_snapshot import PreparedExecution
+
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".script-association-event-", dir=project) as temp:
+        root = Path(temp)
+        folder = root / "source"
+        folder.mkdir()
+        path = folder / "file.txt"
+        path.write_text("old")
+        catalogue = SnapshotCatalogue(root / "catalogue")
+        original = catalogue.create_snapshot(
+            snap_id="snap", name="Original", directory_paths=[folder]
+        )
+        context = d.EventContext(
+            d.EventType.SNAPSHOT_CREATED, "cat", capture_catalogue_snapshot(catalogue, original)
+        )
+        target = d.FileTarget(
+            d.FileLocation.SNAPSHOT_FOLDER,
+            "file.txt",
+            association_source=d.AssociationSource.EVENT_SNAPSHOT,
+            folder_id=original.directories[0].folder_id,
+        )
+        action = d.ReplaceText("node", "Edit", target=target, find="old", replacement="new")
+        now = datetime.now(UTC)
+        script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"), action))
+        execution_root = root / "execution"
+        execution_root.mkdir()
+        history = ExecutionHistory(root / "history.sqlite")
+        service = ExecutionService(history, execution_root, resolve_catalogue=lambda _: catalogue)
+        results = []
+        service.finished.connect(lambda run_id, result: results.append(result))
+
+        def execute():
+            run = d.Execution(
+                uuid4().hex,
+                script,
+                "play",
+                now,
+                context=context,
+                results=(d.ActionResult("node", "Edit", d.ActionStatus.WAITING),),
+            )
+            service.start(PreparedExecution(run, (), ()))
+            expected = len(results) + 1
+            qtbot.waitUntil(lambda: len(results) == expected, timeout=8000)
+            return results[-1]
+
+        assert execute().status == d.ExecutionStatus.SUCCEEDED
+        assert path.read_text() == "new"
+        catalogue.delete(catalogue.get_by_id("snap"))
+        catalogue.create_snapshot(snap_id="snap", name="Replacement", directory_paths=[folder])
+        path.write_text("old")
+        result = execute()
+        assert result.status == d.ExecutionStatus.FAILED
+        assert "identity" in result.results[0].detail.lower()
+        assert path.read_text() == "old"
