@@ -257,3 +257,88 @@ def test_event_backup_accepts_edits_but_rejects_recreated_snapshot():
         with pytest.raises(ValueError, match="identity"):
             handler(action, SimpleNamespace(is_cancelled=False))
         assert len(list(backups.glob("*.zip"))) == 1
+
+
+def test_catalogue_wait_does_not_block_independent_command(qtbot, tmp_path):
+    import shutil
+    from datetime import UTC, datetime
+    from threading import Event
+    from uuid import uuid4
+
+    from pylizlib.core.os.snap import SnapshotOperationPhase
+
+    from snappy.model.script_management.execution_history import ExecutionHistory
+    from snappy.model.script_management.execution_service import ExecutionService
+    from snappy.model.script_management.execution_snapshot import PreparedExecution
+
+    shell = shutil.which("sh")
+    if not shell:
+        pytest.skip("POSIX shell is unavailable")
+    catalogue_root = tmp_path / "catalogue"
+    catalogue_root.mkdir()
+    backup_path = tmp_path / "backups"
+    backup_path.mkdir()
+    catalogue = SimpleNamespace(
+        path_catalogue=catalogue_root,
+        remote_identity=None,
+        settings=SimpleNamespace(backup_path=backup_path),
+    )
+    held, release = Event(), Event()
+
+    def lock_catalogue():
+        with catalogue_access(catalogue_root):
+            held.set()
+            release.wait(5)
+
+    owner = Thread(target=lock_catalogue)
+    owner.start()
+    assert held.wait(5)
+    now = datetime.now(UTC)
+    backup = d.CreateBackup("backup", "Backup", catalogue_id="cat", snapshot_id="snap")
+    command = d.Command("cmd", "Echo", "Ada", now, now, "printf independent", "sh", shell)
+    command_action = d.RunCommand("node", "Command", command_id="cmd")
+
+    def prepared(action, commands=()):
+        script = d.Script(
+            uuid4().hex, "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"), action)
+        )
+        run = d.Execution(
+            uuid4().hex,
+            script,
+            "play",
+            now,
+            results=(d.ActionResult(action.id, action.name, d.ActionStatus.WAITING),),
+        )
+        return PreparedExecution(run, commands, ())
+
+    waiting_run = prepared(backup)
+    independent = prepared(command_action, (command,))
+    execution_root = tmp_path / "execution"
+    execution_root.mkdir()
+    service = ExecutionService(
+        ExecutionHistory(tmp_path / "history.sqlite"),
+        execution_root,
+        resolve_catalogue=lambda _: catalogue,
+        max_threads=2,
+    )
+    updates, results = [], {}
+    service.catalogue_update.connect(lambda run_id, node, update: updates.append(update))
+    service.finished.connect(lambda run_id, result: results.update({run_id: result}))
+    service.start(waiting_run)
+    service.start(independent)
+    try:
+        qtbot.waitUntil(
+            lambda: any(u.phase == SnapshotOperationPhase.WAITING_FOR_CATALOGUE for u in updates),
+            timeout=5000,
+        )
+        qtbot.waitUntil(lambda: independent.execution.id in results, timeout=5000)
+        assert results[independent.execution.id].status == d.ExecutionStatus.SUCCEEDED
+        assert results[independent.execution.id].results[0].output == "independent"
+        assert waiting_run.execution.id not in results
+        assert service.stop(waiting_run.execution.id)
+        qtbot.waitUntil(lambda: waiting_run.execution.id in results, timeout=5000)
+        assert results[waiting_run.execution.id].status == d.ExecutionStatus.CANCELLED
+    finally:
+        release.set()
+        owner.join(5)
+        service.pool.pool.waitForDone(5000)
