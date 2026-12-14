@@ -81,3 +81,55 @@ def test_two_matching_triggers_produce_independent_runs(tmp_path):
     result = select_event_runs(store, event(d.EventType.SNAPSHOT_CREATED))
     assert [run.execution.trigger_id for run in result.runs] == ["one", "two"]
     assert len({run.execution.id for run in result.runs}) == 2
+
+
+def test_source_failure_never_publishes_and_delivery_failure_is_separate():
+    from snappy.model.script_management.event_dispatch import perform_and_publish
+
+    delivered, errors = [], []
+
+    def fail_source():
+        raise RuntimeError("source failed")
+
+    with pytest.raises(RuntimeError, match="source failed"):
+        perform_and_publish(fail_source, delivered.append)
+    assert delivered == []
+
+    def fail_delivery(_context):
+        raise RuntimeError("delivery failed")
+
+    value = perform_and_publish(
+        lambda: ("saved", event(d.EventType.SNAPSHOT_CREATED)),
+        fail_delivery,
+        on_delivery_error=errors.append,
+    )
+    assert value == "saved"
+    assert str(errors[0]) == "delivery failed"
+
+
+def test_delivery_happens_after_source_access_is_released():
+    from contextlib import contextmanager
+
+    from snappy.model.script_management.event_dispatch import perform_and_publish
+
+    held, delivered = [], []
+
+    @contextmanager
+    def access():
+        held.append(True)
+        try:
+            yield
+        finally:
+            held.clear()
+
+    def operation():
+        with access():
+            captured = event(d.EventType.SNAPSHOT_DELETED)
+        return "deleted", captured
+
+    def publish(context):
+        assert not held
+        delivered.append(context)
+
+    assert perform_and_publish(operation, publish) == "deleted"
+    assert delivered[0].snapshot.tags == ("ready",)

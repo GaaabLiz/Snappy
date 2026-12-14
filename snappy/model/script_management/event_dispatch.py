@@ -5,6 +5,7 @@ will connect exactly one bridge to the application; calling this module does
 not itself subscribe to events or run work in another client.
 """
 
+import logging
 from dataclasses import dataclass
 
 from snappy.domain import script_definitions as d
@@ -14,6 +15,8 @@ from snappy.model.script_management.execution_snapshot import (
     prepare_from_snapshot,
 )
 from snappy.model.script_management.validation import validate_event_context
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -78,3 +81,25 @@ def select_event_runs(store: DefinitionStore, context: d.EventContext) -> Dispat
             except (ValueError, KeyError) as error:
                 failures.append(DispatchFailure(script.id, trigger.id, str(error)))
     return DispatchBatch(tuple(runs), tuple(failures))
+
+
+def perform_and_publish(operation, publish, *, on_delivery_error=None):
+    """Publish a captured event only after the successful source operation returns.
+
+    ``operation`` returns ``(result, context)`` and must capture transient data
+    inside its own catalogue access. Returning from it releases that access.
+    Delivery failures are reported separately and never undo a successful source
+    operation; an exception from the source operation prevents event delivery.
+    """
+    result, context = operation()
+    try:
+        validate_event_context(context)
+        publish(context)
+    except Exception as error:
+        logger.exception("Could not deliver a completed script event")
+        if on_delivery_error is not None:
+            try:
+                on_delivery_error(error)
+            except Exception:
+                logger.exception("Could not report script event delivery failure")
+    return result
