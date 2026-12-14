@@ -19,22 +19,23 @@ def test_catalogue_producer_captures_successful_event(event):
                 snap_id="snap", name="Original", tags=["tag"], directory_paths=[]
             )
         events, errors = [], []
-        if event is d.EventType.SNAPSHOT_CREATED:
-            operation = lambda: catalogue.create_snapshot(
-                snap_id="snap", name="Original", tags=["tag"], directory_paths=[]
-            )
-        elif event is d.EventType.SNAPSHOT_DELETED:
-            operation = lambda: catalogue.delete(catalogue.get_by_id("snap"))
-        elif event is d.EventType.SNAPSHOT_DUPLICATED:
-            operation = lambda: catalogue.duplicate_by_id("snap")
-        elif event is d.EventType.SNAPSHOT_EDITED:
-            operation = lambda: catalogue.update_snapshot_with_result("snap", name="Edited")
-        elif event is d.EventType.SNAPSHOT_INSTALLED:
-            operation = lambda: (("folder", root),)
-        elif event is d.EventType.BACKUP_CREATED:
-            operation = lambda: root / "backup.zip"
-        else:
-            operation = lambda: None
+        def operation():
+            if event is d.EventType.SNAPSHOT_CREATED:
+                return catalogue.create_snapshot(
+                    snap_id="snap", name="Original", tags=["tag"], directory_paths=[]
+                )
+            if event is d.EventType.SNAPSHOT_DELETED:
+                return catalogue.delete(catalogue.get_by_id("snap"))
+            if event is d.EventType.SNAPSHOT_DUPLICATED:
+                return catalogue.duplicate_by_id("snap")
+            if event is d.EventType.SNAPSHOT_EDITED:
+                return catalogue.update_snapshot_with_result("snap", name="Edited")
+            if event is d.EventType.SNAPSHOT_INSTALLED:
+                return (("folder", root),)
+            if event is d.EventType.BACKUP_CREATED:
+                return root / "backup.zip"
+            return None
+
         produce_catalogue_event(
             catalogue,
             "cat",
