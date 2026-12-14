@@ -182,3 +182,43 @@ def test_event_delivery_selects_in_worker_and_starts_on_gui(qtbot, tmp_path):
     assert observed[1] == ("start", main_thread)
     assert accepted[0][1:] == ("job", "auto")
     delivery.pool.waitForDone(5000)
+
+
+def test_missing_dependency_for_one_script_does_not_block_another(tmp_path):
+    from snappy.model.script_management.definition_store import (
+        DefinitionKey,
+        DefinitionKind,
+        DefinitionSnapshot,
+        StoredDefinition,
+    )
+
+    trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
+    valid = d.Script(
+        "valid",
+        "Valid",
+        "Ada",
+        NOW,
+        NOW,
+        (trigger, d.RunCommand("node", "Command", command_id="cmd")),
+        automatic_enabled=True,
+    )
+    invalid = replace(
+        valid, id="invalid", nodes=(trigger, d.RunCommand("node", "Missing", command_id="missing"))
+    )
+    command = d.Command("cmd", "Echo", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")
+    definitions = {}
+    for kind, identifier, resource in (
+        (DefinitionKind.SCRIPT, valid.id, valid),
+        (DefinitionKind.SCRIPT, invalid.id, invalid),
+        (DefinitionKind.COMMAND, command.id, command),
+    ):
+        key = DefinitionKey(kind, identifier)
+        definitions[key] = StoredDefinition(key, resource, "revision")
+
+    class Store:
+        def snapshot(self):
+            return DefinitionSnapshot(definitions)
+
+    batch = select_event_runs(Store(), event(d.EventType.SNAPSHOT_CREATED))
+    assert [run.execution.script.id for run in batch.runs] == ["valid"]
+    assert [(item.script_id, item.trigger_id) for item in batch.failures] == [("invalid", "auto")]
