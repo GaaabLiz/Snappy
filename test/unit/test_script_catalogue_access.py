@@ -68,3 +68,57 @@ def test_catalogue_action_rejects_changed_selection(tmp_path):
 
     with pytest.raises(ValueError, match="changed"):
         run_catalogue_action(catalogue, lambda: None, is_cancelled=lambda: False, on_update=changed)
+
+
+def test_catalogue_lock_is_shared_between_processes(tmp_path):
+    import os
+    import select
+    import subprocess
+    import sys
+    import textwrap
+
+    program = textwrap.dedent("""
+        import sys
+        from pathlib import Path
+        from pylizlib.core.os.snap.storage.coordination import catalogue_access
+        with catalogue_access(Path(sys.argv[1])):
+            print("LOCK_ACQUIRED", flush=True)
+            sys.stdin.readline()
+    """)
+    process = subprocess.Popen(
+        [sys.executable, "-u", "-c", program, str(tmp_path)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=os.environ.copy(),
+    )
+    try:
+        ready, _, _ = select.select([process.stdout], [], [], 10)
+        assert ready
+        assert process.stdout.readline().strip() == "LOCK_ACQUIRED"
+        catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
+        cancellation = Event()
+        updates = []
+
+        def observe(update):
+            updates.append(update)
+            if update.phase == SnapshotOperationPhase.WAITING_FOR_CATALOGUE:
+                cancellation.set()
+
+        import pytest
+
+        with pytest.raises(CatalogueActionCancelled):
+            run_catalogue_action(
+                catalogue, lambda: None, is_cancelled=cancellation.is_set, on_update=observe
+            )
+        assert any(
+            update.phase == SnapshotOperationPhase.WAITING_FOR_CATALOGUE for update in updates
+        )
+    finally:
+        process.communicate(input="release\n", timeout=10)
+    assert process.returncode == 0
+    assert (
+        run_catalogue_action(catalogue, lambda: "available", is_cancelled=lambda: False)
+        == "available"
+    )
