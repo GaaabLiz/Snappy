@@ -94,6 +94,12 @@ class ExecutionService(QObject):
         self.resolve_catalogue = resolve_catalogue
         self.verify_event_snapshot = verify_event_snapshot or verify_captured_snapshot
         self.logs = RunLogStore(history.path.parent / "logs")
+        self.storage_paths = (
+            self.history.path,
+            self.history.locks,
+            self.logs.root,
+            self.history.path.parent / "publication_intents",
+        )
         self.pool = ExecutionPool(max_threads=max_threads, parent=self)
         self.pool.finished.connect(self._finish)
         self._runs = {}
@@ -132,7 +138,7 @@ class ExecutionService(QObject):
             directory = select_working_directory(
                 prepared,
                 self.execution_root,
-                protected=(*self.protected, self.history.path, self.logs.root),
+                protected=(*self.protected, *self.storage_paths),
             )
             captured = replace(
                 prepared,
@@ -232,7 +238,7 @@ class ExecutionService(QObject):
                             if associated
                             else ExecutionPublications(self.history)
                         )
-                        protected = (*self.protected, self.history.path, self.logs.root)
+                        protected = (*self.protected, *self.storage_paths)
                         if associated and self.resolve_catalogue is not None:
                             catalogue_id = (
                                 target.catalogue_id
