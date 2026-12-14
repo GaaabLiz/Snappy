@@ -142,3 +142,73 @@ def test_remote_association_does_not_use_other_clients_path(tmp_path):
         run_associated_action(
             target, None, lambda _: catalogue, lambda _: None, is_cancelled=lambda: False
         )
+
+
+def test_association_uses_mapping_updated_while_waiting(tmp_path):
+    from threading import Event
+
+    from pylizlib.core.os.snap import SnapshotOperationPhase
+
+    root = tmp_path / "catalogue"
+    root.mkdir()
+    first, latest = tmp_path / "first", tmp_path / "latest"
+    first.mkdir()
+    latest.mkdir()
+    snapshot = SimpleNamespace(
+        id="snap",
+        os_created=platform.system(),
+        directories=[SimpleNamespace(folder_id="folder", original_path=str(first))],
+    )
+    paths = {"folder": first}
+    catalogue = SimpleNamespace(
+        path_catalogue=root,
+        remote_identity=None,
+        settings=SimpleNamespace(client_state_directory=tmp_path),
+        get_by_id=lambda _: snapshot,
+        get_client_paths=lambda _: dict(paths),
+    )
+    target = d.FileTarget(
+        d.FileLocation.SNAPSHOT_FOLDER,
+        "config.txt",
+        catalogue_id="cat",
+        snapshot_id="snap",
+        folder_id="folder",
+    )
+    acquired, release, waiting = Event(), Event(), Event()
+    results = []
+
+    def hold():
+        with catalogue_access(root):
+            acquired.set()
+            release.wait(5)
+
+    def update_status(status):
+        if status.phase is SnapshotOperationPhase.WAITING_FOR_CATALOGUE:
+            waiting.set()
+
+    def worker():
+        results.append(
+            run_associated_action(
+                target,
+                None,
+                lambda _: catalogue,
+                lambda path: path,
+                is_cancelled=lambda: False,
+                on_update=update_status,
+            )
+        )
+
+    owner = Thread(target=hold)
+    owner.start()
+    assert acquired.wait(5)
+    thread = Thread(target=worker)
+    thread.start()
+    try:
+        assert waiting.wait(5)
+        paths["folder"] = latest
+    finally:
+        release.set()
+        thread.join(5)
+        owner.join(5)
+    assert not thread.is_alive()
+    assert results == [latest]
