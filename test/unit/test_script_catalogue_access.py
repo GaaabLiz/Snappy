@@ -233,3 +233,53 @@ def test_catalogue_action_rejects_changed_remote_identity(tmp_path):
 
     with pytest.raises(ValueError, match="changed"):
         run_catalogue_action(catalogue, lambda: None, is_cancelled=lambda: False, on_update=changed)
+
+
+def test_other_process_waits_for_script_catalogue_operation(tmp_path):
+    import os
+    import select
+    import subprocess
+    import sys
+    import textwrap
+
+    program = textwrap.dedent("""
+        import sys
+        from pathlib import Path
+        from pylizlib.core.os.snap import run_snapshot_operation, SnapshotOperationPhase
+        from pylizlib.core.os.snap.storage.coordination import catalogue_access
+        def update(item):
+            if item.phase == SnapshotOperationPhase.WAITING_FOR_CATALOGUE:
+                print("WAITING", flush=True)
+        def operation():
+            with catalogue_access(Path(sys.argv[1])):
+                print("ENTERED", flush=True)
+        run_snapshot_operation(operation, on_update=update)
+    """)
+    child = None
+
+    def script_action():
+        nonlocal child
+        child = subprocess.Popen(
+            [sys.executable, "-u", "-c", program, str(tmp_path)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=os.environ.copy(),
+        )
+        ready, _, _ = select.select([child.stdout], [], [], 10)
+        assert ready and child.stdout.readline().strip() == "WAITING"
+        assert child.poll() is None
+        return "released"
+
+    catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
+    try:
+        assert (
+            run_catalogue_action(catalogue, script_action, is_cancelled=lambda: False) == "released"
+        )
+        stdout, stderr = child.communicate(timeout=10)
+        assert child.returncode == 0, stderr
+        assert "ENTERED" in stdout
+    finally:
+        if child is not None and child.poll() is None:
+            child.kill()
+            child.communicate(timeout=10)
