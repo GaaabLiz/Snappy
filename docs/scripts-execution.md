@@ -92,6 +92,11 @@ Questi componenti non sono ancora collegati ai produttori della pagina attuale.
 attesa annullabile. Un backup che usa lo snapshot di un evento richiede un
 verificatore che confermi l'identità persistente dello snapshot; senza questa
 conferma l'azione viene rifiutata. L'integrazione dell'identità persistente e
-le associazioni snapshot reali sono ancora da completare nella fase 6. Le prove
-su lock e archivi sono state eseguite su filesystem locale, non su condivisioni
+il collegamento delle associazioni alle azioni su file sono ancora da completare.
+`catalogue_associations.py` risolve le cartelle sotto lock usando il mapping del
+client o i percorsi effettivi dell'installazione; le associazioni da evento
+richiedono una verifica positiva dell'identità dello snapshot. Il servizio non
+è ancora collegato alla pubblicazione dei file: lo storico locale deve rimanere
+fuori dalla sezione critica del catalogo. Le prove su lock e archivi sono state
+eseguite su filesystem locale, non su condivisioni
 SMB o NFS tra client distinti.
