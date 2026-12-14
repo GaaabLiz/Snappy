@@ -459,6 +459,7 @@ def validate_event_context(context: d.EventContext) -> None:
         if snapshot is not None:
             _text(snapshot.id, "snapshot ID", required=True)
             _text(snapshot.name, "snapshot name", required=True)
+            _text(snapshot.incarnation_id, "snapshot incarnation")
             for tag in snapshot.tags:
                 _text(tag, "tag", required=True)
     for association in context.associations:

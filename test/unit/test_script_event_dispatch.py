@@ -307,3 +307,30 @@ def test_event_capture_preserves_distinct_duplicate_and_deleted_backup_data():
         d.EventType.BACKUP_DELETED, "cat", backup_id="archive", associated_snapshot_id="gone"
     )
     assert removed.snapshot is None and removed.associated_snapshot_id == "gone"
+
+
+def test_catalogue_snapshot_identity_is_captured_and_verified():
+    from types import SimpleNamespace
+
+    from snappy.model.script_management.event_capture import (
+        capture_catalogue_snapshot,
+        verify_event_snapshot,
+    )
+
+    calls = []
+
+    class Catalogue:
+        def snapshot_identity(self, snap_id, *, provision=False):
+            calls.append((snap_id, provision))
+            return "original"
+
+    catalogue = Catalogue()
+    snapshot = SimpleNamespace(id="snap", name="Original", tags=["tag"])
+    captured = capture_catalogue_snapshot(catalogue, snapshot)
+    context = d.EventContext(d.EventType.SNAPSHOT_CREATED, "cat", captured)
+    assert captured.incarnation_id == "original"
+    assert verify_event_snapshot(catalogue, snapshot, context)
+    assert calls == [("snap", True), ("snap", False)]
+    assert not verify_event_snapshot(
+        catalogue, snapshot, replace(context, snapshot=replace(captured, incarnation_id="other"))
+    )

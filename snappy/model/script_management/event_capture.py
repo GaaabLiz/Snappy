@@ -6,9 +6,31 @@ from snappy.domain import script_definitions as d
 from snappy.model.script_management.validation import validate_event_context
 
 
-def capture_snapshot(snapshot) -> d.SnapshotContext:
-    """Copy the ID, name and current tags before a snapshot can change or disappear."""
-    return d.SnapshotContext(snapshot.id, snapshot.name, tuple(snapshot.tags))
+def capture_snapshot(snapshot, *, incarnation_id: str = "") -> d.SnapshotContext:
+    """Copy snapshot display data and an optional catalogue-local identity."""
+    return d.SnapshotContext(snapshot.id, snapshot.name, tuple(snapshot.tags), incarnation_id)
+
+
+def capture_catalogue_snapshot(catalogue, snapshot) -> d.SnapshotContext:
+    """Capture an identity under the producer's existing catalogue access.
+
+    Legacy snapshots receive an identity once; a later verification never
+    provisions one, so a missing token cannot validate a recreated snapshot.
+    """
+    incarnation = catalogue.snapshot_identity(snapshot.id, provision=True)
+    if not incarnation:
+        raise ValueError("The snapshot identity is unavailable")
+    return capture_snapshot(snapshot, incarnation_id=incarnation)
+
+
+def verify_event_snapshot(catalogue, snapshot, context: d.EventContext) -> bool:
+    """Verify a captured snapshot without creating or replacing its identity."""
+    if context.snapshot is None or not context.snapshot.incarnation_id:
+        return False
+    return (
+        snapshot.id == context.snapshot.id
+        and catalogue.snapshot_identity(snapshot.id) == context.snapshot.incarnation_id
+    )
 
 
 def build_event(

@@ -339,11 +339,16 @@ class Exchange:
 
 @dataclass(frozen=True)
 class SnapshotContext:
-    """Snapshot identity, display name, and captured tags for an event."""
+    """Snapshot ID, display data and catalogue-local incarnation token.
+
+    The incarnation token distinguishes a recreated snapshot with the same ID.
+    An empty token means identity is unavailable and cannot authorize access.
+    """
 
     id: str
     name: str
     tags: tuple[str, ...] = ()
+    incarnation_id: str = ""
 
 
 @dataclass(frozen=True)
