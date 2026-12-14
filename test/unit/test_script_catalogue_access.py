@@ -122,3 +122,69 @@ def test_catalogue_lock_is_shared_between_processes(tmp_path):
         run_catalogue_action(catalogue, lambda: "available", is_cancelled=lambda: False)
         == "available"
     )
+
+
+def test_event_capture_happens_under_lock_and_delivery_after_release(tmp_path):
+    from snappy.domain import script_definitions as d
+    from snappy.model.script_management.catalogue_events import execute_catalogue_event
+
+    catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
+    observed = []
+
+    def another_thread_can_lock():
+        outcome = []
+
+        def attempt():
+            try:
+                with catalogue_access(tmp_path):
+                    outcome.append(True)
+            except Exception:
+                outcome.append(False)
+
+        thread = Thread(target=attempt)
+        thread.start()
+        thread.join(5)
+        assert not thread.is_alive()
+        return outcome[0]
+
+    def capture(result):
+        observed.append(("capture", another_thread_can_lock()))
+        return d.EventContext(
+            d.EventType.SNAPSHOT_DELETED,
+            "cat",
+            d.SnapshotContext("id", "Deleted", ("original-tag",)),
+        )
+
+    def publish(context):
+        observed.append(("publish", another_thread_can_lock()))
+        assert context.snapshot.tags == ("original-tag",)
+
+    result = execute_catalogue_event(
+        catalogue, lambda: "removed", capture, publish, is_cancelled=lambda: False
+    )
+    assert result == "removed"
+    assert observed == [("capture", False), ("publish", True)]
+
+
+def test_event_capture_failure_does_not_reverse_source_result(tmp_path):
+    from snappy.model.script_management.catalogue_events import execute_catalogue_event
+
+    catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
+    errors, delivered = [], []
+
+    def fail(_result):
+        raise ValueError("missing event metadata")
+
+    assert (
+        execute_catalogue_event(
+            catalogue,
+            lambda: "saved",
+            fail,
+            delivered.append,
+            is_cancelled=lambda: False,
+            on_delivery_error=errors.append,
+        )
+        == "saved"
+    )
+    assert not delivered
+    assert str(errors[0]) == "missing event metadata"
