@@ -16,6 +16,9 @@ from snappy.model.script_management.catalogue_backup import (
     CatalogueBackupHandler,
     ScriptBackupResult,
 )
+from snappy.model.script_management.event_capture import (
+    verify_event_snapshot as verify_captured_snapshot,
+)
 from snappy.model.script_management.execution_directory import select_working_directory
 from snappy.model.script_management.execution_file_action import (
     FileActionCancelled,
@@ -86,7 +89,7 @@ class ExecutionService(QObject):
         self.protected = protected
         self.association_scope = association_scope
         self.resolve_catalogue = resolve_catalogue
-        self.verify_event_snapshot = verify_event_snapshot
+        self.verify_event_snapshot = verify_event_snapshot or verify_captured_snapshot
         self.logs = RunLogStore(history.path.parent / "logs")
         self.pool = ExecutionPool(max_threads=max_threads, parent=self)
         self.pool.finished.connect(self._finish)

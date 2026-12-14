@@ -222,3 +222,38 @@ def test_event_backup_rejects_recreated_or_unverified_snapshot(tmp_path, monkeyp
         with pytest.raises(ValueError, match="identity"):
             handler(action, SimpleNamespace(is_cancelled=False))
     assert not list(backups.iterdir())
+
+
+def test_event_backup_accepts_edits_but_rejects_recreated_snapshot():
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
+
+    from snappy.model.script_management.event_capture import (
+        capture_catalogue_snapshot,
+        verify_event_snapshot,
+    )
+
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".script-identity-test-", dir=project) as temp:
+        root = Path(temp)
+        backups = root / "backups"
+        backups.mkdir()
+        catalogue = SnapshotCatalogue(root / "catalogue", SnapshotSettings(backup_path=backups))
+        original = catalogue.create_snapshot(snap_id="snap", name="Original", directory_paths=[])
+        captured = capture_catalogue_snapshot(catalogue, original)
+        event = d.EventContext(d.EventType.SNAPSHOT_CREATED, "cat", captured)
+        catalogue.update_snapshot_with_result("snap", name="Updated", expected_snapshot=original)
+        handler = CatalogueBackupHandler(
+            lambda _: catalogue, event, verify_event_snapshot=verify_event_snapshot
+        )
+        action = d.CreateBackup("backup", "Backup", source=d.TargetSource.EVENT)
+        result = handler(action, SimpleNamespace(is_cancelled=False))
+        assert result.archive.is_file()
+        current = catalogue.get_by_id("snap")
+        catalogue.delete(current)
+        catalogue.create_snapshot(snap_id="snap", name="Replacement", directory_paths=[])
+        with pytest.raises(ValueError, match="identity"):
+            handler(action, SimpleNamespace(is_cancelled=False))
+        assert len(list(backups.glob("*.zip"))) == 1
