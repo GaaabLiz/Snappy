@@ -1,6 +1,6 @@
 """Move successful catalogue events to the script execution service safely."""
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Qt, Signal
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 
 from snappy.model.script_management.event_dispatch import select_event_runs
 from snappy.model.script_management.validation import validate_event_context
