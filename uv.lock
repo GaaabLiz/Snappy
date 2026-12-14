@@ -1325,7 +1325,7 @@ crypto = [
 
 [[package]]
 name = "pylizlib"
-version = "1.0.50"
+version = "1.0.51"
 source = { editable = "../../pyliz/pyliz" }
 dependencies = [
     { name = "psutil" },
