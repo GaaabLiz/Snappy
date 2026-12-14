@@ -13,6 +13,7 @@ from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_store import (
     DefinitionKey,
     DefinitionKind,
+    DefinitionSnapshot,
     DefinitionStore,
 )
 from snappy.model.script_management.validation import validate_event_context
@@ -43,7 +44,21 @@ def prepare_execution(
     Missing or unavailable dependencies prevent the start. Automatic starts
     additionally require the actual matching event and enabled automation.
     """
-    snapshot = store.snapshot()
+    return prepare_from_snapshot(store.snapshot(), script_id, trigger_id, context=context)
+
+
+def prepare_from_snapshot(
+    snapshot: DefinitionSnapshot,
+    script_id: str,
+    trigger_id: str,
+    *,
+    context: d.EventContext | None = None,
+) -> PreparedExecution:
+    """Prepare one run from an already captured, consistent definition set.
+
+    Automatic dispatch uses the same snapshot for every matching trigger, so
+    edits made during selection cannot mix different versions of dependencies.
+    """
     record = snapshot.definitions.get(DefinitionKey(DefinitionKind.SCRIPT, script_id))
     if record is None or not isinstance(record.definition, d.Script):
         raise ValueError("Script is missing or unavailable")
