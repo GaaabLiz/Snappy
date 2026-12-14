@@ -80,23 +80,32 @@ verifica la riapertura del terminale. Le prove CLI e interattive automatizzate
 sono state eseguite su macOS con shell POSIX e Qt offscreen. Non equivalgono a
 una verifica manuale della finestra nativa né a prove su Windows o Linux.
 
-## Avanzamento sul catalogo condiviso
+## Catalogo condiviso
 
-`event_dispatch.py` seleziona i trigger abilitati da una singola versione delle
-definizioni; `event_delivery.py` prepara le esecuzioni in un worker e le avvia
-sul thread Qt. `catalogue_events.py` permette al produttore di acquisire i dati
-prima o dopo l'operazione sotto lock e consegnare l'evento dopo il rilascio.
-Questi componenti non sono ancora collegati ai produttori della pagina attuale.
+`catalogue_event_producers.py` acquisisce gli otto eventi: i dati necessari per
+eliminazioni e duplicazioni vengono raccolti sotto lock, e la consegna avviene
+solo dopo il successo e il rilascio. `event_dispatch.py` seleziona i trigger da
+una sola versione delle definizioni; `event_delivery.py` prepara le esecuzioni
+in un worker e le avvia sul thread Qt. Il passaggio della pagina attuale a
+questi produttori è previsto nella fase 7: fino ad allora è attivo il ponte
+precedente, senza una seconda consegna degli stessi eventi.
 
-`catalogue_backup.py` esegue i backup sullo stesso lock del catalogo, con
-attesa annullabile. Un backup che usa lo snapshot di un evento richiede un
-verificatore che confermi l'identità persistente dello snapshot; senza questa
-conferma l'azione viene rifiutata. L'integrazione dell'identità persistente e
-il collegamento delle associazioni alle azioni su file sono ancora da completare.
+`catalogue_backup.py` esegue backup sotto lo stesso lock del catalogo, con
+attesa annullabile. PylizLib assegna un'identità persistente allo snapshot
+quando viene catturato un evento. Prima di un backup o una modifica associata,
+il servizio la confronta sotto lock: una modifica dello stesso snapshot rimane
+valida, un'identità mancante o diversa viene rifiutata. Tutti i client del
+catalogo condiviso devono usare una versione della libreria che rispetti questo
+protocollo; versioni precedenti non assicurano la stessa distinzione.
+
 `catalogue_associations.py` risolve le cartelle sotto lock usando il mapping del
-client o i percorsi effettivi dell'installazione; le associazioni da evento
-richiedono una verifica positiva dell'identità dello snapshot. Il servizio non
-è ancora collegato alla pubblicazione dei file: lo storico locale deve rimanere
-fuori dalla sezione critica del catalogo. Le prove su lock e archivi sono state
-eseguite su filesystem locale, non su condivisioni
-SMB o NFS tra client distinti.
+client o i percorsi effettivi dell'installazione. La pubblicazione del file
+mantiene quel lock; `execution_deferred_publication.py` salva prima un registro
+di recupero separato e lo trasferisce nello storico dopo il rilascio. In caso
+di terminazione forzata la manutenzione riconosce le pubblicazioni accertabili
+senza ripetere l'azione e conserva le copie di recupero.
+
+Le prove di contesa tra processi e gli archivi sono state eseguite su filesystem
+locale macOS. Una condivisione SMB o NFS reale con due client non era disponibile:
+lock, interruzione della rete e durabilità su quella configurazione rimangono da
+verificare separatamente sul server e con le opzioni di mount effettive.
