@@ -13,6 +13,8 @@ from pylizlib.qt.handler.operation_domain import OperationInfo, OperationStatus
 from pylizlib.qt.processes import CommandCancelled, CommandResult
 
 from snappy.domain import script_definitions as d
+from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
+from snappy.model.script_management.catalogue_backup import ScriptBackupResult
 from snappy.model.script_management.execution_file_action import (
     FileActionCancelled,
     FileActionResult,
@@ -32,7 +34,7 @@ class ActionTask(Task):
     def execute(self):
         try:
             return self.handler(self.action, self)
-        except (CommandCancelled, FileActionCancelled):
+        except (CommandCancelled, FileActionCancelled, CatalogueActionCancelled):
             if not self.is_cancelled:
                 raise
             return None
@@ -83,7 +85,7 @@ def summarize_operation(prepared: PreparedExecution, operation: Operation) -> d.
         # A shell that returned a successful result completed its action even
         # if Stop arrived just before PylizLib updated the task status.
         if status is d.ActionStatus.CANCELLED and isinstance(
-            task.result, (CommandResult, FileActionResult)
+            task.result, (CommandResult, FileActionResult, ScriptBackupResult)
         ):
             status = d.ActionStatus.COMPLETED
         results.append(d.ActionResult(task.action.id, task.action.name, status))

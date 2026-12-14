@@ -11,6 +11,11 @@ from pylizlib.qt.processes import CommandCancelled, CommandResult
 from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
 from snappy.domain import script_definitions as d
+from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
+from snappy.model.script_management.catalogue_backup import (
+    CatalogueBackupHandler,
+    ScriptBackupResult,
+)
 from snappy.model.script_management.execution_directory import select_working_directory
 from snappy.model.script_management.execution_file_action import (
     FileActionCancelled,
@@ -57,6 +62,7 @@ class ExecutionService(QObject):
 
     output = Signal(str, str, str)
     terminal_requested = Signal(str, str, object)
+    catalogue_update = Signal(str, str, object)
     stopping = Signal(str)
     finished = Signal(str, object)
     start_failed = Signal(str, str)
@@ -70,6 +76,8 @@ class ExecutionService(QObject):
         protected: tuple[Path, ...] = (),
         max_threads: int = 4,
         association_scope=None,
+        resolve_catalogue=None,
+        verify_event_snapshot=None,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
@@ -77,6 +85,8 @@ class ExecutionService(QObject):
         self.execution_root = Path(execution_root)
         self.protected = protected
         self.association_scope = association_scope
+        self.resolve_catalogue = resolve_catalogue
+        self.verify_event_snapshot = verify_event_snapshot
         self.logs = RunLogStore(history.path.parent / "logs")
         self.pool = ExecutionPool(max_threads=max_threads, parent=self)
         self.pool.finished.connect(self._finish)
@@ -96,7 +106,14 @@ class ExecutionService(QObject):
         if run_id in self._runs:
             raise ValueError("Execution is already active")
         actions = [node for node in prepared.execution.script.nodes if isinstance(node, d.Action)]
-        supported = (d.RunCommand, d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)
+        supported = (
+            d.RunCommand,
+            d.ReplaceText,
+            d.ReplaceRegex,
+            d.SetIni,
+            d.SetJson,
+            d.CreateBackup,
+        )
         if not actions or any(not isinstance(node, supported) for node in actions):
             raise ValueError("The execution contains unsupported actions")
         self._runs[run_id] = {
@@ -187,6 +204,18 @@ class ExecutionService(QObject):
                         with capture.open_command(indices[action.id]) as stream:
                             handler.stream_output = lambda node_id, name, data: stream(name, data)
                             value = handler(action, task)
+                    elif isinstance(action, d.CreateBackup):
+                        if self.resolve_catalogue is None:
+                            raise ValueError("Catalogue service is unavailable")
+                        backup = CatalogueBackupHandler(
+                            self.resolve_catalogue,
+                            prepared.execution.context,
+                            verify_event_snapshot=self.verify_event_snapshot,
+                            on_update=lambda update: self.catalogue_update.emit(
+                                run_id, action.id, update
+                            ),
+                        )
+                        value = backup(action, task)
                     else:
                         file_handler = FileActionHandler(
                             ExecutionPublications(self.history),
@@ -205,7 +234,7 @@ class ExecutionService(QObject):
                             confirmed_targets=state["confirmed_targets"],
                         )
                         value = file_handler(action, task)
-                except (CommandCancelled, FileActionCancelled):
+                except (CommandCancelled, FileActionCancelled, CatalogueActionCancelled):
                     lease.update_action(
                         d.ActionResult(
                             action.id,
@@ -229,6 +258,8 @@ class ExecutionService(QObject):
                     raise
                 if isinstance(value, CommandResult):
                     details[action.id] = f"Exit code: {value.exit_code}"
+                elif isinstance(value, ScriptBackupResult):
+                    details[action.id] = f"Backup archive: {value.archive}"
                 elif isinstance(value, FileActionResult):
                     details[action.id] = f"File: {value.path}"
                     if value.recovery_path:
@@ -240,7 +271,7 @@ class ExecutionService(QObject):
                 status = (
                     d.ActionStatus.CANCELLED
                     if task.is_cancelled
-                    and not isinstance(value, (CommandResult, FileActionResult))
+                    and not isinstance(value, (CommandResult, FileActionResult, ScriptBackupResult))
                     else d.ActionStatus.COMPLETED
                 )
                 lease.update_action(
