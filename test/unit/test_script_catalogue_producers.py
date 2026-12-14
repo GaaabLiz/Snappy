@@ -19,6 +19,7 @@ def test_catalogue_producer_captures_successful_event(event):
                 snap_id="snap", name="Original", tags=["tag"], directory_paths=[]
             )
         events, errors = [], []
+
         def operation():
             if event is d.EventType.SNAPSHOT_CREATED:
                 return catalogue.create_snapshot(
@@ -101,3 +102,75 @@ def test_failed_source_operation_does_not_deliver_event():
                 is_cancelled=lambda: False,
             )
         assert not events
+
+
+def test_created_event_starts_one_real_backup_without_manual_recursion(qtbot):
+    from datetime import UTC, datetime
+    from threading import Thread
+
+    from pylizlib.core.os.snap import SnapshotSettings
+
+    from snappy.model.script_management.definition_store import (
+        DefinitionChange,
+        DefinitionStore,
+        LocalEnvironment,
+    )
+    from snappy.model.script_management.event_delivery import EventDelivery
+    from snappy.model.script_management.execution_history import ExecutionHistory
+    from snappy.model.script_management.execution_service import ExecutionService
+
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".script-event-run-test-", dir=project) as temp:
+        root = Path(temp)
+        definitions = root / "definitions"
+        definitions.mkdir()
+        backups = root / "backups"
+        backups.mkdir()
+        execution = root / "execution"
+        execution.mkdir()
+        catalogue = SnapshotCatalogue(root / "catalogue", SnapshotSettings(backup_path=backups))
+        now = datetime.now(UTC)
+        trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
+        action = d.CreateBackup("backup", "Backup", source=d.TargetSource.EVENT)
+        script = d.Script("job", "Job", "Ada", now, now, (trigger, action), automatic_enabled=True)
+        store = DefinitionStore(definitions, environment=LocalEnvironment(frozenset(), {}))
+        store.save_many((DefinitionChange(script, None),))
+        history = ExecutionHistory(root / "history.sqlite")
+        service = ExecutionService(history, execution, resolve_catalogue=lambda _: catalogue)
+        delivery = EventDelivery(store, service)
+        accepted, failed, finished = [], [], []
+        delivery.accepted.connect(lambda *args: accepted.append(args))
+        delivery.failed.connect(lambda *args: failed.append(args))
+        service.finished.connect(lambda run_id, result: finished.append(result))
+        errors = []
+
+        def producer():
+            try:
+                produce_catalogue_event(
+                    catalogue,
+                    "cat",
+                    d.EventType.SNAPSHOT_CREATED,
+                    "snap",
+                    lambda: catalogue.create_snapshot(
+                        snap_id="snap", name="Original", directory_paths=[]
+                    ),
+                    delivery.publish,
+                    is_cancelled=lambda: False,
+                    on_delivery_error=errors.append,
+                )
+            except Exception as error:
+                errors.append(error)
+
+        worker = Thread(target=producer)
+        worker.start()
+        qtbot.waitUntil(lambda: bool(finished) or bool(failed) or bool(errors), timeout=8000)
+        worker.join(5)
+        try:
+            assert not errors and not failed
+            assert len(accepted) == len(finished) == 1
+            assert finished[0].status == d.ExecutionStatus.SUCCEEDED
+            assert len(list(backups.glob("*.zip"))) == 1
+            assert len(history.entries()) == 1
+        finally:
+            delivery.pool.waitForDone(5000)
+            service.pool.pool.waitForDone(5000)
