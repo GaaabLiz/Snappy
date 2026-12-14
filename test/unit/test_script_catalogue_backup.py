@@ -81,7 +81,8 @@ def test_backup_rejects_unknown_catalogue():
         CatalogueBackupHandler(lambda _: None, None)(action, SimpleNamespace(is_cancelled=False))
 
 
-def test_execution_service_creates_real_script_backup(qtbot):
+@pytest.mark.parametrize("backup_type", [d.BackupType.SNAPSHOT, d.BackupType.LOCAL_FOLDERS])
+def test_execution_service_creates_real_script_backup(qtbot, backup_type):
     from datetime import UTC, datetime
     from pathlib import Path
     from tempfile import TemporaryDirectory
@@ -99,12 +100,17 @@ def test_execution_service_creates_real_script_backup(qtbot):
         backup_dir = root / "backups"
         backup_dir.mkdir()
         catalogue = SnapshotCatalogue(root / "catalogue", SnapshotSettings(backup_path=backup_dir))
-        catalogue.create_snapshot(snap_id="snap", name="Original", directory_paths=[])
+        source = root / "source"
+        source.mkdir()
+        (source / "sample.txt").write_text("example")
+        catalogue.create_snapshot(snap_id="snap", name="Original", directory_paths=[source])
         history = ExecutionHistory(root / "history.sqlite")
         execution_root = root / "execution"
         execution_root.mkdir()
         now = datetime.now(UTC)
-        action = d.CreateBackup("backup", "Backup", catalogue_id="cat", snapshot_id="snap")
+        action = d.CreateBackup(
+            "backup", "Backup", catalogue_id="cat", snapshot_id="snap", backup_type=backup_type
+        )
         script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"), action))
         run = d.Execution(
             uuid4().hex,
@@ -122,5 +128,9 @@ def test_execution_service_creates_real_script_backup(qtbot):
         assert results[0].results[0].status == d.ActionStatus.COMPLETED
         archives = list(backup_dir.glob("*.zip"))
         assert len(archives) == 1
+        from zipfile import ZipFile
+
+        with ZipFile(archives[0]) as archive:
+            assert any(name.endswith("sample.txt") for name in archive.namelist())
         assert str(archives[0]) in results[0].results[0].detail
         assert history.entries()[0].status == "succeeded"
