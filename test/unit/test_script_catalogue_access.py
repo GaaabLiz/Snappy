@@ -220,3 +220,16 @@ def test_deletion_event_uses_metadata_captured_before_removal(tmp_path):
         == "deleted"
     )
     assert delivered[0].snapshot.tags == ("original-tag",)
+
+
+def test_catalogue_action_rejects_changed_remote_identity(tmp_path):
+    import pytest
+
+    catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
+
+    def changed(update):
+        if update.phase == SnapshotOperationPhase.PREPARING:
+            catalogue.remote_identity = object()
+
+    with pytest.raises(ValueError, match="changed"):
+        run_catalogue_action(catalogue, lambda: None, is_cancelled=lambda: False, on_update=changed)

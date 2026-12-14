@@ -31,7 +31,10 @@ def run_catalogue_action(catalogue, action: Callable, *, is_cancelled, on_update
 
     def guarded():
         with catalogue_access(selected, verify_root=remote.verify if remote else None):
-            if Path(catalogue.path_catalogue).absolute() != selected:
+            if (
+                Path(catalogue.path_catalogue).absolute() != selected
+                or catalogue.remote_identity != remote
+            ):
                 raise ValueError("The selected catalogue changed while waiting")
             assert_no_link_components(selected)
             if not os.path.samestat(initial, selected.stat()):
