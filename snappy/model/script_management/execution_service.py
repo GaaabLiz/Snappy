@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
+from snappy.model.script_management.catalogue_associations import run_associated_action
 from snappy.model.script_management.catalogue_backup import (
     CatalogueBackupHandler,
     ScriptBackupResult,
@@ -19,12 +20,14 @@ from snappy.model.script_management.catalogue_backup import (
 from snappy.model.script_management.event_capture import (
     verify_event_snapshot as verify_captured_snapshot,
 )
+from snappy.model.script_management.execution_deferred_publication import DeferredPublication
 from snappy.model.script_management.execution_directory import select_working_directory
 from snappy.model.script_management.execution_file_action import (
     FileActionCancelled,
     FileActionHandler,
     FileActionResult,
 )
+from snappy.model.script_management.execution_file_target import resolve_file_target
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_pool import ExecutionPool
 from snappy.model.script_management.execution_publication import ExecutionPublications
@@ -220,15 +223,38 @@ class ExecutionService(QObject):
                         )
                         value = backup(action, task)
                     else:
+                        target = action.target
+                        associated = (
+                            target is not None and target.location is d.FileLocation.SNAPSHOT_FOLDER
+                        )
+                        publication = (
+                            DeferredPublication(self.history, run_id, action.id)
+                            if associated
+                            else ExecutionPublications(self.history)
+                        )
+                        protected = (*self.protected, self.history.path, self.logs.root)
+                        if associated and self.resolve_catalogue is not None:
+                            catalogue_id = (
+                                target.catalogue_id
+                                if target.association_source
+                                is d.AssociationSource.CONFIGURED_SNAPSHOT
+                                else prepared.execution.context.catalogue_id
+                                if prepared.execution.context is not None
+                                else ""
+                            )
+                            selected_catalogue = self.resolve_catalogue(catalogue_id)
+                            if selected_catalogue is None:
+                                raise ValueError("The selected catalogue is unavailable")
+                            protected = (*protected, selected_catalogue.path_catalogue)
                         file_handler = FileActionHandler(
-                            ExecutionPublications(self.history),
+                            publication,
                             run_id,
                             directory.path,
-                            protected=(*self.protected, self.history.path, self.logs.root),
+                            protected=protected,
                             association_scope=(
                                 (
-                                    lambda target: self.association_scope(
-                                        target, prepared.execution.context
+                                    lambda item: self.association_scope(
+                                        item, prepared.execution.context
                                     )
                                 )
                                 if self.association_scope is not None
@@ -236,7 +262,36 @@ class ExecutionService(QObject):
                             ),
                             confirmed_targets=state["confirmed_targets"],
                         )
-                        value = file_handler(action, task)
+                        try:
+                            if associated and self.resolve_catalogue is not None:
+
+                                def edit_associated(folder):
+                                    relative = d.FileTarget(
+                                        d.FileLocation.WORKING_DIRECTORY, target.path
+                                    )
+                                    with resolve_file_target(relative, folder) as path:
+                                        local = replace(
+                                            action,
+                                            target=d.FileTarget(d.FileLocation.LOCAL, str(path)),
+                                        )
+                                        return file_handler(local, task)
+
+                                value = run_associated_action(
+                                    target,
+                                    prepared.execution.context,
+                                    lambda _: selected_catalogue,
+                                    edit_associated,
+                                    is_cancelled=lambda: task.is_cancelled,
+                                    verify_event_snapshot=self.verify_event_snapshot,
+                                    on_update=lambda update: self.catalogue_update.emit(
+                                        run_id, action.id, update
+                                    ),
+                                )
+                            else:
+                                value = file_handler(action, task)
+                        finally:
+                            if associated:
+                                publication.flush()
                 except (CommandCancelled, FileActionCancelled, CatalogueActionCancelled):
                     lease.update_action(
                         d.ActionResult(

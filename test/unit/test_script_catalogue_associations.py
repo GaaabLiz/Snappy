@@ -212,3 +212,81 @@ def test_association_uses_mapping_updated_while_waiting(tmp_path):
         owner.join(5)
     assert not thread.is_alive()
     assert results == [latest]
+
+
+def test_execution_edits_real_association_without_history_under_catalogue_lock(qtbot):
+    from contextlib import contextmanager
+    from datetime import UTC, datetime
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from uuid import uuid4
+
+    from pylizlib.core.os.snap import SnapshotCatalogue
+
+    from snappy.model.script_management.execution_history import ExecutionHistory
+    from snappy.model.script_management.execution_service import ExecutionService
+    from snappy.model.script_management.execution_snapshot import PreparedExecution
+
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".script-association-test-", dir=project) as temp:
+        root = Path(temp)
+        folder = root / "source"
+        folder.mkdir()
+        path = folder / "config.ini"
+        path.write_text("[main]\nkey = old\n")
+        catalogue = SnapshotCatalogue(root / "catalogue")
+        snapshot = catalogue.create_snapshot(
+            snap_id="snap", name="Original", directory_paths=[folder]
+        )
+        target = d.FileTarget(
+            d.FileLocation.SNAPSHOT_FOLDER,
+            "config.ini",
+            catalogue_id="cat",
+            snapshot_id="snap",
+            folder_id=snapshot.directories[0].folder_id,
+        )
+        action = d.SetIni("node", "Edit", target=target, section="main", key="key", value="new")
+        now = datetime.now(UTC)
+        script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"), action))
+        run = d.Execution(
+            uuid4().hex,
+            script,
+            "play",
+            now,
+            results=(d.ActionResult("node", "Edit", d.ActionStatus.WAITING),),
+        )
+        history = ExecutionHistory(root / "history.sqlite")
+        execution_root = root / "execution"
+        execution_root.mkdir()
+        original_connect = history._connect
+        observed = []
+
+        @contextmanager
+        def checked_connect():
+            outcome = []
+
+            def try_lock():
+                try:
+                    with catalogue_access(catalogue.path_catalogue):
+                        outcome.append("free")
+                except Exception:
+                    outcome.append("busy")
+
+            competitor = Thread(target=try_lock)
+            competitor.start()
+            competitor.join(5)
+            assert outcome == ["free"]
+            observed.append(True)
+            with original_connect() as connection:
+                yield connection
+
+        history._connect = checked_connect
+        service = ExecutionService(history, execution_root, resolve_catalogue=lambda _: catalogue)
+        results = []
+        service.finished.connect(lambda run_id, result: results.append(result))
+        service.start(PreparedExecution(run, (), ()))
+        qtbot.waitUntil(lambda: bool(results), timeout=8000)
+        assert results[0].status == d.ExecutionStatus.SUCCEEDED
+        assert path.read_text() == "[main]\nkey = new\n"
+        assert observed
+        assert "recovery copy:" in results[0].results[0].detail
