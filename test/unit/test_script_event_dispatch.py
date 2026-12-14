@@ -1,0 +1,83 @@
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import pytest
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_store import DefinitionChange, DefinitionStore
+from snappy.model.script_management.event_dispatch import matches_event, select_event_runs
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def event(kind):
+    snapshot = d.SnapshotContext("result", "Result", ("ready",))
+    if kind is d.EventType.BACKUP_DELETED:
+        return d.EventContext(
+            kind, "cat", snapshot, backup_id="backup", associated_snapshot_id="result"
+        )
+    if kind is d.EventType.SNAPSHOT_DUPLICATED:
+        return d.EventContext(kind, "cat", snapshot, source=d.SnapshotContext("source", "Source"))
+    return d.EventContext(kind, "cat", snapshot)
+
+
+@pytest.mark.parametrize("kind", list(d.EventType))
+def test_selects_each_supported_event(tmp_path, kind):
+    trigger = d.AutomaticTrigger("auto", "Auto", event=kind)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        NOW,
+        NOW,
+        (trigger, d.RunCommand("node", "Command", command_id="cmd")),
+        automatic_enabled=True,
+    )
+    command = d.Command("cmd", "Echo", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")
+    from snappy.model.script_management.definition_store import LocalEnvironment
+
+    store = DefinitionStore(
+        tmp_path, environment=LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
+    )
+    store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
+    result = select_event_runs(store, event(kind))
+    assert len(result.runs) == 1
+    assert result.runs[0].execution.context == event(kind)
+    assert not result.failures
+
+
+def test_duplicate_filters_source_id_and_result_tags():
+    trigger = d.AutomaticTrigger(
+        "auto",
+        "Auto",
+        event=d.EventType.SNAPSHOT_DUPLICATED,
+        snapshot_ids=("source",),
+        snapshot_tags=("ready",),
+    )
+    context = event(d.EventType.SNAPSHOT_DUPLICATED)
+    assert matches_event(trigger, context)
+    assert not matches_event(replace(trigger, snapshot_ids=("result",)), context)
+    assert not matches_event(replace(trigger, snapshot_tags=("missing",)), context)
+
+
+def test_two_matching_triggers_produce_independent_runs(tmp_path):
+    from snappy.model.script_management.definition_store import LocalEnvironment
+
+    trigger = d.AutomaticTrigger("one", "Auto", event=d.EventType.SNAPSHOT_CREATED)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        NOW,
+        NOW,
+        (trigger, replace(trigger, id="two"), d.RunCommand("node", "Command", command_id="cmd")),
+        automatic_enabled=True,
+    )
+    command = d.Command("cmd", "Echo", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")
+    store = DefinitionStore(
+        tmp_path, environment=LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
+    )
+    store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
+    result = select_event_runs(store, event(d.EventType.SNAPSHOT_CREATED))
+    assert [run.execution.trigger_id for run in result.runs] == ["one", "two"]
+    assert len({run.execution.id for run in result.runs}) == 2

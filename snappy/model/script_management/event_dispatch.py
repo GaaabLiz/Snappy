@@ -1,0 +1,80 @@
+"""Select automatic script runs for one successfully completed application event.
+
+This service is deliberately independent of the legacy event bridge. Phase 7
+will connect exactly one bridge to the application; calling this module does
+not itself subscribe to events or run work in another client.
+"""
+
+from dataclasses import dataclass
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_store import DefinitionStore
+from snappy.model.script_management.execution_snapshot import (
+    PreparedExecution,
+    prepare_from_snapshot,
+)
+from snappy.model.script_management.validation import validate_event_context
+
+
+@dataclass(frozen=True)
+class DispatchFailure:
+    """A matching trigger that could not capture its execution dependencies."""
+
+    script_id: str
+    trigger_id: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class DispatchBatch:
+    """Independent runs and per-trigger preparation failures for one event."""
+
+    runs: tuple[PreparedExecution, ...]
+    failures: tuple[DispatchFailure, ...]
+
+
+def matches_event(trigger: d.AutomaticTrigger, context: d.EventContext) -> bool:
+    """Match one trigger; duplication filters the source ID and result tags."""
+    if trigger.event != context.event:
+        return False
+    if (
+        trigger.catalogue_scope is d.CatalogueScope.SELECTED
+        and trigger.catalogue_id != context.catalogue_id
+    ):
+        return False
+    filtered = (
+        context.source if context.event is d.EventType.SNAPSHOT_DUPLICATED else context.snapshot
+    )
+    if trigger.snapshot_ids and (filtered is None or filtered.id not in trigger.snapshot_ids):
+        return False
+    if trigger.snapshot_tags and (
+        context.snapshot is None
+        or not set(trigger.snapshot_tags).intersection(context.snapshot.tags)
+    ):
+        return False
+    return True
+
+
+def select_event_runs(store: DefinitionStore, context: d.EventContext) -> DispatchBatch:
+    """Capture one run per matching enabled trigger from one published snapshot.
+
+    The caller invokes this after the source operation succeeded and after its
+    catalogue lock is released. Failure to prepare one matching trigger is
+    reported separately and cannot undo the already completed source operation.
+    """
+    validate_event_context(context)
+    snapshot = store.snapshot()
+    runs = []
+    failures = []
+    for record in snapshot.definitions.values():
+        script = record.definition
+        if not isinstance(script, d.Script) or not script.automatic_enabled:
+            continue
+        for trigger in script.nodes:
+            if not isinstance(trigger, d.AutomaticTrigger) or not matches_event(trigger, context):
+                continue
+            try:
+                runs.append(prepare_from_snapshot(snapshot, script.id, trigger.id, context=context))
+            except (ValueError, KeyError) as error:
+                failures.append(DispatchFailure(script.id, trigger.id, str(error)))
+    return DispatchBatch(tuple(runs), tuple(failures))
