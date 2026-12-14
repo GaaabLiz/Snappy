@@ -79,3 +79,19 @@ concorrenza, Stop, timeout, sostituzioni di file e terminazione forzata; `test_t
 verifica la riapertura del terminale. Le prove CLI e interattive automatizzate
 sono state eseguite su macOS con shell POSIX e Qt offscreen. Non equivalgono a
 una verifica manuale della finestra nativa né a prove su Windows o Linux.
+
+## Avanzamento sul catalogo condiviso
+
+`event_dispatch.py` seleziona i trigger abilitati da una singola versione delle
+definizioni; `event_delivery.py` prepara le esecuzioni in un worker e le avvia
+sul thread Qt. `catalogue_events.py` permette al produttore di acquisire i dati
+prima o dopo l'operazione sotto lock e consegnare l'evento dopo il rilascio.
+Questi componenti non sono ancora collegati ai produttori della pagina attuale.
+
+`catalogue_backup.py` esegue i backup sullo stesso lock del catalogo, con
+attesa annullabile. Un backup che usa lo snapshot di un evento richiede un
+verificatore che confermi l'identità persistente dello snapshot; senza questa
+conferma l'azione viene rifiutata. L'integrazione dell'identità persistente e
+le associazioni snapshot reali sono ancora da completare nella fase 6. Le prove
+su lock e archivi sono state eseguite su filesystem locale, non su condivisioni
+SMB o NFS tra client distinti.
