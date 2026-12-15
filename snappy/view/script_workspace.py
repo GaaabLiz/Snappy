@@ -135,7 +135,11 @@ class ScriptWorkspace(SnappyQFrame):
         self.run_list.clear()
         for run in self.runs:
             status = tr("Stopping") if phases.get(run.id) == "stopping" else run.status
-            label = f"{run.started_at} · {status} · {run.id[:8]}"
+            name = getattr(run, "script_name", "")
+            trigger = getattr(run, "trigger_name", "")
+            label = " · ".join(
+                str(part) for part in (name, trigger, run.started_at, status, run.id[:8]) if part
+            )
             item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, run.id)
             self.run_list.addItem(item)

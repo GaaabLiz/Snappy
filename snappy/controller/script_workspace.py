@@ -136,7 +136,23 @@ class ScriptWorkspaceController(QObject):
                     key=lambda script: (script.name.casefold(), script.id),
                 )
             )
-            return scripts, self.history.entries()
+            rows = []
+            for entry in self.history.entries():
+                script = deserialize_resource(entry.script)
+                trigger = next(
+                    (node.name for node in script.nodes if node.id == entry.trigger_id),
+                    entry.trigger_id,
+                )
+                rows.append(
+                    SimpleNamespace(
+                        id=entry.id,
+                        started_at=entry.started_at,
+                        status=entry.status,
+                        script_name=script.name,
+                        trigger_name=trigger,
+                    )
+                )
+            return scripts, tuple(rows)
 
         def display(result):
             if version != self._refresh_version:
@@ -144,9 +160,16 @@ class ScriptWorkspaceController(QObject):
             scripts, entries = result
             active = self.service.active_details()
             known = {entry.id for entry in entries}
+            names = {script.id: script.name for script in scripts}
             pending = tuple(
-                SimpleNamespace(id=run_id, started_at=tr("Preparing"), status=phase)
-                for run_id, _, phase in active
+                SimpleNamespace(
+                    id=run_id,
+                    started_at=tr("Preparing"),
+                    status=phase,
+                    script_name=names.get(script_id, script_id),
+                    trigger_name="",
+                )
+                for run_id, script_id, phase in active
                 if run_id not in known
             )
             self.view.update_scripts(scripts, (script_id for _, script_id, _ in active))
