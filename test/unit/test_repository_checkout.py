@@ -99,3 +99,19 @@ def test_list_reports_invalid_or_busy_checkout_without_hiding_other_repositories
     assert [(item.identity, item.reason) for item in snapshot.issues] == [
         (first.identity, "invalid")
     ]
+
+
+def test_reports_checkout_published_when_directory_flush_fails(tmp_path, monkeypatch):
+    from snappy.model.script_management import repository_checkout
+    from snappy.model.script_management.repository_checkout import RepositoryPublishedError
+
+    def publish_then_fail(source, destination, *, exclusive):
+        source.rename(destination)
+        raise OSError("simulated directory flush failure")
+
+    monkeypatch.setattr(repository_checkout, "rename_and_sync", publish_then_fail)
+    service = RepositoryCheckout(tmp_path, resolve_git())
+    with pytest.raises(RepositoryPublishedError) as failure:
+        service.create(REPO)
+    assert failure.value.path.is_dir()
+    assert [entry.identity for entry in service.list_checkouts().ready] == [failure.value.identity]

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
+from pylizlib.core.os.filesystem.durability import rename_and_sync
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
@@ -26,6 +27,15 @@ from snappy.model.script_management.serialization import serialize_resource
 
 class RepositorySetupError(RuntimeError):
     """Git setup failed; error text deliberately excludes Git output and URLs."""
+
+
+class RepositoryPublishedError(RepositorySetupError):
+    """The checkout is visible, but its directory flush could not be confirmed."""
+
+    def __init__(self, identity: str, path: Path):
+        super().__init__("Checkout published, but filesystem durability could not be confirmed")
+        self.identity = identity
+        self.path = path
 
 
 @dataclass(frozen=True)
@@ -167,7 +177,14 @@ class RepositoryCheckout:
                 destination = self.root / identity
                 if destination.exists():
                     raise FileExistsError("Checkout identity already exists")
-                os.rename(stage, destination)
+                try:
+                    rename_and_sync(stage, destination, exclusive=True)
+                except OSError as error:
+                    if not stage.exists() and destination.exists():
+                        published = destination.lstat()
+                        if (published.st_dev, published.st_ino) == stage_identity:
+                            raise RepositoryPublishedError(identity, destination) from error
+                    raise
                 return CreatedCheckout(identity, destination, content)
             finally:
                 # Never remove a path that was replaced while setup was running.
