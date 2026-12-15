@@ -8,6 +8,8 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "No available items.": {"it": "Nessun elemento disponibile."},
+    "Choose an item": {"it": "Scegli un elemento"},
     'File path': {"it": 'Percorso del file'},
     'Manual start': {"it": 'Avvio manuale'},
     'Automatic start': {"it": 'Avvio automatico'},

@@ -161,8 +161,12 @@ class ScriptEditor(QDialog):
             resources.pop(key, None)
         return tuple(item for item in resources.values() if isinstance(item, d.Command))
 
+    def _catalogues(self):
+        environment = self.session.draft.store.environment
+        return environment.catalogues if environment is not None else {}
+
     def _add(self):
-        dialog = ScriptNodeEditor(self, self._commands())
+        dialog = ScriptNodeEditor(self, self._commands(), catalogues=self._catalogues())
         if dialog.exec():
             self.session.put_node(dialog.get_node())
             self._refresh(len(self.session.script.nodes) - 1)
@@ -171,7 +175,9 @@ class ScriptEditor(QDialog):
         row = self.node_list.currentRow()
         if row < 0:
             return
-        dialog = ScriptNodeEditor(self, self._commands(), self.session.script.nodes[row])
+        dialog = ScriptNodeEditor(
+            self, self._commands(), self.session.script.nodes[row], catalogues=self._catalogues()
+        )
         if dialog.exec():
             self.session.put_node(dialog.get_node())
             self._refresh(row)

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QGroupBox,
     QLineEdit,
     QMessageBox,
@@ -44,10 +45,11 @@ class ScriptNodeEditor(QDialog):
         ("Create backup", d.CreateBackup),
     )
 
-    def __init__(self, parent: QWidget, commands=(), node: d.Node | None = None):
+    def __init__(self, parent: QWidget, commands=(), node: d.Node | None = None, *, catalogues=None):
         super().__init__(parent)
         self.setWindowTitle(tr("Configure node"))
         self.node = node
+        self.catalogues = dict(catalogues or {})
         self.setMinimumWidth(520)
         layout = QVBoxLayout(self)
         common = QFormLayout()
@@ -65,8 +67,8 @@ class ScriptNodeEditor(QDialog):
         self.pages.addWidget(QWidget(self))
         auto, form = self._page()
         self.event = self._enum(form, "Event", d.EventType)
-        self.catalogue = self._line(form, "Catalogue ID (empty means all)")
-        self.snapshot_ids = self._line(form, "Snapshot IDs (comma separated)")
+        self.catalogue = self._identity(form, "Catalogue ID (empty means all)", "catalogue")
+        self.snapshot_ids = self._identity(form, "Snapshot IDs (comma separated)", "snapshot", multiple=True)
         self.tags = self._line(form, "Tags (comma separated)")
         self.pages.addWidget(auto)
         command, form = self._page()
@@ -96,8 +98,8 @@ class ScriptNodeEditor(QDialog):
         backup, form = self._page()
         self.backup_source = self._enum(form, "Snapshot source", d.TargetSource)
         self.backup_type = self._enum(form, "Backup type", d.BackupType)
-        self.backup_catalogue = self._line(form, "Catalogue ID")
-        self.backup_snapshot = self._line(form, "Snapshot ID")
+        self.backup_catalogue = self._identity(form, "Catalogue ID", "catalogue")
+        self.backup_snapshot = self._identity(form, "Snapshot ID", "snapshot")
         self.pages.addWidget(backup)
         self.kind.currentIndexChanged.connect(self.pages.setCurrentIndex)
         buttons = QDialogButtonBox(
@@ -119,6 +121,36 @@ class ScriptNodeEditor(QDialog):
         form.addRow(tr(label), widget)
         return widget
 
+    def _identity(self, form, label, kind, *, multiple=False):
+        """Offer known catalogue or snapshot identities without hiding manual input."""
+        widget = QLineEdit(self)
+        row = QHBoxLayout()
+        row.addWidget(widget)
+        button = QPushButton(tr("Select"), self)
+        row.addWidget(button)
+        form.addRow(tr(label), row)
+        button.clicked.connect(lambda: self._choose_identity(widget, kind, multiple))
+        return widget
+
+    def _choose_identity(self, field, kind, multiple):
+        if kind == "catalogue":
+            choices = sorted(self.catalogues)
+        else:
+            choices = sorted({item for values in self.catalogues.values() for item in values})
+        if not choices:
+            QMessageBox.information(self, tr("Scripts"), tr("No available items."))
+            return
+        value, accepted = QInputDialog.getItem(
+            self, tr("Select"), tr("Choose an item"), choices, 0, False
+        )
+        if accepted and value:
+            if multiple:
+                current = [item.strip() for item in field.text().split(",") if item.strip()]
+                if value not in current:
+                    current.append(value)
+                value = ", ".join(current)
+            field.setText(value)
+
     def _enum(self, form, label, cls):
         widget = QComboBox(self)
         for value in cls:
@@ -135,8 +167,8 @@ class ScriptNodeEditor(QDialog):
             "association_source": self._enum(
                 target_form, "Association source", d.AssociationSource
             ),
-            "catalogue_id": self._line(target_form, "Catalogue ID"),
-            "snapshot_id": self._line(target_form, "Snapshot ID"),
+            "catalogue_id": self._identity(target_form, "Catalogue ID", "catalogue"),
+            "snapshot_id": self._identity(target_form, "Snapshot ID", "snapshot"),
             "folder_id": self._line(target_form, "Associated folder ID"),
         }
         path_row = QHBoxLayout()

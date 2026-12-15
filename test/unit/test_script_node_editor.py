@@ -77,3 +77,18 @@ def test_local_file_picker_keeps_path_when_cancelled(qtbot, monkeypatch, tmp_pat
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: ("", ""))
     editor._choose_local_file(target["path"])
     assert target["path"].text() == path
+
+
+def test_snapshot_selection_appends_without_duplicates(qtbot, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+
+    editor = ScriptNodeEditor(None, catalogues={"catalogue": frozenset({"one", "two"})})
+    qtbot.addWidget(editor)
+    editor.snapshot_ids.setText("one")
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *args: ("two", True))
+    editor._choose_identity(editor.snapshot_ids, "snapshot", True)
+    editor._choose_identity(editor.snapshot_ids, "snapshot", True)
+    assert editor.snapshot_ids.text() == "one, two"
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *args: ("catalogue", True))
+    editor._choose_identity(editor.catalogue, "catalogue", False)
+    assert editor.catalogue.text() == "catalogue"
