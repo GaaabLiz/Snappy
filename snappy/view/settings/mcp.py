@@ -1,11 +1,11 @@
 """MCP server settings tab."""
 
-from PySide6.QtWidgets import QInputDialog
 from qfluentwidgets import FluentIcon, MessageBox, PushSettingCard, SwitchSettingCard
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
+from snappy.view.common.dialogs import ask_integer, ask_text, choose_item
 
 
 class MCPSettingsTab(SettingsTabBase):
@@ -38,7 +38,7 @@ class MCPSettingsTab(SettingsTabBase):
                 )
 
             def change_port():
-                value, accepted = QInputDialog.getInt(
+                value = ask_integer(
                     self.tab,
                     tr("MCP port"),
                     tr("Local listening port"),
@@ -46,7 +46,7 @@ class MCPSettingsTab(SettingsTabBase):
                     1024,
                     65535,
                 )
-                if accepted:
+                if value is not None:
                     app_settings.set(AppSettings.mcp_port, value)
                     update_endpoint()
 
@@ -70,11 +70,9 @@ class MCPSettingsTab(SettingsTabBase):
                 controller = self.tab.settings.mcp_controller
                 if controller is None:
                     return
-                name, accepted = QInputDialog.getText(
-                    self.tab, tr("Create token"), tr("Client name")
-                )
-                name = name.strip()[:100]
-                if accepted and name:
+                name = ask_text(self.tab, tr("Create token"), tr("Client name"))
+                name = name.strip()[:100] if name is not None else ""
+                if name:
                     if name in controller.clients():
                         box = MessageBox(
                             tr("Replace client token"),
@@ -106,10 +104,8 @@ class MCPSettingsTab(SettingsTabBase):
                         tr("Revoke token"), tr("No MCP clients configured."), self.tab.window()
                     ).exec()
                     return
-                name, accepted = QInputDialog.getItem(
-                    self.tab, tr("Revoke token"), tr("Client name"), clients, editable=False
-                )
-                if accepted:
+                name = choose_item(self.tab, tr("Client name"), clients)
+                if name is not None:
                     controller.revoke_token(name)
 
             self.card_revoke_mcp_access.clicked.connect(revoke_client)

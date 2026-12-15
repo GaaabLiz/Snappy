@@ -6,7 +6,7 @@ this matters when closing an unsaved draft or changing automatic starts.
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import Qt
-from qfluentwidgets import BodyLabel, ComboBox, MessageBox, PushButton
+from qfluentwidgets import BodyLabel, ComboBox, LineEdit, MessageBox, PushButton, SpinBox
 
 from snappy.application.i18n import tr
 
@@ -48,3 +48,23 @@ def choose_item(parent, title, choices):
     combo.addItems(choices)
     dialog.form().addRow(combo)
     return combo.currentText() if dialog.exec() else None
+
+
+def ask_text(parent, title, label):
+    """Return entered text, or None when the prompt is cancelled."""
+    dialog = FormDialog(title, parent, translate=tr)
+    dialog.yesButton.setText(tr("OK"))
+    field = LineEdit(dialog)
+    dialog.form().addRow(label, field)
+    return field.text() if dialog.exec() else None
+
+
+def ask_integer(parent, title, label, value, minimum, maximum):
+    """Return a bounded integer, or None when the prompt is cancelled."""
+    dialog = FormDialog(title, parent, translate=tr)
+    dialog.yesButton.setText(tr("OK"))
+    field = SpinBox(dialog)
+    field.setRange(minimum, maximum)
+    field.setValue(value)
+    dialog.form().addRow(label, field)
+    return field.value() if dialog.exec() else None
