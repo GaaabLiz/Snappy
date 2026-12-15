@@ -154,7 +154,8 @@ class ScriptEditor(QDialog):
     def _refresh(self, row=-1):
         self.node_list.clear()
         for node in self.session.script.nodes:
-            self.node_list.addItem(f"{node.name} · {tr(type(node).__name__)}")
+            label = next((title for title, cls in ScriptNodeEditor.TYPES if isinstance(node, cls)), "")
+            self.node_list.addItem(f"{node.name} · {tr(label)}")
         if self.node_list.count():
             self.node_list.setCurrentRow(min(max(0, row), self.node_list.count() - 1))
         self._selection(self.node_list.currentRow())

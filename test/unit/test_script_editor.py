@@ -37,6 +37,7 @@ def test_save_keeps_editor_open_and_refreshes_base(qtbot, tmp_path):
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
     editor.show()
+    assert editor.node_list.item(0).text() == "Play · Manual start"
     assert editor.save()
     assert editor.isVisible()
     assert not session.dirty
