@@ -52,7 +52,6 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         def getItem(cls, parent, title, text, labels, current, editable):
             return labels[cls.source_index], cls.accepted
 
-    monkeypatch.setattr("PySide6.QtWidgets.QInputDialog", FakeQInputDialog)
 
     # Mock UiUtils
     import pylizlib.qtfw.util.ui
@@ -304,6 +303,11 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue_module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, name, catalogue_module)
     spec.loader.exec_module(catalogue_module)
+    monkeypatch.setattr(
+        catalogue_module, "choose_item",
+        lambda parent, title, labels: labels[FakeQInputDialog.source_index]
+        if FakeQInputDialog.accepted else None,
+    )
     from snappy.domain.data import DuplicateMode, SnappySnapshotData
 
     monkeypatch.setattr(

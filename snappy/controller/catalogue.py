@@ -8,7 +8,7 @@ from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotInstallationPlan
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QFileDialog, QInputDialog
+from PySide6.QtWidgets import QFileDialog
 from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import AppSettings, app, app_settings
@@ -33,6 +33,7 @@ from snappy.model.script_management.event_bridge import (
 from snappy.model.script_management.event_bridge import (
     with_catalogue_event as with_script_event,
 )
+from snappy.view.common.dialogs import choose_item
 from snappy.view.catalogue import SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig
 from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
@@ -858,15 +859,10 @@ class CatalogueController:
             tr("Captured copies in the snapshot"): catalogue.export_captured_assoc_dirs,
             tr("Current files in the local folders"): catalogue.export_assoc_dirs,
         }
-        source, accepted = QInputDialog.getItem(
-            self.view,
-            tr("Export associated folders"),
-            tr("Choose the source of the exported files"),
-            list(sources),
-            0,
-            False,
+        source = choose_item(
+            self.view, tr("Choose the source of the exported files"), list(sources)
         )
-        if not accepted:
+        if source is None:
             return
 
         def export(mapping: dict[str, Path] | None = None):
