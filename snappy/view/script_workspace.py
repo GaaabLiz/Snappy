@@ -4,16 +4,13 @@ from collections import Counter
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox,
     QHBoxLayout,
-    QLabel,
-    QListWidget,
     QListWidgetItem,
-    QPushButton,
     QSplitter,
     QVBoxLayout,
     QWidget,
 )
+from qfluentwidgets import BodyLabel, CheckBox, ListWidget, PrimaryPushButton, PushButton
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
@@ -49,7 +46,7 @@ class ScriptWorkspace(SnappyQFrame):
             ("variables", "Variables", self.variables_requested),
             ("commands", "Commands", self.commands_requested),
         ):
-            button = QPushButton(tr(title), self)
+            button = (PrimaryPushButton if name == "create" else PushButton)(tr(title), self)
             setattr(self, name, button)
             button.clicked.connect(lambda checked=False, target=signal: target.emit())
             toolbar.addWidget(button)
@@ -58,8 +55,8 @@ class ScriptWorkspace(SnappyQFrame):
         self.master_layout.addWidget(splitter)
         script_panel = QWidget(splitter)
         script_layout = QVBoxLayout(script_panel)
-        script_layout.addWidget(QLabel(tr("Scripts"), script_panel))
-        self.script_list = QListWidget(script_panel)
+        script_layout.addWidget(BodyLabel(tr("Scripts"), script_panel))
+        self.script_list = ListWidget(script_panel)
         script_layout.addWidget(self.script_list)
         script_buttons = QHBoxLayout()
         for name, label, callback in (
@@ -67,18 +64,18 @@ class ScriptWorkspace(SnappyQFrame):
             ("edit", "Edit", self._edit),
             ("remove", "Remove", self._remove),
         ):
-            button = QPushButton(tr(label), script_panel)
+            button = PushButton(tr(label), script_panel)
             setattr(self, name, button)
             button.clicked.connect(callback)
             script_buttons.addWidget(button)
         script_layout.addLayout(script_buttons)
-        self.automatic = QCheckBox(tr("Enable automatic starts"), script_panel)
+        self.automatic = CheckBox(tr("Enable automatic starts"), script_panel)
         self.automatic.toggled.connect(self._automatic_toggled)
         script_layout.addWidget(self.automatic)
         run_panel = QWidget(splitter)
         run_layout = QVBoxLayout(run_panel)
-        run_layout.addWidget(QLabel(tr("Executions"), run_panel))
-        self.run_list = QListWidget(run_panel)
+        run_layout.addWidget(BodyLabel(tr("Executions"), run_panel))
+        self.run_list = ListWidget(run_panel)
         run_layout.addWidget(self.run_list)
         run_buttons = QHBoxLayout()
         for name, label, callback in (
@@ -86,7 +83,7 @@ class ScriptWorkspace(SnappyQFrame):
             ("detail", "Details", self._detail),
             ("dismiss", "Remove from history", self._dismiss),
         ):
-            button = QPushButton(tr(label), run_panel)
+            button = PushButton(tr(label), run_panel)
             setattr(self, name, button)
             button.clicked.connect(callback)
             run_buttons.addWidget(button)
