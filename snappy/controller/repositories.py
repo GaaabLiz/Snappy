@@ -1,6 +1,5 @@
 """Connect the Fluent repository manager to background checkout operations."""
 
-import hashlib
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,7 +13,11 @@ from snappy.domain import script_definitions as definitions
 from snappy.domain.script_definitions import Repository
 from snappy.model.script_management.dependencies import usages
 from snappy.model.script_management.repository_checkout import CreatedCheckout, RepositoryCheckout
-from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
+from snappy.model.script_management.repository_edits import (
+    RepositoryEdit,
+    RepositoryEdits,
+    repository_resource_path,
+)
 from snappy.model.script_management.repository_operations import (
     RepositoryOperations,
     RepositoryPushStatusError,
@@ -204,8 +207,7 @@ class RepositoryManagerController(QObject):
 
     @staticmethod
     def _resource_path(kind, identity):
-        digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()
-        return f"{kind}/{digest}.json"
+        return repository_resource_path(kind, identity)
 
     def _edit_resource(self, identity, details, kind, path):
         if self.view.busy or kind not in {"variables", "commands"}:

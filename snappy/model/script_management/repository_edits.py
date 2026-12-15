@@ -38,6 +38,13 @@ _MAX_FILE = 8 * 1024 * 1024
 _MAX_TOTAL = 64 * 1024 * 1024
 
 
+def repository_resource_path(kind: str, identity: str) -> str:
+    """Use a stable opaque filename for a new shareable resource."""
+    if kind not in {"variables", "commands", "scripts"} or not identity:
+        raise ValueError("Invalid repository resource identity")
+    return f"{kind}/{hashlib.sha256(identity.encode('utf-8')).hexdigest()}.json"
+
+
 class RepositoryEditConflict(RuntimeError):
     """The checkout changed after the caller opened its editing draft."""
 
