@@ -78,12 +78,37 @@ class RepositoryCommitDialog(FormDialog):
         return True
 
 
+class RepositoryMetadataDialog(FormDialog):
+    """Edit only the name and description of shared repository metadata."""
+
+    def __init__(self, parent, metadata):
+        super().__init__(tr("Edit repository metadata"), parent, translate=tr)
+        form = self.form()
+        self.name = LineEdit(self)
+        self.name.setText(metadata.name)
+        self.description = LineEdit(self)
+        self.description.setText(metadata.description)
+        form.addRow(tr("Name"), self.name)
+        form.addRow(tr("Description"), self.description)
+
+    def validate(self):
+        if not self.name.text().strip():
+            self.show_error(tr("Enter a repository name."))
+            return False
+        self.show_error("")
+        return True
+
+
 class RepositoryDetailsDialog(FormDialog):
     """Show repository metadata and its shareable definitions separately."""
 
-    def __init__(self, parent: QWidget, entry):
+    metadata_requested = Signal()
+
+    def __init__(self, parent: QWidget, entry, snapshot=None):
         super().__init__(tr("Repository details"), parent, translate=tr)
         self.entry = entry
+        self.snapshot = snapshot
+        self.busy = False
         self.yesButton.setText(tr("Close"))
         self.hideCancelButton()
         form = self.form()
@@ -92,6 +117,10 @@ class RepositoryDetailsDialog(FormDialog):
         self.metadata.setTextFormat(Qt.TextFormat.PlainText)
         self.metadata.setWordWrap(True)
         form.addRow(self.metadata)
+        self.edit_metadata = PushButton(tr("Edit metadata"), self)
+        self.edit_metadata.setEnabled(snapshot is not None)
+        self.edit_metadata.clicked.connect(self.metadata_requested.emit)
+        form.addRow(self.edit_metadata)
         self.filter = ComboBox(self)
         for label, kind in (
             ("All", "all"),
@@ -106,6 +135,32 @@ class RepositoryDetailsDialog(FormDialog):
         form.addRow(self.resources)
         self.filter.currentIndexChanged.connect(self._refresh)
         self._refresh()
+
+    def set_snapshot(self, entry, snapshot):
+        self.entry, self.snapshot = entry, snapshot
+        metadata = entry.content.metadata
+        self.metadata.setText(f"{metadata.name}\n{metadata.description}")
+        self._refresh()
+
+    def set_busy(self, busy):
+        self.busy = busy
+        self.yesButton.setEnabled(not busy)
+        self.edit_metadata.setEnabled(not busy and self.snapshot is not None)
+        self.filter.setEnabled(not busy)
+        self.resources.setEnabled(not busy)
+
+    def validate(self):
+        return not self.busy
+
+    def reject(self):
+        if not self.busy:
+            super().reject()
+
+    def closeEvent(self, event):
+        if self.busy:
+            event.ignore()
+            return
+        super().closeEvent(event)
 
     def _refresh(self, *_):
         self.resources.clear()
@@ -179,6 +234,7 @@ class RepositoryManagerDialog(FormDialog):
     commit_requested = Signal(str, object, str)
     disconnect_requested = Signal(str)
     remove_requested = Signal(str)
+    details_requested = Signal(str)
 
     def __init__(self, parent: QWidget):
         super().__init__(tr("Manage repositories"), parent, translate=tr)
@@ -312,7 +368,7 @@ class RepositoryManagerDialog(FormDialog):
         identity = self._selected()
         entry = next((item for item in self.entries if item.identity == identity), None)
         if entry:
-            RepositoryDetailsDialog(self, entry).exec()
+            self.details_requested.emit(identity)
 
     def _remove(self):
         identity = self._selected()

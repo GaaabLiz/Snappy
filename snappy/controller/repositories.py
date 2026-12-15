@@ -1,5 +1,6 @@
 """Connect the Fluent repository manager to background checkout operations."""
 
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -9,7 +10,8 @@ from PySide6.QtCore import QObject
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.script_definitions import Repository
-from snappy.model.script_management.repository_checkout import RepositoryCheckout
+from snappy.model.script_management.repository_checkout import CreatedCheckout, RepositoryCheckout
+from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
 from snappy.model.script_management.repository_operations import (
     RepositoryOperations,
     RepositoryPushStatusError,
@@ -17,8 +19,10 @@ from snappy.model.script_management.repository_operations import (
 )
 from snappy.view.common.dialogs import confirm
 from snappy.view.repository_manager import (
+    RepositoryDetailsDialog,
     RepositoryInputDialog,
     RepositoryManagerDialog,
+    RepositoryMetadataDialog,
     RepositoryRemovalDialog,
 )
 
@@ -43,6 +47,7 @@ class RepositoryManagerController(QObject):
         self.view.commit_requested.connect(self.commit)
         self.view.disconnect_requested.connect(self.disconnect)
         self.view.remove_requested.connect(self.preview_removal)
+        self.view.details_requested.connect(self.details)
 
     def open(self):
         """Show the manager and load the initial validated checkout list."""
@@ -50,7 +55,7 @@ class RepositoryManagerController(QObject):
         self.view.exec()
         self.view.deleteLater()
 
-    def _run(self, work, *, display=None):
+    def _run(self, work, *, display=None, on_error=None, on_finish=None):
         if self.view.busy:
             return
         self.view.set_busy(True)
@@ -65,6 +70,8 @@ class RepositoryManagerController(QObject):
                 finished = True
                 self.track(-1)
                 self.view.set_busy(False)
+                if on_finish is not None:
+                    on_finish()
 
         def completed(result):
             finish()
@@ -72,7 +79,7 @@ class RepositoryManagerController(QObject):
 
         def failed(error):
             finish()
-            self._error(error)
+            (on_error or self._error)(error)
 
         try:
             self.submit(work, completed, on_error=failed, finally_call=finish)
@@ -115,6 +122,61 @@ class RepositoryManagerController(QObject):
             return service.list_checkouts()
 
         self._run(work)
+
+    def details(self, identity):
+        def work():
+            operations = RepositoryOperations(self.root, identity, Path("git"))
+            return RepositoryEdits(operations).inspect()
+
+        self._run(work, display=lambda snapshot: self._show_details(identity, snapshot))
+
+    def _show_details(self, identity, snapshot):
+        entry = CreatedCheckout(identity, self.root / identity, snapshot.content)
+        details = RepositoryDetailsDialog(self.view, entry, snapshot)
+        details.metadata_requested.connect(lambda: self._edit_metadata(identity, details))
+        details.exec()
+        details.deleteLater()
+
+    def _edit_metadata(self, identity, details):
+        if self.view.busy:
+            return
+        metadata = details.snapshot.content.metadata
+        dialog = RepositoryMetadataDialog(details, metadata)
+        if not dialog.exec():
+            return
+        updated = replace(
+            metadata,
+            name=dialog.name.text().strip(),
+            description=dialog.description.text().strip(),
+            modified_at=datetime.now(timezone.utc),
+        )
+        record = next(item for item in details.snapshot.files if item.path == "repo.json")
+        details.show_error("")
+        details.set_busy(True)
+
+        def work():
+            operations = RepositoryOperations(self.root, identity, Path("git"))
+            edits = RepositoryEdits(operations)
+            edits.save((RepositoryEdit("repo.json", record.revision, updated),))
+            return edits.inspect(), RepositoryCheckout(self.root, Path("git")).list_checkouts()
+
+        def display(result):
+            snapshot, listing = result
+            details.set_snapshot(
+                CreatedCheckout(identity, self.root / identity, snapshot.content), snapshot
+            )
+            self.view.show_checkouts(listing)
+
+        def error(failure):
+            details.show_error(tr("Repository operation failed: {error}", error=str(failure)))
+
+        try:
+            self._run(
+                work, display=display, on_error=error, on_finish=lambda: details.set_busy(False)
+            )
+        except Exception:
+            details.set_busy(False)
+            raise
 
     def operation(self, action, identity):
         if action not in {"status", "fetch", "pull", "push"}:

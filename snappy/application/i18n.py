@@ -8,6 +8,8 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Edit repository metadata": {"it": "Modifica metadati repository"},
+    "Edit metadata": {"it": "Modifica metadati"},
     "Repository details": {"it": "Dettagli repository"},
     "Missing dependencies: {count}": {"it": "Dipendenze mancanti: {count}"},
     "Push not confirmed. Check the remote before retrying.": {"it": "Push non confermato. Controlla il remoto prima di riprovare."},

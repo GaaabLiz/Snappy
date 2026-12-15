@@ -123,3 +123,56 @@ def test_manager_confirms_reviewed_removal_before_deleting(qtbot, tmp_path, monk
     assert manager.view.list.count() == 0
     workspace.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_metadata_editor_saves_with_revision_and_keeps_details_open(qtbot, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import repositories
+    from snappy.model.script_management.repository_checkout import (
+        RepositoryCheckout,
+    )
+    from snappy.model.script_management.repository_edits import RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    workspace = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(workspace.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    edits = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, Path("git"))
+    )
+    snapshot = edits.inspect()
+    manager = RepositoryManagerController(
+        workspace.view, store.repositories_dir, workspace._submit, workspace._track_repository_job
+    )
+    details = RepositoryDetailsDialog(manager.view, checkout, snapshot)
+
+    class Field:
+        def __init__(self, value):
+            self.value = value
+
+        def text(self):
+            return self.value
+
+    class Editor:
+        def __init__(self, parent, metadata):
+            self.name = Field("Renamed")
+            self.description = Field("Updated description")
+
+        def exec(self):
+            return True
+
+    monkeypatch.setattr(repositories, "RepositoryMetadataDialog", Editor)
+    manager._edit_metadata(checkout.identity, details)
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
+    assert details.snapshot.content.metadata.name == "Renamed"
+    assert details.entry.content.metadata.description == "Updated description"
+    assert edits.inspect().content.metadata.name == "Renamed"
+    assert not details.busy
+    workspace.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
