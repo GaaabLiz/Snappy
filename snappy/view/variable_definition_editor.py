@@ -146,8 +146,19 @@ class VariableDefinitionEditor(FormDialog):
             value = text
         now = datetime.now(timezone.utc)
         if self.original:
-            result = update_variable(self.original, value=value, kind=kind, changed_at=now)
-            result = replace(result, description=self.description.text())
+            if self.shareable:
+                # The current value is shared only by explicit choice; do not
+                # silently add another value to the repository's history.
+                result = replace(
+                    self.original,
+                    type=kind,
+                    value=value,
+                    modified_at=now,
+                    description=self.description.text(),
+                )
+            else:
+                result = update_variable(self.original, value=value, kind=kind, changed_at=now)
+                result = replace(result, description=self.description.text())
         else:
             result = Variable(
                 self.key.text().strip(),
@@ -157,7 +168,7 @@ class VariableDefinitionEditor(FormDialog):
                 now,
                 self.description.text(),
                 value,
-                (PreviousValue(value, now),),
+                () if self.shareable else (PreviousValue(value, now),),
             )
         validate_variable(result, local=True)
         return result

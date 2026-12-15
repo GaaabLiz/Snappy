@@ -69,6 +69,7 @@ def test_shared_variable_omits_value_until_explicitly_included(qtbot):
     editor.value.setText("12")
     assert editor.validate()
     assert editor.get_variable().value == 12
+    assert editor.get_variable().history == ()
 
 
 def test_shared_existing_history_is_preserved_when_value_omitted(qtbot):
@@ -90,3 +91,15 @@ def test_shared_existing_history_is_preserved_when_value_omitted(qtbot):
     result = editor.get_variable()
     assert result.value is None
     assert result.history == variable.history
+
+
+def test_shared_value_change_does_not_add_implicit_history(qtbot):
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    variable = Variable("ITEM", VariableType.STRING, "Ada", now, now, value="old", history=())
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    editor = VariableDefinitionEditor(parent, variable, shareable=True)
+    editor.value.setText("new")
+    result = editor.get_variable()
+    assert result.value == "new"
+    assert result.history == ()
