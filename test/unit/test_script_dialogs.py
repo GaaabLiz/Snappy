@@ -2,7 +2,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QWidget
 from pylizlib.qtfw.ui.forms import FormDialog
 
-from snappy.view.script_dialogs import choose_item, choose_three
+from snappy.view.common.dialogs import choose_item, choose_three
 
 
 def test_fluent_prompt_keeps_three_distinct_choices(qtbot):

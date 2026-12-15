@@ -1,4 +1,4 @@
-"""Fluent prompts shared by the script editors and workspace.
+"""Fluent prompts shared by application dialogs.
 
 The three-choice prompt distinguishes cancellation from both explicit answers;
 this matters when closing an unsaved draft or changing automatic starts.

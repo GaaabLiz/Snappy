@@ -20,7 +20,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.validation import validate_structure
-from snappy.view.script_dialogs import choose_item, show_message
+from snappy.view.common.dialogs import choose_item, show_message
 
 
 class ScriptNodeEditor(QDialog):

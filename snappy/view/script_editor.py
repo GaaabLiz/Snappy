@@ -27,7 +27,7 @@ from snappy.model.script_management.definition_store import (
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_node_editor import ScriptNodeEditor
-from snappy.view.script_dialogs import choose_three, show_message
+from snappy.view.common.dialogs import choose_three, show_message
 
 
 class ScriptEditor(QDialog):
