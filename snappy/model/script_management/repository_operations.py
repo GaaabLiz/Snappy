@@ -26,6 +26,7 @@ from snappy.model.script_management.repository_content import (
     _portable_name,
     read_repository,
 )
+from snappy.model.script_management.repository_journal import recover_repository
 from snappy.model.script_management.repository_lock import repository_lock
 
 _ID = re.compile(r"[0-9a-f]{32}\Z")
@@ -136,6 +137,12 @@ class RepositoryOperations:
         assert_no_link_components(lock_path)
         with repository_lock(lock_path, timeout=self.lock_timeout):
             identity = self._check()
+
+            def check_identity():
+                if self._check() != identity:
+                    raise ValueError("Checkout changed during operation")
+
+            recover_repository(self.root, self.identity, check_identity)
             yield
             if self._check() != identity:
                 raise ValueError("Checkout changed during operation")
@@ -503,6 +510,13 @@ class RepositoryOperations:
             raise RepositoryOperationError("Safe checkout removal is unavailable on this platform")
         with repository_lock(self.root / ".registry.lock", timeout=self.lock_timeout):
             with repository_lock(self.root / f".lock-{self.identity}", timeout=self.lock_timeout):
+                identity = self._check()
+
+                def check_identity():
+                    if self._check() != identity:
+                        raise ValueError("Checkout changed during operation")
+
+                recover_repository(self.root, self.identity, check_identity)
                 current = self._removal_preview_unlocked()
                 if current != preview:
                     raise RepositoryOperationError("Checkout changed; review removal again")

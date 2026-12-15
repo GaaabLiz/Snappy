@@ -22,6 +22,7 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.domain.script_definitions import Repository
 from snappy.model.script_management.repository_content import RepositoryContent, read_repository
+from snappy.model.script_management.repository_journal import recover_repository
 from snappy.model.script_management.repository_lock import repository_lock
 from snappy.model.script_management.serialization import serialize_resource
 
@@ -129,12 +130,23 @@ class RepositoryCheckout:
                         assert_no_link_components(git_dir)
                         if not git_dir.is_dir():
                             raise ValueError("Missing Git metadata")
+                        info = path.lstat()
+                        checkout_identity = (info.st_dev, info.st_ino)
+
+                        def check_identity():
+                            self._check_root()
+                            assert_no_link_components(path)
+                            current = path.lstat()
+                            if (current.st_dev, current.st_ino) != checkout_identity:
+                                raise ValueError("Checkout changed during recovery")
+
+                        recover_repository(self.root, path.name, check_identity)
                         content = read_repository(path)
                         self._check_root()
                         ready.append(CreatedCheckout(path.name, path, content))
                 except FileLockBusyError:
                     issues.append(CheckoutIssue(path.name, "busy"))
-                except (OSError, ValueError):
+                except (OSError, ValueError, RuntimeError):
                     issues.append(CheckoutIssue(path.name, "invalid"))
         return CheckoutList(tuple(ready), tuple(issues))
 
@@ -154,8 +166,19 @@ class RepositoryCheckout:
                 self._check_root()
                 path = self.root / identity
                 assert_no_link_components(path)
-                if not stat.S_ISDIR(path.lstat().st_mode):
+                info = path.lstat()
+                if not stat.S_ISDIR(info.st_mode):
                     raise ValueError("Checkout is not a directory")
+                checkout_identity = (info.st_dev, info.st_ino)
+
+                def check_identity():
+                    self._check_root()
+                    assert_no_link_components(path)
+                    current = path.lstat()
+                    if (current.st_dev, current.st_ino) != checkout_identity:
+                        raise ValueError("Checkout changed during recovery")
+
+                recover_repository(self.root, identity, check_identity)
                 marker = self.root / f".detached-{identity}"
                 assert_no_link_components(marker)
                 descriptor = AtomicFile.open_file(
