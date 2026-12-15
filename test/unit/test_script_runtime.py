@@ -73,3 +73,46 @@ def test_fresh_profile_runs_event_once_and_updates_workspace(qtbot):
         runtime.delivery.pool.waitForDone(5000)
         runtime.workspace.pool.waitForDone(5000)
         runtime.service.pool.pool.waitForDone(5000)
+
+
+def test_event_delivery_waits_for_startup_recovery(qtbot, tmp_path):
+    from snappy.model.script_management.event_delivery import EventDelivery
+
+    class Store:
+        def snapshot(self):
+            raise ValueError("selection occurred")
+
+    class Service:
+        pass
+
+    delivery = EventDelivery(Store(), Service())
+    delivery.pause()
+    errors = []
+    delivery.failed.connect(lambda *args: errors.append(args))
+    context = d.EventContext(d.EventType.SNAPSHOT_CREATED, "cat", d.SnapshotContext("id", "Name"))
+    delivery.publish(context)
+    qtbot.waitUntil(lambda: delivery.pending_count() == 1, timeout=5000)
+    qtbot.wait(20)
+    assert not errors
+    delivery.resume()
+    qtbot.waitUntil(lambda: bool(errors), timeout=5000)
+    assert delivery.pending_count() == 0
+    delivery.pool.waitForDone(5000)
+
+
+def test_failed_startup_rejects_queued_and_future_events(qtbot):
+    from snappy.model.script_management.event_delivery import EventDelivery
+
+    delivery = EventDelivery(object(), object())
+    delivery.pause()
+    errors = []
+    delivery.failed.connect(lambda *args: errors.append(args))
+    context = d.EventContext(d.EventType.SNAPSHOT_CREATED, "cat", d.SnapshotContext("id", "Name"))
+    delivery.publish(context)
+    qtbot.waitUntil(lambda: delivery.pending_count() == 1, timeout=5000)
+    qtbot.wait(20)
+    delivery.disable("Recovery required")
+    assert delivery.pending_count() == 0
+    assert errors
+    with pytest.raises(ValueError, match="Recovery"):
+        delivery.publish(context)

@@ -51,11 +51,16 @@ class EventDelivery(QObject):
         self._jobs = set()
         self._pending_lock = Lock()
         self._pending = 0
+        self._paused = False
+        self._queued = []
+        self._disabled_reason = None
         self._requested.connect(self._select, Qt.ConnectionType.QueuedConnection)
 
     def publish(self, context):
         """Queue one validated event without accessing the catalogue or UI."""
         validate_event_context(context)
+        if self._disabled_reason is not None:
+            raise ValueError(self._disabled_reason)
         with self._pending_lock:
             self._pending += 1
             count = self._pending
@@ -66,7 +71,33 @@ class EventDelivery(QObject):
             self._finish_request()
             raise
 
+    def pause(self):
+        """Keep received events queued until startup recovery is complete."""
+        self._paused = True
+
+    def resume(self):
+        """Schedule events accumulated while startup recovery was running."""
+        self._paused = False
+        queued, self._queued = self._queued, []
+        for context in queued:
+            self._select(context)
+
+    def disable(self, reason):
+        """Reject queued and future events after an unrecoverable startup error."""
+        self._disabled_reason = reason
+        queued, self._queued = self._queued, []
+        for _ in queued:
+            self.failed.emit("", "", reason)
+            self._finish_request()
+
     def _select(self, context):
+        if self._disabled_reason is not None:
+            self.failed.emit("", "", self._disabled_reason)
+            self._finish_request()
+            return
+        if self._paused:
+            self._queued.append(context)
+            return
         job = _Selection(self.store, context)
         self._jobs.add(job)
         job.signals.completed.connect(

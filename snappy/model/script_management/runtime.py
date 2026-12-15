@@ -40,12 +40,16 @@ class ScriptRuntime(QObject):
             self.store, self.history, self.service, parent=self
         )
         self.delivery = EventDelivery(self.store, self.service, parent=self)
+        self.delivery.pause()
+        self.workspace.view.setEnabled(False)
         self.bridge = CatalogueEventBridge(self.delivery, parent=self)
         self.delivery.accepted.connect(lambda *_: self.workspace.refresh())
         self.delivery.failed.connect(lambda _, __, error: self.workspace._error(error))
         self.bridge.warning.connect(self.workspace._error)
         self.maintenance = ExecutionMaintenance(self.history, self.store.execution_dir, parent=self)
-        self.maintenance.failed.connect(self.workspace._error)
+        self.maintenance.completed.connect(self._maintenance_complete)
+        self.maintenance.failed.connect(self._maintenance_failed)
+        self.start_maintenance()
 
     def _protected_paths(self):
         return (
@@ -72,6 +76,18 @@ class ScriptRuntime(QObject):
         if hasattr(self, "service"):
             self.service.protected = self._protected_paths()
 
+    def _maintenance_complete(self, unresolved, report):
+        if unresolved:
+            self._maintenance_failed("Some interrupted script executions require recovery.")
+            return
+        self.workspace.view.setEnabled(True)
+        self.delivery.resume()
+        self.workspace.refresh()
+
+    def _maintenance_failed(self, error):
+        self.delivery.disable(str(error))
+        self.workspace._error(error)
+
     def start_maintenance(self):
         """Recover interrupted work and clean expired managed data in a worker."""
         self.maintenance.start(
@@ -83,4 +99,8 @@ class ScriptRuntime(QObject):
 
     def has_active_work(self):
         """Block shutdown while starts, event selection or executions remain active."""
-        return self.workspace.has_active_work() or self.delivery.pending_count() > 0
+        return (
+            self.workspace.has_active_work()
+            or self.delivery.pending_count() > 0
+            or self.maintenance._runner is not None
+        )
