@@ -190,7 +190,13 @@ class RepositoryManagerController(QObject):
             operations = RepositoryOperations(self.root, identity, Path("git"))
             edits = RepositoryEdits(operations)
             edits.save(tuple(changes), expected_snapshot=expected_snapshot)
-            return edits.inspect(), RepositoryCheckout(self.root, Path("git")).list_checkouts()
+            try:
+                return edits.inspect(), RepositoryCheckout(self.root, Path("git")).list_checkouts()
+            except Exception:
+                raise RuntimeError(
+                    "Changes were saved, but the repository could not be refreshed. "
+                    "Reload it before making further changes."
+                ) from None
 
         def display(result):
             snapshot, listing = result
@@ -311,13 +317,16 @@ class RepositoryManagerController(QObject):
             if self.view.busy:
                 editor.save_failed(tr("Another repository operation is in progress."))
                 return
-            self._save_details(
-                identity,
-                details,
-                changes,
-                on_failure=editor.save_failed,
-                on_success=editor.saved_snapshot,
-            )
+            try:
+                self._save_details(
+                    identity,
+                    details,
+                    changes,
+                    on_failure=editor.save_failed,
+                    on_success=editor.saved_snapshot,
+                )
+            except Exception:
+                editor.save_failed(tr("Could not start saving the repository."))
 
         editor.save_requested.connect(publish)
         editor.exec()

@@ -403,3 +403,60 @@ def test_manager_sets_remote_without_showing_url(qtbot, tmp_path, monkeypatch):
     assert "secret" not in manager.view.details.text()
     workspace.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_template_editor_recovers_when_background_job_cannot_start(qtbot, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.domain import script_definitions as d
+    from snappy.model.script_management.repository_checkout import (
+        CreatedCheckout,
+        RepositoryCheckout,
+    )
+    from snappy.model.script_management.repository_edits import RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view import repository_template_editor
+    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from snappy.view.repository_template_editor import RepositoryTemplateEditor
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    workspace = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(workspace.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    snapshot = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, Path("git"))
+    ).inspect()
+
+    def reject_submit(*args, **kwargs):
+        raise RuntimeError("Worker unavailable")
+
+    manager = RepositoryManagerController(
+        workspace.view, store.repositories_dir, reject_submit, workspace._track_repository_job
+    )
+    details = RepositoryDetailsDialog(
+        manager.view, CreatedCheckout(checkout.identity, checkout.path, snapshot.content), snapshot
+    )
+    messages = []
+    monkeypatch.setattr(
+        repository_template_editor, "show_message", lambda *args: messages.append(args)
+    )
+
+    def run_editor(editor):
+        editor.name.setText("Retained draft")
+        editor.session.put_node(d.ManualTrigger("start", "Start"))
+        editor.session.put_node(d.RunCommand("run", "Run", command_id="missing"))
+        assert not editor.save()
+        assert not editor._saving
+        assert editor.isEnabled()
+        assert editor.session.script.name == "Retained draft"
+        assert messages
+        return 0
+
+    monkeypatch.setattr(RepositoryTemplateEditor, "exec", run_editor)
+    manager._edit_template(checkout.identity, details, None)
+    assert not manager.view.busy
+    assert not workspace.has_active_work()
+    service.pool.pool.waitForDone(5000)
