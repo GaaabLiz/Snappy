@@ -31,6 +31,7 @@ class RepositoryManagerController(QObject):
         self.view.clone_requested.connect(lambda: self._add(True))
         self.view.refresh_requested.connect(self.refresh)
         self.view.operation_requested.connect(self.operation)
+        self.view.commit_requested.connect(self.commit)
 
     def open(self):
         """Show the manager and load the initial validated checkout list."""
@@ -97,6 +98,23 @@ class RepositoryManagerController(QObject):
             service = RepositoryOperations(self.root, identity, git)
             result = getattr(service, action)()
             status = service.status() if action == "push" else result
+            return RepositoryCheckout(self.root, git).list_checkouts(), status
+
+        def display(result):
+            snapshot, status = result
+            self.view.show_checkouts(snapshot)
+            self.view.show_status(identity, status)
+
+        self._run(work, display=display)
+
+    def commit(self, identity, paths, message):
+        configured_git = app_settings.get(AppSettings.script_git_path)
+
+        def work():
+            git = resolve_git(configured_git)
+            service = RepositoryOperations(self.root, identity, git)
+            service.commit(tuple(paths), message)
+            status = service.status()
             return RepositoryCheckout(self.root, git).list_checkouts(), status
 
         def display(result):

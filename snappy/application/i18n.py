@@ -8,6 +8,12 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Commit changes": {"it": "Crea commit"},
+    "Commit": {"it": "Commit"},
+    "Already staged": {"it": "Già preparato"},
+    "Commit message": {"it": "Messaggio del commit"},
+    "Select at least one file.": {"it": "Seleziona almeno un file."},
+    "Enter a commit message.": {"it": "Inserisci un messaggio per il commit."},
     "Inspect status": {"it": "Verifica stato"},
     "Branch: {branch}": {"it": "Branch: {branch}"},
     "Detached": {"it": "Scollegato"},

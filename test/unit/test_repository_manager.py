@@ -42,3 +42,23 @@ def test_repository_manager_selects_and_disables_actions_when_busy(qtbot, tmp_pa
     dialog.operation_requested.connect(lambda *args: events.append(args))
     dialog.fetch.click()
     assert events == [("fetch", entry.identity)]
+
+
+def test_commit_dialog_requires_selection_and_excludes_staged_files(qtbot):
+    from PySide6.QtCore import Qt
+
+    from snappy.model.script_management.repository_operations import ChangedFile
+    from snappy.view.repository_manager import RepositoryCommitDialog
+
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = RepositoryCommitDialog(
+        parent, (ChangedFile("repo.json", False), ChangedFile("staged.json", True))
+    )
+    assert not dialog.files.item(1).flags() & Qt.ItemFlag.ItemIsEnabled
+    assert not dialog.validate()
+    dialog.files.item(0).setCheckState(Qt.CheckState.Checked)
+    assert not dialog.validate()
+    dialog.message.setText("Update repository")
+    assert dialog.validate()
+    assert dialog.selected_paths() == ("repo.json",)

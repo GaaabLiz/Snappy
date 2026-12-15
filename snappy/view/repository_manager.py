@@ -37,6 +37,47 @@ class RepositoryInputDialog(FormDialog):
         return True
 
 
+class RepositoryCommitDialog(FormDialog):
+    """Choose changed files and a message without replacing staged changes."""
+
+    def __init__(self, parent: QWidget, files):
+        super().__init__(tr("Commit changes"), parent, translate=tr)
+        self.yesButton.setText(tr("Commit"))
+        form = self.form()
+        self.files = ListWidget(self)
+        self.files.setMinimumHeight(200)
+        for entry in files:
+            label = entry.path + (" · " + tr("Already staged") if entry.staged else "")
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, entry.path)
+            if entry.staged:
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+            else:
+                item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                item.setCheckState(Qt.CheckState.Unchecked)
+            self.files.addItem(item)
+        form.addRow(self.files)
+        self.message = LineEdit(self)
+        form.addRow(tr("Commit message"), self.message)
+
+    def selected_paths(self):
+        return tuple(
+            self.files.item(index).data(Qt.ItemDataRole.UserRole)
+            for index in range(self.files.count())
+            if self.files.item(index).checkState() == Qt.CheckState.Checked
+        )
+
+    def validate(self) -> bool:
+        if not self.selected_paths():
+            self.show_error(tr("Select at least one file."))
+            return False
+        if not self.message.text().strip():
+            self.show_error(tr("Enter a commit message."))
+            return False
+        self.show_error("")
+        return True
+
+
 class RepositoryManagerDialog(FormDialog):
     """Display ready repositories and forward user actions to the controller.
 
@@ -48,6 +89,7 @@ class RepositoryManagerDialog(FormDialog):
     clone_requested = Signal()
     refresh_requested = Signal()
     operation_requested = Signal(str, str)
+    commit_requested = Signal(str, object, str)
 
     def __init__(self, parent: QWidget):
         super().__init__(tr("Manage repositories"), parent, translate=tr)
@@ -77,7 +119,8 @@ class RepositoryManagerDialog(FormDialog):
         self.fetch = PushButton(tr("Fetch"), self)
         self.pull = PushButton(tr("Pull"), self)
         self.push = PushButton(tr("Push"), self)
-        for button in (self.inspect, self.fetch, self.pull, self.push):
+        self.commit_button = PushButton(tr("Commit"), self)
+        for button in (self.inspect, self.fetch, self.pull, self.push, self.commit_button):
             operations.addWidget(button)
         form.addRow(operations)
         self.create_button.clicked.connect(self.create_requested.emit)
@@ -87,6 +130,7 @@ class RepositoryManagerDialog(FormDialog):
         self.fetch.clicked.connect(lambda: self._request("fetch"))
         self.pull.clicked.connect(lambda: self._request("pull"))
         self.push.clicked.connect(lambda: self._request("push"))
+        self.commit_button.clicked.connect(self._commit)
         self.list.currentRowChanged.connect(self._selection)
         self._selection(-1)
 
@@ -131,6 +175,7 @@ class RepositoryManagerDialog(FormDialog):
         for button in (self.inspect, self.fetch, self.pull, self.push):
             button.setEnabled(not self.busy and entry is not None)
         if entry is None:
+            self.commit_button.setEnabled(False)
             self.details.clear()
             return
         content = entry.content
@@ -141,6 +186,9 @@ class RepositoryManagerDialog(FormDialog):
             scripts=len(content.scripts),
         )
         status = self.status_by_identity.get(identity)
+        self.commit_button.setEnabled(
+            not self.busy and status is not None and any(not item.staged for item in status.files)
+        )
         if status is not None:
             text += "\n" + tr("Branch: {branch}", branch=status.branch or tr("Detached"))
             text += " · " + (
@@ -148,6 +196,15 @@ class RepositoryManagerDialog(FormDialog):
             )
             text += " · " + (tr("Local changes") if status.modified else tr("No local changes"))
         self.details.setText(text)
+
+    def _commit(self):
+        identity = self._selected()
+        status = self.status_by_identity.get(identity)
+        if status is None:
+            return
+        dialog = RepositoryCommitDialog(self, status.files)
+        if dialog.exec():
+            self.commit_requested.emit(identity, dialog.selected_paths(), dialog.message.text())
 
     def _request(self, operation):
         identity = self._selected()

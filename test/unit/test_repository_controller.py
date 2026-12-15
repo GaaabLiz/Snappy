@@ -48,6 +48,14 @@ def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_pa
     qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
     assert "Branch:" in manager.view.details.text()
     assert "No remote" in manager.view.details.text()
+    from test.unit.test_repository_checkout import git
+
+    checkout_path = manager.view.entries[0].path
+    git("-C", checkout_path, "config", "user.name", "Test")
+    git("-C", checkout_path, "config", "user.email", "test@example.invalid")
+    manager.commit(identity, ("repo.json",), "Initial metadata")
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
+    assert "No local changes" in manager.view.details.text()
 
     started, release = Event(), Event()
 
