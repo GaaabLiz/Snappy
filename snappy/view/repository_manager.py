@@ -100,6 +100,8 @@ class RepositoryManagerDialog(FormDialog):
     def show_checkouts(self, result):
         """Replace the displayed snapshot and keep the selected local ID."""
         selected = self._selected()
+        # Git state may have changed outside Snappy since the last inspection.
+        self.status_by_identity.clear()
         self.entries = result.ready
         self.list.clear()
         for entry in self.entries:
