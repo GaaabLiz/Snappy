@@ -8,6 +8,7 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Include current value in repository": {"it": "Includi il valore attuale nel repository"},
     "Edit repository metadata": {"it": "Modifica metadati repository"},
     "Edit metadata": {"it": "Modifica metadati"},
     "Repository details": {"it": "Dettagli repository"},

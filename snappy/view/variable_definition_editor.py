@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QWidget
-from qfluentwidgets import BodyLabel, ComboBox, LineEdit, PushButton
+from qfluentwidgets import BodyLabel, CheckBox, ComboBox, LineEdit, PushButton
 
 from snappy.application.i18n import tr
 from snappy.domain.script_definitions import (
@@ -25,9 +25,10 @@ class VariableDefinitionEditor(FormDialog):
     A selected file path can be new; existence is checked by the action using it.
     """
 
-    def __init__(self, parent: QWidget, variable: Variable | None = None):
+    def __init__(self, parent: QWidget, variable: Variable | None = None, *, shareable=False):
         super().__init__(tr("Script variable"), parent, translate=tr)
         self.original = variable
+        self.shareable = shareable
         self.key = LineEdit(self)
         self.kind = ComboBox(self)
         self.value = LineEdit(self)
@@ -50,6 +51,12 @@ class VariableDefinitionEditor(FormDialog):
         form = self.form()
         form.addRow(tr("Key"), self.key)
         form.addRow(tr("Type"), self.kind)
+        self.include_value = None
+        if shareable:
+            self.include_value = CheckBox(tr("Include current value in repository"), self)
+            self.include_value.setChecked(variable is not None and variable.value is not None)
+            self.include_value.toggled.connect(self._shared_value_toggled)
+            form.addRow(self.include_value)
         form.addRow(tr("Value"), path_row)
         form.addRow(tr("Previous values"), self.suggestions)
         form.addRow(tr("Description"), self.description)
@@ -68,6 +75,14 @@ class VariableDefinitionEditor(FormDialog):
         self.browse.clicked.connect(self._choose_path)
         self.browse_folder.clicked.connect(self._choose_folder)
         self._refresh_suggestions()
+        if self.include_value is not None:
+            self._shared_value_toggled(self.include_value.isChecked())
+
+    def _shared_value_toggled(self, included):
+        self.value.setEnabled(included)
+        self.browse.setEnabled(included)
+        self.browse_folder.setEnabled(included)
+        self.suggestions.setEnabled(included and self.suggestions.count() > 1)
 
     def _refresh_suggestions(self):
         is_path = self.kind.currentData() == VariableType.PATH
@@ -84,7 +99,10 @@ class VariableDefinitionEditor(FormDialog):
                     userData=previous.value,
                 )
         self.suggestions.blockSignals(False)
-        self.suggestions.setEnabled(self.suggestions.count() > 1)
+        self.suggestions.setEnabled(
+            self.suggestions.count() > 1
+            and (self.include_value is None or self.include_value.isChecked())
+        )
 
     def _select_suggestion(self):
         value = self.suggestions.currentData()
@@ -103,6 +121,21 @@ class VariableDefinitionEditor(FormDialog):
 
     def get_variable(self) -> Variable:
         kind = self.kind.currentData()
+        if self.include_value is not None and not self.include_value.isChecked():
+            now = datetime.now(timezone.utc)
+            original = self.original
+            result = Variable(
+                self.key.text().strip(),
+                kind,
+                original.author if original else getpass.getuser(),
+                original.created_at if original else now,
+                now,
+                self.description.text(),
+                None,
+                original.history if original else (),
+            )
+            validate_variable(result, local=False)
+            return result
         text = self.value.text()
         if kind == VariableType.NUMBER:
             try:

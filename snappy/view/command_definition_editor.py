@@ -32,8 +32,10 @@ class CommandDefinitionEditor(CommandEditor):
         command: d.Command | None = None,
         *,
         add_variable_draft: Callable[[d.Variable], None] | None = None,
+        shareable: bool = False,
     ):
         self.original_definition = command
+        self.shareable = shareable
         self.add_variable_draft = add_variable_draft
         old_command = None
         unknown_shell = False
@@ -72,7 +74,7 @@ class CommandDefinitionEditor(CommandEditor):
     def _create_variable(self):
         if self.add_variable_draft is None:
             return
-        dialog = VariableDefinitionEditor(self)
+        dialog = VariableDefinitionEditor(self, shareable=self.shareable)
         dialog.key.setText(self.variables.entry.text().strip())
         while dialog.exec():
             try:
@@ -111,9 +113,12 @@ class CommandDefinitionEditor(CommandEditor):
         if not super().validate():
             return False
         profile = self._profile()
-        if profile is None or not any(
-            (profile.family, profile.executable) == (item.family, item.executable)
-            for item in shell_profiles()
+        if profile is None or (
+            not self.shareable
+            and not any(
+                (profile.family, profile.executable) == (item.family, item.executable)
+                for item in shell_profiles()
+            )
         ):
             self.show_error(tr("Choose a shell available on this computer."))
             return False

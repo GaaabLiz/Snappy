@@ -54,3 +54,39 @@ def test_select_folder_path(qtbot, monkeypatch):
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: "/chosen/folder")
     editor._choose_folder()
     assert editor.get_variable().value == "/chosen/folder"
+
+
+def test_shared_variable_omits_value_until_explicitly_included(qtbot):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    editor = VariableDefinitionEditor(parent, shareable=True)
+    editor.key.setText("COUNT")
+    editor.kind.setCurrentIndex(1)
+    assert editor.validate()
+    assert editor.get_variable().value is None
+    assert not editor.value.isEnabled()
+    editor.include_value.setChecked(True)
+    editor.value.setText("12")
+    assert editor.validate()
+    assert editor.get_variable().value == 12
+
+
+def test_shared_existing_history_is_preserved_when_value_omitted(qtbot):
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    variable = Variable(
+        "ITEM",
+        VariableType.STRING,
+        "Ada",
+        now,
+        now,
+        value="value",
+        history=(PreviousValue("old", now),),
+    )
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    editor = VariableDefinitionEditor(parent, variable, shareable=True)
+    assert editor.include_value.isChecked()
+    editor.include_value.setChecked(False)
+    result = editor.get_variable()
+    assert result.value is None
+    assert result.history == variable.history

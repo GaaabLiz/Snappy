@@ -49,3 +49,14 @@ def test_unknown_imported_shell_requires_local_choice(qtbot, monkeypatch):
     editor.shell.setCurrentIndex(0)
     assert editor.validate()
     assert editor.get_definition().shell == "sh"
+
+
+def test_shareable_command_can_keep_saved_shell_unavailable_locally(qtbot, monkeypatch):
+    monkeypatch.setattr(scripts_commands, "shell_profiles", lambda: [])
+    monkeypatch.setattr(editor_module, "shell_profiles", lambda: [])
+    parent = QWidget()
+    parent.resize(900, 800)
+    qtbot.addWidget(parent)
+    editor = editor_module.CommandDefinitionEditor(parent, (), COMMAND, shareable=True)
+    assert editor.validate()
+    assert editor.get_definition().executable == COMMAND.executable
