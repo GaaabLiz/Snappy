@@ -222,7 +222,7 @@ class SettingController:
 
     def __ask_catalogue_path(self):
         """Select and verify a local folder or a mounted shared catalogue."""
-        if self.dash_model.operation_active:
+        if self.dash_model.operation_active or self._cli_running():
             return
         dialog = CatalogueStorageDialog(
             app_settings.get(AppSettings.catalogue_path),
@@ -252,6 +252,17 @@ class SettingController:
         ):
 
             def activate(prepared):
+                if self._cli_running():
+                    InfoBar.warning(
+                        title=tr("Scripts running"),
+                        content=tr("Stop script executions before changing the catalogue."),
+                        orient=Qt.Orientation.Horizontal,
+                        isClosable=True,
+                        position=InfoBarPosition.TOP_RIGHT,
+                        duration=5000,
+                        parent=self.view,
+                    )
+                    return
                 try:
                     self.model.apply_catalogue_configuration(prepared)
                 except Exception as error:
