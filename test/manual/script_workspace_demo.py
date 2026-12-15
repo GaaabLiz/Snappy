@@ -1,0 +1,113 @@
+"""Open the new script workspace with an isolated disposable profile.
+
+Run from the project root: ``uv run python test/manual/script_workspace_demo.py``.
+The fixture creates one mixed script and never uses the normal application data.
+"""
+
+import os
+import shutil
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from uuid import uuid4
+
+from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton, QVBoxLayout, QWidget
+
+
+def main():
+    with TemporaryDirectory(prefix="snappy-script-workspace-") as temporary:
+        root = Path(temporary).resolve()
+        for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
+            os.environ[name] = str(root)
+        from pylizlib.core.os.shells import Shell, ShellProfile
+        from pylizlib.core.os.snap import SnapshotCatalogue
+
+        from snappy.domain import script_definitions as d
+        from snappy.model.script_management.definition_store import DefinitionChange
+        from snappy.model.script_management.event_bridge import CatalogueEventRequest
+        from snappy.model.script_management.runtime import ScriptRuntime
+
+        app = QApplication.instance() or QApplication(sys.argv)
+        shell = shutil.which("sh")
+        if not shell:
+            raise RuntimeError("The fixture requires a POSIX shell")
+        profile = root / "profile"
+        profile.mkdir()
+        catalogue = SnapshotCatalogue(root / "catalogue")
+        runtime = ScriptRuntime(
+            profile, catalogue, shells=(ShellProfile("Shell", shell, Shell.POSIX),)
+        )
+        now = datetime.now(timezone.utc)
+        command = d.Command(
+            "demo-command",
+            "Example command",
+            "Fixture",
+            now,
+            now,
+            "printf 'Hello from the disposable script\\n'",
+            "sh",
+            shell,
+        )
+        script = d.Script(
+            "demo-script",
+            "Mixed example",
+            "Fixture",
+            now,
+            now,
+            (
+                d.ManualTrigger("play", "Play"),
+                d.AutomaticTrigger(
+                    "auto", "On snapshot creation", event=d.EventType.SNAPSHOT_CREATED
+                ),
+                d.RunCommand("run", "Example command", command_id="demo-command"),
+            ),
+            automatic_enabled=True,
+        )
+        runtime.store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
+        runtime.workspace.refresh()
+
+        class Window(QWidget):
+            def closeEvent(self, event):
+                if runtime.has_active_work():
+                    event.ignore()
+                    QMessageBox.warning(self, "Scripts", "Wait for active executions to finish.")
+                    return
+                super().closeEvent(event)
+
+        window = Window()
+        window.setWindowTitle("Scripts — disposable fixture")
+        window.resize(1100, 700)
+        layout = QVBoxLayout(window)
+        layout.addWidget(runtime.workspace.view)
+        simulate = QPushButton("Simulate snapshot creation", window)
+        layout.addWidget(simulate)
+
+        def simulate_event():
+            snapshot_id = uuid4().hex[:12]
+            request = CatalogueEventRequest(
+                d.EventType.SNAPSHOT_CREATED, catalogue.path_catalogue, snapshot_id
+            )
+
+            def work():
+                runtime.bridge.perform(
+                    catalogue,
+                    request,
+                    lambda: catalogue.create_snapshot(
+                        snap_id=snapshot_id, name="Fixture snapshot", directory_paths=[]
+                    ),
+                )
+
+            Thread(target=work, daemon=True).start()
+
+        simulate.clicked.connect(simulate_event)
+        window.show()
+        app.exec()
+        runtime.workspace.pool.waitForDone(5000)
+        runtime.delivery.pool.waitForDone(5000)
+        runtime.service.pool.pool.waitForDone(5000)
+
+
+if __name__ == "__main__":
+    main()
