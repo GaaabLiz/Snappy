@@ -79,7 +79,7 @@ def test_failure_and_lock_contention_do_not_publish(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == [".registry.lock"]
     with FileLock(tmp_path / ".registry.lock"):
         with pytest.raises(FileLockBusyError):
-            service.create(REPO)
+            RepositoryCheckout(tmp_path, resolve_git(), lock_timeout=0).create(REPO)
 
 
 def test_list_reports_invalid_or_busy_checkout_without_hiding_other_repositories(tmp_path):

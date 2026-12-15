@@ -20,6 +20,7 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.domain.script_definitions import Repository
 from snappy.model.script_management.repository_content import RepositoryContent, read_repository
+from snappy.model.script_management.repository_lock import repository_lock
 from snappy.model.script_management.serialization import serialize_resource
 
 
@@ -60,10 +61,11 @@ class RepositoryCheckout:
     The registry lock coordinates setup with other cooperating instances.
     """
 
-    def __init__(self, root: Path, git: Path, *, timeout: float = 120):
+    def __init__(self, root: Path, git: Path, *, timeout: float = 120, lock_timeout: float = 30):
         self.root = Path(root).absolute()
         self.git = Path(git)
         self.timeout = timeout
+        self.lock_timeout = lock_timeout
         assert_no_link_components(self.root)
         info = self.root.lstat()
         if not stat.S_ISDIR(info.st_mode):
@@ -148,7 +150,7 @@ class RepositoryCheckout:
         self._check_root()
         lock_path = self.root / ".registry.lock"
         assert_no_link_components(lock_path)
-        with FileLock(lock_path):
+        with repository_lock(lock_path, timeout=self.lock_timeout):
             self._check_root()
             stage = Path(tempfile.mkdtemp(prefix=".pending-", dir=self.root))
             info = stage.lstat()

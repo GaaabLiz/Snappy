@@ -16,7 +16,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from pylizlib.core.os.filesystem.locking import FileLock
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.model.script_management.repository_content import (
@@ -24,6 +23,7 @@ from snappy.model.script_management.repository_content import (
     _portable_name,
     read_repository,
 )
+from snappy.model.script_management.repository_lock import repository_lock
 
 _ID = re.compile(r"[0-9a-f]{32}\Z")
 
@@ -60,7 +60,15 @@ class RepositoryOperations:
     another process is already working on the checkout.
     """
 
-    def __init__(self, root: Path, identity: str, git: Path, *, timeout: float = 120):
+    def __init__(
+        self,
+        root: Path,
+        identity: str,
+        git: Path,
+        *,
+        timeout: float = 120,
+        lock_timeout: float = 30,
+    ):
         if not _ID.fullmatch(identity):
             raise ValueError("Invalid local repository identity")
         self.root = Path(root).absolute()
@@ -68,6 +76,7 @@ class RepositoryOperations:
         self.path = self.root / identity
         self.git = Path(git)
         self.timeout = timeout
+        self.lock_timeout = lock_timeout
         assert_no_link_components(self.root)
         root_info = self.root.lstat()
         if not stat.S_ISDIR(root_info.st_mode):
@@ -92,7 +101,7 @@ class RepositoryOperations:
     def _locked(self):
         lock_path = self.root / f".lock-{self.identity}"
         assert_no_link_components(lock_path)
-        with FileLock(lock_path):
+        with repository_lock(lock_path, timeout=self.lock_timeout):
             identity = self._check()
             yield
             if self._check() != identity:

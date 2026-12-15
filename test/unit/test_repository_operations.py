@@ -42,7 +42,7 @@ def test_fetch_push_and_status_against_local_remote(tmp_path):
 
 def test_busy_checkout_and_git_failure_are_reported_without_output(tmp_path):
     checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
-    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git(), lock_timeout=0)
     with FileLock(tmp_path / f".lock-{checkout.identity}"):
         with pytest.raises(FileLockBusyError):
             operations.status()
@@ -226,3 +226,23 @@ def test_pull_preserves_diverged_local_commit(tmp_path):
         == local_head
     )
     assert operations.status().content.metadata.name == "Local"
+
+
+def test_operation_waits_for_other_checkout_owner(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git(), lock_timeout=3)
+    started = Event()
+
+    def read():
+        started.set()
+        return operations.status()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with FileLock(tmp_path / f".lock-{checkout.identity}"):
+            future = pool.submit(read)
+            assert started.wait(1)
+            assert not future.done()
+        assert future.result(timeout=5).content.metadata == REPO
