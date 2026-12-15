@@ -714,13 +714,15 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     _, description, action, sections = confirmations[-1]
     assert "lose all their files" in description
     assert action == "Update anyway"
-    assert sections[2].entries == plan.emptying_paths
-    assert sections[3].entries == folder_paths[1:]
+    assert sections[3].entries == plan.emptying_paths
+    assert sections[4].entries == folder_paths[1:]
     catalogue.sync_with_result.assert_not_called()
 
     FakeMessageBox.res = True
     ctrl.view.signal_review_local_requested.emit(snap)
-    catalogue.sync_with_result.assert_called_once_with("s1", expected_plan=plan)
+    catalogue.sync_with_result.assert_called_once_with(
+        "s1", expected_plan=plan, backup_before_update=True
+    )
     assert events[-1].trigger == catalogue_module.Trigger.LOCAL_FOLDERS_UPDATED
     assert catalogue.get_sync_plan.call_count == 3
     assert actions[-1][1] == ActionType.CATALOGUE_ASSOCIATED_FOLDERS_UPDATED

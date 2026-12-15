@@ -18,7 +18,7 @@ class CatalogueEventRequest:
     duplication, ``source_snapshot_id`` identifies the original snapshot.
     """
 
-    event: d.EventType
+    trigger: d.EventType
     catalogue_path: Path
     snapshot_id: str | None = None
     snapshot_name: str | None = None
@@ -58,13 +58,13 @@ class CatalogueEventBridge(QObject):
             raise ValueError("The selected catalogue changed before the operation")
         snapshot_id = (
             request.source_snapshot_id
-            if request.event is d.EventType.SNAPSHOT_DUPLICATED
+            if request.trigger is d.EventType.SNAPSHOT_DUPLICATED
             else request.snapshot_id
         ) or ""
         return produce_catalogue_event(
             catalogue,
             catalogue_identity(catalogue),
-            request.event,
+            request.trigger,
             snapshot_id,
             operation,
             self.delivery.publish,

@@ -400,6 +400,10 @@ class ScriptWorkspaceController(QObject):
         layout.addLayout(controls)
         dialog.exec()
 
+    def show_history(self):
+        """Focus the unified execution list when opened from Home."""
+        self.view.run_list.setFocus()
+
     def _run_finished(self, *_):
         self.refresh()
 

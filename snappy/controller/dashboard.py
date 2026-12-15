@@ -9,7 +9,7 @@ from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import Qt
 from qfluentwidgets import FluentIcon, InfoBar, InfoBarPosition, NavigationItemPosition
 
-from snappy.application.app import AppSettings, app_settings
+from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.backup import BackupController
 from snappy.controller.catalogue import CatalogueController
@@ -18,12 +18,13 @@ from snappy.controller.help import HelpController
 from snappy.controller.history import ActionHistoryController
 from snappy.controller.home import HomeController
 from snappy.controller.mcp import McpController
-from snappy.controller.scripts import ScriptsController
 from snappy.controller.setting import SettingController
 from snappy.domain.data import SnappyData, SnappySnapshotData
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.operation import operation_status
+from snappy.model.script_management.runtime import ScriptRuntime
+from snappy.model.script_management.shells import shell_profiles
 from snappy.model.self_updater import AutoUpdateController
 from snappy.view.dashboard import DashboardView
 
@@ -58,24 +59,29 @@ class DashboardController:
         self.help = HelpController()
         self.catalogue = CatalogueController(self.model, self.__open_search_page)
         self.backup = BackupController(self.model, self.catalogue.create_manual_backup)
-        self.scripts = ScriptsController(self.model, self.view)
-        self.catalogue.scripts = self.scripts.service
-        self.backup.scripts = self.scripts.service
-        self.home.update_scripts(self.scripts.config)
+        self.script_runtime = ScriptRuntime(
+            PATH_SCRIPTS.parent,
+            self.model.snap_catalogue,
+            shells=shell_profiles(),
+            parent=self.view,
+        )
+        self.scripts = self.script_runtime.workspace
+        self.catalogue.scripts = self.script_runtime.bridge
+        self.backup.scripts = self.script_runtime.bridge
+        self.home.view.set_script_counts(0, 0)
         self.home.view.set_running_scripts(0)
-        self.scripts.configuration_changed.connect(self.home.update_scripts)
-        self.scripts.service.activity_changed.connect(self.home.view.set_running_scripts)
+        self.scripts.scripts_changed.connect(self.home.update_script_definitions)
+        self.scripts.active_changed.connect(self.home.view.set_running_scripts)
         self.home.view.open_catalogue_requested.connect(
             self.catalogue.view.signal_open_catalogue_folder_requested.emit
         )
         self.home.view.scripts_requested.connect(lambda: self.view.switchTo(self.scripts.view))
-        self.home.view.script_history_requested.connect(self.scripts.show_history)
-        self.view.cli_running = lambda: self.scripts.cli_running
-        self.view.stop_cli_requested.connect(self.scripts.stop_active_cli)
-        self.scripts.cli_finished.connect(self.view.finish_pending_close)
+        self.home.view.script_history_requested.connect(self.__open_script_history)
+        self.view.scripts_active = self.script_runtime.has_active_work
+        self.view.close_script_editors = self.scripts.close_editors
         self.settings = SettingController(
             self.model,
-            cli_running=lambda: self.scripts.cli_running,
+            cli_running=self.script_runtime.has_active_work,
             auto_updater=self.auto_updater,
         )
         self.settings.view.signal_clear_search_history_request.connect(
@@ -145,6 +151,10 @@ class DashboardController:
 
         self.cached_data: SnappyData | None = None
 
+    def __open_script_history(self):
+        self.view.switchTo(self.scripts.view)
+        self.scripts.show_history()
+
     def __handle_data_updated(self, data: SnappyData):
         """
         Handles the event when new dashboard data is loaded.
@@ -166,6 +176,10 @@ class DashboardController:
             installed_copy_paths=data.installed_copy_paths,
         )
         self.cached_data = data
+        self.script_runtime.update_environment(
+            self.model.snap_catalogue, shells=shell_profiles(), snapshots=data.snapshots
+        )
+        self.scripts.refresh()
         self.mcp.update_catalogue(self.model.snap_catalogue, data)
         self.catalogue.update_data(snap_data)
         self.home.update_data(snap_data)
@@ -177,6 +191,10 @@ class DashboardController:
     def __handle_catalogue_invalidated(self):
         """Clear every view that could still reference the previous catalogue."""
         self.cached_data = None
+        self.script_runtime.update_environment(
+            self.model.snap_catalogue, shells=shell_profiles(), snapshots=()
+        )
+        self.scripts.refresh()
         self.mcp.clear_catalogue()
         empty = SnappySnapshotData(snapshot_list=[])
         self.catalogue.update_data(empty)
