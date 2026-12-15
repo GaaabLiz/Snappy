@@ -10,14 +10,12 @@ from uuid import uuid4
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QHBoxLayout,
     QMessageBox,
-    QPushButton,
-    QTextEdit,
     QVBoxLayout,
 )
+from qfluentwidgets import ComboBox, PushButton, TextEdit
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
@@ -356,7 +354,7 @@ class ScriptWorkspaceController(QObject):
         dialog.setWindowTitle(tr("Execution details"))
         dialog.resize(700, 500)
         layout = QVBoxLayout(dialog)
-        text = QTextEdit(dialog)
+        text = TextEdit(dialog)
         text.setReadOnly(True)
         context = json.loads(entry.context) if entry.context else None
         text.setPlainText(
@@ -369,26 +367,26 @@ class ScriptWorkspaceController(QObject):
         )
         layout.addWidget(text)
         controls = QHBoxLayout()
-        nodes = QComboBox(dialog)
+        nodes = ComboBox(dialog)
         for run_id, node_id in self.terminals.windows:
             if run_id == entry.id:
-                nodes.addItem(node_id, node_id)
-        reopen = QPushButton(tr("Reopen terminal"), dialog)
+                nodes.addItem(node_id, userData=node_id)
+        reopen = PushButton(tr("Reopen terminal"), dialog)
         reopen.setEnabled(nodes.count() > 0)
         reopen.clicked.connect(lambda: self.terminals.reopen(entry.id, nodes.currentData()))
-        stop = QPushButton(tr("Stop"), dialog)
+        stop = PushButton(tr("Stop"), dialog)
         stop.setEnabled(entry.id in self.service.active_ids())
         stop.clicked.connect(lambda: (self.stop(entry.id), stop.setEnabled(False)))
         controls.addWidget(nodes)
         controls.addWidget(reopen)
         controls.addWidget(stop)
-        working = QPushButton(tr("Open working directory"), dialog)
+        working = PushButton(tr("Open working directory"), dialog)
         working.clicked.connect(
             lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(entry.working_directory))
         )
         controls.addWidget(working)
         if entry.log_identifier:
-            logs = QPushButton(tr("Open logs"), dialog)
+            logs = PushButton(tr("Open logs"), dialog)
 
             def open_logs():
                 paths = self.service.logs.paths(entry.log_identifier)

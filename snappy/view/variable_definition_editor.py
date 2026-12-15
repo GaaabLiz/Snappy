@@ -5,8 +5,8 @@ from dataclasses import replace
 from datetime import datetime, timezone
 
 from pylizlib.qtfw.ui.forms import FormDialog
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QWidget
-from qfluentwidgets import ComboBox, LineEdit, PushButton
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QWidget
+from qfluentwidgets import BodyLabel, ComboBox, LineEdit, PushButton
 
 from snappy.application.i18n import tr
 from snappy.domain.script_definitions import (
@@ -60,9 +60,9 @@ class VariableDefinitionEditor(FormDialog):
             if variable.value is not None:
                 self.value.setText(str(variable.value))
             self.description.setText(variable.description)
-            form.addRow(tr("Author"), QLabel(variable.author, self))
-            form.addRow(tr("Created"), QLabel(variable.created_at.isoformat(), self))
-            form.addRow(tr("Modified"), QLabel(variable.modified_at.isoformat(), self))
+            form.addRow(tr("Author"), BodyLabel(variable.author, self))
+            form.addRow(tr("Created"), BodyLabel(variable.created_at.isoformat(), self))
+            form.addRow(tr("Modified"), BodyLabel(variable.modified_at.isoformat(), self))
         self.kind.currentIndexChanged.connect(self._refresh_suggestions)
         self.suggestions.currentIndexChanged.connect(self._select_suggestion)
         self.browse.clicked.connect(self._choose_path)
