@@ -1,0 +1,75 @@
+import shutil
+from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+import pytest
+from pylizlib.core.os.shells import Shell, ShellProfile
+from pylizlib.core.os.snap import SnapshotCatalogue
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_store import DefinitionChange
+from snappy.model.script_management.event_bridge import CatalogueEventRequest
+from snappy.model.script_management.runtime import ScriptRuntime
+
+
+def test_fresh_profile_runs_event_once_and_updates_workspace(qtbot):
+    shell = shutil.which("sh")
+    if not shell:
+        pytest.skip("POSIX shell is unavailable")
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".script-runtime-test-", dir=project) as temp:
+        root = Path(temp)
+        profile = root / "profile"
+        profile.mkdir()
+        catalogue = SnapshotCatalogue(root / "catalogue")
+        runtime = ScriptRuntime(
+            profile, catalogue, shells=(ShellProfile("Test", shell, Shell.POSIX),)
+        )
+        qtbot.addWidget(runtime.workspace.view)
+        now = datetime.now(UTC)
+        command = d.Command("cmd", "Echo", "Ada", now, now, "printf hello", "sh", shell)
+        trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
+        script = d.Script(
+            "job",
+            "Job",
+            "Ada",
+            now,
+            now,
+            (trigger, d.RunCommand("node", "Echo", command_id="cmd")),
+            automatic_enabled=True,
+        )
+        runtime.store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
+        runtime.workspace.refresh()
+        qtbot.waitUntil(lambda: runtime.workspace.view.script_list.count() == 1, timeout=5000)
+        errors, results = [], []
+        runtime.delivery.failed.connect(lambda *args: errors.append(args))
+        runtime.service.finished.connect(lambda run_id, result: results.append(result))
+        request = CatalogueEventRequest(
+            d.EventType.SNAPSHOT_CREATED, catalogue.path_catalogue, "snap"
+        )
+
+        def execute():
+            try:
+                runtime.bridge.perform(
+                    catalogue,
+                    request,
+                    lambda: catalogue.create_snapshot(
+                        snap_id="snap", name="Original", directory_paths=[]
+                    ),
+                )
+            except Exception as error:
+                errors.append(error)
+
+        worker = Thread(target=execute)
+        worker.start()
+        qtbot.waitUntil(lambda: bool(results) or bool(errors), timeout=8000)
+        worker.join(5)
+        assert not errors
+        assert len(results) == 1 and results[0].status == d.ExecutionStatus.SUCCEEDED
+        assert results[0].results[0].output == "hello"
+        assert len(runtime.history.entries()) == 1
+        runtime.delivery.pool.waitForDone(5000)
+        runtime.workspace.pool.waitForDone(5000)
+        runtime.service.pool.pool.waitForDone(5000)
