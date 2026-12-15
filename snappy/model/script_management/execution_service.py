@@ -132,6 +132,7 @@ class ExecutionService(QObject):
             "stop": Event(),
             "phase": "preparing",
             "confirmed_targets": confirmed_targets,
+            "script_id": prepared.execution.script.id,
         }
 
         def prepare():
@@ -371,6 +372,14 @@ class ExecutionService(QObject):
                 state["lease"].close()
                 self.history_error.emit(run_id, type(error).__name__)
             self.finished.emit(run_id, result if error is None else state["result"])
+
+    def active_ids(self, script_id: str | None = None) -> tuple[str, ...]:
+        """List preparing, running and finishing executions, optionally by script."""
+        return tuple(
+            run_id
+            for run_id, state in self._runs.items()
+            if script_id is None or state["script_id"] == script_id
+        )
 
     def stop(self, run_id: str) -> bool:
         """Request Stop for one preparing, queued or running execution."""
