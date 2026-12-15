@@ -20,6 +20,7 @@ from qfluentwidgets import (
     ComboBox,
     LineEdit,
     PushButton,
+    SingleDirectionScrollArea,
 )
 
 from snappy.application.i18n import tr
@@ -54,8 +55,18 @@ class ScriptNodeEditor(FormDialog):
         self.node = node
         self.catalogues = dict(catalogues or {})
         self.widget.setMinimumWidth(520)
-        layout = QVBoxLayout()
-        self.viewLayout.insertLayout(self.viewLayout.count() - 1, layout)
+        # The longest node forms must remain readable in a small editor window.
+        scroll = SingleDirectionScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.enableTransparentBackground()
+        scroll.setMinimumHeight(200)
+        scroll.setMaximumHeight(max(220, parent.height() - 180))
+        page = QWidget(scroll)
+        page.setObjectName("scriptNodeFields")
+        page.setStyleSheet("QWidget#scriptNodeFields { background: transparent; }")
+        layout = QVBoxLayout(page)
+        scroll.setWidget(page)
+        self.viewLayout.insertWidget(self.viewLayout.count() - 1, scroll)
         common = QFormLayout()
         self.kind = ComboBox(self)
         for label, cls in self.TYPES:

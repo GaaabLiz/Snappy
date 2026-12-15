@@ -93,3 +93,21 @@ def test_snapshot_selection_appends_without_duplicates(qtbot, monkeypatch):
     monkeypatch.setattr(script_node_editor, "choose_item", lambda *args: "catalogue")
     editor._choose_identity(editor.catalogue, "catalogue", False)
     assert editor.catalogue.text() == "catalogue"
+
+
+def test_long_node_form_scrolls_inside_small_editor(qtbot):
+    from qfluentwidgets import SingleDirectionScrollArea
+
+    parent = QWidget()
+    parent.resize(760, 580)
+    qtbot.addWidget(parent)
+    parent.show()
+    editor = ScriptNodeEditor(parent)
+    editor.show()
+    editor.kind.setCurrentIndex(3)
+    scroll = editor.findChild(SingleDirectionScrollArea)
+    qtbot.waitUntil(lambda: scroll.verticalScrollBar().maximum() > 0)
+    target, _ = editor.file_fields[0]
+    assert target["path"].height() >= 25
+    editor.reject()
+    qtbot.waitUntil(lambda: not editor.isVisible())
