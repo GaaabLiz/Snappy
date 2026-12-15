@@ -155,3 +155,81 @@ def test_fresh_runtime_recovers_unfinished_run_without_replaying(qtbot, tmp_path
     runtime.workspace.pool.waitForDone(5000)
     runtime.delivery.pool.waitForDone(5000)
     runtime.service.pool.pool.waitForDone(5000)
+
+
+def test_local_mixed_script_editor_play_and_event(qtbot):
+    from snappy.model.script_management.definition_draft import DefinitionDraft
+    from snappy.model.script_management.script_editing import ScriptEditingSession
+    from snappy.view.script_editor import ScriptEditor
+
+    shell = shutil.which("sh")
+    if not shell:
+        pytest.skip("POSIX shell is unavailable")
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".script-workflow-test-", dir=project) as temp:
+        root = Path(temp)
+        profile = root / "profile"
+        profile.mkdir()
+        catalogue = SnapshotCatalogue(root / "catalogue")
+        runtime = ScriptRuntime(
+            profile, catalogue, shells=(ShellProfile("Test", shell, Shell.POSIX),)
+        )
+        qtbot.addWidget(runtime.workspace.view)
+        qtbot.waitUntil(runtime.workspace.view.isEnabled, timeout=5000)
+        now = datetime.now(UTC)
+        command = d.Command("cmd", "Echo", "Ada", now, now, "printf hello", "sh", shell)
+        runtime.store.save_many((DefinitionChange(command, None),))
+        script = d.Script("job", "", "Ada", now, now, (), automatic_enabled=True)
+        session = ScriptEditingSession(DefinitionDraft(runtime.store), script)
+        editor = ScriptEditor(runtime.workspace.view, session)
+        editor.saved.connect(runtime.workspace.refresh)
+        editor.name.setText("Mixed")
+        session.put_node(d.ManualTrigger("play", "Play"))
+        session.put_node(d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED))
+        session.put_node(d.RunCommand("node", "Echo", command_id="cmd"))
+        editor._refresh()
+        assert editor.save()
+        assert [node.id for node in session.script.nodes] == ["play", "auto", "node"]
+        editor.close()
+        qtbot.waitUntil(lambda: runtime.workspace.view.script_list.count() == 1, timeout=5000)
+        runtime.workspace.view.script_list.setCurrentRow(0)
+        runtime.workspace.view.play.click()
+        qtbot.waitUntil(
+            lambda: (
+                len(runtime.history.entries()) == 1
+                and runtime.history.entries()[0].status == "succeeded"
+            ),
+            timeout=8000,
+        )
+        request = CatalogueEventRequest(
+            d.EventType.SNAPSHOT_CREATED, catalogue.path_catalogue, "snap"
+        )
+        failures = []
+
+        def source():
+            try:
+                runtime.bridge.perform(
+                    catalogue,
+                    request,
+                    lambda: catalogue.create_snapshot(
+                        snap_id="snap", name="Original", directory_paths=[]
+                    ),
+                )
+            except Exception as error:
+                failures.append(error)
+
+        worker = Thread(target=source)
+        worker.start()
+        qtbot.waitUntil(
+            lambda: (
+                len(runtime.history.entries()) == 2
+                and all(item.status == "succeeded" for item in runtime.history.entries())
+            ),
+            timeout=8000,
+        )
+        worker.join(5)
+        assert not failures
+        assert {item.trigger_id for item in runtime.history.entries()} == {"play", "auto"}
+        runtime.workspace.pool.waitForDone(5000)
+        runtime.delivery.pool.waitForDone(5000)
+        runtime.service.pool.pool.waitForDone(5000)
