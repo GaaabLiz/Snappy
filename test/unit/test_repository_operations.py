@@ -124,3 +124,22 @@ def test_selective_commit_rejects_invalid_resulting_tree(tmp_path):
     assert not subprocess.check_output(
         [str(resolve_git()), "-C", str(checkout.path), "diff", "--cached", "--name-only"]
     )
+
+
+def test_commit_rejects_git_attributes_even_when_hidden_from_archive(tmp_path):
+    from dataclasses import replace
+
+    from snappy.model.script_management.serialization import serialize_resource
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    git("-C", checkout.path, "config", "user.name", "Test")
+    git("-C", checkout.path, "config", "user.email", "test@example.invalid")
+    attributes = checkout.path / ".gitattributes"
+    attributes.write_text(".gitattributes export-ignore\n")
+    git("-C", checkout.path, "add", "--all")
+    git("-C", checkout.path, "commit", "-qm", "external attributes")
+    attributes.unlink()
+    (checkout.path / "repo.json").write_bytes(serialize_resource(replace(REPO, name="Updated")))
+    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    with pytest.raises(ValueError, match="Invalid file in proposed commit"):
+        operations.commit(("repo.json",), "Update metadata")

@@ -5,6 +5,7 @@ Git output is intentionally not returned: it may contain a remote URL with
 credentials. User configuration and credential helpers are inherited by Git.
 """
 
+import hashlib
 import os
 import re
 import stat
@@ -140,11 +141,26 @@ class RepositoryOperations:
             if len(entries) > 10_000:
                 raise ValueError("Proposed repository has too many files")
             objects = []
+            expected = {}
             for entry in entries:
-                header, separator, _ = entry.partition(b"\t")
+                header, separator, raw_name = entry.partition(b"\t")
                 parts = header.split(b" ")
                 if not separator or len(parts) != 3 or parts[0] not in (b"100644", b"100755"):
                     raise ValueError("Links and submodules are not allowed in repositories")
+                try:
+                    name = raw_name.decode("utf-8")
+                except UnicodeDecodeError as error:
+                    raise ValueError("Invalid file in proposed commit") from error
+                path = PurePosixPath(name)
+                valid = name == "repo.json" or (
+                    len(path.parts) == 2
+                    and path.parts[0] in {"variables", "commands", "scripts"}
+                    and path.parts[1].endswith(".json")
+                )
+                if not valid or path.as_posix() != name:
+                    raise ValueError("Invalid file in proposed commit")
+                _portable_name(path.parts[-1])
+                expected[name] = parts[2].decode("ascii")
                 objects.append(parts[2])
             if objects:
                 sizes = self._git(
@@ -191,6 +207,12 @@ class RepositoryOperations:
                     if not valid_file or not member.isfile() or member.size > 8 * 1024 * 1024:
                         raise ValueError("Invalid file in proposed commit")
                     _portable_name(name.parts[-1])
+                    object_id = expected.pop(member.name, None)
+                    if object_id is None or len(object_id) not in (40, 64):
+                        raise ValueError("Archive does not match the proposed commit")
+                    algorithm = "sha1" if len(object_id) == 40 else "sha256"
+                    digest = hashlib.new(algorithm)
+                    digest.update(f"blob {member.size}\0".encode("ascii"))
                     destination = contents.joinpath(*name.parts)
                     total += member.size
                     if total > 64 * 1024 * 1024:
@@ -201,7 +223,12 @@ class RepositoryOperations:
                         raise ValueError("Invalid file in proposed commit")
                     with stream, destination.open("xb") as output:
                         while chunk := stream.read(1024 * 1024):
+                            digest.update(chunk)
                             output.write(chunk)
+                    if digest.hexdigest() != object_id:
+                        raise ValueError("Archive does not match the proposed commit")
+            if expected:
+                raise ValueError("Archive does not match the proposed commit")
             read_repository(contents)
 
     def commit(self, paths: tuple[str, ...], message: str) -> None:
