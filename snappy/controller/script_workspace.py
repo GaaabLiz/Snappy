@@ -186,7 +186,16 @@ class ScriptWorkspaceController(QObject):
 
     def create(self):
         now = datetime.now(timezone.utc)
-        script = d.Script(uuid4().hex, "", getpass.getuser(), now, now, (), automatic_enabled=True)
+        script = d.Script(
+            uuid4().hex,
+            "",
+            getpass.getuser(),
+            now,
+            now,
+            (),
+            automatic_enabled=True,
+            working_directory=app_settings.get(AppSettings.script_default_working_directory),
+        )
         self._open_editor(script)
 
     def edit(self, script_id):

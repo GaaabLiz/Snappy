@@ -2,10 +2,15 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject
+from pylizlib.qtfw.ui.notifications import notify
+from PySide6.QtCore import QObject, QTimer
+from PySide6.QtWidgets import QWidget
+from qfluentwidgets import InfoBarIcon
 
 from snappy.application.app import AppSettings, app_settings
+from snappy.application.i18n import tr
 from snappy.controller.script_workspace import ScriptWorkspaceController
+from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_store import DefinitionStore, LocalEnvironment
 from snappy.model.script_management.event_bridge import CatalogueEventBridge, catalogue_identity
 from snappy.model.script_management.event_delivery import EventDelivery
@@ -26,6 +31,9 @@ class ScriptRuntime(QObject):
     def __init__(self, data_root: Path, catalogue, *, shells=(), snapshots=(), parent=None):
         super().__init__(parent)
         self.catalogue = catalogue
+        self._ready = False
+        self._maintenance_pending = False
+        self._notification_parent = parent if isinstance(parent, QWidget) else None
         self.store = DefinitionStore(data_root)
         self.update_environment(catalogue, shells=shells, snapshots=snapshots)
         self.history = ExecutionHistory(self.store.history_path)
@@ -44,11 +52,18 @@ class ScriptRuntime(QObject):
         self.workspace.view.setEnabled(False)
         self.bridge = CatalogueEventBridge(self.delivery, parent=self)
         self.delivery.accepted.connect(lambda *_: self.workspace.refresh())
+        self.service.finished.connect(self._notify_result)
         self.delivery.failed.connect(lambda _, __, error: self.workspace._error(error))
         self.bridge.warning.connect(self.workspace._error)
         self.maintenance = ExecutionMaintenance(self.history, self.store.execution_dir, parent=self)
         self.maintenance.completed.connect(self._maintenance_complete)
         self.maintenance.failed.connect(self._maintenance_failed)
+        AppSettings.script_execution_retention_days.valueChanged.connect(self._request_maintenance)
+        AppSettings.script_log_retention_days.valueChanged.connect(self._request_maintenance)
+        self._maintenance_timer = QTimer(self)
+        self._maintenance_timer.setInterval(60 * 60 * 1000)
+        self._maintenance_timer.timeout.connect(self.start_maintenance)
+        self._maintenance_timer.start()
         self.start_maintenance()
 
     def _protected_paths(self):
@@ -80,16 +95,44 @@ class ScriptRuntime(QObject):
         if unresolved:
             self._maintenance_failed("Some interrupted script executions require recovery.")
             return
-        self.workspace.view.setEnabled(True)
-        self.delivery.resume()
-        self.workspace.refresh()
+        if not self._ready:
+            self._ready = True
+            self.workspace.view.setEnabled(True)
+            self.delivery.resume()
+            self.workspace.refresh()
+        if self._maintenance_pending:
+            self._maintenance_pending = False
+            self.start_maintenance()
 
     def _maintenance_failed(self, error):
-        self.delivery.disable(str(error))
+        self._maintenance_pending = False
+        if not self._ready:
+            self.delivery.disable(str(error))
         self.workspace._error(error)
+
+    def _request_maintenance(self, *_):
+        self.start_maintenance()
+
+    def _notify_result(self, run_id, execution):
+        if self._notification_parent is None:
+            return
+        if execution.status is d.ExecutionStatus.SUCCEEDED:
+            if execution.context is not None and not app_settings.get(
+                AppSettings.script_notify_automatic_success
+            ):
+                return
+            icon, title, duration = InfoBarIcon.SUCCESS, tr("Script completed"), 6000
+        elif execution.status is d.ExecutionStatus.CANCELLED:
+            icon, title, duration = InfoBarIcon.INFORMATION, tr("Script cancelled"), 6000
+        else:
+            icon, title, duration = InfoBarIcon.ERROR, tr("Script completed with errors"), -1
+        notify(self._notification_parent, icon, title, execution.script.name, duration=duration)
 
     def start_maintenance(self):
         """Recover interrupted work and clean expired managed data in a worker."""
+        if self.maintenance._runner is not None:
+            self._maintenance_pending = True
+            return
         self.maintenance.start(
             recovery_safe=lambda *_: True,
             retention_days=app_settings.get(AppSettings.script_execution_retention_days),
