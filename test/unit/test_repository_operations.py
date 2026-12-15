@@ -143,3 +143,84 @@ def test_commit_rejects_git_attributes_even_when_hidden_from_archive(tmp_path):
     operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
     with pytest.raises(ValueError, match="Invalid file in proposed commit"):
         operations.commit(("repo.json",), "Update metadata")
+
+
+def test_pull_applies_only_valid_clean_fast_forward_updates(tmp_path):
+    import subprocess
+    from dataclasses import replace
+
+    from snappy.model.script_management.serialization import serialize_resource
+
+    source_root = tmp_path / "source-root"
+    source_root.mkdir()
+    source = RepositoryCheckout(source_root, resolve_git()).create(REPO)
+    git("-C", source.path, "config", "user.name", "Test")
+    git("-C", source.path, "config", "user.email", "test@example.invalid")
+    git("-C", source.path, "add", "--all")
+    git("-C", source.path, "commit", "-qm", "initial")
+    root = tmp_path / "managed"
+    root.mkdir()
+    checkout = RepositoryCheckout(root, resolve_git()).clone(str(source.path))
+    operations = RepositoryOperations(root, checkout.identity, resolve_git())
+    updated = replace(REPO, name="Updated")
+    (source.path / "repo.json").write_bytes(serialize_resource(updated))
+    git("-C", source.path, "add", "repo.json")
+    git("-C", source.path, "commit", "-qm", "update")
+    local = checkout.path / "repo.json"
+    local.write_bytes(serialize_resource(replace(REPO, name="Local change")))
+    with pytest.raises(RepositoryOperationError, match="local changes"):
+        operations.pull()
+    assert local.read_bytes() == serialize_resource(replace(REPO, name="Local change"))
+    local.write_bytes(serialize_resource(REPO))
+    assert operations.pull().content.metadata == updated
+    before = subprocess.check_output(
+        [str(resolve_git()), "-C", str(checkout.path), "rev-parse", "HEAD"]
+    )
+    (source.path / "foreign.txt").write_text("unsupported")
+    git("-C", source.path, "add", "--all")
+    git("-C", source.path, "commit", "-qm", "invalid")
+    with pytest.raises(ValueError, match="Invalid file in proposed commit"):
+        operations.pull()
+    assert (
+        subprocess.check_output([str(resolve_git()), "-C", str(checkout.path), "rev-parse", "HEAD"])
+        == before
+    )
+    assert not (checkout.path / "foreign.txt").exists()
+    assert operations.status().content.metadata == updated
+
+
+def test_pull_preserves_diverged_local_commit(tmp_path):
+    import subprocess
+    from dataclasses import replace
+
+    from snappy.model.script_management.serialization import serialize_resource
+
+    source_root = tmp_path / "source-root"
+    source_root.mkdir()
+    source = RepositoryCheckout(source_root, resolve_git()).create(REPO)
+    for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
+        git("-C", source.path, "config", key, value)
+    git("-C", source.path, "add", "--all")
+    git("-C", source.path, "commit", "-qm", "initial")
+    root = tmp_path / "managed"
+    root.mkdir()
+    checkout = RepositoryCheckout(root, resolve_git()).clone(str(source.path))
+    for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
+        git("-C", checkout.path, "config", key, value)
+    (checkout.path / "repo.json").write_bytes(serialize_resource(replace(REPO, name="Local")))
+    git("-C", checkout.path, "add", "repo.json")
+    git("-C", checkout.path, "commit", "-qm", "local")
+    local_head = subprocess.check_output(
+        [str(resolve_git()), "-C", str(checkout.path), "rev-parse", "HEAD"]
+    )
+    (source.path / "repo.json").write_bytes(serialize_resource(replace(REPO, name="Remote")))
+    git("-C", source.path, "add", "repo.json")
+    git("-C", source.path, "commit", "-qm", "remote")
+    operations = RepositoryOperations(root, checkout.identity, resolve_git())
+    with pytest.raises(RepositoryOperationError, match="not a fast-forward"):
+        operations.pull()
+    assert (
+        subprocess.check_output([str(resolve_git()), "-C", str(checkout.path), "rev-parse", "HEAD"])
+        == local_head
+    )
+    assert operations.status().content.metadata.name == "Local"

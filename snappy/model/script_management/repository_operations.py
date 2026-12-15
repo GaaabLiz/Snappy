@@ -122,6 +122,64 @@ class RepositoryOperations:
             changes = self._git("status", "--porcelain=v1", "-z", capture=True)
             return CheckoutStatus(content, bool(changes))
 
+    def _commit_id(self, ref: str) -> str:
+        value = self._git("rev-parse", "--verify", ref, capture=True).strip()
+        try:
+            identity = value.decode("ascii")
+        except UnicodeDecodeError:
+            raise RepositoryOperationError("Git could not inspect the branch") from None
+        if not re.fullmatch(r"[0-9a-f]{40,64}", identity):
+            raise RepositoryOperationError("Git could not inspect the branch")
+        return identity
+
+    def _require_clean_checkout(self) -> None:
+        for marker in (
+            "MERGE_HEAD",
+            "CHERRY_PICK_HEAD",
+            "REVERT_HEAD",
+            "rebase-merge",
+            "rebase-apply",
+        ):
+            if (self.path / ".git" / marker).exists():
+                raise RepositoryOperationError("A Git integration is already in progress")
+        changes = self._git(
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--ignored=matching",
+            capture=True,
+        )
+        if changes:
+            raise RepositoryOperationError("The checkout has local changes")
+
+    def pull(self) -> CheckoutStatus:
+        """Fetch and apply only a validated, clean, fast-forward update.
+
+        Incoming tracked files are examined as Git objects before checkout.
+        A dirty working tree, ongoing integration or divergent branch is left
+        unchanged for the user to resolve externally.
+        """
+        with self._locked():
+            read_repository(self.path)
+            self._require_clean_checkout()
+            original = self._commit_id("HEAD^{commit}")
+            self._git("fetch")
+            incoming = self._commit_id("@{upstream}^{commit}")
+            try:
+                self._git("merge-base", "--is-ancestor", original, incoming)
+            except RepositoryOperationError:
+                raise RepositoryOperationError("The remote branch is not a fast-forward") from None
+            with tempfile.TemporaryDirectory(prefix=".preview-", dir=self.root) as temporary:
+                self._validate_git_tree(incoming, Path(temporary))
+            if self._commit_id("HEAD^{commit}") != original:
+                raise RepositoryOperationError("The branch changed during validation")
+            if self._commit_id("@{upstream}^{commit}") != incoming:
+                raise RepositoryOperationError("The remote branch changed during validation")
+            self._require_clean_checkout()
+            self._git("merge", "--ff-only", "--no-overwrite-ignore", incoming)
+            return CheckoutStatus(read_repository(self.path), False)
+
     def _validate_commit_tree(self, paths: tuple[str, ...], has_head: bool) -> None:
         """Validate the tree Git would commit, without changing the real index."""
         with tempfile.TemporaryDirectory(prefix=".preview-", dir=self.root) as temporary:
