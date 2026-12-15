@@ -17,10 +17,10 @@ from pylizlib.core.data.text.replacement import (
 )
 
 from snappy.domain import script_definitions as d
-from snappy.model.script_management.replacement_rules import (
-    DEFAULT_REGEX_TIMEOUT_SECONDS,
-    MAX_REPLACEMENT_SIZE,
-)
+
+# Limits apply to each file transformation, including regular expressions.
+DEFAULT_REGEX_TIMEOUT_SECONDS = 2
+MAX_REPLACEMENT_SIZE = 8 * 1024 * 1024
 
 
 def transform_file_action(
