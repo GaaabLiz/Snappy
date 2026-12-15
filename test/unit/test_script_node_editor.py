@@ -42,7 +42,7 @@ def test_json_node_preserves_native_value(qtbot):
 
 
 def test_invalid_target_keeps_node_dialog_open(qtbot, monkeypatch):
-    from PySide6.QtWidgets import QMessageBox
+    from snappy.view import script_node_editor
 
     editor = ScriptNodeEditor(None)
     qtbot.addWidget(editor)
@@ -56,7 +56,7 @@ def test_invalid_target_keeps_node_dialog_open(qtbot, monkeypatch):
     target["path"].setText("../outside.txt")
     fields["find"].setText("old")
     warnings = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    monkeypatch.setattr(script_node_editor, "show_message", lambda *args: warnings.append(args))
     editor._accept()
     assert editor.isVisible()
     assert warnings
@@ -80,15 +80,15 @@ def test_local_file_picker_keeps_path_when_cancelled(qtbot, monkeypatch, tmp_pat
 
 
 def test_snapshot_selection_appends_without_duplicates(qtbot, monkeypatch):
-    from PySide6.QtWidgets import QInputDialog
+    from snappy.view import script_node_editor
 
     editor = ScriptNodeEditor(None, catalogues={"catalogue": frozenset({"one", "two"})})
     qtbot.addWidget(editor)
     editor.snapshot_ids.setText("one")
-    monkeypatch.setattr(QInputDialog, "getItem", lambda *args: ("two", True))
+    monkeypatch.setattr(script_node_editor, "choose_item", lambda *args: "two")
     editor._choose_identity(editor.snapshot_ids, "snapshot", True)
     editor._choose_identity(editor.snapshot_ids, "snapshot", True)
     assert editor.snapshot_ids.text() == "one, two"
-    monkeypatch.setattr(QInputDialog, "getItem", lambda *args: ("catalogue", True))
+    monkeypatch.setattr(script_node_editor, "choose_item", lambda *args: "catalogue")
     editor._choose_identity(editor.catalogue, "catalogue", False)
     assert editor.catalogue.text() == "catalogue"

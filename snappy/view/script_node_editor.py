@@ -9,8 +9,6 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QFileDialog,
     QHBoxLayout,
-    QInputDialog,
-    QMessageBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -22,6 +20,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.validation import validate_structure
+from snappy.view.script_dialogs import choose_item, show_message
 
 
 class ScriptNodeEditor(QDialog):
@@ -138,12 +137,10 @@ class ScriptNodeEditor(QDialog):
         else:
             choices = sorted({item for values in self.catalogues.values() for item in values})
         if not choices:
-            QMessageBox.information(self, tr("Scripts"), tr("No available items."))
+            show_message(self, tr("Scripts"), tr("No available items."))
             return
-        value, accepted = QInputDialog.getItem(
-            self, tr("Select"), tr("Choose an item"), choices, 0, False
-        )
-        if accepted and value:
+        value = choose_item(self, tr("Choose an item"), choices)
+        if value:
             if multiple:
                 current = [item.strip() for item in field.text().split(",") if item.strip()]
                 if value not in current:
@@ -299,6 +296,6 @@ class ScriptNodeEditor(QDialog):
             now = datetime.now(timezone.utc)
             validate_structure(d.Script("preview", "Preview", "", now, now, (node,)))
         except (ValueError, TypeError) as error:
-            QMessageBox.warning(self, tr("Invalid node"), str(error))
+            show_message(self, tr("Invalid node"), str(error))
             return
         self.accept()
