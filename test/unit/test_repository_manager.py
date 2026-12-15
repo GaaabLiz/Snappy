@@ -65,3 +65,23 @@ def test_commit_dialog_requires_selection_and_excludes_staged_files(qtbot):
     dialog.message.setText("Update repository")
     assert dialog.validate()
     assert dialog.selected_paths() == ("repo.json",)
+
+
+def test_repository_details_filter_and_report_missing_dependencies(qtbot, tmp_path):
+    from snappy.model.script_management.repository_content import MissingReference
+    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from test.unit.test_script_definitions import CMD, REPO, SCRIPT
+
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    content = RepositoryContent(
+        REPO, (), (CMD,), (SCRIPT,), (MissingReference(SCRIPT.id, "command", "missing"),)
+    )
+    dialog = RepositoryDetailsDialog(parent, CreatedCheckout("a" * 32, tmp_path, content))
+    assert dialog.resources.count() == 2
+    dialog.filter.setCurrentIndex(dialog.filter.findData("scripts"))
+    assert dialog.resources.count() == 1
+    assert "Missing dependencies: 1" in dialog.resources.item(0).text()
+    dialog.filter.setCurrentIndex(dialog.filter.findData("commands"))
+    assert dialog.resources.count() == 1
+    assert CMD.name in dialog.resources.item(0).text()

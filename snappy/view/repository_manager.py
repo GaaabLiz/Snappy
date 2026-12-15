@@ -3,7 +3,7 @@
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QListWidgetItem, QWidget
-from qfluentwidgets import BodyLabel, LineEdit, ListWidget, PushButton
+from qfluentwidgets import BodyLabel, ComboBox, LineEdit, ListWidget, PushButton
 
 from snappy.application.i18n import tr
 
@@ -78,6 +78,56 @@ class RepositoryCommitDialog(FormDialog):
         return True
 
 
+class RepositoryDetailsDialog(FormDialog):
+    """Show repository metadata and its shareable definitions separately."""
+
+    def __init__(self, parent: QWidget, entry):
+        super().__init__(tr("Repository details"), parent, translate=tr)
+        self.entry = entry
+        self.yesButton.setText(tr("Close"))
+        self.hideCancelButton()
+        form = self.form()
+        metadata = entry.content.metadata
+        self.metadata = BodyLabel(f"{metadata.name}\n{metadata.description}", self)
+        self.metadata.setTextFormat(Qt.TextFormat.PlainText)
+        self.metadata.setWordWrap(True)
+        form.addRow(self.metadata)
+        self.filter = ComboBox(self)
+        for label, kind in (
+            ("All", "all"),
+            ("Variables", "variables"),
+            ("Commands", "commands"),
+            ("Scripts", "scripts"),
+        ):
+            self.filter.addItem(tr(label), userData=kind)
+        form.addRow(tr("Type"), self.filter)
+        self.resources = ListWidget(self)
+        self.resources.setMinimumHeight(200)
+        form.addRow(self.resources)
+        self.filter.currentIndexChanged.connect(self._refresh)
+        self._refresh()
+
+    def _refresh(self, *_):
+        self.resources.clear()
+        content = self.entry.content
+        kind = self.filter.currentData()
+        for group, label in (
+            ("variables", "Variable"),
+            ("commands", "Command"),
+            ("scripts", "Script"),
+        ):
+            if kind not in ("all", group):
+                continue
+            for resource in getattr(content, group):
+                name = resource.key if group == "variables" else resource.name
+                identity = resource.key if group == "variables" else resource.id
+                missing = sum(item.owner == identity for item in content.missing)
+                text = f"{name} · {tr(label)}"
+                if missing:
+                    text += " · " + tr("Missing dependencies: {count}", count=missing)
+                self.resources.addItem(text)
+
+
 class RepositoryRemovalDialog(FormDialog):
     """Show the exact local checkout and unprotected work before deletion."""
 
@@ -150,12 +200,14 @@ class RepositoryManagerDialog(FormDialog):
         self.create_button = PushButton(tr("Create"), self)
         self.clone_button = PushButton(tr("Connect"), self)
         self.refresh_button = PushButton(tr("Refresh"), self)
+        self.details_button = PushButton(tr("Details"), self)
         self.disconnect_button = PushButton(tr("Disconnect"), self)
         self.remove_button = PushButton(tr("Remove local copy"), self)
         for button in (
             self.create_button,
             self.clone_button,
             self.refresh_button,
+            self.details_button,
             self.disconnect_button,
             self.remove_button,
         ):
@@ -178,6 +230,8 @@ class RepositoryManagerDialog(FormDialog):
         self.pull.clicked.connect(lambda: self._request("pull"))
         self.push.clicked.connect(lambda: self._request("push"))
         self.commit_button.clicked.connect(self._commit)
+        self.details_button.clicked.connect(self._details)
+        self.list.itemDoubleClicked.connect(lambda *_: self._details())
         self.disconnect_button.clicked.connect(self._disconnect)
         self.remove_button.clicked.connect(self._remove)
         self.list.currentRowChanged.connect(self._selection)
@@ -228,6 +282,7 @@ class RepositoryManagerDialog(FormDialog):
             self.push,
             self.disconnect_button,
             self.remove_button,
+            self.details_button,
         ):
             button.setEnabled(not self.busy and entry is not None)
         if entry is None:
@@ -252,6 +307,12 @@ class RepositoryManagerDialog(FormDialog):
             )
             text += " · " + (tr("Local changes") if status.modified else tr("No local changes"))
         self.details.setText(text)
+
+    def _details(self):
+        identity = self._selected()
+        entry = next((item for item in self.entries if item.identity == identity), None)
+        if entry:
+            RepositoryDetailsDialog(self, entry).exec()
 
     def _remove(self):
         identity = self._selected()
