@@ -5,6 +5,7 @@ Git output is intentionally not returned: it may contain a remote URL with
 credentials. User configuration and credential helpers are inherited by Git.
 """
 
+import os
 import re
 import stat
 import subprocess
@@ -109,6 +110,58 @@ class RepositoryOperations:
             self._git("fetch")
             changes = self._git("status", "--porcelain=v1", "-z", capture=True)
             return CheckoutStatus(content, bool(changes))
+
+    def commit(self, paths: tuple[str, ...], message: str) -> None:
+        """Commit selected definition files without consuming other staged changes.
+
+        Files already staged are rejected so partial staging is never silently
+        replaced. If Git cannot create the commit, newly staged selections are
+        restored to their original unstaged state when possible.
+        """
+        if not message.strip() or "\0" in message:
+            raise ValueError("A commit message is required")
+        if not paths or len(set(paths)) != len(paths):
+            raise ValueError("Select one or more distinct repository files")
+        for path in paths:
+            pieces = path.split("/")
+            valid = path == "repo.json" or (
+                len(pieces) == 2
+                and pieces[0] in {"variables", "commands", "scripts"}
+                and pieces[1] not in {"", ".", ".."}
+                and pieces[1].endswith(".json")
+                and "\\" not in pieces[1]
+            )
+            if not valid or "\0" in path:
+                raise ValueError("Selected file is outside the repository definitions")
+        with self._locked():
+            read_repository(self.path)
+            staged = set(
+                self._git("diff", "--cached", "--no-renames", "--name-only", "-z", capture=True).split(b"\0")
+            )
+            if any(os.fsencode(path) in staged for path in paths):
+                raise ValueError("A selected file already has staged changes")
+            try:
+                self._git("rev-parse", "--verify", "HEAD")
+                has_head = True
+            except RepositoryOperationError:
+                has_head = False
+            self._git("--literal-pathspecs", "add", "-A", "--", *paths)
+            try:
+                self._git("--literal-pathspecs", "commit", "--only", "-m", message, "--", *paths)
+            except RepositoryOperationError:
+                if has_head:
+                    self._git("--literal-pathspecs", "reset", "-q", "HEAD", "--", *paths)
+                else:
+                    self._git(
+                        "--literal-pathspecs",
+                        "rm",
+                        "--cached",
+                        "-q",
+                        "--ignore-unmatch",
+                        "--",
+                        *paths,
+                    )
+                raise
 
     def push(self) -> None:
         """Push using Git's configured upstream and existing credentials."""

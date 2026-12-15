@@ -49,3 +49,48 @@ def test_busy_checkout_and_git_failure_are_reported_without_output(tmp_path):
     with pytest.raises(RepositoryOperationError, match="Git could not complete"):
         operations.push()
     assert operations.status().content.metadata == REPO
+
+
+def test_selective_commit_preserves_other_staged_files(tmp_path):
+    from snappy.model.script_management.serialization import serialize_resource
+    from test.unit.test_script_definitions import VAR
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    variables = checkout.path / "variables"
+    variables.mkdir()
+    (variables / "root.json").write_bytes(serialize_resource(VAR))
+    git("-C", checkout.path, "config", "user.name", "Test")
+    git("-C", checkout.path, "config", "user.email", "test@example.invalid")
+    git("-C", checkout.path, "add", "variables/root.json")
+    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    operations.commit(("repo.json",), "Add metadata")
+    import subprocess
+
+    staged = (
+        subprocess.check_output(
+            [str(resolve_git()), "-C", str(checkout.path), "diff", "--cached", "--name-only"]
+        )
+        .decode()
+        .splitlines()
+    )
+    assert staged == ["variables/root.json"]
+    with pytest.raises(ValueError, match="already has staged"):
+        operations.commit(("variables/root.json",), "Do not overwrite staging")
+    with pytest.raises(ValueError, match="outside"):
+        operations.commit(("../repo.json",), "Invalid path")
+
+
+def test_failed_commit_unstages_new_selection(tmp_path):
+    import subprocess
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    git("-C", checkout.path, "config", "user.name", "")
+    git("-C", checkout.path, "config", "user.email", "")
+    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    with pytest.raises(RepositoryOperationError):
+        operations.commit(("repo.json",), "Fails without identity")
+    staged = subprocess.check_output(
+        [str(resolve_git()), "-C", str(checkout.path), "diff", "--cached", "--name-only"]
+    )
+    assert not staged
+    assert (checkout.path / "repo.json").exists()
