@@ -365,3 +365,41 @@ def test_template_editor_creates_script_through_background_transaction(
     assert edits.inspect().content.scripts == ()
     workspace.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_manager_sets_remote_without_showing_url(qtbot, tmp_path, monkeypatch):
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import repositories
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    workspace = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(workspace.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    manager = RepositoryManagerController(
+        workspace.view, store.repositories_dir, workspace._submit, workspace._track_repository_job
+    )
+    manager.refresh()
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
+    manager.view.list.setCurrentRow(0)
+
+    class Field:
+        def text(self):
+            return "https://user:secret@example.invalid/repository"
+
+    class Dialog:
+        def __init__(self, parent):
+            self.remote = Field()
+
+        def exec(self):
+            return True
+
+    monkeypatch.setattr(repositories, "RepositoryRemoteDialog", Dialog)
+    manager.configure_remote(checkout.identity)
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
+    assert "Remote configured" in manager.view.details.text()
+    assert "secret" not in manager.view.details.text()
+    workspace.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)

@@ -8,6 +8,9 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Set repository remote": {"it": "Configura remoto repository"},
+    "Set remote": {"it": "Configura remoto"},
+    "This replaces the origin remote if one exists.": {"it": "Sostituisce il remoto origin, se già presente."},
     'New script': {"it": 'Nuovo script'},
     'Another repository operation is in progress.': {"it": 'Un’altra operazione sul repository è in corso.'},
     'The selected definition is no longer available.': {"it": 'La definizione selezionata non è più disponibile.'},

@@ -78,6 +78,24 @@ class RepositoryCommitDialog(FormDialog):
         return True
 
 
+class RepositoryRemoteDialog(FormDialog):
+    """Set the origin URL without displaying or copying an existing URL."""
+
+    def __init__(self, parent):
+        super().__init__(tr("Set repository remote"), parent, translate=tr)
+        self.remote = LineEdit(self)
+        form = self.form()
+        form.addRow(BodyLabel(tr("This replaces the origin remote if one exists."), self))
+        form.addRow(tr("Remote URL"), self.remote)
+
+    def validate(self):
+        if not self.remote.text().strip():
+            self.show_error(tr("Enter a remote URL."))
+            return False
+        self.show_error("")
+        return True
+
+
 class RepositoryMetadataDialog(FormDialog):
     """Edit only the name and description of shared repository metadata."""
 
@@ -298,6 +316,7 @@ class RepositoryManagerDialog(FormDialog):
     disconnect_requested = Signal(str)
     remove_requested = Signal(str)
     details_requested = Signal(str)
+    remote_requested = Signal(str)
 
     def __init__(self, parent: QWidget):
         super().__init__(tr("Manage repositories"), parent, translate=tr)
@@ -338,7 +357,15 @@ class RepositoryManagerDialog(FormDialog):
         self.pull = PushButton(tr("Pull"), self)
         self.push = PushButton(tr("Push"), self)
         self.commit_button = PushButton(tr("Commit"), self)
-        for button in (self.inspect, self.fetch, self.pull, self.push, self.commit_button):
+        self.remote_button = PushButton(tr("Set remote"), self)
+        for button in (
+            self.inspect,
+            self.fetch,
+            self.pull,
+            self.push,
+            self.commit_button,
+            self.remote_button,
+        ):
             operations.addWidget(button)
         form.addRow(operations)
         self.create_button.clicked.connect(self.create_requested.emit)
@@ -349,6 +376,7 @@ class RepositoryManagerDialog(FormDialog):
         self.pull.clicked.connect(lambda: self._request("pull"))
         self.push.clicked.connect(lambda: self._request("push"))
         self.commit_button.clicked.connect(self._commit)
+        self.remote_button.clicked.connect(self._remote)
         self.details_button.clicked.connect(self._details)
         self.list.itemDoubleClicked.connect(lambda *_: self._details())
         self.disconnect_button.clicked.connect(self._disconnect)
@@ -402,6 +430,7 @@ class RepositoryManagerDialog(FormDialog):
             self.disconnect_button,
             self.remove_button,
             self.details_button,
+            self.remote_button,
         ):
             button.setEnabled(not self.busy and entry is not None)
         if entry is None:
@@ -432,6 +461,11 @@ class RepositoryManagerDialog(FormDialog):
         entry = next((item for item in self.entries if item.identity == identity), None)
         if entry:
             self.details_requested.emit(identity)
+
+    def _remote(self):
+        identity = self._selected()
+        if identity:
+            self.remote_requested.emit(identity)
 
     def _remove(self):
         identity = self._selected()

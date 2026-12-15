@@ -34,6 +34,7 @@ from snappy.view.repository_manager import (
     RepositoryInputDialog,
     RepositoryManagerDialog,
     RepositoryMetadataDialog,
+    RepositoryRemoteDialog,
     RepositoryRemovalDialog,
 )
 from snappy.view.repository_template_editor import RepositoryTemplateEditor
@@ -61,6 +62,7 @@ class RepositoryManagerController(QObject):
         self.view.disconnect_requested.connect(self.disconnect)
         self.view.remove_requested.connect(self.preview_removal)
         self.view.details_requested.connect(self.details)
+        self.view.remote_requested.connect(self.configure_remote)
 
     def open(self):
         """Show the manager and load the initial validated checkout list."""
@@ -348,6 +350,25 @@ class RepositoryManagerController(QObject):
             return
         if confirm(details, tr("Remove definition"), tr("Remove the selected definition?")):
             self._save_details(identity, details, (RepositoryEdit(path, record.revision, None),))
+
+    def configure_remote(self, identity):
+        dialog = RepositoryRemoteDialog(self.view)
+        if not dialog.exec():
+            return
+        remote = dialog.remote.text().strip()
+        configured_git = app_settings.get(AppSettings.script_git_path)
+
+        def work():
+            git = resolve_git(configured_git)
+            status = RepositoryOperations(self.root, identity, git).configure_remote(remote)
+            return RepositoryCheckout(self.root, git).list_checkouts(), status
+
+        def display(result):
+            snapshot, status = result
+            self.view.show_checkouts(snapshot)
+            self.view.show_status(identity, status)
+
+        self._run(work, display=display)
 
     def operation(self, action, identity):
         if action not in {"status", "fetch", "pull", "push"}:
