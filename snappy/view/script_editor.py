@@ -45,9 +45,10 @@ class ScriptEditor(QDialog):
 
     saved = Signal()
 
-    def __init__(self, parent: QWidget, session: ScriptEditingSession):
+    def __init__(self, parent: QWidget, session: ScriptEditingSession, *, shareable=False):
         super().__init__(parent)
         self.session = session
+        self.shareable = shareable
         self.resize(760, 580)
         layout = QVBoxLayout(self)
         self.tabs = SegmentedWidget(self)
@@ -213,7 +214,9 @@ class ScriptEditor(QDialog):
             self._refresh(row + offset)
 
     def _manage(self, kind):
-        DefinitionManagerDialog(self, self.session.draft, kind, save_on_accept=False).exec()
+        DefinitionManagerDialog(
+            self, self.session.draft, kind, save_on_accept=False, shareable=self.shareable
+        ).exec()
         self._title()
 
     def save(self) -> bool:
