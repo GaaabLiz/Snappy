@@ -15,8 +15,8 @@ from snappy.application.i18n import tr
 from snappy.application.startup import configure_startup
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, clear_action_history, log_action
-from snappy.model.setting import SettingModel
 from snappy.model.self_updater import AutoUpdateController
+from snappy.model.setting import SettingModel
 from snappy.view.setting import WidgetSettings
 from snappy.view.setting_catalogue import CatalogueStorageDialog
 from snappy.view.setting_custom import CustomFieldsDialog
