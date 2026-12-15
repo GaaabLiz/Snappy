@@ -1,0 +1,81 @@
+"""Keep a script editor's unsaved changes separate from published definitions."""
+
+from copy import deepcopy
+from dataclasses import replace
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_draft import DefinitionDraft
+from snappy.model.script_management.definition_store import definition_key
+from snappy.model.script_management.validation import validate_structure
+
+
+class ScriptEditingSession:
+    """Edit one script and related resources in a private transactional draft.
+
+    Node IDs, rather than display names, identify actions. ``save`` publishes
+    the entire draft, then updates the editor's saved base without closing it.
+    A failed or conflicting save leaves the current editor contents intact.
+    """
+
+    def __init__(self, draft: DefinitionDraft, script: d.Script):
+        self.draft = draft
+        self.original = deepcopy(script)
+        self.script = deepcopy(script)
+        self.key = definition_key(script)
+        self.is_new = self.key not in draft.base.definitions
+
+    @property
+    def dirty(self) -> bool:
+        """Return whether the script or any associated resource has changed."""
+        return (
+            self.is_new
+            or self.script != self.original
+            or bool(self.draft.changes)
+            or bool(self.draft.removals)
+        )
+
+    def update(self, **changes) -> None:
+        """Update script fields without changing its stable identity."""
+        if "id" in changes and changes["id"] != self.script.id:
+            raise ValueError("The script identity cannot be changed")
+        self.script = replace(self.script, **changes)
+
+    def put_node(self, node: d.Node) -> None:
+        """Append a node or replace the node with the same stable ID."""
+        nodes = list(self.script.nodes)
+        index = next((i for i, existing in enumerate(nodes) if existing.id == node.id), None)
+        if index is None:
+            nodes.append(node)
+        else:
+            nodes[index] = node
+        self.update(nodes=tuple(nodes))
+
+    def remove_node(self, node_id: str) -> None:
+        """Remove a node from this draft without modifying saved data."""
+        nodes = tuple(node for node in self.script.nodes if node.id != node_id)
+        if len(nodes) == len(self.script.nodes):
+            raise KeyError(node_id)
+        self.update(nodes=nodes)
+
+    def move_node(self, node_id: str, offset: int) -> None:
+        """Move a node by one place while preserving all node identities."""
+        if offset not in (-1, 1):
+            raise ValueError("Nodes can only move one position at a time")
+        nodes = list(self.script.nodes)
+        index = next((i for i, node in enumerate(nodes) if node.id == node_id), None)
+        if index is None:
+            raise KeyError(node_id)
+        destination = index + offset
+        if 0 <= destination < len(nodes):
+            nodes[index], nodes[destination] = nodes[destination], nodes[index]
+            self.update(nodes=tuple(nodes))
+
+    def save(self, *, disable_automations: bool | None = None):
+        """Validate and publish, keeping the editor and its new saved base open."""
+        validate_structure(self.script)
+        self.draft.put(self.script)
+        result = self.draft.save(disable_automations=disable_automations)
+        self.original = deepcopy(self.draft.base.definitions[self.key].definition)
+        self.script = deepcopy(self.original)
+        self.is_new = False
+        return result
