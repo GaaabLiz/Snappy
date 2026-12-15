@@ -126,14 +126,16 @@ class ScriptWorkspace(SnappyQFrame):
                 self.script_list.setCurrentItem(item)
         self._selection()
 
-    def update_runs(self, runs, active_ids=()):
+    def update_runs(self, runs, active_ids=(), *, active_phases=None):
         """Refresh recorded runs, marking active IDs independently of status text."""
         selected = self._selected(self.run_list)
         self.runs = tuple(runs)
         self.active = set(active_ids)
+        phases = active_phases or {}
         self.run_list.clear()
         for run in self.runs:
-            label = f"{run.started_at} · {run.status} · {run.id[:8]}"
+            status = tr("Stopping") if phases.get(run.id) == "stopping" else run.status
+            label = f"{run.started_at} · {status} · {run.id[:8]}"
             item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, run.id)
             self.run_list.addItem(item)

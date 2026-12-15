@@ -8,8 +8,17 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
-from PySide6.QtWidgets import QDialog, QMessageBox, QTextEdit, QVBoxLayout
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QHBoxLayout,
+    QMessageBox,
+    QPushButton,
+    QTextEdit,
+    QVBoxLayout,
+)
 
+from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
@@ -19,6 +28,7 @@ from snappy.model.script_management.serialization import deserialize_resource
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_workspace import ScriptWorkspace
+from snappy.view.terminal_manager import TerminalManager
 
 
 class _Signals(QObject):
@@ -54,6 +64,12 @@ class ScriptWorkspaceController(QObject):
         super().__init__(parent)
         self.store, self.history, self.service = store, history, service
         self.view = ScriptWorkspace()
+        self.terminals = TerminalManager(
+            service,
+            self.view,
+            keep_running=app_settings.get(AppSettings.script_terminal_close_behavior) == "keep",
+        )
+        AppSettings.script_terminal_close_behavior.valueChanged.connect(self._terminal_preference)
         self.pool = QThreadPool(self)
         self._jobs = set()
         self._editors = set()
@@ -73,6 +89,9 @@ class ScriptWorkspaceController(QObject):
         service.stopping.connect(lambda _: self.refresh())
         service.pool.node_status.connect(lambda *_: self.refresh())
         self.refresh()
+
+    def _terminal_preference(self, value):
+        self.terminals.keep_running = value == "keep"
 
     def _submit(self, work, callback, *, finally_call=None):
         job = _Job(work)
@@ -130,7 +149,11 @@ class ScriptWorkspaceController(QObject):
                 if run_id not in known
             )
             self.view.update_scripts(scripts, (script_id for _, script_id, _ in active))
-            self.view.update_runs((*pending, *entries), (run_id for run_id, _, _ in active))
+            self.view.update_runs(
+                (*pending, *entries),
+                (run_id for run_id, _, _ in active),
+                active_phases={run_id: phase for run_id, _, phase in active},
+            )
             self.active_changed.emit(len(active))
             self.scripts_changed.emit(scripts)
 
@@ -281,6 +304,21 @@ class ScriptWorkspaceController(QObject):
             + json.dumps(json.loads(entry.results), ensure_ascii=False, indent=2)
         )
         layout.addWidget(text)
+        controls = QHBoxLayout()
+        nodes = QComboBox(dialog)
+        for run_id, node_id in self.terminals.windows:
+            if run_id == entry.id:
+                nodes.addItem(node_id, node_id)
+        reopen = QPushButton(tr("Reopen terminal"), dialog)
+        reopen.setEnabled(nodes.count() > 0)
+        reopen.clicked.connect(lambda: self.terminals.reopen(entry.id, nodes.currentData()))
+        stop = QPushButton(tr("Stop"), dialog)
+        stop.setEnabled(entry.id in self.service.active_ids())
+        stop.clicked.connect(lambda: (self.stop(entry.id), stop.setEnabled(False)))
+        controls.addWidget(nodes)
+        controls.addWidget(reopen)
+        controls.addWidget(stop)
+        layout.addLayout(controls)
         dialog.exec()
 
     def _run_finished(self, *_):

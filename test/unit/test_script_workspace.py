@@ -27,7 +27,8 @@ def test_unified_list_and_targeted_run_controls(qtbot):
         SimpleNamespace(id="first", started_at="2026-01-01", status="running"),
         SimpleNamespace(id="second", started_at="2026-01-01", status="succeeded"),
     )
-    page.update_runs(runs, active_ids=("first",))
+    page.update_runs(runs, active_ids=("first",), active_phases={"first": "stopping"})
+    assert "Stopping" in page.run_list.item(0).text()
     page.run_list.setCurrentRow(0)
     assert page.stop.isEnabled() and not page.dismiss.isEnabled()
     stopped = []

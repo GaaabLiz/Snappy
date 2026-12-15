@@ -398,7 +398,8 @@ class ExecutionService(QObject):
     def active_details(self) -> tuple[tuple[str, str, str], ...]:
         """Return run ID, script ID and phase for active execution views."""
         return tuple(
-            (run_id, state["script_id"], state["phase"]) for run_id, state in self._runs.items()
+            (run_id, state["script_id"], "stopping" if state["stop"].is_set() else state["phase"])
+            for run_id, state in self._runs.items()
         )
 
     def stop(self, run_id: str) -> bool:
