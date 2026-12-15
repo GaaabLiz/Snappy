@@ -6,6 +6,7 @@ No script or command from the checkout is executed during this process.
 """
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
-from pylizlib.core.os.filesystem.locking import FileLock
+from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.domain.script_definitions import Repository
@@ -33,6 +34,22 @@ class CreatedCheckout:
     identity: str
     path: Path
     content: RepositoryContent
+
+
+@dataclass(frozen=True)
+class CheckoutIssue:
+    """A managed checkout that could not be read or is currently in use."""
+
+    identity: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class CheckoutList:
+    """Ready checkouts and unavailable identities from one registry scan."""
+
+    ready: tuple[CreatedCheckout, ...]
+    issues: tuple[CheckoutIssue, ...]
 
 
 class RepositoryCheckout:
@@ -73,6 +90,34 @@ class RepositoryCheckout:
             raise RepositorySetupError("Git could not complete repository setup") from None
         if result.returncode:
             raise RepositorySetupError("Git could not complete repository setup")
+
+    def list_checkouts(self) -> CheckoutList:
+        """Read valid registered checkouts, reporting busy or invalid entries."""
+        self._check_root()
+        ready = []
+        issues = []
+        with FileLock(self.root / ".registry.lock"):
+            self._check_root()
+            for path in sorted(self.root.iterdir()):
+                if not re.fullmatch(r"[0-9a-f]{32}", path.name):
+                    continue
+                try:
+                    assert_no_link_components(path)
+                    lock_path = self.root / f".lock-{path.name}"
+                    assert_no_link_components(lock_path)
+                    with FileLock(lock_path):
+                        git_dir = path / ".git"
+                        assert_no_link_components(git_dir)
+                        if not git_dir.is_dir():
+                            raise ValueError("Missing Git metadata")
+                        content = read_repository(path)
+                        self._check_root()
+                        ready.append(CreatedCheckout(path.name, path, content))
+                except FileLockBusyError:
+                    issues.append(CheckoutIssue(path.name, "busy"))
+                except (OSError, ValueError):
+                    issues.append(CheckoutIssue(path.name, "invalid"))
+        return CheckoutList(tuple(ready), tuple(issues))
 
     def create(self, metadata: Repository, remote: str = "") -> CreatedCheckout:
         """Initialize a local checkout, optionally setting an origin remote."""

@@ -80,3 +80,22 @@ def test_failure_and_lock_contention_do_not_publish(tmp_path):
     with FileLock(tmp_path / ".registry.lock"):
         with pytest.raises(FileLockBusyError):
             service.create(REPO)
+
+
+def test_list_reports_invalid_or_busy_checkout_without_hiding_other_repositories(tmp_path):
+    service = RepositoryCheckout(tmp_path, resolve_git())
+    first = service.create(REPO)
+    second = service.create(REPO)
+    (first.path / "foreign.txt").write_text("foreign")
+    with FileLock(tmp_path / f".lock-{second.identity}"):
+        snapshot = service.list_checkouts()
+    assert snapshot.ready == ()
+    assert {(item.identity, item.reason) for item in snapshot.issues} == {
+        (first.identity, "invalid"),
+        (second.identity, "busy"),
+    }
+    snapshot = service.list_checkouts()
+    assert [item.identity for item in snapshot.ready] == [second.identity]
+    assert [(item.identity, item.reason) for item in snapshot.issues] == [
+        (first.identity, "invalid")
+    ]
