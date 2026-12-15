@@ -8,6 +8,19 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Refresh": {"it": "Aggiorna"},
+    "Fetch": {"it": "Fetch"},
+    "Pull": {"it": "Pull"},
+    "Push": {"it": "Push"},
+    "Connect repository": {"it": "Collega repository"},
+    "Create repository": {"it": "Crea repository"},
+    "Manage repositories": {"it": "Gestisci repository"},
+    "Remote URL": {"it": "URL remoto"},
+    "Connect": {"it": "Collega"},
+    "Enter a remote URL.": {"it": "Inserisci un URL remoto."},
+    "Enter a repository name.": {"it": "Inserisci il nome del repository."},
+    "Some repositories are unavailable or busy.": {"it": "Alcuni repository non sono disponibili o sono occupati."},
+    "Variables: {variables} · Commands: {commands} · Scripts: {scripts}": {"it": "Variabili: {variables} · Comandi: {commands} · Script: {scripts}"},
     "External tools": {"it": "Strumenti esterni"},
     "Choose executable": {"it": "Scegli eseguibile"},
     "Git executable": {"it": "Eseguibile Git"},

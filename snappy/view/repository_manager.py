@@ -1,0 +1,153 @@
+"""Fluent dialogs for inspecting and adding managed script repositories."""
+
+from pylizlib.qtfw.ui.forms import FormDialog
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QListWidgetItem, QWidget
+from qfluentwidgets import BodyLabel, LineEdit, ListWidget, PushButton
+
+from snappy.application.i18n import tr
+
+
+class RepositoryInputDialog(FormDialog):
+    """Collect metadata for a new repository or the source of a clone."""
+
+    def __init__(self, parent: QWidget, *, clone: bool):
+        super().__init__(
+            tr("Connect repository") if clone else tr("Create repository"), parent, translate=tr
+        )
+        self.clone = clone
+        form = self.form()
+        self.name = LineEdit(self)
+        self.description = LineEdit(self)
+        self.remote = LineEdit(self)
+        if not clone:
+            form.addRow(tr("Name"), self.name)
+            form.addRow(tr("Description"), self.description)
+        form.addRow(tr("Remote URL"), self.remote)
+        self.yesButton.setText(tr("Connect") if clone else tr("Create"))
+
+    def validate(self) -> bool:
+        if self.clone and not self.remote.text().strip():
+            self.show_error(tr("Enter a remote URL."))
+            return False
+        if not self.clone and not self.name.text().strip():
+            self.show_error(tr("Enter a repository name."))
+            return False
+        self.show_error("")
+        return True
+
+
+class RepositoryManagerDialog(FormDialog):
+    """Display ready repositories and forward user actions to the controller.
+
+    Filesystem and Git operations must remain outside this dialog and the GUI
+    thread. Busy state prevents closing while a request is still in progress.
+    """
+
+    create_requested = Signal()
+    clone_requested = Signal()
+    refresh_requested = Signal()
+    operation_requested = Signal(str, str)
+
+    def __init__(self, parent: QWidget):
+        super().__init__(tr("Manage repositories"), parent, translate=tr)
+        self.widget.setMinimumWidth(660)
+        self.busy = False
+        self.entries = ()
+        self.yesButton.setText(tr("Close"))
+        self.hideCancelButton()
+        form = self.form()
+        self.list = ListWidget(self)
+        self.list.setMinimumHeight(200)
+        form.addRow(self.list)
+        self.details = BodyLabel("", self)
+        self.details.setWordWrap(True)
+        self.details.setTextFormat(Qt.TextFormat.PlainText)
+        form.addRow(self.details)
+        add_row = QHBoxLayout()
+        self.create_button = PushButton(tr("Create"), self)
+        self.clone_button = PushButton(tr("Connect"), self)
+        self.refresh_button = PushButton(tr("Refresh"), self)
+        for button in (self.create_button, self.clone_button, self.refresh_button):
+            add_row.addWidget(button)
+        form.addRow(add_row)
+        operations = QHBoxLayout()
+        self.fetch = PushButton(tr("Fetch"), self)
+        self.pull = PushButton(tr("Pull"), self)
+        self.push = PushButton(tr("Push"), self)
+        for button in (self.fetch, self.pull, self.push):
+            operations.addWidget(button)
+        form.addRow(operations)
+        self.create_button.clicked.connect(self.create_requested.emit)
+        self.clone_button.clicked.connect(self.clone_requested.emit)
+        self.refresh_button.clicked.connect(self.refresh_requested.emit)
+        self.fetch.clicked.connect(lambda: self._request("fetch"))
+        self.pull.clicked.connect(lambda: self._request("pull"))
+        self.push.clicked.connect(lambda: self._request("push"))
+        self.list.currentRowChanged.connect(self._selection)
+        self._selection(-1)
+
+    def set_busy(self, busy: bool):
+        self.busy = busy
+        for button in (self.create_button, self.clone_button, self.refresh_button, self.yesButton):
+            button.setEnabled(not busy)
+        self.list.setEnabled(not busy)
+        self._selection(self.list.currentRow())
+
+    def show_checkouts(self, result):
+        """Replace the displayed snapshot and keep the selected local ID."""
+        selected = self._selected()
+        self.entries = result.ready
+        self.list.clear()
+        for entry in self.entries:
+            item = QListWidgetItem(entry.content.metadata.name)
+            item.setData(Qt.ItemDataRole.UserRole, entry.identity)
+            self.list.addItem(item)
+            if entry.identity == selected:
+                self.list.setCurrentItem(item)
+        if result.issues:
+            self.show_error(tr("Some repositories are unavailable or busy."))
+        else:
+            self.show_error("")
+        self._selection(self.list.currentRow())
+
+    def _selected(self):
+        item = self.list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _selection(self, _):
+        identity = self._selected()
+        entry = next((item for item in self.entries if item.identity == identity), None)
+        for button in (self.fetch, self.pull, self.push):
+            button.setEnabled(not self.busy and entry is not None)
+        if entry is None:
+            self.details.clear()
+            return
+        content = entry.content
+        self.details.setText(
+            f"{content.metadata.description}\n"
+            + tr(
+                "Variables: {variables} · Commands: {commands} · Scripts: {scripts}",
+                variables=len(content.variables),
+                commands=len(content.commands),
+                scripts=len(content.scripts),
+            )
+        )
+
+    def _request(self, operation):
+        identity = self._selected()
+        if identity:
+            self.operation_requested.emit(operation, identity)
+
+    def validate(self) -> bool:
+        return not self.busy
+
+    def reject(self):
+        if not self.busy:
+            super().reject()
+
+    def closeEvent(self, event):
+        if self.busy:
+            event.ignore()
+            return
+        super().closeEvent(event)
