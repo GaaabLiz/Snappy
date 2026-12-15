@@ -154,7 +154,9 @@ class ScriptEditor(QDialog):
     def _refresh(self, row=-1):
         self.node_list.clear()
         for node in self.session.script.nodes:
-            label = next((title for title, cls in ScriptNodeEditor.TYPES if isinstance(node, cls)), "")
+            label = next(
+                (title for title, cls in ScriptNodeEditor.TYPES if isinstance(node, cls)), ""
+            )
             self.node_list.addItem(f"{node.name} · {tr(label)}")
         if self.node_list.count():
             self.node_list.setCurrentRow(min(max(0, row), self.node_list.count() - 1))
@@ -223,9 +225,11 @@ class ScriptEditor(QDialog):
             self.session.save()
         except AutomationChoiceRequired as error:
             choice = choose_three(
-                self, tr("Affected scripts"),
+                self,
+                tr("Affected scripts"),
                 tr("Disable automatic starts for: ") + ", ".join(error.script_ids),
-                tr("Yes"), tr("No"),
+                tr("Yes"),
+                tr("No"),
             )
             if choice == 0:
                 return False
@@ -250,8 +254,11 @@ class ScriptEditor(QDialog):
     def closeEvent(self, event):
         if self.session.dirty:
             choice = choose_three(
-                self, tr("Unsaved changes"), tr("Save changes before closing?"),
-                tr("Save"), tr("Discard"),
+                self,
+                tr("Unsaved changes"),
+                tr("Save changes before closing?"),
+                tr("Save"),
+                tr("Discard"),
             )
             if choice == 0:
                 event.ignore()
