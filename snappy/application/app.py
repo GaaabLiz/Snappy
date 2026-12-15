@@ -232,6 +232,8 @@ class AppSettings(QConfig):
     script_notify_automatic_success = QtFwQConfigItem(
         True, "scripts", "notify_automatic_success", True, BoolValidator()
     )
+    # Empty means discover Git on PATH; it is separate from the Git Bash shell.
+    script_git_path = QtFwQConfigItem(True, SETTING_GROUP_SCRIPTS, "git_path", "")
     script_shells = QtFwQConfigItem(True, "scripts", "shells", [])
     ignored_script_shells = QtFwQConfigItem(
         True, "scripts", "ignored_shells", [], TextListValidator()
