@@ -136,7 +136,9 @@ class RepositoryOperations:
         with self._locked():
             read_repository(self.path)
             staged = set(
-                self._git("diff", "--cached", "--no-renames", "--name-only", "-z", capture=True).split(b"\0")
+                self._git(
+                    "diff", "--cached", "--no-renames", "--name-only", "-z", capture=True
+                ).split(b"\0")
             )
             if any(os.fsencode(path) in staged for path in paths):
                 raise ValueError("A selected file already has staged changes")
