@@ -8,6 +8,8 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    'New script': {"it": 'Nuovo script'},
+    'Another repository operation is in progress.': {"it": 'Un’altra operazione sul repository è in corso.'},
     'The selected definition is no longer available.': {"it": 'La definizione selezionata non è più disponibile.'},
     'Remove definition': {"it": 'Rimuovi definizione'},
     'Remove the selected definition?': {"it": 'Rimuovere la definizione selezionata?'},

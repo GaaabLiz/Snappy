@@ -139,11 +139,13 @@ class RepositoryDetailsDialog(FormDialog):
         actions = QHBoxLayout()
         self.add_variable = PushButton(tr("New variable"), self)
         self.add_command = PushButton(tr("New command"), self)
+        self.add_script = PushButton(tr("New script"), self)
         self.edit_resource = PushButton(tr("Edit"), self)
         self.remove_resource = PushButton(tr("Remove"), self)
         for button in (
             self.add_variable,
             self.add_command,
+            self.add_script,
             self.edit_resource,
             self.remove_resource,
         ):
@@ -151,6 +153,7 @@ class RepositoryDetailsDialog(FormDialog):
         form.addRow(actions)
         self.add_variable.clicked.connect(lambda: self.add_resource_requested.emit("variables"))
         self.add_command.clicked.connect(lambda: self.add_resource_requested.emit("commands"))
+        self.add_script.clicked.connect(lambda: self.add_resource_requested.emit("scripts"))
         self.edit_resource.clicked.connect(
             lambda: self._request_resource(self.edit_resource_requested)
         )
@@ -192,9 +195,10 @@ class RepositoryDetailsDialog(FormDialog):
         available = not self.busy and self.snapshot is not None
         self.add_variable.setEnabled(available)
         self.add_command.setEnabled(available)
+        self.add_script.setEnabled(available)
         item = self.resources.currentItem()
         path = item.data(Qt.ItemDataRole.UserRole) if item else None
-        editable = available and path is not None and not path.startswith("scripts/")
+        editable = available and path is not None
         self.edit_resource.setEnabled(editable)
         self.remove_resource.setEnabled(editable)
 

@@ -296,3 +296,72 @@ def test_shared_command_and_new_variable_are_saved_together(qtbot, tmp_path, mon
     assert not content.missing
     workspace.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_template_editor_creates_script_through_background_transaction(
+    qtbot, tmp_path, monkeypatch
+):
+    from pathlib import Path
+
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import repositories
+    from snappy.domain import script_definitions as d
+    from snappy.model.script_management.repository_checkout import (
+        CreatedCheckout,
+        RepositoryCheckout,
+    )
+    from snappy.model.script_management.repository_edits import RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from snappy.view.repository_template_editor import RepositoryTemplateEditor
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    workspace = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(workspace.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    edits = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, Path("git"))
+    )
+    snapshot = edits.inspect()
+    manager = RepositoryManagerController(
+        workspace.view, store.repositories_dir, workspace._submit, workspace._track_repository_job
+    )
+    details = RepositoryDetailsDialog(
+        manager.view, CreatedCheckout(checkout.identity, checkout.path, snapshot.content), snapshot
+    )
+    assert details.add_script.isEnabled()
+    assert details.layout().indexOf(details.widget) >= 0
+
+    def run_editor(editor):
+        editor.name.setText("Shared task")
+        editor.session.put_node(d.ManualTrigger("start", "Start"))
+        editor.session.put_node(d.RunCommand("run", "Run", command_id="missing"))
+        assert not editor.save()
+        qtbot.waitUntil(lambda: not editor._saving, timeout=10000)
+        assert editor.session.script.name == "Shared task"
+        return 0
+
+    monkeypatch.setattr(RepositoryTemplateEditor, "exec", run_editor)
+    manager._edit_resource(checkout.identity, details, "scripts", None)
+    content = edits.inspect().content
+    assert len(content.scripts) == 1 and content.scripts[0].name == "Shared task"
+    assert details.snapshot.content.scripts == content.scripts
+    record = next(item for item in details.snapshot.files if item.path.startswith("scripts/"))
+
+    def edit_existing(editor):
+        editor.name.setText("Updated task")
+        assert not editor.save()
+        qtbot.waitUntil(lambda: not editor._saving, timeout=10000)
+        return 0
+
+    monkeypatch.setattr(RepositoryTemplateEditor, "exec", edit_existing)
+    manager._edit_resource(checkout.identity, details, "scripts", record.path)
+    assert edits.inspect().content.scripts[0].name == "Updated task"
+    monkeypatch.setattr(repositories, "confirm", lambda *args: True)
+    manager._remove_resource(checkout.identity, details, record.path)
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
+    assert edits.inspect().content.scripts == ()
+    workspace.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)

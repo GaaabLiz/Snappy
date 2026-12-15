@@ -1,8 +1,10 @@
 """Connect the Fluent repository manager to background checkout operations."""
 
+import getpass
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from pylizlib.core.os.git import GitUnavailableError, resolve_git
 from PySide6.QtCore import QObject
@@ -23,6 +25,8 @@ from snappy.model.script_management.repository_operations import (
     RepositoryPushStatusError,
     RepositoryPushUncertainError,
 )
+from snappy.model.script_management.repository_template_draft import RepositoryTemplateDraft
+from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import confirm
 from snappy.view.repository_manager import (
@@ -32,6 +36,7 @@ from snappy.view.repository_manager import (
     RepositoryMetadataDialog,
     RepositoryRemovalDialog,
 )
+from snappy.view.repository_template_editor import RepositoryTemplateEditor
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
 
 
@@ -172,16 +177,17 @@ class RepositoryManagerController(QObject):
             identity, details, (RepositoryEdit("repo.json", record.revision, updated),)
         )
 
-    def _save_details(self, identity, details, changes, *, on_failure=None):
+    def _save_details(self, identity, details, changes, *, on_failure=None, on_success=None):
         if self.view.busy:
             return
         details.show_error("")
         details.set_busy(True)
+        expected_snapshot = details.snapshot
 
         def work():
             operations = RepositoryOperations(self.root, identity, Path("git"))
             edits = RepositoryEdits(operations)
-            edits.save(tuple(changes))
+            edits.save(tuple(changes), expected_snapshot=expected_snapshot)
             return edits.inspect(), RepositoryCheckout(self.root, Path("git")).list_checkouts()
 
         def display(result):
@@ -190,6 +196,8 @@ class RepositoryManagerController(QObject):
                 CreatedCheckout(identity, self.root / identity, snapshot.content), snapshot
             )
             self.view.show_checkouts(listing)
+            if on_success is not None:
+                on_success(snapshot)
 
         def error(failure):
             message = tr("Repository operation failed: {error}", error=str(failure))
@@ -210,7 +218,12 @@ class RepositoryManagerController(QObject):
         return repository_resource_path(kind, identity)
 
     def _edit_resource(self, identity, details, kind, path):
-        if self.view.busy or kind not in {"variables", "commands"}:
+        if self.view.busy:
+            return
+        if kind == "scripts":
+            self._edit_template(identity, details, path)
+            return
+        if kind not in {"variables", "commands"}:
             return
         records = details.snapshot.files
         record = next((item for item in records if item.path == path), None) if path else None
@@ -275,6 +288,39 @@ class RepositoryManagerController(QObject):
 
         edit()
 
+    def _edit_template(self, identity, details, path):
+        record = (
+            next((item for item in details.snapshot.files if item.path == path), None)
+            if path
+            else None
+        )
+        if path and (record is None or not isinstance(record.definition, definitions.Script)):
+            details.show_error(tr("The selected definition is no longer available."))
+            return
+        if record:
+            script = record.definition
+        else:
+            now = datetime.now(timezone.utc)
+            script = definitions.Script(uuid4().hex, "", getpass.getuser(), now, now, ())
+        session = ScriptEditingSession(RepositoryTemplateDraft(details.snapshot), script)
+        editor = RepositoryTemplateEditor(details, session)
+
+        def publish(changes):
+            if self.view.busy:
+                editor.save_failed(tr("Another repository operation is in progress."))
+                return
+            self._save_details(
+                identity,
+                details,
+                changes,
+                on_failure=editor.save_failed,
+                on_success=editor.saved_snapshot,
+            )
+
+        editor.save_requested.connect(publish)
+        editor.exec()
+        editor.deleteLater()
+
     def _remove_resource(self, identity, details, path):
         if self.view.busy:
             return
@@ -287,11 +333,15 @@ class RepositoryManagerController(QObject):
             kind, resource_id = "variable", resource.key
         elif isinstance(resource, definitions.Command):
             kind, resource_id = "command", resource.id
+        elif isinstance(resource, definitions.Script):
+            kind, resource_id = "script", resource.id
         else:
             return
         content = details.snapshot.content
-        dependents = usages(
-            resource_id, commands=content.commands, scripts=content.scripts, kind=kind
+        dependents = (
+            usages(resource_id, commands=content.commands, scripts=content.scripts, kind=kind)
+            if kind != "script"
+            else ()
         )
         if dependents:
             details.show_error(tr("Used by: ") + ", ".join(dependents))
