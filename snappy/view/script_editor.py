@@ -4,19 +4,17 @@ from datetime import datetime, timezone
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
-    QCheckBox,
     QDialog,
     QFormLayout,
     QFileDialog,
     QHBoxLayout,
-    QLineEdit,
-    QListWidget,
     QMessageBox,
-    QPushButton,
-    QTabWidget,
-    QTextEdit,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
+)
+from qfluentwidgets import (
+    CheckBox, LineEdit, ListWidget, PrimaryPushButton, PushButton, SegmentedWidget, TextEdit,
 )
 
 from snappy.application.i18n import tr
@@ -46,24 +44,29 @@ class ScriptEditor(QDialog):
         self.session = session
         self.resize(760, 580)
         layout = QVBoxLayout(self)
-        self.tabs = QTabWidget(self)
+        self.tabs = SegmentedWidget(self)
+        self.pages = QStackedWidget(self)
         layout.addWidget(self.tabs)
+        layout.addWidget(self.pages, 1)
         information = QWidget(self)
         form = QFormLayout(information)
-        self.name = QLineEdit(session.script.name, information)
-        self.description = QLineEdit(session.script.description, information)
-        self.notes = QTextEdit(information)
+        self.name = LineEdit(information)
+        self.name.setText(session.script.name)
+        self.description = LineEdit(information)
+        self.description.setText(session.script.description)
+        self.notes = TextEdit(information)
         self.notes.setPlainText(session.script.notes)
-        self.working_directory = QLineEdit(session.script.working_directory, information)
+        self.working_directory = LineEdit(information)
+        self.working_directory.setText(session.script.working_directory)
         self.working_directory.setPlaceholderText(tr("Automatic working directory"))
         directory_row = QHBoxLayout()
         directory_row.addWidget(self.working_directory)
-        self.choose_directory = QPushButton(tr("Folder…"), information)
+        self.choose_directory = PushButton(tr("Folder…"), information)
         self.choose_directory.clicked.connect(self._choose_working_directory)
         directory_row.addWidget(self.choose_directory)
-        self.stop_on_error = QCheckBox(tr("Stop after the first error"), information)
+        self.stop_on_error = CheckBox(tr("Stop after the first error"), information)
         self.stop_on_error.setChecked(session.script.stop_on_error)
-        self.automatic = QCheckBox(tr("Enable automatic starts"), information)
+        self.automatic = CheckBox(tr("Enable automatic starts"), information)
         self.automatic.setChecked(session.script.automatic_enabled)
         for label, widget in (
             ("Name", self.name),
@@ -74,10 +77,11 @@ class ScriptEditor(QDialog):
         form.addRow(tr("Working directory"), directory_row)
         form.addRow(self.stop_on_error)
         form.addRow(self.automatic)
-        self.tabs.addTab(information, tr("Information"))
+        self.pages.addWidget(information)
+        self.tabs.addItem("information", tr("Information"))
         nodes = QWidget(self)
         node_layout = QVBoxLayout(nodes)
-        self.node_list = QListWidget(nodes)
+        self.node_list = ListWidget(nodes)
         node_layout.addWidget(self.node_list)
         row = QHBoxLayout()
         for attr, label, callback in (
@@ -87,17 +91,22 @@ class ScriptEditor(QDialog):
             ("move_up", "Move up", lambda: self._move(-1)),
             ("move_down", "Move down", lambda: self._move(1)),
         ):
-            button = QPushButton(tr(label), nodes)
+            button = PushButton(tr(label), nodes)
             setattr(self, attr, button)
             button.clicked.connect(callback)
             row.addWidget(button)
         node_layout.addLayout(row)
-        self.tabs.addTab(nodes, tr("Nodes"))
+        self.pages.addWidget(nodes)
+        self.tabs.addItem("nodes", tr("Nodes"))
+        self.tabs.currentItemChanged.connect(
+            lambda key: self.pages.setCurrentWidget(information if key == "information" else nodes)
+        )
+        self.tabs.setCurrentItem("information")
         buttons = QHBoxLayout()
-        self.variables = QPushButton(tr("Variables"), self)
-        self.commands = QPushButton(tr("Commands"), self)
-        self.save_button = QPushButton(tr("Save"), self)
-        self.close_button = QPushButton(tr("Close"), self)
+        self.variables = PushButton(tr("Variables"), self)
+        self.commands = PushButton(tr("Commands"), self)
+        self.save_button = PrimaryPushButton(tr("Save"), self)
+        self.close_button = PushButton(tr("Close"), self)
         for button in (self.variables, self.commands, self.save_button, self.close_button):
             buttons.addWidget(button)
         layout.addLayout(buttons)
