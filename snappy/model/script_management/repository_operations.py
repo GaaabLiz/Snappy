@@ -9,14 +9,20 @@ import os
 import re
 import stat
 import subprocess
+import tarfile
+import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from pylizlib.core.os.filesystem.locking import FileLock
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
-from snappy.model.script_management.repository_content import RepositoryContent, read_repository
+from snappy.model.script_management.repository_content import (
+    RepositoryContent,
+    _portable_name,
+    read_repository,
+)
 
 _ID = re.compile(r"[0-9a-f]{32}\Z")
 
@@ -80,15 +86,19 @@ class RepositoryOperations:
             if self._check() != identity:
                 raise ValueError("Checkout changed during operation")
 
-    def _git(self, *args, capture=False):
+    def _git(self, *args, capture=False, env=None, output=None, input_data=None):
         try:
             result = subprocess.run(
                 [str(self.git), "-C", str(self.path), *args],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL if input_data is None else None,
+                input=input_data,
+                stdout=output
+                if output is not None
+                else (subprocess.PIPE if capture else subprocess.DEVNULL),
                 stderr=subprocess.DEVNULL,
                 timeout=self.timeout,
                 check=False,
+                env=env,
             )
         except (OSError, subprocess.SubprocessError):
             raise RepositoryOperationError("Git could not complete the operation") from None
@@ -110,6 +120,89 @@ class RepositoryOperations:
             self._git("fetch")
             changes = self._git("status", "--porcelain=v1", "-z", capture=True)
             return CheckoutStatus(content, bool(changes))
+
+    def _validate_commit_tree(self, paths: tuple[str, ...], has_head: bool) -> None:
+        """Validate the tree Git would commit, without changing the real index."""
+        with tempfile.TemporaryDirectory(prefix=".preview-", dir=self.root) as temporary:
+            preview = Path(temporary)
+            environment = os.environ.copy()
+            environment["GIT_INDEX_FILE"] = str(preview / "index")
+            if has_head:
+                self._git("read-tree", "HEAD", env=environment)
+            else:
+                self._git("read-tree", "--empty", env=environment)
+            self._git("--literal-pathspecs", "add", "-A", "--", *paths, env=environment)
+            tree = self._git("write-tree", capture=True, env=environment).strip().decode("ascii")
+            if not re.fullmatch(r"[0-9a-f]{40,64}", tree):
+                raise RepositoryOperationError("Git could not inspect the proposed commit")
+            entries = self._git("ls-tree", "-r", "-z", tree, capture=True).split(b"\0")
+            entries = [item for item in entries if item]
+            if len(entries) > 10_000:
+                raise ValueError("Proposed repository has too many files")
+            objects = []
+            for entry in entries:
+                header, separator, _ = entry.partition(b"\t")
+                parts = header.split(b" ")
+                if not separator or len(parts) != 3 or parts[0] not in (b"100644", b"100755"):
+                    raise ValueError("Links and submodules are not allowed in repositories")
+                objects.append(parts[2])
+            if objects:
+                sizes = self._git(
+                    "cat-file",
+                    "--batch-check=%(objectsize)",
+                    capture=True,
+                    input_data=b"\n".join(objects) + b"\n",
+                ).splitlines()
+                if len(sizes) != len(objects) or not all(item.isdigit() for item in sizes):
+                    raise RepositoryOperationError("Git could not inspect the proposed commit")
+                numbers = [int(item) for item in sizes]
+                if (
+                    any(size > 8 * 1024 * 1024 for size in numbers)
+                    or sum(numbers) > 64 * 1024 * 1024
+                ):
+                    raise ValueError("Proposed repository is too large to validate")
+            archive = preview / "contents.tar"
+            with archive.open("wb") as output:
+                self._git("archive", "--format=tar", tree, output=output)
+            contents = preview / "contents"
+            contents.mkdir()
+            total = 0
+            with tarfile.open(archive, "r:") as source:
+                for member in source:
+                    name = PurePosixPath(member.name)
+                    if (
+                        name.is_absolute()
+                        or not name.parts
+                        or any(part in ("", ".", "..") for part in name.parts)
+                    ):
+                        raise ValueError("Invalid file in proposed commit")
+                    allowed_dirs = {"variables", "commands", "scripts"}
+                    if member.isdir():
+                        if len(name.parts) != 1 or name.parts[0] not in allowed_dirs:
+                            raise ValueError("Unexpected directory in proposed commit")
+                        destination = contents / name.parts[0]
+                        destination.mkdir(parents=True, exist_ok=True)
+                        continue
+                    valid_file = name.parts == ("repo.json",) or (
+                        len(name.parts) == 2
+                        and name.parts[0] in allowed_dirs
+                        and name.parts[1].endswith(".json")
+                    )
+                    if not valid_file or not member.isfile() or member.size > 8 * 1024 * 1024:
+                        raise ValueError("Invalid file in proposed commit")
+                    _portable_name(name.parts[-1])
+                    destination = contents.joinpath(*name.parts)
+                    total += member.size
+                    if total > 64 * 1024 * 1024:
+                        raise ValueError("Proposed repository is too large to validate")
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    stream = source.extractfile(member)
+                    if stream is None:
+                        raise ValueError("Invalid file in proposed commit")
+                    with stream, destination.open("xb") as output:
+                        while chunk := stream.read(1024 * 1024):
+                            output.write(chunk)
+            read_repository(contents)
 
     def commit(self, paths: tuple[str, ...], message: str) -> None:
         """Commit selected definition files without consuming other staged changes.
@@ -147,6 +240,7 @@ class RepositoryOperations:
                 has_head = True
             except RepositoryOperationError:
                 has_head = False
+            self._validate_commit_tree(paths, has_head)
             self._git("--literal-pathspecs", "add", "-A", "--", *paths)
             try:
                 self._git("--literal-pathspecs", "commit", "--only", "-m", message, "--", *paths)

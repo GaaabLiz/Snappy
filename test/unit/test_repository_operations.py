@@ -94,3 +94,33 @@ def test_failed_commit_unstages_new_selection(tmp_path):
     )
     assert not staged
     assert (checkout.path / "repo.json").exists()
+
+
+def test_selective_commit_rejects_invalid_resulting_tree(tmp_path):
+    import subprocess
+    from dataclasses import replace
+
+    from snappy.model.script_management.serialization import serialize_resource
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    git("-C", checkout.path, "config", "user.name", "Test")
+    git("-C", checkout.path, "config", "user.email", "test@example.invalid")
+    foreign = checkout.path / "foreign.txt"
+    foreign.write_text("committed outside Snappy")
+    git("-C", checkout.path, "add", "--all")
+    git("-C", checkout.path, "commit", "-qm", "invalid tree")
+    old_head = subprocess.check_output(
+        [str(resolve_git()), "-C", str(checkout.path), "rev-parse", "HEAD"]
+    )
+    foreign.unlink()
+    (checkout.path / "repo.json").write_bytes(serialize_resource(replace(REPO, name="Updated")))
+    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    with pytest.raises(ValueError, match="Invalid file in proposed commit"):
+        operations.commit(("repo.json",), "Update only metadata")
+    assert (
+        subprocess.check_output([str(resolve_git()), "-C", str(checkout.path), "rev-parse", "HEAD"])
+        == old_head
+    )
+    assert not subprocess.check_output(
+        [str(resolve_git()), "-C", str(checkout.path), "diff", "--cached", "--name-only"]
+    )
