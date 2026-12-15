@@ -246,3 +246,61 @@ def test_operation_waits_for_other_checkout_owner(tmp_path):
             assert started.wait(1)
             assert not future.done()
         assert future.result(timeout=5).content.metadata == REPO
+
+
+def test_removal_requires_matching_preview_and_deletes_only_selected_checkout(tmp_path):
+    import shutil
+    from dataclasses import replace
+
+    from snappy.model.script_management.serialization import serialize_resource
+
+    if not shutil.rmtree.avoids_symlink_attacks:
+        pytest.skip("platform lacks symlink-resistant removal")
+    service = RepositoryCheckout(tmp_path, resolve_git())
+    target = service.create(REPO)
+    other = service.create(REPO)
+    git("-C", target.path, "config", "user.name", "Test")
+    git("-C", target.path, "config", "user.email", "test@example.invalid")
+    git("-C", target.path, "add", "--all")
+    git("-C", target.path, "commit", "-qm", "local commit")
+    operations = RepositoryOperations(tmp_path, target.identity, resolve_git())
+    preview = operations.preview_removal()
+    assert preview.local_only_commits == 1
+    assert not preview.remote_configured
+    assert preview.files == ()
+    (target.path / "repo.json").write_bytes(serialize_resource(replace(REPO, name="Changed")))
+    with pytest.raises(RepositoryOperationError, match="review removal again"):
+        operations.remove_checkout(preview)
+    assert target.path.exists()
+    revised = operations.preview_removal()
+    assert [item.path for item in revised.files] == ["repo.json"]
+    operations.remove_checkout(revised)
+    assert not target.path.exists()
+    assert (other.path / "repo.json").exists()
+
+
+def test_removal_preview_reports_uncommitted_new_repository(tmp_path):
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    preview = RepositoryOperations(tmp_path, checkout.identity, resolve_git()).preview_removal()
+    assert [item.path for item in preview.files] == ["repo.json"]
+    assert preview.local_only_commits == 0
+
+
+def test_removal_reports_completed_when_directory_sync_fails(tmp_path, monkeypatch):
+    import shutil
+
+    from snappy.model.script_management import repository_operations
+
+    if not shutil.rmtree.avoids_symlink_attacks:
+        pytest.skip("platform lacks symlink-resistant removal")
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    preview = operations.preview_removal()
+
+    def fail(_):
+        raise OSError("sync failed")
+
+    monkeypatch.setattr(repository_operations, "sync_directory", fail)
+    with pytest.raises(RepositoryOperationError, match="was removed"):
+        operations.remove_checkout(preview)
+    assert not checkout.path.exists()

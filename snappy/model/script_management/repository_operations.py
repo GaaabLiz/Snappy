@@ -8,6 +8,7 @@ credentials. User configuration and credential helpers are inherited by Git.
 import hashlib
 import os
 import re
+import shutil
 import stat
 import subprocess
 import tarfile
@@ -16,6 +17,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from pylizlib.core.os.filesystem.atomic import AtomicFile
+from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.model.script_management.repository_content import (
@@ -49,6 +52,24 @@ class CheckoutStatus:
     branch: str
     remote_configured: bool
     files: tuple[ChangedFile, ...]
+
+
+@dataclass(frozen=True)
+class RemovalPreview:
+    """The checkout state reviewed before a destructive local removal.
+
+    ``local_only_commits`` compares local refs with cached remote-tracking refs;
+    it does not prove that the real remote is reachable or up to date. The
+    fingerprint contains hashes, never the contents of definitions or URLs.
+    """
+
+    identity: str
+    path: Path
+    files: tuple[ChangedFile, ...]
+    local_only_commits: int
+    remote_configured: bool
+    fingerprint: str
+    directory_identity: tuple[int, int]
 
 
 class RepositoryOperations:
@@ -391,6 +412,104 @@ class RepositoryOperations:
                         *paths,
                     )
                 raise
+
+    def _removal_preview_unlocked(self) -> RemovalPreview:
+        directory_identity = self._check()
+        status = self._status_unlocked()
+        digest = hashlib.sha256()
+        for args in (
+            (
+                "status",
+                "--porcelain=v2",
+                "--branch",
+                "-z",
+                "--untracked-files=all",
+                "--ignored=matching",
+            ),
+            ("diff", "--cached", "--binary", "--no-ext-diff"),
+            ("for-each-ref", "--format=%(refname) %(objectname)"),
+            ("remote", "-v"),
+        ):
+            data = self._git(*args, capture=True)
+            digest.update(len(data).to_bytes(8, "big"))
+            digest.update(data)
+        for directory in (
+            self.path,
+            *(self.path / kind for kind in ("variables", "commands", "scripts")),
+        ):
+            if not directory.exists():
+                continue
+            for path in sorted(directory.iterdir()):
+                if path.is_dir() or path.name == ".git":
+                    continue
+                assert_no_link_components(path)
+                descriptor = AtomicFile.open_file(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+                with os.fdopen(descriptor, "rb") as stream:
+                    before = os.fstat(stream.fileno())
+                    if not stat.S_ISREG(before.st_mode):
+                        raise ValueError("Invalid file in checkout")
+                    name = path.relative_to(self.path).as_posix().encode("utf-8")
+                    digest.update(len(name).to_bytes(8, "big"))
+                    digest.update(name)
+                    digest.update(before.st_size.to_bytes(8, "big"))
+                    while chunk := stream.read(1024 * 1024):
+                        digest.update(chunk)
+                    after = os.fstat(stream.fileno())
+                    assert_no_link_components(path)
+                    current = path.lstat()
+                    if (before.st_dev, before.st_ino) != (current.st_dev, current.st_ino) or (
+                        before.st_size,
+                        before.st_mtime_ns,
+                    ) != (after.st_size, after.st_mtime_ns):
+                        raise ValueError("Checkout changed during inspection")
+        count = self._git(
+            "rev-list", "--count", "--all", "--not", "--remotes", capture=True
+        ).strip()
+        if not count.isdigit():
+            raise RepositoryOperationError("Git could not inspect local commits")
+        return RemovalPreview(
+            self.identity,
+            self.path,
+            status.files,
+            int(count),
+            status.remote_configured,
+            digest.hexdigest(),
+            directory_identity,
+        )
+
+    def preview_removal(self) -> RemovalPreview:
+        """Capture the state the user must review before deleting a checkout."""
+        with self._locked():
+            return self._removal_preview_unlocked()
+
+    def remove_checkout(self, preview: RemovalPreview) -> None:
+        """Remove a checkout only if it still matches the reviewed preview.
+
+        Registry and checkout locks serialize cooperating Snappy processes. A
+        platform without symlink-resistant tree deletion is refused. A failure
+        during deletion can leave a partially removed directory and is reported.
+        """
+        if preview.identity != self.identity or preview.path != self.path:
+            raise ValueError("Removal preview belongs to another checkout")
+        if not shutil.rmtree.avoids_symlink_attacks:
+            raise RepositoryOperationError("Safe checkout removal is unavailable on this platform")
+        with repository_lock(self.root / ".registry.lock", timeout=self.lock_timeout):
+            with repository_lock(self.root / f".lock-{self.identity}", timeout=self.lock_timeout):
+                current = self._removal_preview_unlocked()
+                if current != preview:
+                    raise RepositoryOperationError("Checkout changed; review removal again")
+                try:
+                    shutil.rmtree(self.path)
+                except OSError:
+                    raise RepositoryOperationError(
+                        "Checkout removal was incomplete; some files may have been removed"
+                    ) from None
+                try:
+                    sync_directory(self.root)
+                except OSError:
+                    raise RepositoryOperationError(
+                        "Checkout was removed, but filesystem durability could not be confirmed"
+                    ) from None
 
     def push(self) -> None:
         """Push using Git's configured upstream and existing credentials."""
