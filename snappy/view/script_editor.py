@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -36,6 +37,8 @@ class ScriptEditor(QDialog):
     The editor owns a private session. Save publishes it and leaves the window
     open. Closing a dirty editor offers Save, Discard and Cancel.
     """
+
+    saved = Signal()
 
     def __init__(self, parent: QWidget, session: ScriptEditingSession):
         super().__init__(parent)
@@ -209,6 +212,7 @@ class ScriptEditor(QDialog):
             QMessageBox.warning(self, tr("Save script"), str(error))
             return False
         self._title()
+        self.saved.emit()
         return True
 
     def closeEvent(self, event):
