@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable
 
+from snappy.model.history import defer_action_history
 from snappy.model.script_management.catalogue_access import run_catalogue_action
 from snappy.model.script_management.event_dispatch import perform_and_publish
 
@@ -45,9 +46,10 @@ def execute_catalogue_event(
         except Exception as error:
             return result, None, error
 
-    result, context, error = run_catalogue_action(
-        catalogue, under_lock, is_cancelled=is_cancelled, on_update=on_update
-    )
+    with defer_action_history():
+        result, context, error = run_catalogue_action(
+            catalogue, under_lock, is_cancelled=is_cancelled, on_update=on_update
+        )
     if error is not None:
         logger.error("Could not capture script event: %s", type(error).__name__)
         if on_delivery_error is not None:

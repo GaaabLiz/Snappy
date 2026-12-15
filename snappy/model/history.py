@@ -1,7 +1,7 @@
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from enum import Enum
-from pathlib import Path
 
 from loguru import logger
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
@@ -146,6 +146,30 @@ def init_action_history_db() -> bool:
     return True
 
 
+_deferred_actions = ContextVar("deferred_action_history", default=None)
+
+
+@contextmanager
+def defer_action_history():
+    """Delay action-history writes until the enclosing catalogue work returns.
+
+    Nested users share the same queue. Even on failure, already observed action
+    records are flushed only after the outer context has released its lock.
+    """
+    existing = _deferred_actions.get()
+    if existing is not None:
+        yield
+        return
+    pending = []
+    token = _deferred_actions.set(pending)
+    try:
+        yield
+    finally:
+        _deferred_actions.reset(token)
+        for screen_key, action_key, details in pending:
+            log_action(screen_key, action_key, details)
+
+
 def log_action(screen_key: ActionCategory | str, action_key: ActionType | str, details: str = ""):
     """
     Logs an action without letting history storage errors affect the operation.
@@ -155,6 +179,10 @@ def log_action(screen_key: ActionCategory | str, action_key: ActionType | str, d
         action_key (ActionType | str): The specific action that was performed.
         details (str, optional): Additional details about the action. Defaults to an empty string.
     """
+    deferred = _deferred_actions.get()
+    if deferred is not None:
+        deferred.append((screen_key, action_key, details))
+        return
     try:
         with closing(_get_connection()) as conn:
             with conn:

@@ -315,3 +315,50 @@ def test_real_snapshot_deletion_captures_tags_before_removal():
         assert catalogue.get_by_id(snapshot.id) is None
         assert events[0].snapshot.tags == ("important",)
         assert events[0].snapshot.id == "snapshot"
+
+
+def test_source_action_history_is_written_after_catalogue_unlock(tmp_path, monkeypatch):
+    from contextlib import closing
+
+    from snappy.domain import script_definitions as d
+    from snappy.model import history as history_module
+    from snappy.model.script_management.catalogue_events import execute_catalogue_event
+
+    catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
+    database = tmp_path / "actions.sqlite"
+    monkeypatch.setattr(history_module, "PATH_ACTION_HISTORY_DB", database)
+    assert history_module.init_action_history_db()
+    checks = []
+    original_connection = history_module._get_connection
+
+    def checked_connection():
+        acquired = []
+
+        def competitor():
+            try:
+                with catalogue_access(tmp_path):
+                    acquired.append(True)
+            except Exception:
+                acquired.append(False)
+
+        worker = Thread(target=competitor)
+        worker.start()
+        worker.join(5)
+        checks.extend(acquired)
+        return original_connection()
+
+    monkeypatch.setattr(history_module, "_get_connection", checked_connection)
+
+    def operation():
+        history_module.log_action("Catalogue", "test", "done")
+        return "ok"
+
+    def capture(_):
+        return d.EventContext(d.EventType.SNAPSHOT_CREATED, "cat", d.SnapshotContext("id", "Name"))
+
+    execute_catalogue_event(
+        catalogue, operation, capture, lambda _: None, is_cancelled=lambda: False
+    )
+    assert checks == [True]
+    with closing(original_connection()) as connection:
+        assert connection.execute("SELECT details FROM action_history").fetchone()[0] == "done"
