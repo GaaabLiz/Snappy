@@ -1,6 +1,7 @@
 """Edit one trigger or action without publishing the enclosing script."""
 
 import json
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from PySide6.QtWidgets import (
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
+from snappy.model.script_management.validation import validate_structure
 
 
 class ScriptNodeEditor(QDialog):
@@ -239,7 +241,9 @@ class ScriptNodeEditor(QDialog):
 
     def _accept(self):
         try:
-            self.get_node()
+            node = self.get_node()
+            now = datetime.now(timezone.utc)
+            validate_structure(d.Script("preview", "Preview", "", now, now, (node,)))
         except (ValueError, TypeError) as error:
             QMessageBox.warning(self, tr("Invalid node"), str(error))
             return

@@ -39,3 +39,25 @@ def test_json_node_preserves_native_value(qtbot):
     fields["value"].setText("NaN")
     with pytest.raises(ValueError):
         editor.get_node()
+
+
+def test_invalid_target_keeps_node_dialog_open(qtbot, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    editor = ScriptNodeEditor(None)
+    qtbot.addWidget(editor)
+    editor.show()
+    editor.kind.setCurrentIndex(3)
+    editor.name.setText("Replace")
+    target, fields = editor.file_fields[0]
+    target["location"].setCurrentIndex(
+        target["location"].findData(d.FileLocation.WORKING_DIRECTORY)
+    )
+    target["path"].setText("../outside.txt")
+    fields["find"].setText("old")
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    editor._accept()
+    assert editor.isVisible()
+    assert warnings
+    editor.close()
