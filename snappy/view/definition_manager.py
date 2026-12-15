@@ -1,7 +1,7 @@
 """Manage command or variable definitions through one private draft."""
 
 from pylizlib.qtfw.ui.forms import FormDialog
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QWidget
 from qfluentwidgets import ListWidget, PushButton
 
 from snappy.application.i18n import tr
@@ -20,6 +20,7 @@ from snappy.model.script_management.definition_store import (
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
+from snappy.view.script_dialogs import choose_three
 
 
 class DefinitionManagerDialog(FormDialog):
@@ -155,18 +156,11 @@ class DefinitionManagerDialog(FormDialog):
             self.draft.save()
         except AutomationChoiceRequired as error:
             message = tr("Disable automatic starts for: ") + ", ".join(error.script_ids)
-            result = QMessageBox.question(
-                self,
-                tr("Affected scripts"),
-                message,
-                QMessageBox.StandardButton.Yes
-                | QMessageBox.StandardButton.No
-                | QMessageBox.StandardButton.Cancel,
-            )
-            if result == QMessageBox.StandardButton.Cancel:
+            result = choose_three(self, tr("Affected scripts"), message, tr("Yes"), tr("No"))
+            if result == 0:
                 return False
             try:
-                self.draft.save(disable_automations=result == QMessageBox.StandardButton.Yes)
+                self.draft.save(disable_automations=result == 1)
             except (
                 ValueError,
                 OSError,

@@ -12,7 +12,6 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
-    QMessageBox,
     QVBoxLayout,
 )
 from qfluentwidgets import ComboBox, PushButton, TextEdit
@@ -27,6 +26,7 @@ from snappy.model.script_management.serialization import deserialize_resource
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_workspace import ScriptWorkspace
+from snappy.view.script_dialogs import confirm, show_message
 from snappy.view.terminal_manager import TerminalManager
 
 
@@ -116,7 +116,7 @@ class ScriptWorkspaceController(QObject):
                 finally_call()
 
     def _error(self, error):
-        QMessageBox.warning(self.view, tr("Scripts"), str(error))
+        show_message(self.view, tr("Scripts"), str(error))
 
     def refresh(self):
         """Refresh published definitions and history outside the GUI thread."""
@@ -235,10 +235,7 @@ class ScriptWorkspaceController(QObject):
         if self.service.active_ids(script_id) or self._pending_starts.get(script_id, 0):
             self._error(tr("Stop active executions before removing this script."))
             return
-        choice = QMessageBox.question(
-            self.view, tr("Remove script"), tr("Remove the selected script?")
-        )
-        if choice != QMessageBox.StandardButton.Yes:
+        if not confirm(self.view, tr("Remove script"), tr("Remove the selected script?")):
             return
         if self._pending_starts.get(script_id, 0) or not self.service.block_script(script_id):
             self._error(tr("An execution started. Stop it before removing this script."))

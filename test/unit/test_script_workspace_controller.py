@@ -2,7 +2,7 @@ import shutil
 from datetime import UTC, datetime
 
 import pytest
-from PySide6.QtWidgets import QMessageBox
+from snappy.controller import script_workspace
 
 from snappy.controller.script_workspace import ScriptWorkspaceController
 from snappy.domain import script_definitions as d
@@ -80,7 +80,7 @@ def test_workspace_removes_published_script(qtbot, tmp_path, monkeypatch):
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
     qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
     controller.view.script_list.setCurrentRow(0)
     controller.view.remove.click()
     qtbot.waitUntil(lambda: controller.view.script_list.count() == 0, timeout=5000)

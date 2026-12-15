@@ -148,7 +148,7 @@ def test_cancel_dependency_review_keeps_previous_draft(qtbot, tmp_path, monkeypa
 def test_automation_choice_in_manager(qtbot, tmp_path, monkeypatch, disable):
     from dataclasses import replace
 
-    from PySide6.QtWidgets import QMessageBox
+    from snappy.view import definition_manager
 
     from snappy.model.script_management.definition_store import DefinitionChange, LocalEnvironment
 
@@ -172,8 +172,8 @@ def test_automation_choice_in_manager(qtbot, tmp_path, monkeypatch, disable):
     parent = QWidget()
     qtbot.addWidget(parent)
     dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.COMMAND)
-    answer = QMessageBox.StandardButton.Yes if disable else QMessageBox.StandardButton.No
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: answer)
+    answer = 1 if disable else 2
+    monkeypatch.setattr(definition_manager, "choose_three", lambda *args: answer)
     assert dialog.validate()
     assert store.get(command_record.key).definition.text == "echo changed"
     assert store.get(script_record.key).definition.automatic_enabled is (not disable)
