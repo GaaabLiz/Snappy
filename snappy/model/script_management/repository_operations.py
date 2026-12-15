@@ -88,6 +88,10 @@ class RepositoryOperations:
         root_info = self.root.lstat()
         if (root_info.st_dev, root_info.st_ino) != self._root_identity:
             raise ValueError("Repository root changed")
+        marker = self.root / f".detached-{self.identity}"
+        assert_no_link_components(marker)
+        if marker.exists():
+            raise ValueError("Repository is disconnected")
         assert_no_link_components(self.path)
         info = self.path.lstat()
         if not stat.S_ISDIR(info.st_mode):

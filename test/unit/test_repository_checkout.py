@@ -115,3 +115,18 @@ def test_reports_checkout_published_when_directory_flush_fails(tmp_path, monkeyp
         service.create(REPO)
     assert failure.value.path.is_dir()
     assert [entry.identity for entry in service.list_checkouts().ready] == [failure.value.identity]
+
+
+def test_disconnect_persists_but_keeps_checkout_files(tmp_path):
+    service = RepositoryCheckout(tmp_path, resolve_git())
+    checkout = service.create(REPO)
+    marker = tmp_path / f".detached-{checkout.identity}"
+    assert service.disconnect(checkout.identity) == checkout.path
+    assert marker.is_file()
+    assert (checkout.path / "repo.json").read_bytes() == serialize_resource(REPO)
+    assert RepositoryCheckout(tmp_path, resolve_git()).list_checkouts().ready == ()
+    assert (checkout.path / ".git").is_dir()
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+
+    with pytest.raises(ValueError, match="disconnected"):
+        RepositoryOperations(tmp_path, checkout.identity, resolve_git()).status()

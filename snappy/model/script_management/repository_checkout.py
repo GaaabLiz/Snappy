@@ -15,7 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
-from pylizlib.core.os.filesystem.durability import rename_and_sync
+from pylizlib.core.os.filesystem.atomic import AtomicFile
+from pylizlib.core.os.filesystem.durability import rename_and_sync, sync_directory
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
@@ -114,6 +115,12 @@ class RepositoryCheckout:
                 if not re.fullmatch(r"[0-9a-f]{32}", path.name):
                     continue
                 try:
+                    marker = self.root / f".detached-{path.name}"
+                    assert_no_link_components(marker)
+                    if marker.exists():
+                        if not stat.S_ISREG(marker.lstat().st_mode):
+                            raise ValueError("Invalid detached marker")
+                        continue
                     assert_no_link_components(path)
                     lock_path = self.root / f".lock-{path.name}"
                     assert_no_link_components(lock_path)
@@ -130,6 +137,35 @@ class RepositoryCheckout:
                 except (OSError, ValueError):
                     issues.append(CheckoutIssue(path.name, "invalid"))
         return CheckoutList(tuple(ready), tuple(issues))
+
+    def disconnect(self, identity: str) -> Path:
+        """Hide a checkout from Snappy without removing its local contents.
+
+        The marker is outside the Git working tree. Registry and checkout locks
+        prevent a concurrent Snappy operation from publishing during removal.
+        """
+        if not re.fullmatch(r"[0-9a-f]{32}", identity):
+            raise ValueError("Invalid local repository identity")
+        self._check_root()
+        registry = self.root / ".registry.lock"
+        checkout_lock = self.root / f".lock-{identity}"
+        with repository_lock(registry, timeout=self.lock_timeout):
+            with repository_lock(checkout_lock, timeout=self.lock_timeout):
+                self._check_root()
+                path = self.root / identity
+                assert_no_link_components(path)
+                if not stat.S_ISDIR(path.lstat().st_mode):
+                    raise ValueError("Checkout is not a directory")
+                marker = self.root / f".detached-{identity}"
+                assert_no_link_components(marker)
+                descriptor = AtomicFile.open_file(
+                    marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
+                )
+                with os.fdopen(descriptor, "wb") as stream:
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                sync_directory(self.root)
+                return path
 
     def create(self, metadata: Repository, remote: str = "") -> CreatedCheckout:
         """Initialize a local checkout, optionally setting an origin remote."""
