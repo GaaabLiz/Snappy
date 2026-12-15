@@ -38,7 +38,7 @@ def expire_execution_logs(
     root = Path(root).absolute()
     assert_no_link_components(root)
     logs = RunLogStore(root)
-    entries = history.entries()
+    entries = history.entries(include_dismissed=True)
     removed, skipped = [], []
     for entry in entries:
         if (

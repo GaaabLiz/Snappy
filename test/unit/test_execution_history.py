@@ -119,3 +119,20 @@ def test_existing_history_defaults_to_unmanaged_directory(tmp_path):
         )
     history = ExecutionHistory(path)
     assert history.entries()[0].managed_directory == 0
+
+
+def test_dismissal_requires_finished_run_and_keeps_maintenance_record(tmp_path):
+    from dataclasses import replace
+
+    from snappy.domain import script_definitions as d
+
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    assert not history.dismiss_finished(uuid4().hex)
+    execution = run()
+    lease = history.begin(execution)
+    assert not history.dismiss_finished(execution.id)
+    lease.finish(replace(execution, status=d.ExecutionStatus.SUCCEEDED))
+    assert history.dismiss_finished(execution.id)
+    assert not history.dismiss_finished(execution.id)
+    assert history.entries() == ()
+    assert history.entries(include_dismissed=True)[0].id == execution.id

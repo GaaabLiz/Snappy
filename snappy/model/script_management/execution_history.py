@@ -79,6 +79,10 @@ class ExecutionHistory:
                 )
             if "log_identifier" not in columns:
                 connection.execute("ALTER TABLE script_runs ADD COLUMN log_identifier TEXT")
+            if "dismissed" not in columns:
+                connection.execute(
+                    "ALTER TABLE script_runs ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0"
+                )
 
     @contextmanager
     def _connect(self):
@@ -141,15 +145,35 @@ class ExecutionHistory:
             raise
         return HistoryLease(self, execution.id, lock)
 
-    def entries(self) -> tuple[HistoryEntry, ...]:
-        """Read stored runs in start order without executing their contents."""
+    def entries(self, *, include_dismissed: bool = False) -> tuple[HistoryEntry, ...]:
+        """Read visible runs; maintenance can include records removed from the UI."""
         with self._connect() as connection:
             rows = connection.execute(
                 "SELECT id, script, trigger_id, started_at, finished_at, status, "
                 "working_directory, context, results, managed_directory, log_identifier "
-                "FROM script_runs ORDER BY started_at, id"
+                "FROM script_runs WHERE (? OR dismissed = 0) ORDER BY started_at, id",
+                (include_dismissed,),
             ).fetchall()
         return tuple(HistoryEntry(*row) for row in rows)
+
+    def dismiss_finished(self, run_id: str) -> bool:
+        """Remove a finished run from the UI after checking its lock and status.
+
+        The internal record remains available to retention and recovery so that
+        dismissing history cannot orphan managed files or recovery copies.
+        """
+        lock = FileLock(self._lock_path(run_id), create_mode=None)
+        try:
+            with lock:
+                with self._connect() as connection:
+                    cursor = connection.execute(
+                        "UPDATE script_runs SET dismissed = 1 "
+                        "WHERE id = ? AND status != ? AND finished_at IS NOT NULL AND dismissed = 0",
+                        (run_id, d.ExecutionStatus.RUNNING.value),
+                    )
+                    return cursor.rowcount == 1
+        except (FileLockBusyError, FileNotFoundError):
+            return False
 
     def recover_interrupted(self) -> tuple[str, ...]:
         """Mark unlocked running records interrupted; leave active runs intact.
