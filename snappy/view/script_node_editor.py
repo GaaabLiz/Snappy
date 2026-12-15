@@ -5,21 +5,18 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from PySide6.QtWidgets import (
-    QCheckBox,
-    QComboBox,
     QDialog,
-    QDialogButtonBox,
     QFormLayout,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
-    QGroupBox,
-    QLineEdit,
     QMessageBox,
-    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
+)
+from qfluentwidgets import (
+    BodyLabel, CardWidget, CheckBox, ComboBox, LineEdit, PrimaryPushButton, PushButton,
 )
 
 from snappy.application.i18n import tr
@@ -53,11 +50,11 @@ class ScriptNodeEditor(QDialog):
         self.setMinimumWidth(520)
         layout = QVBoxLayout(self)
         common = QFormLayout()
-        self.kind = QComboBox(self)
+        self.kind = ComboBox(self)
         for label, cls in self.TYPES:
-            self.kind.addItem(tr(label), cls)
-        self.name = QLineEdit(self)
-        self.description = QLineEdit(self)
+            self.kind.addItem(tr(label), userData=cls)
+        self.name = LineEdit(self)
+        self.description = LineEdit(self)
         common.addRow(tr("Type"), self.kind)
         common.addRow(tr("Name"), self.name)
         common.addRow(tr("Description"), self.description)
@@ -72,9 +69,9 @@ class ScriptNodeEditor(QDialog):
         self.tags = self._line(form, "Tags (comma separated)")
         self.pages.addWidget(auto)
         command, form = self._page()
-        self.command = QComboBox(self)
+        self.command = ComboBox(self)
         for item in commands:
-            self.command.addItem(item.name, item.id)
+            self.command.addItem(item.name, userData=item.id)
         form.addRow(tr("Command"), self.command)
         self.pages.addWidget(command)
         self.file_fields = []
@@ -90,7 +87,7 @@ class ScriptNodeEditor(QDialog):
             }[cls]:
                 fields[field] = self._line(form, label)
             if cls is d.ReplaceRegex:
-                fields["first_only"] = QCheckBox(tr("Replace first match only"), page)
+                fields["first_only"] = CheckBox(tr("Replace first match only"), page)
                 fields["first_only"].setChecked(True)
                 form.addRow(fields["first_only"])
             self.file_fields.append((target, fields))
@@ -102,12 +99,15 @@ class ScriptNodeEditor(QDialog):
         self.backup_snapshot = self._identity(form, "Snapshot ID", "snapshot")
         self.pages.addWidget(backup)
         self.kind.currentIndexChanged.connect(self.pages.setCurrentIndex)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self._accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        cancel = PushButton(tr("Cancel"), self)
+        confirm = PrimaryPushButton(tr("OK"), self)
+        cancel.clicked.connect(self.reject)
+        confirm.clicked.connect(self._accept)
+        buttons.addWidget(cancel)
+        buttons.addWidget(confirm)
+        layout.addLayout(buttons)
         if node is not None:
             self._load(node)
 
@@ -117,16 +117,16 @@ class ScriptNodeEditor(QDialog):
         return page, form
 
     def _line(self, form, label):
-        widget = QLineEdit(self)
+        widget = LineEdit(self)
         form.addRow(tr(label), widget)
         return widget
 
     def _identity(self, form, label, kind, *, multiple=False):
         """Offer known catalogue or snapshot identities without hiding manual input."""
-        widget = QLineEdit(self)
+        widget = LineEdit(self)
         row = QHBoxLayout()
         row.addWidget(widget)
-        button = QPushButton(tr("Select"), self)
+        button = PushButton(tr("Select"), self)
         row.addWidget(button)
         form.addRow(tr(label), row)
         button.clicked.connect(lambda: self._choose_identity(widget, kind, multiple))
@@ -152,18 +152,21 @@ class ScriptNodeEditor(QDialog):
             field.setText(value)
 
     def _enum(self, form, label, cls):
-        widget = QComboBox(self)
+        widget = ComboBox(self)
         for value in cls:
-            widget.addItem(tr(value.value.replace("_", " ").capitalize()), value)
+            widget.addItem(tr(value.value.replace("_", " ").capitalize()), userData=value)
         form.addRow(tr(label), widget)
         return widget
 
     def _target_form(self, form):
-        group = QGroupBox(tr("Target file"), self)
-        target_form = QFormLayout(group)
+        group = CardWidget(self)
+        group_layout = QVBoxLayout(group)
+        group_layout.addWidget(BodyLabel(tr("Target file"), group))
+        target_form = QFormLayout()
+        group_layout.addLayout(target_form)
         fields = {
             "location": self._enum(target_form, "Location", d.FileLocation),
-            "path": QLineEdit(self),
+            "path": LineEdit(self),
             "association_source": self._enum(
                 target_form, "Association source", d.AssociationSource
             ),
@@ -173,7 +176,7 @@ class ScriptNodeEditor(QDialog):
         }
         path_row = QHBoxLayout()
         path_row.addWidget(fields["path"])
-        browse = QPushButton(tr("File…"), group)
+        browse = PushButton(tr("File…"), group)
         path_row.addWidget(browse)
         target_form.insertRow(1, tr("File path"), path_row)
         browse.setEnabled(fields["location"].currentData() is d.FileLocation.LOCAL)
@@ -194,7 +197,7 @@ class ScriptNodeEditor(QDialog):
     def _select(combo, data):
         index = combo.findData(data)
         if index < 0 and data is not None:
-            combo.addItem(str(data), data)
+            combo.addItem(str(data), userData=data)
             index = combo.count() - 1
         combo.setCurrentIndex(index)
 
@@ -215,11 +218,11 @@ class ScriptNodeEditor(QDialog):
                 for key, widget in target.items():
                     value = getattr(node.target, key)
                     self._select(widget, value) if isinstance(
-                        widget, QComboBox
+                        widget, ComboBox
                     ) else widget.setText(value)
             for key, widget in fields.items():
                 value = getattr(node, key)
-                if isinstance(widget, QCheckBox):
+                if isinstance(widget, CheckBox):
                     widget.setChecked(value)
                 elif isinstance(node, d.SetJson) and key == "value":
                     widget.setText(json.dumps(value, ensure_ascii=False))
@@ -274,13 +277,13 @@ class ScriptNodeEditor(QDialog):
         target = d.FileTarget(
             **{
                 key: widget.currentData()
-                if isinstance(widget, QComboBox)
+                if isinstance(widget, ComboBox)
                 else widget.text().strip()
                 for key, widget in target_fields.items()
             }
         )
         values = {
-            key: widget.isChecked() if isinstance(widget, QCheckBox) else widget.text()
+            key: widget.isChecked() if isinstance(widget, CheckBox) else widget.text()
             for key, widget in fields.items()
         }
         if cls is d.SetJson:
