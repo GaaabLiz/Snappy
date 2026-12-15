@@ -8,6 +8,9 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Disconnect": {"it": "Scollega"},
+    "Disconnect repository": {"it": "Scollega repository"},
+    "Disconnect this repository? Its local files will be kept.": {"it": "Scollegare il repository? I file locali saranno conservati."},
     "Commit changes": {"it": "Crea commit"},
     "Commit": {"it": "Commit"},
     "Already staged": {"it": "Già preparato"},

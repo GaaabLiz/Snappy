@@ -11,6 +11,7 @@ from snappy.application.i18n import tr
 from snappy.domain.script_definitions import Repository
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_operations import RepositoryOperations
+from snappy.view.common.dialogs import confirm
 from snappy.view.repository_manager import RepositoryInputDialog, RepositoryManagerDialog
 
 
@@ -32,6 +33,7 @@ class RepositoryManagerController(QObject):
         self.view.refresh_requested.connect(self.refresh)
         self.view.operation_requested.connect(self.operation)
         self.view.commit_requested.connect(self.commit)
+        self.view.disconnect_requested.connect(self.disconnect)
 
     def open(self):
         """Show the manager and load the initial validated checkout list."""
@@ -123,3 +125,18 @@ class RepositoryManagerController(QObject):
             self.view.show_status(identity, status)
 
         self._run(work, display=display)
+
+    def disconnect(self, identity):
+        if not confirm(
+            self.view,
+            tr("Disconnect repository"),
+            tr("Disconnect this repository? Its local files will be kept."),
+        ):
+            return
+
+        def work():
+            service = RepositoryCheckout(self.root, Path("git"))
+            service.disconnect(identity)
+            return service.list_checkouts()
+
+        self._run(work)

@@ -90,6 +90,7 @@ class RepositoryManagerDialog(FormDialog):
     refresh_requested = Signal()
     operation_requested = Signal(str, str)
     commit_requested = Signal(str, object, str)
+    disconnect_requested = Signal(str)
 
     def __init__(self, parent: QWidget):
         super().__init__(tr("Manage repositories"), parent, translate=tr)
@@ -111,7 +112,13 @@ class RepositoryManagerDialog(FormDialog):
         self.create_button = PushButton(tr("Create"), self)
         self.clone_button = PushButton(tr("Connect"), self)
         self.refresh_button = PushButton(tr("Refresh"), self)
-        for button in (self.create_button, self.clone_button, self.refresh_button):
+        self.disconnect_button = PushButton(tr("Disconnect"), self)
+        for button in (
+            self.create_button,
+            self.clone_button,
+            self.refresh_button,
+            self.disconnect_button,
+        ):
             add_row.addWidget(button)
         form.addRow(add_row)
         operations = QHBoxLayout()
@@ -131,6 +138,7 @@ class RepositoryManagerDialog(FormDialog):
         self.pull.clicked.connect(lambda: self._request("pull"))
         self.push.clicked.connect(lambda: self._request("push"))
         self.commit_button.clicked.connect(self._commit)
+        self.disconnect_button.clicked.connect(self._disconnect)
         self.list.currentRowChanged.connect(self._selection)
         self._selection(-1)
 
@@ -172,7 +180,7 @@ class RepositoryManagerDialog(FormDialog):
     def _selection(self, _):
         identity = self._selected()
         entry = next((item for item in self.entries if item.identity == identity), None)
-        for button in (self.inspect, self.fetch, self.pull, self.push):
+        for button in (self.inspect, self.fetch, self.pull, self.push, self.disconnect_button):
             button.setEnabled(not self.busy and entry is not None)
         if entry is None:
             self.commit_button.setEnabled(False)
@@ -196,6 +204,11 @@ class RepositoryManagerDialog(FormDialog):
             )
             text += " · " + (tr("Local changes") if status.modified else tr("No local changes"))
         self.details.setText(text)
+
+    def _disconnect(self):
+        identity = self._selected()
+        if identity:
+            self.disconnect_requested.emit(identity)
 
     def _commit(self):
         identity = self._selected()
