@@ -1,5 +1,6 @@
 from pylizlib.core.os.snap import SnapDirAssociation, Snapshot
-from PySide6.QtWidgets import QDialog, QMessageBox
+from PySide6.QtWidgets import QDialog
+from snappy.view import client_paths_dialog
 
 from snappy.view.client_paths_dialog import ClientPathsDialog
 from snappy.view.setting_catalogue import CatalogueStorageDialog
@@ -31,8 +32,8 @@ def test_client_paths_dialog_requires_absolute_mapping_for_every_folder(
     )
     warnings = []
     monkeypatch.setattr(
-        QMessageBox,
-        "warning",
+        client_paths_dialog,
+        "show_message",
         lambda *args: warnings.append(args[2]),
     )
     dialog = ClientPathsDialog(snapshot, {"one": tmp_path / "one"})

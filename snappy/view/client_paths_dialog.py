@@ -5,19 +5,16 @@ from pathlib import Path
 from pylizlib.core.os.snap import Snapshot
 from PySide6.QtWidgets import (
     QDialog,
-    QDialogButtonBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QMessageBox,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
+from qfluentwidgets import BodyLabel, LineEdit, PrimaryPushButton, PushButton
 
 from snappy.application.i18n import tr
+from snappy.view.common.dialogs import show_message
 
 
 class ClientPathsDialog(QDialog):
@@ -28,10 +25,10 @@ class ClientPathsDialog(QDialog):
         self.snapshot = snapshot
         self.setWindowTitle(tr("Map folders on this computer"))
         self.setMinimumWidth(680)
-        self._edits: dict[str, QLineEdit] = {}
+        self._edits: dict[str, LineEdit] = {}
 
         layout = QVBoxLayout(self)
-        description = QLabel(
+        description = BodyLabel(
             tr(
                 "Choose the local destination for each folder in {name}. These paths apply only "
                 "to this Snappy profile.",
@@ -47,9 +44,10 @@ class ClientPathsDialog(QDialog):
             row = QWidget(self)
             row_layout = QHBoxLayout(row)
             row_layout.setContentsMargins(0, 0, 0, 0)
-            edit = QLineEdit(str(existing.get(association.folder_id, "")), row)
+            edit = LineEdit(row)
+            edit.setText(str(existing.get(association.folder_id, "")))
             edit.setPlaceholderText(tr("Choose a local folder"))
-            browse = QPushButton(tr("Browse…"), row)
+            browse = PushButton(tr("Browse…"), row)
             browse.clicked.connect(lambda checked=False, target=edit: self._browse(target))
             row_layout.addWidget(edit, 1)
             row_layout.addWidget(browse)
@@ -62,15 +60,15 @@ class ClientPathsDialog(QDialog):
             form.addRow(label, row)
 
         layout.addLayout(form)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
-            parent=self,
-        )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("Save mappings"))
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Cancel"))
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        cancel = PushButton(tr("Cancel"), self)
+        save = PrimaryPushButton(tr("Save mappings"), self)
+        cancel.clicked.connect(self.reject)
+        save.clicked.connect(self.accept)
+        buttons.addWidget(cancel)
+        buttons.addWidget(save)
+        layout.addLayout(buttons)
 
     @property
     def paths(self) -> dict[str, Path]:
@@ -82,7 +80,7 @@ class ClientPathsDialog(QDialog):
     def accept(self):
         values = self.paths
         if any(not str(path) or not path.is_absolute() for path in values.values()):
-            QMessageBox.warning(
+            show_message(
                 self,
                 tr("Folder mapping required"),
                 tr("Choose an absolute local path for every snapshot folder."),
@@ -90,7 +88,7 @@ class ClientPathsDialog(QDialog):
             return
         super().accept()
 
-    def _browse(self, edit: QLineEdit):
+    def _browse(self, edit: LineEdit):
         directory = QFileDialog.getExistingDirectory(
             self,
             tr("Choose a local folder"),

@@ -4,17 +4,13 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
-    QDialogButtonBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QPushButton,
     QVBoxLayout,
 )
+from qfluentwidgets import BodyLabel, ComboBox, LineEdit, PrimaryPushButton, PushButton
 
 from snappy.application.i18n import tr
 
@@ -27,19 +23,20 @@ class CatalogueStorageDialog(QDialog):
         self.setWindowTitle(tr("Catalogue storage"))
         self.setMinimumWidth(560)
 
-        self.storage_type = QComboBox(self)
-        self.storage_type.addItem(tr("Local folder"), False)
-        self.storage_type.addItem(tr("Network share"), True)
+        self.storage_type = ComboBox(self)
+        self.storage_type.addItem(tr("Local folder"), userData=False)
+        self.storage_type.addItem(tr("Network share"), userData=True)
         self.storage_type.setCurrentIndex(1 if remote else 0)
 
-        self.path_edit = QLineEdit(path, self)
+        self.path_edit = LineEdit(self)
+        self.path_edit.setText(path)
         self.path_edit.setPlaceholderText(tr("Choose a catalogue folder"))
-        self.browse_button = QPushButton(tr("Browse…"), self)
+        self.browse_button = PushButton(tr("Browse…"), self)
         path_row = QHBoxLayout()
         path_row.addWidget(self.path_edit, 1)
         path_row.addWidget(self.browse_button)
 
-        self.description = QLabel(self)
+        self.description = BodyLabel(self)
         self.description.setWordWrap(True)
         self.description.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
 
@@ -47,22 +44,22 @@ class CatalogueStorageDialog(QDialog):
         form.addRow(tr("Storage type"), self.storage_type)
         form.addRow(tr("Catalogue folder"), path_row)
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
-            parent=self,
-        )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("Use catalogue"))
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Cancel"))
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        cancel = PushButton(tr("Cancel"), self)
+        accept = PrimaryPushButton(tr("Use catalogue"), self)
+        buttons.addWidget(cancel)
+        buttons.addWidget(accept)
 
         layout = QVBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(self.description)
-        layout.addWidget(buttons)
+        layout.addLayout(buttons)
 
         self.browse_button.clicked.connect(self._browse)
         self.storage_type.currentIndexChanged.connect(self._update_description)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        accept.clicked.connect(self.accept)
+        cancel.clicked.connect(self.reject)
         self._update_description()
 
     @property
