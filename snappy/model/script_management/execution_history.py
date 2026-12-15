@@ -168,7 +168,8 @@ class ExecutionHistory:
                 with self._connect() as connection:
                     cursor = connection.execute(
                         "UPDATE script_runs SET dismissed = 1 "
-                        "WHERE id = ? AND status != ? AND finished_at IS NOT NULL AND dismissed = 0",
+                        "WHERE id = ? AND status != ? AND finished_at IS NOT NULL "
+                        "AND dismissed = 0",
                         (run_id, d.ExecutionStatus.RUNNING.value),
                     )
                     return cursor.rowcount == 1
