@@ -1,6 +1,6 @@
 """Create and manage script variables."""
 
-from pylizlib.qtfw.ui.forms import DefinitionsDialog, FormDialog
+from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtWidgets import QWidget
 from qfluentwidgets import LineEdit
 
@@ -25,14 +25,3 @@ class VariableEditor(FormDialog):
         return Variable(self.key.text().strip(), self.value.text())
 
 
-class VariablesDialog(DefinitionsDialog[Variable]):
-    def __init__(self, parent, items, edit, validate):
-        super().__init__(
-            tr("Manage variables"),
-            parent,
-            items,
-            lambda item: item.key,
-            edit,
-            validate,
-            translate=tr,
-        )

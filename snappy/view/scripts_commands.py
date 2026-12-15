@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from pylizlib.qt.processes import supports_shell_profile
-from pylizlib.qtfw.ui.forms import DefinitionsDialog, FormDialog, field, paragraph
+from pylizlib.qtfw.ui.forms import FormDialog, field, paragraph
 from PySide6.QtCore import (
     QProcessEnvironment,
     QRectF,
@@ -516,14 +516,3 @@ class ShellCommandInput(PlainTextEdit):
             self.show_error("")
 
 
-class CommandsDialog(DefinitionsDialog[Command]):
-    def __init__(self, parent, items, edit, validate):
-        super().__init__(
-            tr("Manage commands"),
-            parent,
-            items,
-            lambda item: item.name,
-            edit,
-            validate,
-            translate=tr,
-        )
