@@ -33,17 +33,18 @@ class ScriptsSettingsTab(SettingsTabBase):
                 text=tr("Choose directory"),
                 icon=FluentIcon.FOLDER,
                 title=tr("Default working directory for new scripts"),
-                content=app_settings.get(setting_working_directory) or PATH_SCRIPTS.as_posix(),
+                content=app_settings.get(setting_working_directory)
+                or tr("Automatic per execution"),
             )
             self.install_tooltip(
                 self.card_script_working_directory,
                 tr(
-                    "Used only for new scripts; if unset, commands use the Snappy Scripts folder. "
+                    "Used only for new scripts. When unset, each execution gets its own directory. "
                     "Existing scripts stay unchanged."
                 ),
             )
             self.reset_script_working_directory = PushButton(
-                tr("Use Snappy Scripts folder"), self.card_script_working_directory
+                tr("Use automatic directory"), self.card_script_working_directory
             )
             self.card_script_working_directory.hBoxLayout.insertWidget(
                 self.card_script_working_directory.hBoxLayout.count() - 1,
@@ -61,9 +62,7 @@ class ScriptsSettingsTab(SettingsTabBase):
             self.reset_script_working_directory.clicked.connect(
                 lambda: app_settings.set(setting_working_directory, "")
             )
-            setting_working_directory.valueChanged.connect(
-                self.tab._show_script_working_directory
-            )
+            setting_working_directory.valueChanged.connect(self.tab._show_script_working_directory)
             self.add_card(setting_working_directory, self.card_script_working_directory)
 
             setting_notify_success = AppSettings.script_notify_automatic_success
@@ -75,14 +74,16 @@ class ScriptsSettingsTab(SettingsTabBase):
             )
             self.add_card(setting_notify_success, self.card_script_notify_success)
 
-            setting_continue = AppSettings.script_continue_on_error
-            self.card_script_continue_on_error = SwitchSettingCard(
+            behavior = AppSettings.script_terminal_close_behavior
+            labels = {"confirm": "Ask and stop execution", "keep": "Keep execution running"}
+            self.card_terminal_behavior = ComboSettingCard(
+                behavior,
                 FluentIcon.COMMAND_PROMPT,
-                tr("Continue script after a command fails"),
-                tr("Run remaining commands and treat the script as successful."),
-                configItem=setting_continue,
+                tr("Closing an active terminal"),
+                tr("Choose whether closing the terminal stops or keeps the execution."),
+                label=lambda value: tr(labels[value]),
             )
-            self.add_card(setting_continue, self.card_script_continue_on_error)
+            self.add_card(None, self.card_terminal_behavior)
 
     class LogSection(SettingsSectionBase):
         title_key = "Logs"
@@ -98,41 +99,20 @@ class ScriptsSettingsTab(SettingsTabBase):
                 label=lambda days: tr(retention_labels[days]),
             )
             self.add_card(None, self.card_script_log_retention)
+            days = AppSettings.script_execution_retention_days
+            self.card_execution_retention = ComboSettingCard(
+                days,
+                FluentIcon.FOLDER,
+                tr("Keep execution directories"),
+                tr("Remove expired automatic working directories after executions finish."),
+                label=lambda value: tr("{days} days", days=value),
+            )
+            self.add_card(None, self.card_execution_retention)
 
     class AdvancedSection(SettingsSectionBase):
         title_key = "Advanced"
 
         def build(self) -> None:
-            self.card_script_cancel_grace_period = ComboSettingCard(
-                AppSettings.script_cancel_grace_period_seconds,
-                FluentIcon.COMMAND_PROMPT,
-                tr("Wait before force-stopping a command"),
-                tr(
-                    "After cancellation, send SIGTERM and wait before forcing command termination "
-                    "on macOS and Linux."
-                ),
-                label=lambda seconds: f"{seconds:g} s",
-            )
-            self.add_card(None, self.card_script_cancel_grace_period)
-
-            self.card_script_replacement_size = ComboSettingCard(
-                AppSettings.script_replacement_max_file_mib,
-                FluentIcon.DOCUMENT,
-                tr("Maximum file size for text replacement"),
-                tr("Increasing this limit uses more memory and can make replacements take longer."),
-                label=lambda size: f"{size} MiB",
-            )
-            self.add_card(None, self.card_script_replacement_size)
-
-            self.card_script_regex_timeout = ComboSettingCard(
-                AppSettings.script_replacement_regex_timeout_seconds,
-                FluentIcon.SEARCH,
-                tr("Regex replacement timeout"),
-                tr("Maximum time allowed for a single regex replacement."),
-                label=lambda seconds: f"{seconds} s",
-            )
-            self.add_card(None, self.card_script_regex_timeout)
-
             self.card_script_font_size = ComboSettingCard(
                 AppSettings.script_font_size,
                 FluentIcon.FONT,
@@ -164,5 +144,5 @@ class ScriptsSettingsTab(SettingsTabBase):
             app_settings.set(AppSettings.script_default_working_directory, directory)
 
     def _show_script_working_directory(self, directory: str) -> None:
-        self.card_script_working_directory.setContent(directory or PATH_SCRIPTS.as_posix())
+        self.card_script_working_directory.setContent(directory or tr("Automatic per execution"))
         self.general_section.reset_script_working_directory.setEnabled(bool(directory))
