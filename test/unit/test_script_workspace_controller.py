@@ -86,3 +86,36 @@ def test_workspace_removes_published_script(qtbot, tmp_path, monkeypatch):
     qtbot.waitUntil(lambda: controller.view.script_list.count() == 0, timeout=5000)
     assert not service.active_ids()
     controller.pool.waitForDone(5000)
+
+
+def test_preparing_launch_blocks_script_removal(qtbot, tmp_path, monkeypatch):
+    from threading import Event
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    started, release = Event(), Event()
+    original_snapshot = store.snapshot
+
+    def delayed_snapshot():
+        started.set()
+        release.wait(5)
+        return original_snapshot()
+
+    monkeypatch.setattr(store, "snapshot", delayed_snapshot)
+    errors = []
+    monkeypatch.setattr(controller, "_error", errors.append)
+    controller.play("job")
+    try:
+        qtbot.waitUntil(started.is_set, timeout=5000)
+        assert controller.has_active_work()
+        controller.remove("job")
+        assert errors and "active" in errors[0].lower()
+    finally:
+        release.set()
+    qtbot.waitUntil(
+        lambda: bool(history.entries()) and history.entries()[0].status == "succeeded", timeout=8000
+    )
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)

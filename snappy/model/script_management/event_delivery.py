@@ -1,5 +1,7 @@
 """Move successful catalogue events to the script execution service safely."""
 
+from threading import Lock
+
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 
 from snappy.model.script_management.event_dispatch import select_event_runs
@@ -37,6 +39,7 @@ class EventDelivery(QObject):
     """
 
     accepted = Signal(str, str, str)
+    pending_changed = Signal(int)
     failed = Signal(str, str, str)
     _requested = Signal(object)
 
@@ -46,12 +49,22 @@ class EventDelivery(QObject):
         self.execution_service = execution_service
         self.pool = QThreadPool(self)
         self._jobs = set()
+        self._pending_lock = Lock()
+        self._pending = 0
         self._requested.connect(self._select, Qt.ConnectionType.QueuedConnection)
 
     def publish(self, context):
         """Queue one validated event without accessing the catalogue or UI."""
         validate_event_context(context)
-        self._requested.emit(context)
+        with self._pending_lock:
+            self._pending += 1
+            count = self._pending
+        self.pending_changed.emit(count)
+        try:
+            self._requested.emit(context)
+        except Exception:
+            self._finish_request()
+            raise
 
     def _select(self, context):
         job = _Selection(self.store, context)
@@ -60,9 +73,31 @@ class EventDelivery(QObject):
             lambda batch, error: self._selected(job, batch, error),
             Qt.ConnectionType.QueuedConnection,
         )
-        self.pool.start(job)
+        try:
+            self.pool.start(job)
+        except Exception as error:
+            self._jobs.discard(job)
+            self.failed.emit("", "", str(error))
+            self._finish_request()
+
+    def pending_count(self):
+        """Count events queued for selection or waiting to start their runs."""
+        with self._pending_lock:
+            return self._pending
+
+    def _finish_request(self):
+        with self._pending_lock:
+            self._pending -= 1
+            count = self._pending
+        self.pending_changed.emit(count)
 
     def _selected(self, job, batch, error):
+        try:
+            self._publish_selected(job, batch, error)
+        finally:
+            self._finish_request()
+
+    def _publish_selected(self, job, batch, error):
         self._jobs.discard(job)
         if error is not None:
             self.failed.emit("", "", str(error))

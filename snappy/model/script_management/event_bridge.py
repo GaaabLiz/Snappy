@@ -21,8 +21,11 @@ class CatalogueEventRequest:
     event: d.EventType
     catalogue_path: Path
     snapshot_id: str | None = None
+    snapshot_name: str | None = None
     associations: tuple[tuple[str, Path], ...] = ()
     archive: Path | None = None
+    successful: bool = True
+    tags: tuple[str, ...] = ()
     source_snapshot_id: str | None = None
 
 
@@ -49,6 +52,8 @@ class CatalogueEventBridge(QObject):
 
     def perform(self, catalogue, request: CatalogueEventRequest, operation):
         """Run and capture one source operation; report delivery errors separately."""
+        if not request.successful:
+            return operation()
         if Path(catalogue.path_catalogue).absolute() != Path(request.catalogue_path).absolute():
             raise ValueError("The selected catalogue changed before the operation")
         snapshot_id = (

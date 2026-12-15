@@ -74,6 +74,7 @@ class ScriptWorkspaceController(QObject):
         self._jobs = set()
         self._editors = set()
         self._refresh_version = 0
+        self._pending_starts = {}
         self.view.create_requested.connect(self.create)
         self.view.edit_requested.connect(self.edit)
         self.view.remove_requested.connect(self.remove)
@@ -196,7 +197,7 @@ class ScriptWorkspaceController(QObject):
             self.refresh()
 
     def remove(self, script_id):
-        if self.service.active_ids(script_id):
+        if self.service.active_ids(script_id) or self._pending_starts.get(script_id, 0):
             self._error(tr("Stop active executions before removing this script."))
             return
         choice = QMessageBox.question(
@@ -204,7 +205,7 @@ class ScriptWorkspaceController(QObject):
         )
         if choice != QMessageBox.StandardButton.Yes:
             return
-        if not self.service.block_script(script_id):
+        if self._pending_starts.get(script_id, 0) or not self.service.block_script(script_id):
             self._error(tr("An execution started. Stop it before removing this script."))
             return
 
@@ -213,12 +214,18 @@ class ScriptWorkspaceController(QObject):
             draft.remove(DefinitionKey(DefinitionKind.SCRIPT, script_id))
             draft.save()
 
+        removed = [False]
+
+        def complete(_):
+            removed[0] = True
+            self.refresh()
+
+        def release_failed():
+            if not removed[0]:
+                self.service.unblock_script(script_id)
+
         try:
-            self._submit(
-                delete,
-                lambda _: self.refresh(),
-                finally_call=lambda: self.service.unblock_script(script_id),
-            )
+            self._submit(delete, complete, finally_call=release_failed)
         except Exception:
             self.service.unblock_script(script_id)
             raise
@@ -264,7 +271,22 @@ class ScriptWorkspaceController(QObject):
             self.service.start(prepared)
             self.refresh()
 
-        self._submit(prepare, start)
+        self._pending_starts[script_id] = self._pending_starts.get(script_id, 0) + 1
+
+        def finished_preparing():
+            self._pending_starts[script_id] -= 1
+            if not self._pending_starts[script_id]:
+                del self._pending_starts[script_id]
+
+        try:
+            self._submit(prepare, start, finally_call=finished_preparing)
+        except Exception:
+            finished_preparing()
+            raise
+
+    def has_active_work(self):
+        """Include launches still preparing as well as running executions."""
+        return bool(self._pending_starts or self.service.active_ids())
 
     def stop(self, run_id):
         if not self.service.stop(run_id):
