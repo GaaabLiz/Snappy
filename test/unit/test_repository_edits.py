@@ -95,3 +95,17 @@ def test_interrupted_group_is_recovered_before_next_read(tmp_path, monkeypatch):
     assert {item.path for item in result} == {"repo.json", "scripts/example.json"}
     assert next(item for item in result if item.path == "repo.json").definition.name == "Updated"
     assert not list(checkout.path.rglob("*.previous"))
+
+
+def test_unrelated_concurrent_change_invalidates_reviewed_snapshot(tmp_path):
+    checkout, store = make_store(tmp_path)
+    original = store.inspect()
+    metadata = next(item for item in original.files if item.path == "repo.json")
+    store.save((RepositoryEdit("variables/root.json", None, VAR),))
+    with pytest.raises(RepositoryEditConflict, match="Repository changed"):
+        store.save(
+            (RepositoryEdit("repo.json", metadata.revision, replace(REPO, name="Draft")),),
+            expected_snapshot=original,
+        )
+    assert store.inspect().content.metadata.name == REPO.name
+    assert (checkout.path / "variables" / "root.json").exists()

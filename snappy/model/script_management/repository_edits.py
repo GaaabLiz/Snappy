@@ -150,12 +150,17 @@ class RepositoryEdits:
                 raise RepositoryEditConflict("Repository changed during inspection")
             return RepositorySnapshot(content, self._records(files))
 
-    def save(self, edits: tuple[RepositoryEdit, ...]):
-        """Atomically publish related changes, or preserve them for recovery."""
+    def save(self, edits: tuple[RepositoryEdit, ...], *, expected_snapshot=None):
+        """Publish related changes, optionally guarding the whole reviewed snapshot."""
         if not edits or len({edit.path for edit in edits}) != len(edits):
             raise ValueError("Select distinct repository files")
         with self.operations._locked():
             original = self._read_files()
+            if expected_snapshot is not None:
+                expected = {item.path: item.revision for item in expected_snapshot.files}
+                actual = {name: hashlib.sha256(data).hexdigest() for name, data in original.items()}
+                if actual != expected:
+                    raise RepositoryEditConflict("Repository changed while editing")
             proposed = dict(original)
             entries = []
             payloads = []
