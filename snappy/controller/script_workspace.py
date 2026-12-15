@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -344,9 +345,14 @@ class ScriptWorkspaceController(QObject):
         layout = QVBoxLayout(dialog)
         text = QTextEdit(dialog)
         text.setReadOnly(True)
+        context = json.loads(entry.context) if entry.context else None
         text.setPlainText(
             f"{script.name}\n{entry.status}\n{entry.working_directory}\n\n"
-            + json.dumps(json.loads(entry.results), ensure_ascii=False, indent=2)
+            + json.dumps(
+                {"context": context, "results": json.loads(entry.results)},
+                ensure_ascii=False,
+                indent=2,
+            )
         )
         layout.addWidget(text)
         controls = QHBoxLayout()
@@ -363,6 +369,21 @@ class ScriptWorkspaceController(QObject):
         controls.addWidget(nodes)
         controls.addWidget(reopen)
         controls.addWidget(stop)
+        working = QPushButton(tr("Open working directory"), dialog)
+        working.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(entry.working_directory))
+        )
+        controls.addWidget(working)
+        if entry.log_identifier:
+            logs = QPushButton(tr("Open logs"), dialog)
+
+            def open_logs():
+                paths = self.service.logs.paths(entry.log_identifier)
+                if paths:
+                    QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths["stdout"].parent)))
+
+            logs.clicked.connect(open_logs)
+            controls.addWidget(logs)
         layout.addLayout(controls)
         dialog.exec()
 
