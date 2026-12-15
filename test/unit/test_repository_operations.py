@@ -8,6 +8,7 @@ from snappy.model.script_management.repository_checkout import RepositoryCheckou
 from snappy.model.script_management.repository_operations import (
     RepositoryOperationError,
     RepositoryOperations,
+    RepositoryPushUncertainError,
 )
 from test.unit.test_repository_checkout import git
 from test.unit.test_script_definitions import REPO
@@ -46,7 +47,7 @@ def test_busy_checkout_and_git_failure_are_reported_without_output(tmp_path):
     with FileLock(tmp_path / f".lock-{checkout.identity}"):
         with pytest.raises(FileLockBusyError):
             operations.status()
-    with pytest.raises(RepositoryOperationError, match="Git could not complete"):
+    with pytest.raises(RepositoryPushUncertainError, match="Push not confirmed"):
         operations.push()
     assert operations.status().content.metadata == REPO
 

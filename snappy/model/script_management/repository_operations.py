@@ -35,6 +35,14 @@ class RepositoryOperationError(RuntimeError):
     """Git failed or timed out without exposing its potentially sensitive output."""
 
 
+class RepositoryPushUncertainError(RepositoryOperationError):
+    """Git did not confirm the push; the remote may still have received commits."""
+
+
+class RepositoryPushStatusError(RepositoryOperationError):
+    """Git confirmed the push, but the following local refresh failed."""
+
+
 @dataclass(frozen=True)
 class ChangedFile:
     """One changed path and whether it already has changes in Git's index."""
@@ -515,4 +523,9 @@ class RepositoryOperations:
         """Push using Git's configured upstream and existing credentials."""
         with self._locked():
             read_repository(self.path)
-            self._git("push")
+            try:
+                self._git("push")
+            except RepositoryOperationError:
+                raise RepositoryPushUncertainError(
+                    "Push not confirmed; inspect the remote before retrying"
+                ) from None

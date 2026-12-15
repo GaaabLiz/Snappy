@@ -10,7 +10,11 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.domain.script_definitions import Repository
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
-from snappy.model.script_management.repository_operations import RepositoryOperations
+from snappy.model.script_management.repository_operations import (
+    RepositoryOperations,
+    RepositoryPushStatusError,
+    RepositoryPushUncertainError,
+)
 from snappy.view.common.dialogs import confirm
 from snappy.view.repository_manager import (
     RepositoryInputDialog,
@@ -77,7 +81,13 @@ class RepositoryManagerController(QObject):
             raise
 
     def _error(self, error):
-        if isinstance(error, GitUnavailableError):
+        if isinstance(error, RepositoryPushUncertainError):
+            self.view.show_error(tr("Push not confirmed. Check the remote before retrying."))
+        elif isinstance(error, RepositoryPushStatusError):
+            self.view.show_error(
+                tr("Push completed, but the repository status could not be refreshed.")
+            )
+        elif isinstance(error, GitUnavailableError):
             self.view.show_error(tr("Git is unavailable."))
         else:
             self.view.show_error(tr("Repository operation failed: {error}", error=str(error)))
@@ -115,8 +125,16 @@ class RepositoryManagerController(QObject):
             git = resolve_git(configured_git)
             service = RepositoryOperations(self.root, identity, git)
             result = getattr(service, action)()
-            status = service.status() if action == "push" else result
-            return RepositoryCheckout(self.root, git).list_checkouts(), status
+            try:
+                status = service.status() if action == "push" else result
+                snapshot = RepositoryCheckout(self.root, git).list_checkouts()
+            except Exception:
+                if action == "push":
+                    raise RepositoryPushStatusError(
+                        "Push completed; status refresh failed"
+                    ) from None
+                raise
+            return snapshot, status
 
         def display(result):
             snapshot, status = result

@@ -8,6 +8,8 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Push not confirmed. Check the remote before retrying.": {"it": "Push non confermato. Controlla il remoto prima di riprovare."},
+    "Push completed, but the repository status could not be refreshed.": {"it": "Push completato, ma non è stato possibile aggiornare lo stato del repository."},
     "Remove local checkout": {"it": "Rimuovi copia locale"},
     "Delete local copy": {"it": "Elimina copia locale"},
     "Remove local copy": {"it": "Rimuovi copia locale"},
