@@ -1,0 +1,82 @@
+"""Exercise Git setup using disposable local repositories only."""
+
+import subprocess
+
+import pytest
+from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
+from pylizlib.core.os.git import resolve_git
+
+from snappy.model.script_management.repository_checkout import (
+    RepositoryCheckout,
+    RepositorySetupError,
+)
+from snappy.model.script_management.serialization import serialize_resource
+from test.unit.test_script_definitions import REPO, SCRIPT
+
+
+def git(*args, cwd=None):
+    subprocess.run([str(resolve_git()), *map(str, args)], cwd=cwd, check=True, capture_output=True)
+
+
+def test_create_local_repository_and_optional_origin(tmp_path):
+    service = RepositoryCheckout(tmp_path, resolve_git())
+    result = service.create(REPO, str(tmp_path / "remote.git"))
+    assert result.path == tmp_path / result.identity
+    assert result.content.metadata == REPO
+    assert (result.path / ".git").is_dir()
+    assert (result.path / "repo.json").read_bytes() == serialize_resource(REPO)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".registry.lock", result.identity]
+
+
+def test_clone_validates_before_publishing(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    git("init", "--quiet", source)
+    (source / "repo.json").write_bytes(serialize_resource(REPO))
+    (source / "scripts").mkdir()
+    (source / "scripts" / "sample.json").write_bytes(serialize_resource(SCRIPT))
+    git("-C", source, "add", "--all")
+    git(
+        "-C",
+        source,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "fixture",
+    )
+    managed = tmp_path / "managed"
+    managed.mkdir()
+    service = RepositoryCheckout(managed, resolve_git())
+    cloned = service.clone(str(source))
+    assert cloned.content.scripts == (SCRIPT,)
+    assert cloned.content.missing
+    (source / "foreign.txt").write_text("foreign")
+    git("-C", source, "add", "--all")
+    git(
+        "-C",
+        source,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "foreign",
+    )
+    with pytest.raises(ValueError):
+        service.clone(str(source))
+    assert sorted(p.name for p in managed.iterdir()) == [".registry.lock", cloned.identity]
+    assert not (cloned.path / "foreign.txt").exists()
+
+
+def test_failure_and_lock_contention_do_not_publish(tmp_path):
+    service = RepositoryCheckout(tmp_path, resolve_git())
+    with pytest.raises(RepositorySetupError):
+        service.clone(str(tmp_path / "missing"))
+    assert [p.name for p in tmp_path.iterdir()] == [".registry.lock"]
+    with FileLock(tmp_path / ".registry.lock"):
+        with pytest.raises(FileLockBusyError):
+            service.create(REPO)

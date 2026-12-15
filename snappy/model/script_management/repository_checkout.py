@@ -1,0 +1,131 @@
+"""Create validated, isolated Git checkouts for shareable script definitions.
+
+Each setup uses a private staging directory. A checkout becomes visible under
+its local random ID only after Git succeeds and all Snappy content is valid.
+No script or command from the checkout is executed during this process.
+"""
+
+import os
+import shutil
+import stat
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import uuid4
+
+from pylizlib.core.os.filesystem.locking import FileLock
+from pylizlib.core.os.paths.safety import assert_no_link_components
+
+from snappy.domain.script_definitions import Repository
+from snappy.model.script_management.repository_content import RepositoryContent, read_repository
+from snappy.model.script_management.serialization import serialize_resource
+
+
+class RepositorySetupError(RuntimeError):
+    """Git setup failed; error text deliberately excludes Git output and URLs."""
+
+
+@dataclass(frozen=True)
+class CreatedCheckout:
+    """A published checkout's local identity and validated contents."""
+
+    identity: str
+    path: Path
+    content: RepositoryContent
+
+
+class RepositoryCheckout:
+    """Prepare checkouts below an existing managed ``repositories`` directory.
+
+    Git must already have been verified by the library's executable discovery.
+    Setup is synchronous and must be called from a worker rather than the UI.
+    The registry lock coordinates setup with other cooperating instances.
+    """
+
+    def __init__(self, root: Path, git: Path, *, timeout: float = 120):
+        self.root = Path(root).absolute()
+        self.git = Path(git)
+        self.timeout = timeout
+        assert_no_link_components(self.root)
+        info = self.root.lstat()
+        if not stat.S_ISDIR(info.st_mode):
+            raise ValueError("Repository root must be a directory")
+        self._identity = (info.st_dev, info.st_ino)
+
+    def _check_root(self):
+        assert_no_link_components(self.root)
+        info = self.root.lstat()
+        if not stat.S_ISDIR(info.st_mode) or (info.st_dev, info.st_ino) != self._identity:
+            raise ValueError("Repository root changed")
+
+    def _git(self, *args):
+        try:
+            result = subprocess.run(
+                [str(self.git), *map(str, args)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=self.timeout,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            raise RepositorySetupError("Git could not complete repository setup") from None
+        if result.returncode:
+            raise RepositorySetupError("Git could not complete repository setup")
+
+    def create(self, metadata: Repository, remote: str = "") -> CreatedCheckout:
+        """Initialize a local checkout, optionally setting an origin remote."""
+        data = serialize_resource(metadata)
+
+        def setup(stage):
+            self._git("init", "--quiet", "--", stage)
+            if remote:
+                self._git("-C", stage, "remote", "add", "--", "origin", remote)
+            with (stage / "repo.json").open("xb") as output:
+                output.write(data)
+                output.flush()
+                os.fsync(output.fileno())
+
+        return self._publish(setup)
+
+    def clone(self, remote: str) -> CreatedCheckout:
+        """Clone the remote's default branch and publish only valid contents."""
+        if not remote.strip():
+            raise ValueError("A remote is required")
+
+        def setup(stage):
+            self._git("clone", "--quiet", "--", remote, stage)
+
+        return self._publish(setup)
+
+    def _publish(self, setup):
+        self._check_root()
+        lock_path = self.root / ".registry.lock"
+        assert_no_link_components(lock_path)
+        with FileLock(lock_path):
+            self._check_root()
+            stage = Path(tempfile.mkdtemp(prefix=".pending-", dir=self.root))
+            info = stage.lstat()
+            stage_identity = (info.st_dev, info.st_ino)
+            try:
+                setup(stage)
+                self._check_root()
+                assert_no_link_components(stage)
+                current = stage.lstat()
+                if (current.st_dev, current.st_ino) != stage_identity:
+                    raise ValueError("Checkout staging directory changed")
+                content = read_repository(stage)
+                identity = uuid4().hex
+                destination = self.root / identity
+                if destination.exists():
+                    raise FileExistsError("Checkout identity already exists")
+                os.rename(stage, destination)
+                return CreatedCheckout(identity, destination, content)
+            finally:
+                # Never remove a path that was replaced while setup was running.
+                self._check_root()
+                if stage.exists() and not stage.is_symlink():
+                    current = stage.lstat()
+                    if (current.st_dev, current.st_ino) == stage_identity:
+                        shutil.rmtree(stage)
