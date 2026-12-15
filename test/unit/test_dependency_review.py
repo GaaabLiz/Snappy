@@ -76,7 +76,7 @@ def test_cancel_review_restores_initial_draft(qtbot, tmp_path):
 def test_conflicting_command_can_be_copied_with_new_reference(qtbot, tmp_path, monkeypatch):
     from dataclasses import replace
 
-    from PySide6.QtWidgets import QMessageBox
+    from snappy.view import dependency_review
 
     from snappy.model.script_management.definition_store import definition_key
 
@@ -89,16 +89,7 @@ def test_conflicting_command_can_be_copied_with_new_reference(qtbot, tmp_path, m
         parent, SCRIPT, draft, commands=(replace(CMD, text="echo imported"),)
     )
     dialog.list.setCurrentRow(0)
-    monkeypatch.setattr(QMessageBox, "exec", lambda self: 0)
-    monkeypatch.setattr(
-        QMessageBox,
-        "clickedButton",
-        lambda self: next(
-            button
-            for button in self.buttons()
-            if self.buttonRole(button) == QMessageBox.ButtonRole.ActionRole
-        ),
-    )
+    monkeypatch.setattr(dependency_review, "choose_three", lambda *args: 2)
     dialog._resolve_selected()
     copied_id = dialog.resource.nodes[1].command_id
     assert copied_id != CMD.id

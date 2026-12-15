@@ -13,13 +13,16 @@ from snappy.application.i18n import tr
 
 def show_message(parent, title, message):
     box = MessageBox(title, message, parent)
+    box.contentLabel.setTextFormat(Qt.TextFormat.PlainText)
     box.yesButton.setText(tr("OK"))
     box.cancelButton.hide()
     box.exec()
 
 
 def confirm(parent, title, message):
-    return bool(MessageBox(title, message, parent).exec())
+    box = MessageBox(title, message, parent)
+    box.contentLabel.setTextFormat(Qt.TextFormat.PlainText)
+    return bool(box.exec())
 
 
 def choose_three(parent, title, message, first, second):

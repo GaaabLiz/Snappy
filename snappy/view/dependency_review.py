@@ -3,8 +3,7 @@
 from dataclasses import replace
 
 from pylizlib.qtfw.ui.forms import FormDialog
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QWidget
 from qfluentwidgets import ListWidget, PushButton
 
 from snappy.application.i18n import tr
@@ -18,6 +17,7 @@ from snappy.model.script_management.dependencies import (
 )
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
+from snappy.view.script_dialogs import choose_three, confirm
 
 
 class DependencyReviewDialog(FormDialog):
@@ -132,10 +132,7 @@ class DependencyReviewDialog(FormDialog):
                     decision.identity, commands=commands, scripts=scripts, kind="variable"
                 )
                 message = tr("Replace this variable? Commands using it: ") + ", ".join(affected)
-                if (
-                    QMessageBox.question(self, tr("Variable conflict"), message)
-                    != QMessageBox.StandardButton.Yes
-                ):
+                if not confirm(self, tr("Variable conflict"), message):
                     return
             incoming_variable = decision.incoming
             if incoming_variable is not None and not isinstance(incoming_variable, d.Variable):
@@ -155,27 +152,17 @@ class DependencyReviewDialog(FormDialog):
             ):
                 self.show_error(tr("Resolve this command conflict before continuing."))
                 return
-            box = QMessageBox(self)
-            box.setWindowTitle(tr("Command conflict"))
-            box.setTextFormat(Qt.TextFormat.PlainText)
-            box.setText(
+            message = (
                 tr("Choose the local command or create a copy of the imported command.")
-                + "\n\n"
-                + tr("Imported command:")
-                + "\n"
-                + decision.incoming.text
-                + "\n\n"
-                + tr("Local command:")
-                + "\n"
-                + decision.local.text
+                + "\n\n" + tr("Imported command:") + "\n" + decision.incoming.text
+                + "\n\n" + tr("Local command:") + "\n" + decision.local.text
             )
-            reuse = box.addButton(tr("Use local"), QMessageBox.ButtonRole.AcceptRole)
-            copy = box.addButton(tr("Create copy"), QMessageBox.ButtonRole.ActionRole)
-            box.addButton(QMessageBox.StandardButton.Cancel)
-            box.exec()
-            if box.clickedButton() is reuse:
+            choice = choose_three(
+                self, tr("Command conflict"), message, tr("Use local"), tr("Create copy")
+            )
+            if choice == 1:
                 self.incoming_commands[decision.identity] = decision.local
-            elif box.clickedButton() is copy:
+            elif choice == 2:
                 self.resource, copied = copy_command_for_script(self.resource, decision.incoming)
                 self.draft.put(copied)
                 self.incoming_commands[copied.id] = copied
@@ -184,24 +171,12 @@ class DependencyReviewDialog(FormDialog):
         if decision.incoming is not None:
             if not isinstance(decision.incoming, d.Command):
                 raise ValueError("Invalid command dependency")
-            box = QMessageBox(self)
-            box.setWindowTitle(tr("Review command"))
-            box.setTextFormat(Qt.TextFormat.PlainText)
-            box.setText(
-                tr("Author:")
-                + " "
-                + decision.incoming.author
-                + "\n"
-                + tr("Shell:")
-                + " "
-                + decision.incoming.executable
-                + "\n\n"
+            message = (
+                tr("Author:") + " " + decision.incoming.author + "\n"
+                + tr("Shell:") + " " + decision.incoming.executable + "\n\n"
                 + decision.incoming.text
             )
-            box.setStandardButtons(
-                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel
-            )
-            if box.exec() == QMessageBox.StandardButton.Ok:
+            if confirm(self, tr("Review command"), message):
                 self.draft.put(decision.incoming)
                 self._refresh()
             return
