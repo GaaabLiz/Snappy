@@ -8,6 +8,9 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Yes": {"it": "Sì"},
+    "No": {"it": "No"},
+    "Discard": {"it": "Scarta"},
     "No available items.": {"it": "Nessun elemento disponibile."},
     "Choose an item": {"it": "Scegli un elemento"},
     'File path': {"it": 'Percorso del file'},

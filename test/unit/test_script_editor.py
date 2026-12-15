@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from PySide6.QtWidgets import QMessageBox
+from snappy.view import script_editor
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
@@ -53,10 +53,10 @@ def test_close_cancel_and_discard(qtbot, tmp_path, monkeypatch):
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
     editor.show()
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Cancel)
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 0)
     editor.close()
     assert editor.isVisible()
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Discard)
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     editor.close()
     assert not editor.isVisible()
     assert not store.snapshot().definitions
@@ -73,10 +73,10 @@ def test_conflicting_save_keeps_editor_and_draft(qtbot, tmp_path, monkeypatch):
     editor.show()
     editor.name.setText("Unsaved")
     warnings = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    monkeypatch.setattr(script_editor, "show_message", lambda *args: warnings.append(args))
     assert not editor.save()
     assert warnings and editor.isVisible() and stale.script.name == "Unsaved"
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Discard)
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     editor.close()
 
 
@@ -92,5 +92,5 @@ def test_working_directory_picker_updates_draft(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: "")
     editor.choose_directory.click()
     assert session.script.working_directory == str(tmp_path)
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Discard)
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     editor.close()

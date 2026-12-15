@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QFileDialog,
     QHBoxLayout,
-    QMessageBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -28,6 +27,7 @@ from snappy.model.script_management.definition_store import (
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_node_editor import ScriptNodeEditor
+from snappy.view.script_dialogs import choose_three, show_message
 
 
 class ScriptEditor(QDialog):
@@ -215,19 +215,15 @@ class ScriptEditor(QDialog):
         try:
             self.session.save()
         except AutomationChoiceRequired as error:
-            choice = QMessageBox.question(
-                self,
-                tr("Affected scripts"),
+            choice = choose_three(
+                self, tr("Affected scripts"),
                 tr("Disable automatic starts for: ") + ", ".join(error.script_ids),
-                QMessageBox.StandardButton.Yes
-                | QMessageBox.StandardButton.No
-                | QMessageBox.StandardButton.Cancel,
-                QMessageBox.StandardButton.Cancel,
+                tr("Yes"), tr("No"),
             )
-            if choice == QMessageBox.StandardButton.Cancel:
+            if choice == 0:
                 return False
             try:
-                self.session.save(disable_automations=choice == QMessageBox.StandardButton.Yes)
+                self.session.save(disable_automations=choice == 1)
             except (
                 ValueError,
                 OSError,
@@ -235,10 +231,10 @@ class ScriptEditor(QDialog):
                 RevisionConflict,
                 SnapshotConflict,
             ) as failure:
-                QMessageBox.warning(self, tr("Save script"), str(failure))
+                show_message(self, tr("Save script"), str(failure))
                 return False
         except (ValueError, OSError, RuntimeError, RevisionConflict, SnapshotConflict) as error:
-            QMessageBox.warning(self, tr("Save script"), str(error))
+            show_message(self, tr("Save script"), str(error))
             return False
         self._title()
         self.saved.emit()
@@ -246,19 +242,14 @@ class ScriptEditor(QDialog):
 
     def closeEvent(self, event):
         if self.session.dirty:
-            choice = QMessageBox.question(
-                self,
-                tr("Unsaved changes"),
-                tr("Save changes before closing?"),
-                QMessageBox.StandardButton.Save
-                | QMessageBox.StandardButton.Discard
-                | QMessageBox.StandardButton.Cancel,
-                QMessageBox.StandardButton.Cancel,
+            choice = choose_three(
+                self, tr("Unsaved changes"), tr("Save changes before closing?"),
+                tr("Save"), tr("Discard"),
             )
-            if choice == QMessageBox.StandardButton.Cancel:
+            if choice == 0:
                 event.ignore()
                 return
-            if choice == QMessageBox.StandardButton.Save and not self.save():
+            if choice == 1 and not self.save():
                 event.ignore()
                 return
         event.accept()
