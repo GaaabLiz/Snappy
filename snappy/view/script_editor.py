@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QFormLayout,
+    QFileDialog,
     QHBoxLayout,
     QLineEdit,
     QListWidget,
@@ -55,6 +56,11 @@ class ScriptEditor(QDialog):
         self.notes.setPlainText(session.script.notes)
         self.working_directory = QLineEdit(session.script.working_directory, information)
         self.working_directory.setPlaceholderText(tr("Automatic working directory"))
+        directory_row = QHBoxLayout()
+        directory_row.addWidget(self.working_directory)
+        self.choose_directory = QPushButton(tr("Folder…"), information)
+        self.choose_directory.clicked.connect(self._choose_working_directory)
+        directory_row.addWidget(self.choose_directory)
         self.stop_on_error = QCheckBox(tr("Stop after the first error"), information)
         self.stop_on_error.setChecked(session.script.stop_on_error)
         self.automatic = QCheckBox(tr("Enable automatic starts"), information)
@@ -63,9 +69,9 @@ class ScriptEditor(QDialog):
             ("Name", self.name),
             ("Description", self.description),
             ("Notes", self.notes),
-            ("Working directory", self.working_directory),
         ):
             form.addRow(tr(label), widget)
+        form.addRow(tr("Working directory"), directory_row)
         form.addRow(self.stop_on_error)
         form.addRow(self.automatic)
         self.tabs.addTab(information, tr("Information"))
@@ -107,6 +113,14 @@ class ScriptEditor(QDialog):
         self.automatic.toggled.connect(self._fields_changed)
         self.node_list.currentRowChanged.connect(self._selection)
         self._refresh()
+
+    def _choose_working_directory(self):
+        """Choose an existing working directory; cancelling leaves the draft unchanged."""
+        path = QFileDialog.getExistingDirectory(
+            self, tr("Working directory"), self.working_directory.text()
+        )
+        if path:
+            self.working_directory.setText(path)
 
     def _fields_changed(self, *_):
         self.session.update(

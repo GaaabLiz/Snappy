@@ -78,3 +78,19 @@ def test_conflicting_save_keeps_editor_and_draft(qtbot, tmp_path, monkeypatch):
     assert warnings and editor.isVisible() and stale.script.name == "Unsaved"
     monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Discard)
     editor.close()
+
+
+def test_working_directory_picker_updates_draft(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    _, session = make_session(tmp_path)
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(tmp_path))
+    editor.choose_directory.click()
+    assert session.script.working_directory == str(tmp_path)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: "")
+    editor.choose_directory.click()
+    assert session.script.working_directory == str(tmp_path)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Discard)
+    editor.close()
