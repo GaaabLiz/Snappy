@@ -129,7 +129,9 @@ class DashboardView(FluentWindow):
 
     def closeEvent(self, e):
         self._save_manual_window_size()
-        if self.scripts_active():
+        def block_active_scripts():
+            if not self.scripts_active():
+                return False
             e.ignore()
             box = MessageBox(
                 tr("Scripts running"),
@@ -139,9 +141,15 @@ class DashboardView(FluentWindow):
             box.yesButton.setText(tr("OK"))
             box.cancelButton.hide()
             box.exec()
+            return True
+
+        if block_active_scripts():
             return
         if not self.close_script_editors():
             e.ignore()
+            return
+        # An automatic execution can start while an editor prompt is open.
+        if block_active_scripts():
             return
         if self._close_pending:
             e.ignore()
