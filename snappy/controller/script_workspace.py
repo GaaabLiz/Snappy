@@ -2,6 +2,7 @@
 
 import getpass
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
@@ -61,6 +62,7 @@ class ScriptWorkspaceController(QObject):
         self.view.edit_requested.connect(self.edit)
         self.view.remove_requested.connect(self.remove)
         self.view.play_requested.connect(self.play)
+        self.view.enabled_requested.connect(self.set_enabled)
         self.view.stop_requested.connect(self.stop)
         self.view.dismiss_requested.connect(self.dismiss)
         self.view.detail_requested.connect(self.detail)
@@ -197,6 +199,27 @@ class ScriptWorkspaceController(QObject):
         except Exception:
             self.service.unblock_script(script_id)
             raise
+
+    def set_enabled(self, script_id, enabled):
+        """Publish the single automatic-start switch without stopping active runs."""
+
+        def save():
+            draft = DefinitionDraft(self.store)
+            key = DefinitionKey(DefinitionKind.SCRIPT, script_id)
+            record = draft.base.definitions.get(key)
+            if record is None:
+                raise ValueError(tr("The script is no longer available."))
+            draft.put(
+                replace(
+                    record.definition,
+                    automatic_enabled=enabled,
+                    modified_at=datetime.now(timezone.utc),
+                )
+            )
+            draft.save()
+
+        self.view.automatic.setEnabled(False)
+        self._submit(save, lambda _: None, finally_call=self.refresh)
 
     def play(self, script_id):
         def prepare():

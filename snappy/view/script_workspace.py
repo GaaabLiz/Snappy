@@ -4,6 +4,7 @@ from collections import Counter
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -33,6 +34,7 @@ class ScriptWorkspace(SnappyQFrame):
     stop_requested = Signal(str)
     dismiss_requested = Signal(str)
     detail_requested = Signal(str)
+    enabled_requested = Signal(str, bool)
     variables_requested = Signal()
     commands_requested = Signal()
 
@@ -70,6 +72,9 @@ class ScriptWorkspace(SnappyQFrame):
             button.clicked.connect(callback)
             script_buttons.addWidget(button)
         script_layout.addLayout(script_buttons)
+        self.automatic = QCheckBox(tr("Enable automatic starts"), script_panel)
+        self.automatic.toggled.connect(self._automatic_toggled)
+        script_layout.addWidget(self.automatic)
         run_panel = QWidget(splitter)
         run_layout = QVBoxLayout(run_panel)
         run_layout.addWidget(QLabel(tr("Executions"), run_panel))
@@ -139,6 +144,13 @@ class ScriptWorkspace(SnappyQFrame):
     def _selection(self, *_):
         script_id, run_id = self._selected(self.script_list), self._selected(self.run_list)
         script = next((item for item in self.scripts if item.id == script_id), None)
+        has_automatic = script is not None and any(
+            isinstance(node, d.AutomaticTrigger) for node in script.nodes
+        )
+        self.automatic.blockSignals(True)
+        self.automatic.setChecked(bool(script and script.automatic_enabled))
+        self.automatic.setEnabled(has_automatic)
+        self.automatic.blockSignals(False)
         self.edit.setEnabled(script is not None)
         self.remove.setEnabled(script is not None)
         self.play.setEnabled(
@@ -147,6 +159,11 @@ class ScriptWorkspace(SnappyQFrame):
         self.stop.setEnabled(run_id in self.active)
         self.detail.setEnabled(run_id is not None)
         self.dismiss.setEnabled(run_id is not None and run_id not in self.active)
+
+    def _automatic_toggled(self, enabled):
+        script_id = self._selected(self.script_list)
+        if script_id is not None:
+            self.enabled_requested.emit(script_id, enabled)
 
     def _play(self):
         self.play_requested.emit(self._selected(self.script_list))

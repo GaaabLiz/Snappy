@@ -38,3 +38,26 @@ def test_unified_list_and_targeted_run_controls(qtbot):
     assert not page.stop.isEnabled() and page.dismiss.isEnabled()
     page.update_runs(runs, active_ids=("first",))
     assert page.run_list.currentRow() == 1
+
+
+def test_automatic_switch_is_per_script(qtbot):
+    now = datetime.now(UTC)
+    mixed = d.Script(
+        "job",
+        "Mixed",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.AutomaticTrigger("auto", "Auto")),
+        automatic_enabled=True,
+    )
+    page = ScriptWorkspace()
+    qtbot.addWidget(page)
+    changes = []
+    page.enabled_requested.connect(lambda identity, enabled: changes.append((identity, enabled)))
+    page.update_scripts((mixed,))
+    page.script_list.setCurrentRow(0)
+    assert page.automatic.isEnabled() and page.automatic.isChecked()
+    assert not changes
+    page.automatic.setChecked(False)
+    assert changes == [("job", False)]
