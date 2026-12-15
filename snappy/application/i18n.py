@@ -8,6 +8,10 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    'The selected definition is no longer available.': {"it": 'La definizione selezionata non è più disponibile.'},
+    'Remove definition': {"it": 'Rimuovi definizione'},
+    'Remove the selected definition?': {"it": 'Rimuovere la definizione selezionata?'},
+    'New variable': {"it": 'Nuova variabile'},
     "Include current value in repository": {"it": "Includi il valore attuale nel repository"},
     "Edit repository metadata": {"it": "Modifica metadati repository"},
     "Edit metadata": {"it": "Modifica metadati"},

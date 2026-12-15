@@ -1,5 +1,6 @@
 """Connect the Fluent repository manager to background checkout operations."""
 
+import hashlib
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,7 +10,9 @@ from PySide6.QtCore import QObject
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.domain import script_definitions as definitions
 from snappy.domain.script_definitions import Repository
+from snappy.model.script_management.dependencies import usages
 from snappy.model.script_management.repository_checkout import CreatedCheckout, RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
 from snappy.model.script_management.repository_operations import (
@@ -17,6 +20,7 @@ from snappy.model.script_management.repository_operations import (
     RepositoryPushStatusError,
     RepositoryPushUncertainError,
 )
+from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import confirm
 from snappy.view.repository_manager import (
     RepositoryDetailsDialog,
@@ -25,6 +29,7 @@ from snappy.view.repository_manager import (
     RepositoryMetadataDialog,
     RepositoryRemovalDialog,
 )
+from snappy.view.variable_definition_editor import VariableDefinitionEditor
 
 
 class RepositoryManagerController(QObject):
@@ -134,6 +139,15 @@ class RepositoryManagerController(QObject):
         entry = CreatedCheckout(identity, self.root / identity, snapshot.content)
         details = RepositoryDetailsDialog(self.view, entry, snapshot)
         details.metadata_requested.connect(lambda: self._edit_metadata(identity, details))
+        details.add_resource_requested.connect(
+            lambda kind: self._edit_resource(identity, details, kind, None)
+        )
+        details.edit_resource_requested.connect(
+            lambda path: self._edit_resource(identity, details, path.split("/", 1)[0], path)
+        )
+        details.remove_resource_requested.connect(
+            lambda path: self._remove_resource(identity, details, path)
+        )
         details.exec()
         details.deleteLater()
 
@@ -151,13 +165,20 @@ class RepositoryManagerController(QObject):
             modified_at=datetime.now(timezone.utc),
         )
         record = next(item for item in details.snapshot.files if item.path == "repo.json")
+        self._save_details(
+            identity, details, (RepositoryEdit("repo.json", record.revision, updated),)
+        )
+
+    def _save_details(self, identity, details, changes, *, on_failure=None):
+        if self.view.busy:
+            return
         details.show_error("")
         details.set_busy(True)
 
         def work():
             operations = RepositoryOperations(self.root, identity, Path("git"))
             edits = RepositoryEdits(operations)
-            edits.save((RepositoryEdit("repo.json", record.revision, updated),))
+            edits.save(tuple(changes))
             return edits.inspect(), RepositoryCheckout(self.root, Path("git")).list_checkouts()
 
         def display(result):
@@ -168,7 +189,10 @@ class RepositoryManagerController(QObject):
             self.view.show_checkouts(listing)
 
         def error(failure):
-            details.show_error(tr("Repository operation failed: {error}", error=str(failure)))
+            message = tr("Repository operation failed: {error}", error=str(failure))
+            details.show_error(message)
+            if on_failure is not None:
+                on_failure(message)
 
         try:
             self._run(
@@ -177,6 +201,101 @@ class RepositoryManagerController(QObject):
         except Exception:
             details.set_busy(False)
             raise
+
+    @staticmethod
+    def _resource_path(kind, identity):
+        digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        return f"{kind}/{digest}.json"
+
+    def _edit_resource(self, identity, details, kind, path):
+        if self.view.busy or kind not in {"variables", "commands"}:
+            return
+        records = details.snapshot.files
+        record = next((item for item in records if item.path == path), None) if path else None
+        if path and record is None:
+            details.show_error(tr("The selected definition is no longer available."))
+            return
+        original = record.definition if record else None
+        pending = []
+        existing_keys = {
+            item.definition.key
+            for item in records
+            if isinstance(item.definition, definitions.Variable)
+        }
+
+        def add_variable(variable):
+            if variable.key in existing_keys or any(item.key == variable.key for item in pending):
+                raise ValueError(tr("A definition with this identity already exists."))
+            pending.append(variable)
+
+        if kind == "variables":
+            dialog = VariableDefinitionEditor(details, original, shareable=True)
+        else:
+            variables = tuple(
+                item.definition
+                for item in records
+                if isinstance(item.definition, definitions.Variable)
+            )
+            dialog = CommandDefinitionEditor(
+                details, variables, original, add_variable_draft=add_variable, shareable=True
+            )
+
+        def edit():
+            while dialog.exec():
+                resource = dialog.get_variable() if kind == "variables" else dialog.get_definition()
+                resource_id = resource.key if kind == "variables" else resource.id
+                if record is None and any(
+                    isinstance(item.definition, type(resource))
+                    and (item.definition.key if kind == "variables" else item.definition.id)
+                    == resource_id
+                    for item in records
+                ):
+                    dialog.show_error(tr("A definition with this identity already exists."))
+                    continue
+                changes = [
+                    RepositoryEdit(self._resource_path("variables", variable.key), None, variable)
+                    for variable in pending
+                ]
+                changes.append(
+                    RepositoryEdit(
+                        path or self._resource_path(kind, resource_id),
+                        record.revision if record else None,
+                        resource,
+                    )
+                )
+
+                def retry(message):
+                    dialog.show_error(message)
+                    edit()
+
+                self._save_details(identity, details, changes, on_failure=retry)
+                return
+
+        edit()
+
+    def _remove_resource(self, identity, details, path):
+        if self.view.busy:
+            return
+        record = next((item for item in details.snapshot.files if item.path == path), None)
+        if record is None:
+            details.show_error(tr("The selected definition is no longer available."))
+            return
+        resource = record.definition
+        if isinstance(resource, definitions.Variable):
+            kind, resource_id = "variable", resource.key
+        elif isinstance(resource, definitions.Command):
+            kind, resource_id = "command", resource.id
+        else:
+            return
+        content = details.snapshot.content
+        dependents = usages(
+            resource_id, commands=content.commands, scripts=content.scripts, kind=kind
+        )
+        if dependents:
+            details.show_error(tr("Used by: ") + ", ".join(dependents))
+            return
+        if confirm(details, tr("Remove definition"), tr("Remove the selected definition?")):
+            self._save_details(identity, details, (RepositoryEdit(path, record.revision, None),))
 
     def operation(self, action, identity):
         if action not in {"status", "fetch", "pull", "push"}:

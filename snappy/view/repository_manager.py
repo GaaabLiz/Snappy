@@ -103,6 +103,9 @@ class RepositoryDetailsDialog(FormDialog):
     """Show repository metadata and its shareable definitions separately."""
 
     metadata_requested = Signal()
+    add_resource_requested = Signal(str)
+    edit_resource_requested = Signal(str)
+    remove_resource_requested = Signal(str)
 
     def __init__(self, parent: QWidget, entry, snapshot=None):
         super().__init__(tr("Repository details"), parent, translate=tr)
@@ -133,6 +136,28 @@ class RepositoryDetailsDialog(FormDialog):
         self.resources = ListWidget(self)
         self.resources.setMinimumHeight(200)
         form.addRow(self.resources)
+        actions = QHBoxLayout()
+        self.add_variable = PushButton(tr("New variable"), self)
+        self.add_command = PushButton(tr("New command"), self)
+        self.edit_resource = PushButton(tr("Edit"), self)
+        self.remove_resource = PushButton(tr("Remove"), self)
+        for button in (
+            self.add_variable,
+            self.add_command,
+            self.edit_resource,
+            self.remove_resource,
+        ):
+            actions.addWidget(button)
+        form.addRow(actions)
+        self.add_variable.clicked.connect(lambda: self.add_resource_requested.emit("variables"))
+        self.add_command.clicked.connect(lambda: self.add_resource_requested.emit("commands"))
+        self.edit_resource.clicked.connect(
+            lambda: self._request_resource(self.edit_resource_requested)
+        )
+        self.remove_resource.clicked.connect(
+            lambda: self._request_resource(self.remove_resource_requested)
+        )
+        self.resources.currentRowChanged.connect(self._resource_selection)
         self.filter.currentIndexChanged.connect(self._refresh)
         self._refresh()
 
@@ -148,6 +173,7 @@ class RepositoryDetailsDialog(FormDialog):
         self.edit_metadata.setEnabled(not busy and self.snapshot is not None)
         self.filter.setEnabled(not busy)
         self.resources.setEnabled(not busy)
+        self._resource_selection()
 
     def validate(self):
         return not self.busy
@@ -162,7 +188,25 @@ class RepositoryDetailsDialog(FormDialog):
             return
         super().closeEvent(event)
 
+    def _resource_selection(self, *_):
+        available = not self.busy and self.snapshot is not None
+        self.add_variable.setEnabled(available)
+        self.add_command.setEnabled(available)
+        item = self.resources.currentItem()
+        path = item.data(Qt.ItemDataRole.UserRole) if item else None
+        editable = available and path is not None and not path.startswith("scripts/")
+        self.edit_resource.setEnabled(editable)
+        self.remove_resource.setEnabled(editable)
+
+    def _request_resource(self, signal):
+        item = self.resources.currentItem()
+        path = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if path:
+            signal.emit(path)
+
     def _refresh(self, *_):
+        current = self.resources.currentItem()
+        selected = current.data(Qt.ItemDataRole.UserRole) if current else None
         self.resources.clear()
         content = self.entry.content
         kind = self.filter.currentData()
@@ -180,7 +224,22 @@ class RepositoryDetailsDialog(FormDialog):
                 text = f"{name} · {tr(label)}"
                 if missing:
                     text += " · " + tr("Missing dependencies: {count}", count=missing)
-                self.resources.addItem(text)
+                item = QListWidgetItem(text)
+                if self.snapshot is not None:
+                    record = next(
+                        (
+                            record
+                            for record in self.snapshot.files
+                            if record.path.startswith(group + "/") and record.definition == resource
+                        ),
+                        None,
+                    )
+                    if record:
+                        item.setData(Qt.ItemDataRole.UserRole, record.path)
+                self.resources.addItem(item)
+                if selected is not None and item.data(Qt.ItemDataRole.UserRole) == selected:
+                    self.resources.setCurrentItem(item)
+        self._resource_selection()
 
 
 class RepositoryRemovalDialog(FormDialog):

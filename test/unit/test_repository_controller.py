@@ -176,3 +176,123 @@ def test_metadata_editor_saves_with_revision_and_keeps_details_open(qtbot, tmp_p
     assert not details.busy
     workspace.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_shared_variable_edit_and_dependency_guard(qtbot, tmp_path, monkeypatch):
+    from dataclasses import replace
+    from pathlib import Path
+
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import repositories
+    from snappy.model.script_management.repository_checkout import (
+        CreatedCheckout,
+        RepositoryCheckout,
+    )
+    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from test.unit.test_script_definitions import CMD, REPO, VAR
+
+    store, history, service = setup_workspace(tmp_path)
+    workspace = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(workspace.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    edits = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, Path("git"))
+    )
+    edits.save(
+        (
+            RepositoryEdit("variables/root.json", None, VAR),
+            RepositoryEdit("commands/cmd.json", None, CMD),
+        )
+    )
+    snapshot = edits.inspect()
+    manager = RepositoryManagerController(
+        workspace.view, store.repositories_dir, workspace._submit, workspace._track_repository_job
+    )
+    details = RepositoryDetailsDialog(
+        manager.view, CreatedCheckout(checkout.identity, checkout.path, snapshot.content), snapshot
+    )
+    manager._remove_resource(checkout.identity, details, "variables/root.json")
+    assert "cmd" in details.error.text()
+    assert (checkout.path / "variables" / "root.json").exists()
+
+    class Editor:
+        def __init__(self, parent, original, *, shareable):
+            assert shareable
+            self.original = original
+
+        def exec(self):
+            return True
+
+        def get_variable(self):
+            return replace(self.original, value=None)
+
+        def show_error(self, message):
+            raise AssertionError(message)
+
+    monkeypatch.setattr(repositories, "VariableDefinitionEditor", Editor)
+    manager._edit_resource(checkout.identity, details, "variables", "variables/root.json")
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
+    variable = next(item for item in edits.inspect().content.variables if item.key == VAR.key)
+    assert variable.value is None
+    workspace.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_shared_command_and_new_variable_are_saved_together(qtbot, tmp_path, monkeypatch):
+    from dataclasses import replace
+    from pathlib import Path
+
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import repositories
+    from snappy.model.script_management.repository_checkout import (
+        CreatedCheckout,
+        RepositoryCheckout,
+    )
+    from snappy.model.script_management.repository_edits import RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from test.unit.test_script_definitions import CMD, REPO, VAR
+
+    store, history, service = setup_workspace(tmp_path)
+    workspace = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(workspace.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    edits = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, Path("git"))
+    )
+    snapshot = edits.inspect()
+    manager = RepositoryManagerController(
+        workspace.view, store.repositories_dir, workspace._submit, workspace._track_repository_job
+    )
+    details = RepositoryDetailsDialog(
+        manager.view, CreatedCheckout(checkout.identity, checkout.path, snapshot.content), snapshot
+    )
+
+    class Editor:
+        def __init__(self, parent, variables, original, *, add_variable_draft, shareable):
+            assert shareable and not variables and original is None
+            self.add_variable_draft = add_variable_draft
+
+        def exec(self):
+            self.add_variable_draft(replace(VAR, value=None, history=()))
+            return True
+
+        def get_definition(self):
+            return CMD
+
+        def show_error(self, message):
+            raise AssertionError(message)
+
+    monkeypatch.setattr(repositories, "CommandDefinitionEditor", Editor)
+    manager._edit_resource(checkout.identity, details, "commands", None)
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
+    content = edits.inspect().content
+    assert content.commands == (CMD,)
+    assert content.variables[0].key == VAR.key and content.variables[0].value is None
+    assert not content.missing
+    workspace.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
