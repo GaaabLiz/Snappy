@@ -63,6 +63,8 @@ def test_selective_commit_preserves_other_staged_files(tmp_path):
     git("-C", checkout.path, "config", "user.email", "test@example.invalid")
     git("-C", checkout.path, "add", "variables/root.json")
     operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    files = {item.path: item.staged for item in operations.status().files}
+    assert files == {"repo.json": False, "variables/root.json": True}
     operations.commit(("repo.json",), "Add metadata")
     import subprocess
 

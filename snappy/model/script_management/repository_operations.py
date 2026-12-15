@@ -33,6 +33,14 @@ class RepositoryOperationError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class ChangedFile:
+    """One changed path and whether it already has changes in Git's index."""
+
+    path: str
+    staged: bool
+
+
+@dataclass(frozen=True)
 class CheckoutStatus:
     """Validated checkout contents and whether Git sees local modifications."""
 
@@ -40,6 +48,7 @@ class CheckoutStatus:
     modified: bool
     branch: str
     remote_configured: bool
+    files: tuple[ChangedFile, ...]
 
 
 class RepositoryOperations:
@@ -119,7 +128,21 @@ class RepositoryOperations:
             branch = ""
         # Do not expose remote URLs: they may contain credentials or tokens.
         remote_configured = bool(self._git("remote", capture=True).strip())
-        return CheckoutStatus(content, bool(changes), branch, remote_configured)
+
+        def paths(*args):
+            return {
+                os.fsdecode(item)
+                for item in self._git(*args, "-z", capture=True).split(b"\0")
+                if item
+            }
+
+        staged = paths("diff", "--cached", "--no-renames", "--name-only")
+        unstaged = paths("diff", "--no-renames", "--name-only")
+        untracked = paths("ls-files", "--others", "--exclude-standard")
+        files = tuple(
+            ChangedFile(path, path in staged) for path in sorted(staged | unstaged | untracked)
+        )
+        return CheckoutStatus(content, bool(changes), branch, remote_configured, files)
 
     def status(self) -> CheckoutStatus:
         """Validate the checkout and report branch, remote presence and changes."""
