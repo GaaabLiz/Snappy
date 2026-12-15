@@ -13,7 +13,6 @@ def test_manual_and_command_nodes_keep_identity(qtbot):
     parent = QWidget()
     qtbot.addWidget(parent)
     editor = ScriptNodeEditor(parent, (command,), d.RunCommand("node", "Run", command_id="cmd"))
-    qtbot.addWidget(editor)
     result = editor.get_node()
     assert result.id == "node"
     assert result.command_id == "cmd"
@@ -23,7 +22,6 @@ def test_json_node_preserves_native_value(qtbot):
     parent = QWidget()
     qtbot.addWidget(parent)
     editor = ScriptNodeEditor(parent)
-    qtbot.addWidget(editor)
     editor.kind.setCurrentIndex(6)
     editor.name.setText("JSON")
     target, fields = editor.file_fields[3]
@@ -42,10 +40,10 @@ def test_json_node_preserves_native_value(qtbot):
 
 
 def test_invalid_target_keeps_node_dialog_open(qtbot, monkeypatch):
-    from snappy.view import script_node_editor
-
-    editor = ScriptNodeEditor(None)
-    qtbot.addWidget(editor)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    parent.show()
+    editor = ScriptNodeEditor(parent)
     editor.show()
     editor.kind.setCurrentIndex(3)
     editor.name.setText("Replace")
@@ -56,18 +54,20 @@ def test_invalid_target_keeps_node_dialog_open(qtbot, monkeypatch):
     target["path"].setText("../outside.txt")
     fields["find"].setText("old")
     warnings = []
-    monkeypatch.setattr(script_node_editor, "show_message", lambda *args: warnings.append(args))
-    editor._accept()
+    monkeypatch.setattr(editor, "show_error", lambda *args: warnings.append(args))
+    assert not editor.validate()
     assert editor.isVisible()
     assert warnings
-    editor.close()
+    editor.reject()
+    qtbot.waitUntil(lambda: not editor.isVisible())
 
 
 def test_local_file_picker_keeps_path_when_cancelled(qtbot, monkeypatch, tmp_path):
     from PySide6.QtWidgets import QFileDialog
 
-    editor = ScriptNodeEditor(None)
-    qtbot.addWidget(editor)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    editor = ScriptNodeEditor(parent)
     editor.kind.setCurrentIndex(3)
     target, _ = editor.file_fields[0]
     path = str(tmp_path / "settings.txt")
@@ -82,8 +82,9 @@ def test_local_file_picker_keeps_path_when_cancelled(qtbot, monkeypatch, tmp_pat
 def test_snapshot_selection_appends_without_duplicates(qtbot, monkeypatch):
     from snappy.view import script_node_editor
 
-    editor = ScriptNodeEditor(None, catalogues={"catalogue": frozenset({"one", "two"})})
-    qtbot.addWidget(editor)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    editor = ScriptNodeEditor(parent, catalogues={"catalogue": frozenset({"one", "two"})})
     editor.snapshot_ids.setText("one")
     monkeypatch.setattr(script_node_editor, "choose_item", lambda *args: "two")
     editor._choose_identity(editor.snapshot_ids, "snapshot", True)

@@ -4,8 +4,8 @@ import json
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtWidgets import (
-    QDialog,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -19,7 +19,6 @@ from qfluentwidgets import (
     CheckBox,
     ComboBox,
     LineEdit,
-    PrimaryPushButton,
     PushButton,
 )
 
@@ -29,7 +28,7 @@ from snappy.model.script_management.validation import validate_structure
 from snappy.view.common.dialogs import choose_item, show_message
 
 
-class ScriptNodeEditor(QDialog):
+class ScriptNodeEditor(FormDialog):
     """Configure a single node while preserving its ID when it is edited.
 
     The dialog returns a definition only; validation and publication of the
@@ -50,12 +49,13 @@ class ScriptNodeEditor(QDialog):
     def __init__(
         self, parent: QWidget, commands=(), node: d.Node | None = None, *, catalogues=None
     ):
-        super().__init__(parent)
-        self.setWindowTitle(tr("Configure node"))
+        super().__init__(tr("Configure node"), parent, translate=tr)
+        self.yesButton.setText(tr("OK"))
         self.node = node
         self.catalogues = dict(catalogues or {})
-        self.setMinimumWidth(520)
-        layout = QVBoxLayout(self)
+        self.widget.setMinimumWidth(520)
+        layout = QVBoxLayout()
+        self.viewLayout.insertLayout(self.viewLayout.count() - 1, layout)
         common = QFormLayout()
         self.kind = ComboBox(self)
         for label, cls in self.TYPES:
@@ -70,7 +70,7 @@ class ScriptNodeEditor(QDialog):
         layout.addWidget(self.pages)
         self.pages.addWidget(QWidget(self))
         auto, form = self._page()
-        self.event = self._enum(form, "Event", d.EventType)
+        self.event_type = self._enum(form, "Event", d.EventType)
         self.catalogue = self._identity(form, "Catalogue ID (empty means all)", "catalogue")
         self.snapshot_ids = self._identity(
             form, "Snapshot IDs (comma separated)", "snapshot", multiple=True
@@ -108,15 +108,6 @@ class ScriptNodeEditor(QDialog):
         self.backup_snapshot = self._identity(form, "Snapshot ID", "snapshot")
         self.pages.addWidget(backup)
         self.kind.currentIndexChanged.connect(self.pages.setCurrentIndex)
-        buttons = QHBoxLayout()
-        buttons.addStretch()
-        cancel = PushButton(tr("Cancel"), self)
-        confirm = PrimaryPushButton(tr("OK"), self)
-        cancel.clicked.connect(self.reject)
-        confirm.clicked.connect(self._accept)
-        buttons.addWidget(cancel)
-        buttons.addWidget(confirm)
-        layout.addLayout(buttons)
         if node is not None:
             self._load(node)
 
@@ -213,7 +204,7 @@ class ScriptNodeEditor(QDialog):
         self.name.setText(node.name)
         self.description.setText(node.description)
         if isinstance(node, d.AutomaticTrigger):
-            self._select(self.event, node.event)
+            self._select(self.event_type, node.event)
             self.catalogue.setText(node.catalogue_id)
             self.snapshot_ids.setText(", ".join(node.snapshot_ids))
             self.tags.setText(", ".join(node.snapshot_tags))
@@ -262,7 +253,7 @@ class ScriptNodeEditor(QDialog):
 
             return cls(
                 **common,
-                event=self.event.currentData(),
+                event=self.event_type.currentData(),
                 catalogue_scope=d.CatalogueScope.SELECTED if catalogue else d.CatalogueScope.ALL,
                 catalogue_id=catalogue,
                 snapshot_ids=split(self.snapshot_ids.text()),
@@ -298,12 +289,13 @@ class ScriptNodeEditor(QDialog):
             )
         return cls(**common, target=target, **values)
 
-    def _accept(self):
+    def validate(self) -> bool:
         try:
             node = self.get_node()
             now = datetime.now(timezone.utc)
             validate_structure(d.Script("preview", "Preview", "", now, now, (node,)))
         except (ValueError, TypeError) as error:
-            show_message(self, tr("Invalid node"), str(error))
-            return
-        self.accept()
+            self.show_error(str(error))
+            return False
+        self.show_error("")
+        return True
