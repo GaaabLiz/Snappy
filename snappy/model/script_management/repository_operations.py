@@ -136,100 +136,101 @@ class RepositoryOperations:
             tree = self._git("write-tree", capture=True, env=environment).strip().decode("ascii")
             if not re.fullmatch(r"[0-9a-f]{40,64}", tree):
                 raise RepositoryOperationError("Git could not inspect the proposed commit")
-            entries = self._git("ls-tree", "-r", "-z", tree, capture=True).split(b"\0")
-            entries = [item for item in entries if item]
-            if len(entries) > 10_000:
-                raise ValueError("Proposed repository has too many files")
-            objects = []
-            expected = {}
-            for entry in entries:
-                header, separator, raw_name = entry.partition(b"\t")
-                parts = header.split(b" ")
-                if not separator or len(parts) != 3 or parts[0] not in (b"100644", b"100755"):
-                    raise ValueError("Links and submodules are not allowed in repositories")
-                try:
-                    name = raw_name.decode("utf-8")
-                except UnicodeDecodeError as error:
-                    raise ValueError("Invalid file in proposed commit") from error
-                path = PurePosixPath(name)
-                valid = name == "repo.json" or (
-                    len(path.parts) == 2
-                    and path.parts[0] in {"variables", "commands", "scripts"}
-                    and path.parts[1].endswith(".json")
-                )
-                if not valid or path.as_posix() != name:
-                    raise ValueError("Invalid file in proposed commit")
-                _portable_name(path.parts[-1])
-                expected[name] = parts[2].decode("ascii")
-                objects.append(parts[2])
-            if objects:
-                sizes = self._git(
-                    "cat-file",
-                    "--batch-check=%(objectsize)",
-                    capture=True,
-                    input_data=b"\n".join(objects) + b"\n",
-                ).splitlines()
-                if len(sizes) != len(objects) or not all(item.isdigit() for item in sizes):
-                    raise RepositoryOperationError("Git could not inspect the proposed commit")
-                numbers = [int(item) for item in sizes]
+            self._validate_git_tree(tree, preview)
+
+    def _validate_git_tree(self, tree: str, preview: Path) -> None:
+        """Validate the exact tracked Git objects before publication."""
+        entries = self._git("ls-tree", "-r", "-z", tree, capture=True).split(b"\0")
+        entries = [item for item in entries if item]
+        if len(entries) > 10_000:
+            raise ValueError("Proposed repository has too many files")
+        objects = []
+        expected = {}
+        for entry in entries:
+            header, separator, raw_name = entry.partition(b"\t")
+            parts = header.split(b" ")
+            if not separator or len(parts) != 3 or parts[0] not in (b"100644", b"100755"):
+                raise ValueError("Links and submodules are not allowed in repositories")
+            try:
+                name = raw_name.decode("utf-8")
+            except UnicodeDecodeError as error:
+                raise ValueError("Invalid file in proposed commit") from error
+            path = PurePosixPath(name)
+            valid = name == "repo.json" or (
+                len(path.parts) == 2
+                and path.parts[0] in {"variables", "commands", "scripts"}
+                and path.parts[1].endswith(".json")
+            )
+            if not valid or path.as_posix() != name:
+                raise ValueError("Invalid file in proposed commit")
+            _portable_name(path.parts[-1])
+            expected[name] = parts[2].decode("ascii")
+            objects.append(parts[2])
+        if objects:
+            sizes = self._git(
+                "cat-file",
+                "--batch-check=%(objectsize)",
+                capture=True,
+                input_data=b"\n".join(objects) + b"\n",
+            ).splitlines()
+            if len(sizes) != len(objects) or not all(item.isdigit() for item in sizes):
+                raise RepositoryOperationError("Git could not inspect the proposed commit")
+            numbers = [int(item) for item in sizes]
+            if any(size > 8 * 1024 * 1024 for size in numbers) or sum(numbers) > 64 * 1024 * 1024:
+                raise ValueError("Proposed repository is too large to validate")
+        archive = preview / "contents.tar"
+        with archive.open("wb") as output:
+            self._git("archive", "--format=tar", tree, output=output)
+        contents = preview / "contents"
+        contents.mkdir()
+        total = 0
+        with tarfile.open(archive, "r:") as source:
+            for member in source:
+                name = PurePosixPath(member.name)
                 if (
-                    any(size > 8 * 1024 * 1024 for size in numbers)
-                    or sum(numbers) > 64 * 1024 * 1024
+                    name.is_absolute()
+                    or not name.parts
+                    or any(part in ("", ".", "..") for part in name.parts)
                 ):
+                    raise ValueError("Invalid file in proposed commit")
+                allowed_dirs = {"variables", "commands", "scripts"}
+                if member.isdir():
+                    if len(name.parts) != 1 or name.parts[0] not in allowed_dirs:
+                        raise ValueError("Unexpected directory in proposed commit")
+                    destination = contents / name.parts[0]
+                    destination.mkdir(parents=True, exist_ok=True)
+                    continue
+                valid_file = name.parts == ("repo.json",) or (
+                    len(name.parts) == 2
+                    and name.parts[0] in allowed_dirs
+                    and name.parts[1].endswith(".json")
+                )
+                if not valid_file or not member.isfile() or member.size > 8 * 1024 * 1024:
+                    raise ValueError("Invalid file in proposed commit")
+                _portable_name(name.parts[-1])
+                object_id = expected.pop(member.name, None)
+                if object_id is None or len(object_id) not in (40, 64):
+                    raise ValueError("Archive does not match the proposed commit")
+                algorithm = "sha1" if len(object_id) == 40 else "sha256"
+                digest = hashlib.new(algorithm)
+                digest.update(f"blob {member.size}\0".encode("ascii"))
+                destination = contents.joinpath(*name.parts)
+                total += member.size
+                if total > 64 * 1024 * 1024:
                     raise ValueError("Proposed repository is too large to validate")
-            archive = preview / "contents.tar"
-            with archive.open("wb") as output:
-                self._git("archive", "--format=tar", tree, output=output)
-            contents = preview / "contents"
-            contents.mkdir()
-            total = 0
-            with tarfile.open(archive, "r:") as source:
-                for member in source:
-                    name = PurePosixPath(member.name)
-                    if (
-                        name.is_absolute()
-                        or not name.parts
-                        or any(part in ("", ".", "..") for part in name.parts)
-                    ):
-                        raise ValueError("Invalid file in proposed commit")
-                    allowed_dirs = {"variables", "commands", "scripts"}
-                    if member.isdir():
-                        if len(name.parts) != 1 or name.parts[0] not in allowed_dirs:
-                            raise ValueError("Unexpected directory in proposed commit")
-                        destination = contents / name.parts[0]
-                        destination.mkdir(parents=True, exist_ok=True)
-                        continue
-                    valid_file = name.parts == ("repo.json",) or (
-                        len(name.parts) == 2
-                        and name.parts[0] in allowed_dirs
-                        and name.parts[1].endswith(".json")
-                    )
-                    if not valid_file or not member.isfile() or member.size > 8 * 1024 * 1024:
-                        raise ValueError("Invalid file in proposed commit")
-                    _portable_name(name.parts[-1])
-                    object_id = expected.pop(member.name, None)
-                    if object_id is None or len(object_id) not in (40, 64):
-                        raise ValueError("Archive does not match the proposed commit")
-                    algorithm = "sha1" if len(object_id) == 40 else "sha256"
-                    digest = hashlib.new(algorithm)
-                    digest.update(f"blob {member.size}\0".encode("ascii"))
-                    destination = contents.joinpath(*name.parts)
-                    total += member.size
-                    if total > 64 * 1024 * 1024:
-                        raise ValueError("Proposed repository is too large to validate")
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    stream = source.extractfile(member)
-                    if stream is None:
-                        raise ValueError("Invalid file in proposed commit")
-                    with stream, destination.open("xb") as output:
-                        while chunk := stream.read(1024 * 1024):
-                            digest.update(chunk)
-                            output.write(chunk)
-                    if digest.hexdigest() != object_id:
-                        raise ValueError("Archive does not match the proposed commit")
-            if expected:
-                raise ValueError("Archive does not match the proposed commit")
-            read_repository(contents)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                stream = source.extractfile(member)
+                if stream is None:
+                    raise ValueError("Invalid file in proposed commit")
+                with stream, destination.open("xb") as output:
+                    while chunk := stream.read(1024 * 1024):
+                        digest.update(chunk)
+                        output.write(chunk)
+                if digest.hexdigest() != object_id:
+                    raise ValueError("Archive does not match the proposed commit")
+        if expected:
+            raise ValueError("Archive does not match the proposed commit")
+        read_repository(contents)
 
     def commit(self, paths: tuple[str, ...], message: str) -> None:
         """Commit selected definition files without consuming other staged changes.
