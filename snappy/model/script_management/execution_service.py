@@ -381,6 +381,12 @@ class ExecutionService(QObject):
             if script_id is None or state["script_id"] == script_id
         )
 
+    def active_details(self) -> tuple[tuple[str, str, str], ...]:
+        """Return run ID, script ID and phase for active execution views."""
+        return tuple(
+            (run_id, state["script_id"], state["phase"]) for run_id, state in self._runs.items()
+        )
+
     def stop(self, run_id: str) -> bool:
         """Request Stop for one preparing, queued or running execution."""
         state = self._runs.get(run_id)
