@@ -38,6 +38,9 @@ def test_related_definitions_publish_together_and_allow_missing_dependencies(tmp
         )
     )
     assert len(result) == 4
+    inspected = store.inspect()
+    assert inspected.content.metadata.name == "Updated"
+    assert inspected.files == result
     assert {item.path for item in result} == {
         "repo.json",
         "variables/root.json",

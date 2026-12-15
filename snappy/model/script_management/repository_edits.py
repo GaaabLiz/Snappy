@@ -19,7 +19,11 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_journal import JournalEntry
-from snappy.model.script_management.repository_content import _portable_name, read_repository
+from snappy.model.script_management.repository_content import (
+    RepositoryContent,
+    _portable_name,
+    read_repository,
+)
 from snappy.model.script_management.repository_journal import repository_journal
 from snappy.model.script_management.repository_operations import RepositoryOperations
 from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
@@ -45,6 +49,14 @@ class RepositoryFile:
     path: str
     definition: d.Repository | d.Variable | d.Command | d.Script
     revision: str
+
+
+@dataclass(frozen=True)
+class RepositorySnapshot:
+    """One validated repository view and its editable file revisions."""
+
+    content: RepositoryContent
+    files: tuple[RepositoryFile, ...]
 
 
 @dataclass(frozen=True)
@@ -121,6 +133,15 @@ class RepositoryEdits:
         """Return definitions with revision tokens, recovering earlier edits first."""
         with self.operations._locked():
             return self._records(self._read_files())
+
+    def inspect(self) -> RepositorySnapshot:
+        """Capture display contents and edit revisions under the same lock."""
+        with self.operations._locked():
+            files = self._read_files()
+            content = read_repository(self.operations.path)
+            if self._read_files() != files:
+                raise RepositoryEditConflict("Repository changed during inspection")
+            return RepositorySnapshot(content, self._records(files))
 
     def save(self, edits: tuple[RepositoryEdit, ...]):
         """Atomically publish related changes, or preserve them for recovery."""
