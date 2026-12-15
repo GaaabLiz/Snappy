@@ -116,3 +116,42 @@ def test_failed_startup_rejects_queued_and_future_events(qtbot):
     assert errors
     with pytest.raises(ValueError, match="Recovery"):
         delivery.publish(context)
+
+
+def test_fresh_runtime_recovers_unfinished_run_without_replaying(qtbot, tmp_path):
+    from uuid import uuid4
+
+    from snappy.model.script_management.definition_store import DefinitionStore
+    from snappy.model.script_management.execution_history import ExecutionHistory
+
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    store = DefinitionStore(profile)
+    history = ExecutionHistory(store.history_path)
+    now = datetime.now(UTC)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Command", command_id="cmd")),
+    )
+    run = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        results=(d.ActionResult("node", "Command", d.ActionStatus.RUNNING),),
+    )
+    history.begin(run).close()
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    runtime = ScriptRuntime(profile, catalogue)
+    qtbot.addWidget(runtime.workspace.view)
+    qtbot.waitUntil(lambda: runtime.workspace.view.isEnabled(), timeout=5000)
+    assert runtime.history.entries()[0].status == "interrupted"
+    assert '"running"' in runtime.history.entries()[0].results
+    assert not runtime.service.active_ids()
+    runtime.workspace.pool.waitForDone(5000)
+    runtime.delivery.pool.waitForDone(5000)
+    runtime.service.pool.pool.waitForDone(5000)
