@@ -305,3 +305,22 @@ def test_removal_reports_completed_when_directory_sync_fails(tmp_path, monkeypat
     with pytest.raises(RepositoryOperationError, match="was removed"):
         operations.remove_checkout(preview)
     assert not checkout.path.exists()
+
+
+def test_configure_origin_adds_and_replaces_remote_without_exposing_url(tmp_path):
+    import subprocess
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    assert not operations.status().remote_configured
+    assert operations.configure_remote("https://user:secret@example.invalid/one").remote_configured
+    assert operations.configure_remote("https://user:other@example.invalid/two").remote_configured
+    actual = (
+        subprocess.check_output(
+            [str(resolve_git()), "-C", str(checkout.path), "remote", "get-url", "origin"]
+        )
+        .decode()
+        .strip()
+    )
+    assert actual.endswith("/two")
+    assert "secret" not in repr(operations.status())

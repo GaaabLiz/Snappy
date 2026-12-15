@@ -533,6 +533,19 @@ class RepositoryOperations:
                         "Checkout was removed, but filesystem durability could not be confirmed"
                     ) from None
 
+    def configure_remote(self, remote: str) -> CheckoutStatus:
+        """Add or replace the origin URL without displaying it in errors or logs."""
+        if not remote.strip() or "\0" in remote:
+            raise ValueError("A remote URL is required")
+        with self._locked():
+            read_repository(self.path)
+            names = self._git("remote", capture=True).splitlines()
+            if b"origin" in names:
+                self._git("remote", "set-url", "--", "origin", remote)
+            else:
+                self._git("remote", "add", "--", "origin", remote)
+            return self._status_unlocked()
+
     def push(self) -> None:
         """Push using Git's configured upstream and existing credentials."""
         with self._locked():
