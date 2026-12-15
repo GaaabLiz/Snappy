@@ -35,3 +35,16 @@ def test_active_execution_blocks_dashboard_close(monkeypatch):
     dashboard.DashboardView.closeEvent(view, event)
     assert not event.isAccepted()
     assert messages
+
+
+def test_cancelled_editor_blocks_dashboard_close():
+    view = SimpleNamespace(
+        _save_manual_window_size=lambda: None,
+        scripts_active=lambda: False,
+        close_script_editors=lambda: False,
+        _close_pending=False,
+        cli_running=lambda: False,
+    )
+    event = QCloseEvent()
+    dashboard.DashboardView.closeEvent(view, event)
+    assert not event.isAccepted()

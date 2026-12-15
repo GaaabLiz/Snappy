@@ -211,6 +211,10 @@ class ScriptWorkspaceController(QObject):
         editor.finished.connect(lambda _: self._editors.discard(editor))
         editor.show()
 
+    def close_editors(self):
+        """Ask each open editor to close, respecting its unsaved-change choice."""
+        return all(editor.close() for editor in tuple(self._editors) if editor.isVisible())
+
     def manage(self, kind):
         self._submit(
             lambda: DefinitionDraft(self.store), lambda draft: self._show_manager(draft, kind)

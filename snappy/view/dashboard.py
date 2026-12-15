@@ -23,6 +23,7 @@ class DashboardView(FluentWindow):
         super().__init__()
         self.cli_running = lambda: False
         self.scripts_active = lambda: False
+        self.close_script_editors = lambda: True
         self._close_pending = False
         self._track_manual_resize = False
         self._manual_resize_pending = False
@@ -138,6 +139,9 @@ class DashboardView(FluentWindow):
             box.yesButton.setText(tr("OK"))
             box.cancelButton.hide()
             box.exec()
+            return
+        if not self.close_script_editors():
+            e.ignore()
             return
         if self._close_pending:
             e.ignore()
