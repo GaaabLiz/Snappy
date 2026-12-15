@@ -1,5 +1,6 @@
 import sys
 import types
+from pathlib import Path
 
 
 def _import_dashboard_module(monkeypatch):
@@ -24,6 +25,7 @@ def _import_dashboard_module(monkeypatch):
             self.text = []
             self.wait_enabled = False
             self.update_cancel_requested = FakeSignal()
+            self.signal_clear_search_history_request = FakeSignal()
 
         def isVisible(self):
             return False
@@ -79,9 +81,10 @@ def _import_dashboard_module(monkeypatch):
             self.view.scripts_requested = FakeSignal()
             self.view.script_history_requested = FakeSignal()
             self.view.set_running_scripts = lambda count: None
+            self.view.set_script_counts = lambda *counts: None
             self.update_data_calls = []
 
-        def update_scripts(self, config):
+        def update_script_definitions(self, config):
             pass
 
         def update_data(self, data):
@@ -92,6 +95,9 @@ def _import_dashboard_module(monkeypatch):
             self.view = FakePageView("Search")
             self.open_calls = []
             self.snapshots = []
+
+        def clear_search_history(self):
+            pass
 
         def update_snapshots(self, snapshots, *, reset_scope=False):
             self.snapshots = snapshots
@@ -133,20 +139,34 @@ def _import_dashboard_module(monkeypatch):
             pass
 
     class FakeScriptsController:
-        cli_running = False
-        cli_finished = FakeSignal()
-
-        def __init__(self, _model, _view):
+        def __init__(self):
             self.view = FakePageView("Scripts")
-            self.config = object()
-            self.configuration_changed = FakeSignal()
-            self.service = types.SimpleNamespace(activity_changed=FakeSignal())
-            self.stop_calls = 0
+            self.scripts_changed = FakeSignal()
+            self.active_changed = FakeSignal()
 
-        def stop_active_cli(self):
-            self.stop_calls += 1
+        def close_editors(self):
+            return True
+
+        def refresh(self):
+            pass
 
         def show_history(self):
+            pass
+
+    class FakeScriptRuntime:
+        def __init__(self, *args, **kwargs):
+            self.workspace = FakeScriptsController()
+            self.bridge = object()
+            self.environments = []
+
+        def has_active_work(self):
+            return False
+
+        def update_environment(self, *args, **kwargs):
+            self.environments.append((args, kwargs))
+
+    class FakeAutoUpdater:
+        def start(self):
             pass
 
     class FakeMcpController:
@@ -165,7 +185,7 @@ def _import_dashboard_module(monkeypatch):
             self.catalogue_data = None
 
     class FakeSettingController:
-        def __init__(self, _model, *, cli_running=None):
+        def __init__(self, _model, *, cli_running=None, auto_updater=None):
             self.view = FakePageView("Settings")
             self.model = types.SimpleNamespace(
                 backup_path_updated=FakeSignal(), custom_fields_saved=FakeSignal()
@@ -277,6 +297,7 @@ def _import_dashboard_module(monkeypatch):
         pass
 
     fake_app_module = types.ModuleType("snappy.application.app")
+    fake_app_module.PATH_SCRIPTS = Path("/tmp/snappy/Scripts")
     fake_app_module.app_settings = FakeAppSettings()
     fake_app_module.AppSettings = FakeAppSettingsKeys
     fake_app_module.snap_settings = FakeSnapSettings()
@@ -318,7 +339,8 @@ def _import_dashboard_module(monkeypatch):
 
     for module_name, cls_name, cls in [
         ("snappy.controller.mcp", "McpController", FakeMcpController),
-        ("snappy.controller.scripts", "ScriptsController", FakeScriptsController),
+        ("snappy.model.script_management.runtime", "ScriptRuntime", FakeScriptRuntime),
+        ("snappy.model.self_updater", "AutoUpdateController", FakeAutoUpdater),
         ("snappy.controller.history", "ActionHistoryController", FakeActionHistoryController),
         (
             "snappy.controller.catalogue_searcher",
@@ -336,6 +358,10 @@ def _import_dashboard_module(monkeypatch):
         module = types.ModuleType(module_name)
         setattr(module, cls_name, cls)
         monkeypatch.setitem(sys.modules, module_name, module)
+
+    shells_module = types.ModuleType("snappy.model.script_management.shells")
+    shells_module.shell_profiles = lambda: []
+    monkeypatch.setitem(sys.modules, "snappy.model.script_management.shells", shells_module)
 
     sys.modules.pop("snappy.controller.dashboard", None)
     import snappy.controller.dashboard as dashboard_module
@@ -356,8 +382,7 @@ def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
     assert controller.history.reload_count == 0
     assert controller.model.update_count == 1
     assert controller.catalogue.init_count == 1
-    controller.view.stop_cli_requested.emit()
-    assert controller.scripts.stop_calls == 1
+    assert controller.view.scripts_active() is False
     assert ("Dashboard", "dashboard.application.started", "") in actions
 
     controller.view.f5_pressed.emit()
