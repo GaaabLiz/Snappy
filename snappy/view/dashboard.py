@@ -22,6 +22,7 @@ class DashboardView(FluentWindow):
         """
         super().__init__()
         self.cli_running = lambda: False
+        self.scripts_active = lambda: False
         self._close_pending = False
         self._track_manual_resize = False
         self._manual_resize_pending = False
@@ -127,6 +128,17 @@ class DashboardView(FluentWindow):
 
     def closeEvent(self, e):
         self._save_manual_window_size()
+        if self.scripts_active():
+            e.ignore()
+            box = MessageBox(
+                tr("Scripts running"),
+                tr("Stop all active script executions before closing Snappy."),
+                self,
+            )
+            box.yesButton.setText(tr("OK"))
+            box.cancelButton.hide()
+            box.exec()
+            return
         if self._close_pending:
             e.ignore()
             return
