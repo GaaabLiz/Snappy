@@ -8,6 +8,15 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Remove local checkout": {"it": "Rimuovi copia locale"},
+    "Delete local copy": {"it": "Elimina copia locale"},
+    "Remove local copy": {"it": "Rimuovi copia locale"},
+    "Path: {path}": {"it": "Percorso: {path}"},
+    "Local commits not in cached remote refs: {count}": {"it": "Commit locali non presenti nei riferimenti remoti memorizzati: {count}"},
+    "Remote state has not been verified.": {"it": "Lo stato del remoto non è stato verificato."},
+    "No remote is configured; local commits may exist only here.": {"it": "Non è configurato un remoto; i commit locali potrebbero esistere solo qui."},
+    "Modified or added files:": {"it": "File modificati o aggiunti:"},
+    "No changed files": {"it": "Nessun file modificato"},
     "Disconnect": {"it": "Scollega"},
     "Disconnect repository": {"it": "Scollega repository"},
     "Disconnect this repository? Its local files will be kept.": {"it": "Scollegare il repository? I file locali saranno conservati."},

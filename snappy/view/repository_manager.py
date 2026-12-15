@@ -78,6 +78,43 @@ class RepositoryCommitDialog(FormDialog):
         return True
 
 
+class RepositoryRemovalDialog(FormDialog):
+    """Show the exact local checkout and unprotected work before deletion."""
+
+    def __init__(self, parent: QWidget, preview):
+        super().__init__(tr("Remove local checkout"), parent, translate=tr)
+        self.yesButton.setText(tr("Delete local copy"))
+        form = self.form()
+        location = BodyLabel(tr("Path: {path}", path=str(preview.path)), self)
+        location.setTextFormat(Qt.TextFormat.PlainText)
+        location.setWordWrap(True)
+        form.addRow(location)
+        summary = BodyLabel(
+            tr(
+                "Local commits not in cached remote refs: {count}", count=preview.local_only_commits
+            ),
+            self,
+        )
+        summary.setWordWrap(True)
+        form.addRow(summary)
+        remote = BodyLabel(
+            tr("Remote state has not been verified.")
+            if preview.remote_configured
+            else tr("No remote is configured; local commits may exist only here."),
+            self,
+        )
+        remote.setWordWrap(True)
+        form.addRow(remote)
+        form.addRow(BodyLabel(tr("Modified or added files:"), self))
+        self.files = ListWidget(self)
+        self.files.setMinimumHeight(150)
+        for entry in preview.files:
+            self.files.addItem(entry.path + (" · " + tr("Already staged") if entry.staged else ""))
+        if not preview.files:
+            self.files.addItem(tr("No changed files"))
+        form.addRow(self.files)
+
+
 class RepositoryManagerDialog(FormDialog):
     """Display ready repositories and forward user actions to the controller.
 
@@ -91,6 +128,7 @@ class RepositoryManagerDialog(FormDialog):
     operation_requested = Signal(str, str)
     commit_requested = Signal(str, object, str)
     disconnect_requested = Signal(str)
+    remove_requested = Signal(str)
 
     def __init__(self, parent: QWidget):
         super().__init__(tr("Manage repositories"), parent, translate=tr)
@@ -113,11 +151,13 @@ class RepositoryManagerDialog(FormDialog):
         self.clone_button = PushButton(tr("Connect"), self)
         self.refresh_button = PushButton(tr("Refresh"), self)
         self.disconnect_button = PushButton(tr("Disconnect"), self)
+        self.remove_button = PushButton(tr("Remove local copy"), self)
         for button in (
             self.create_button,
             self.clone_button,
             self.refresh_button,
             self.disconnect_button,
+            self.remove_button,
         ):
             add_row.addWidget(button)
         form.addRow(add_row)
@@ -139,6 +179,7 @@ class RepositoryManagerDialog(FormDialog):
         self.push.clicked.connect(lambda: self._request("push"))
         self.commit_button.clicked.connect(self._commit)
         self.disconnect_button.clicked.connect(self._disconnect)
+        self.remove_button.clicked.connect(self._remove)
         self.list.currentRowChanged.connect(self._selection)
         self._selection(-1)
 
@@ -180,7 +221,14 @@ class RepositoryManagerDialog(FormDialog):
     def _selection(self, _):
         identity = self._selected()
         entry = next((item for item in self.entries if item.identity == identity), None)
-        for button in (self.inspect, self.fetch, self.pull, self.push, self.disconnect_button):
+        for button in (
+            self.inspect,
+            self.fetch,
+            self.pull,
+            self.push,
+            self.disconnect_button,
+            self.remove_button,
+        ):
             button.setEnabled(not self.busy and entry is not None)
         if entry is None:
             self.commit_button.setEnabled(False)
@@ -204,6 +252,11 @@ class RepositoryManagerDialog(FormDialog):
             )
             text += " · " + (tr("Local changes") if status.modified else tr("No local changes"))
         self.details.setText(text)
+
+    def _remove(self):
+        identity = self._selected()
+        if identity:
+            self.remove_requested.emit(identity)
 
     def _disconnect(self):
         identity = self._selected()

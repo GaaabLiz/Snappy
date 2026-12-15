@@ -82,3 +82,44 @@ def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_pa
     assert (checkout_path / "repo.json").exists()
     workspace.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_manager_confirms_reviewed_removal_before_deleting(qtbot, tmp_path, monkeypatch):
+    import shutil
+
+    import pytest
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import repositories
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from test.unit.test_script_definitions import REPO
+
+    if not shutil.rmtree.avoids_symlink_attacks:
+        pytest.skip("platform lacks symlink-resistant removal")
+    store, history, service = setup_workspace(tmp_path)
+    workspace = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(workspace.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    manager = RepositoryManagerController(
+        workspace.view, store.repositories_dir, workspace._submit, workspace._track_repository_job
+    )
+    manager.refresh()
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=5000)
+    previews = []
+
+    class Confirm:
+        def __init__(self, parent, preview):
+            previews.append(preview)
+
+        def exec(self):
+            return True
+
+    monkeypatch.setattr(repositories, "RepositoryRemovalDialog", Confirm)
+    manager.preview_removal(checkout.identity)
+    qtbot.waitUntil(lambda: not checkout.path.exists(), timeout=10000)
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=5000)
+    assert previews[0].identity == checkout.identity
+    assert [entry.path for entry in previews[0].files] == ["repo.json"]
+    assert manager.view.list.count() == 0
+    workspace.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)

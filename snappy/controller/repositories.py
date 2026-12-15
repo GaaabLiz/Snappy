@@ -12,7 +12,11 @@ from snappy.domain.script_definitions import Repository
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_operations import RepositoryOperations
 from snappy.view.common.dialogs import confirm
-from snappy.view.repository_manager import RepositoryInputDialog, RepositoryManagerDialog
+from snappy.view.repository_manager import (
+    RepositoryInputDialog,
+    RepositoryManagerDialog,
+    RepositoryRemovalDialog,
+)
 
 
 class RepositoryManagerController(QObject):
@@ -34,6 +38,7 @@ class RepositoryManagerController(QObject):
         self.view.operation_requested.connect(self.operation)
         self.view.commit_requested.connect(self.commit)
         self.view.disconnect_requested.connect(self.disconnect)
+        self.view.remove_requested.connect(self.preview_removal)
 
     def open(self):
         """Show the manager and load the initial validated checkout list."""
@@ -48,14 +53,25 @@ class RepositoryManagerController(QObject):
         self.view.show_error("")
         self.track(1)
 
+        finished = False
+
         def finish():
-            self.track(-1)
-            self.view.set_busy(False)
+            nonlocal finished
+            if not finished:
+                finished = True
+                self.track(-1)
+                self.view.set_busy(False)
+
+        def completed(result):
+            finish()
+            (display or self.view.show_checkouts)(result)
+
+        def failed(error):
+            finish()
+            self._error(error)
 
         try:
-            self.submit(
-                work, display or self.view.show_checkouts, on_error=self._error, finally_call=finish
-            )
+            self.submit(work, completed, on_error=failed, finally_call=finish)
         except Exception:
             finish()
             raise
@@ -138,5 +154,28 @@ class RepositoryManagerController(QObject):
             service = RepositoryCheckout(self.root, Path("git"))
             service.disconnect(identity)
             return service.list_checkouts()
+
+        self._run(work)
+
+    def preview_removal(self, identity):
+        configured_git = app_settings.get(AppSettings.script_git_path)
+
+        def work():
+            return RepositoryOperations(
+                self.root, identity, resolve_git(configured_git)
+            ).preview_removal()
+
+        self._run(work, display=self._confirm_removal)
+
+    def _confirm_removal(self, preview):
+        dialog = RepositoryRemovalDialog(self.view, preview)
+        if not dialog.exec():
+            return
+        configured_git = app_settings.get(AppSettings.script_git_path)
+
+        def work():
+            git = resolve_git(configured_git)
+            RepositoryOperations(self.root, preview.identity, git).remove_checkout(preview)
+            return RepositoryCheckout(self.root, git).list_checkouts()
 
         self._run(work)
