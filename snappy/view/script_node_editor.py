@@ -10,9 +10,12 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QFileDialog,
+    QHBoxLayout,
     QGroupBox,
     QLineEdit,
     QMessageBox,
+    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -128,7 +131,7 @@ class ScriptNodeEditor(QDialog):
         target_form = QFormLayout(group)
         fields = {
             "location": self._enum(target_form, "Location", d.FileLocation),
-            "path": self._line(target_form, "File path"),
+            "path": QLineEdit(self),
             "association_source": self._enum(
                 target_form, "Association source", d.AssociationSource
             ),
@@ -136,8 +139,24 @@ class ScriptNodeEditor(QDialog):
             "snapshot_id": self._line(target_form, "Snapshot ID"),
             "folder_id": self._line(target_form, "Associated folder ID"),
         }
+        path_row = QHBoxLayout()
+        path_row.addWidget(fields["path"])
+        browse = QPushButton(tr("File…"), group)
+        path_row.addWidget(browse)
+        target_form.insertRow(1, tr("File path"), path_row)
+        browse.setEnabled(fields["location"].currentData() is d.FileLocation.LOCAL)
+        fields["location"].currentIndexChanged.connect(
+            lambda: browse.setEnabled(fields["location"].currentData() is d.FileLocation.LOCAL)
+        )
+        browse.clicked.connect(lambda: self._choose_local_file(fields["path"]))
         form.addRow(group)
         return fields
+
+    def _choose_local_file(self, field):
+        """Select an absolute local file; relative targets remain explicitly entered."""
+        path, _ = QFileDialog.getOpenFileName(self, tr("Target file"), field.text())
+        if path:
+            field.setText(path)
 
     @staticmethod
     def _select(combo, data):

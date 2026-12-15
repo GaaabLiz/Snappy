@@ -61,3 +61,19 @@ def test_invalid_target_keeps_node_dialog_open(qtbot, monkeypatch):
     assert editor.isVisible()
     assert warnings
     editor.close()
+
+
+def test_local_file_picker_keeps_path_when_cancelled(qtbot, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog
+
+    editor = ScriptNodeEditor(None)
+    qtbot.addWidget(editor)
+    editor.kind.setCurrentIndex(3)
+    target, _ = editor.file_fields[0]
+    path = str(tmp_path / "settings.txt")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (path, ""))
+    editor._choose_local_file(target["path"])
+    assert target["path"].text() == path
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: ("", ""))
+    editor._choose_local_file(target["path"])
+    assert target["path"].text() == path
