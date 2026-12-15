@@ -103,6 +103,7 @@ class ExecutionService(QObject):
         self.pool = ExecutionPool(max_threads=max_threads, parent=self)
         self.pool.finished.connect(self._finish)
         self._runs = {}
+        self._blocked_scripts = set()
         self._workers = {}
 
     def _submit(self, run_id, phase, callback):
@@ -117,6 +118,8 @@ class ExecutionService(QObject):
         confirmed_targets = dict(confirmed_targets or {})
         if run_id in self._runs:
             raise ValueError("Execution is already active")
+        if prepared.execution.script.id in self._blocked_scripts:
+            raise ValueError("The script is being removed")
         actions = [node for node in prepared.execution.script.nodes if isinstance(node, d.Action)]
         supported = (
             d.RunCommand,
@@ -372,6 +375,17 @@ class ExecutionService(QObject):
                 state["lease"].close()
                 self.history_error.emit(run_id, type(error).__name__)
             self.finished.emit(run_id, result if error is None else state["result"])
+
+    def block_script(self, script_id: str) -> bool:
+        """Prevent new starts while a confirmed script removal is published."""
+        if script_id in self._blocked_scripts or self.active_ids(script_id):
+            return False
+        self._blocked_scripts.add(script_id)
+        return True
+
+    def unblock_script(self, script_id: str) -> None:
+        """Release the temporary removal barrier after success or failure."""
+        self._blocked_scripts.discard(script_id)
 
     def active_ids(self, script_id: str | None = None) -> tuple[str, ...]:
         """List preparing, running and finishing executions, optionally by script."""

@@ -1,0 +1,88 @@
+import shutil
+from datetime import UTC, datetime
+
+import pytest
+from PySide6.QtWidgets import QMessageBox
+
+from snappy.controller.script_workspace import ScriptWorkspaceController
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_store import (
+    DefinitionChange,
+    DefinitionStore,
+    LocalEnvironment,
+)
+from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.model.script_management.execution_service import ExecutionService
+from snappy.model.script_management.execution_snapshot import prepare_execution
+
+
+def setup_workspace(tmp_path):
+    shell = shutil.which("sh")
+    if not shell:
+        pytest.skip("POSIX shell is unavailable")
+    definitions = tmp_path / "data"
+    definitions.mkdir()
+    environment = LocalEnvironment(frozenset({("sh", shell)}), {})
+    store = DefinitionStore(definitions, environment=environment)
+    now = datetime.now(UTC)
+    command = d.Command("cmd", "Echo", "Ada", now, now, "printf hello", "sh", shell)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Echo", command_id="cmd")),
+    )
+    store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
+    history = ExecutionHistory(store.history_path)
+    service = ExecutionService(history, store.execution_dir)
+    return store, history, service
+
+
+def test_workspace_plays_and_dismisses_finished_run(qtbot, tmp_path):
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    controller.view.script_list.setCurrentRow(0)
+    controller.view.play.click()
+    qtbot.waitUntil(
+        lambda: bool(history.entries()) and history.entries()[0].status == "succeeded", timeout=8000
+    )
+    qtbot.waitUntil(lambda: controller.view.run_list.count() == 1, timeout=5000)
+    controller.view.run_list.setCurrentRow(0)
+    qtbot.waitUntil(lambda: controller.view.dismiss.isEnabled(), timeout=5000)
+    controller.view.dismiss.click()
+    qtbot.waitUntil(lambda: not history.entries(), timeout=5000)
+    qtbot.waitUntil(lambda: controller.view.run_list.count() == 0, timeout=5000)
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_removal_barrier_prevents_new_execution(qtbot, tmp_path):
+    store, _, service = setup_workspace(tmp_path)
+    prepared = prepare_execution(store, "job", "play")
+    assert service.block_script("job")
+    with pytest.raises(ValueError, match="being removed"):
+        service.start(prepared)
+    service.unblock_script("job")
+    results = []
+    service.finished.connect(lambda run_id, result: results.append(result))
+    service.start(prepared)
+    assert not service.block_script("job")
+    qtbot.waitUntil(lambda: bool(results), timeout=5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_workspace_removes_published_script(qtbot, tmp_path, monkeypatch):
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+    controller.view.script_list.setCurrentRow(0)
+    controller.view.remove.click()
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 0, timeout=5000)
+    assert not service.active_ids()
+    controller.pool.waitForDone(5000)

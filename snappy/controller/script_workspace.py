@@ -1,0 +1,268 @@
+"""Connect the unified script view to published definitions and execution services."""
+
+import getpass
+import json
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from uuid import uuid4
+
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
+from PySide6.QtWidgets import QDialog, QMessageBox, QTextEdit, QVBoxLayout
+
+from snappy.application.i18n import tr
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_draft import DefinitionDraft
+from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
+from snappy.model.script_management.script_editing import ScriptEditingSession
+from snappy.model.script_management.serialization import deserialize_resource
+from snappy.view.definition_manager import DefinitionManagerDialog
+from snappy.view.script_editor import ScriptEditor
+from snappy.view.script_workspace import ScriptWorkspace
+
+
+class _Signals(QObject):
+    completed = Signal(object, object)
+
+
+class _Job(QRunnable):
+    def __init__(self, work):
+        super().__init__()
+        self.work = work
+        self.signals = _Signals()
+
+    def run(self):
+        try:
+            self.signals.completed.emit(self.work(), None)
+        except Exception as error:
+            self.signals.completed.emit(None, error)
+
+
+class ScriptWorkspaceController(QObject):
+    """Orchestrate one view, with filesystem work on background workers.
+
+    Runs are identified individually. The controller checks again before
+    deleting a script or dismissing history, because the state can change while
+    a confirmation dialog is open. It does not subscribe to catalogue events;
+    that is done once at the application integration boundary.
+    """
+
+    active_changed = Signal(int)
+    scripts_changed = Signal(object)
+
+    def __init__(self, store, history, service, *, parent=None):
+        super().__init__(parent)
+        self.store, self.history, self.service = store, history, service
+        self.view = ScriptWorkspace()
+        self.pool = QThreadPool(self)
+        self._jobs = set()
+        self._editors = set()
+        self._refresh_version = 0
+        self.view.create_requested.connect(self.create)
+        self.view.edit_requested.connect(self.edit)
+        self.view.remove_requested.connect(self.remove)
+        self.view.play_requested.connect(self.play)
+        self.view.stop_requested.connect(self.stop)
+        self.view.dismiss_requested.connect(self.dismiss)
+        self.view.detail_requested.connect(self.detail)
+        self.view.variables_requested.connect(lambda: self.manage(DefinitionKind.VARIABLE))
+        self.view.commands_requested.connect(lambda: self.manage(DefinitionKind.COMMAND))
+        service.finished.connect(self._run_finished)
+        service.start_failed.connect(self._start_failed)
+        service.stopping.connect(lambda _: self.refresh())
+        service.pool.node_status.connect(lambda *_: self.refresh())
+        self.refresh()
+
+    def _submit(self, work, callback, *, finally_call=None):
+        job = _Job(work)
+        self._jobs.add(job)
+        job.signals.completed.connect(
+            lambda result, error: self._done(job, callback, result, error, finally_call),
+            Qt.ConnectionType.QueuedConnection,
+        )
+        self.pool.start(job)
+
+    def _done(self, job, callback, result, error, finally_call):
+        self._jobs.discard(job)
+        try:
+            if error is not None:
+                self._error(error)
+            else:
+                callback(result)
+        except Exception as failure:
+            self._error(failure)
+        finally:
+            if finally_call is not None:
+                finally_call()
+
+    def _error(self, error):
+        QMessageBox.warning(self.view, tr("Scripts"), str(error))
+
+    def refresh(self):
+        """Refresh published definitions and history outside the GUI thread."""
+        self._refresh_version += 1
+        version = self._refresh_version
+
+        def read():
+            snapshot = self.store.snapshot()
+            scripts = tuple(
+                sorted(
+                    (
+                        record.definition
+                        for record in snapshot.definitions.values()
+                        if isinstance(record.definition, d.Script)
+                    ),
+                    key=lambda script: (script.name.casefold(), script.id),
+                )
+            )
+            return scripts, self.history.entries()
+
+        def display(result):
+            if version != self._refresh_version:
+                return
+            scripts, entries = result
+            active = self.service.active_details()
+            known = {entry.id for entry in entries}
+            pending = tuple(
+                SimpleNamespace(id=run_id, started_at=tr("Preparing"), status=phase)
+                for run_id, _, phase in active
+                if run_id not in known
+            )
+            self.view.update_scripts(scripts, (script_id for _, script_id, _ in active))
+            self.view.update_runs((*pending, *entries), (run_id for run_id, _, _ in active))
+            self.active_changed.emit(len(active))
+            self.scripts_changed.emit(scripts)
+
+        self._submit(read, display)
+
+    def create(self):
+        now = datetime.now(timezone.utc)
+        script = d.Script(uuid4().hex, "", getpass.getuser(), now, now, (), automatic_enabled=True)
+        self._open_editor(script)
+
+    def edit(self, script_id):
+        def make():
+            draft = DefinitionDraft(self.store)
+            record = draft.base.definitions.get(DefinitionKey(DefinitionKind.SCRIPT, script_id))
+            if record is None:
+                raise ValueError(tr("The script is no longer available."))
+            return ScriptEditingSession(draft, record.definition)
+
+        self._submit(make, self._show_editor)
+
+    def _open_editor(self, script):
+        self._submit(
+            lambda: ScriptEditingSession(DefinitionDraft(self.store), script), self._show_editor
+        )
+
+    def _show_editor(self, session):
+        editor = ScriptEditor(self.view, session)
+        self._editors.add(editor)
+        editor.saved.connect(self.refresh)
+        editor.finished.connect(lambda _: self._editors.discard(editor))
+        editor.show()
+
+    def manage(self, kind):
+        self._submit(
+            lambda: DefinitionDraft(self.store), lambda draft: self._show_manager(draft, kind)
+        )
+
+    def _show_manager(self, draft, kind):
+        if DefinitionManagerDialog(self.view, draft, kind).exec():
+            self.refresh()
+
+    def remove(self, script_id):
+        if self.service.active_ids(script_id):
+            self._error(tr("Stop active executions before removing this script."))
+            return
+        choice = QMessageBox.question(
+            self.view, tr("Remove script"), tr("Remove the selected script?")
+        )
+        if choice != QMessageBox.StandardButton.Yes:
+            return
+        if not self.service.block_script(script_id):
+            self._error(tr("An execution started. Stop it before removing this script."))
+            return
+
+        def delete():
+            draft = DefinitionDraft(self.store)
+            draft.remove(DefinitionKey(DefinitionKind.SCRIPT, script_id))
+            draft.save()
+
+        try:
+            self._submit(
+                delete,
+                lambda _: self.refresh(),
+                finally_call=lambda: self.service.unblock_script(script_id),
+            )
+        except Exception:
+            self.service.unblock_script(script_id)
+            raise
+
+    def play(self, script_id):
+        def prepare():
+            snapshot = self.store.snapshot()
+            record = snapshot.definitions.get(DefinitionKey(DefinitionKind.SCRIPT, script_id))
+            if record is None:
+                raise ValueError(tr("The script is no longer available."))
+            trigger = next(
+                (node for node in record.definition.nodes if isinstance(node, d.ManualTrigger)),
+                None,
+            )
+            if trigger is None:
+                raise ValueError(tr("This script has no manual start."))
+            from snappy.model.script_management.execution_snapshot import prepare_from_snapshot
+
+            return prepare_from_snapshot(snapshot, script_id, trigger.id)
+
+        def start(prepared):
+            self.service.start(prepared)
+            self.refresh()
+
+        self._submit(prepare, start)
+
+    def stop(self, run_id):
+        if not self.service.stop(run_id):
+            self._error(tr("This execution is no longer active."))
+        self.refresh()
+
+    def dismiss(self, run_id):
+        if run_id in self.service.active_ids():
+            self._error(tr("An active execution cannot be removed."))
+            return
+        self._submit(lambda: self.history.dismiss_finished(run_id), self._dismissed)
+
+    def _dismissed(self, removed):
+        if not removed:
+            self._error(tr("This execution is active or no longer available."))
+        self.refresh()
+
+    def detail(self, run_id):
+        self._submit(
+            lambda: next((item for item in self.history.entries() if item.id == run_id), None),
+            self._show_detail,
+        )
+
+    def _show_detail(self, entry):
+        if entry is None:
+            self._error(tr("This execution is not yet available."))
+            return
+        script = deserialize_resource(entry.script)
+        dialog = QDialog(self.view)
+        dialog.setWindowTitle(tr("Execution details"))
+        dialog.resize(700, 500)
+        layout = QVBoxLayout(dialog)
+        text = QTextEdit(dialog)
+        text.setReadOnly(True)
+        text.setPlainText(
+            f"{script.name}\n{entry.status}\n{entry.working_directory}\n\n"
+            + json.dumps(json.loads(entry.results), ensure_ascii=False, indent=2)
+        )
+        layout.addWidget(text)
+        dialog.exec()
+
+    def _run_finished(self, *_):
+        self.refresh()
+
+    def _start_failed(self, run_id, error):
+        self._error(error)
+        self.refresh()

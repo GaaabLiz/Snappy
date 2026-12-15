@@ -49,7 +49,7 @@ class ScriptWorkspace(SnappyQFrame):
         ):
             button = QPushButton(tr(title), self)
             setattr(self, name, button)
-            button.clicked.connect(signal.emit)
+            button.clicked.connect(lambda checked=False, target=signal: target.emit())
             toolbar.addWidget(button)
         self.master_layout.addLayout(toolbar)
         splitter = QSplitter(Qt.Orientation.Horizontal, self)
