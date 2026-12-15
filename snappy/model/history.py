@@ -8,7 +8,6 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelInd
 
 from snappy.application.app import HISTORY_DATABASE_FILENAME, PATH_HISTORY
 from snappy.application.i18n import tr
-from snappy.domain.scripts import RunRecord, ScriptPresentation
 
 
 class ActionCategory(str, Enum):
@@ -201,26 +200,6 @@ def log_action(screen_key: ActionCategory | str, action_key: ActionType | str, d
                 conn.commit()
     except (sqlite3.Error, OSError) as error:
         logger.warning("Unable to record action {} / {}: {}", screen_key, action_key, error)
-
-
-def log_script_execution(run: RunRecord) -> None:
-    """Record a script run outcome without storing command contents or output."""
-    if run.cancelled:
-        action = ActionType.SCRIPT_EXECUTION_CANCELLED
-    elif run.success:
-        action = ActionType.SCRIPT_EXECUTION_SUCCEEDED
-    else:
-        action = ActionType.SCRIPT_EXECUTION_FAILED
-
-    if run.trigger is None:
-        context = tr("Manual execution")
-    else:
-        trigger = ScriptPresentation.TRIGGER_NAMES.get(run.trigger, str(run.trigger))
-        context = tr("Automatic trigger: {trigger}", trigger=tr(trigger))
-    details = tr("Script: {name} · {context}", name=run.script_name, context=context)
-    if not run.success and run.code is not None:
-        details = f"{details} · {tr('Exit code: {code}', code=run.code)}"
-    log_action(ActionCategory.SCRIPTS, action, details)
 
 
 def list_actions() -> list[dict[str, str]] | None:

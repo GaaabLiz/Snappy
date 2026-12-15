@@ -1,5 +1,4 @@
 from snappy.domain.data import SnappySnapshotData
-from snappy.domain.scripts import ScriptConfiguration
 from snappy.model.home import HomeModel
 from snappy.view.home import HomeView
 
@@ -45,7 +44,3 @@ class HomeController:
         )
         self.view.set_script_counts(automatic, manual)
 
-    def update_scripts(self, config: ScriptConfiguration):
-        automatic = sum(script.trigger is not None and script.enabled for script in config.scripts)
-        manual = sum(script.trigger is None for script in config.scripts)
-        self.view.set_script_counts(automatic, manual)

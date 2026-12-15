@@ -109,23 +109,6 @@ def test_home_reflows_cards_without_horizontal_scrolling(qtbot):
         assert all(card.width() < width for card in cards)
 
 
-def test_home_shows_enabled_automations_and_running_scripts(qtbot):
-    from snappy.domain.scripts import CreateBackup, Script, ScriptConfiguration, Trigger
-
-    controller = HomeController()
-    qtbot.addWidget(controller.view)
-    automatic = Script("auto", "Automatic", CreateBackup(), Trigger.SNAPSHOT_INSTALLED)
-    disabled = Script("disabled", "Disabled", CreateBackup(), Trigger.SNAPSHOT_INSTALLED, False)
-    manual = Script("manual", "Manual", CreateBackup("id"))
-    controller.update_scripts(ScriptConfiguration(scripts=(automatic, disabled, manual)))
-    controller.view.set_running_scripts(2)
-    assert [metric.value_label.text() for metric in controller.view.script_metrics] == [
-        "1",
-        "1",
-        "2",
-    ]
-
-
 def test_home_latest_backup_uses_loaded_inventory(qtbot, monkeypatch, tmp_path):
     from pylizlib.core.os.snap import BackupType, SnapshotBackupInfo
 
