@@ -54,6 +54,7 @@ class RepositoryManagerDialog(FormDialog):
         self.widget.setMinimumWidth(660)
         self.busy = False
         self.entries = ()
+        self.status_by_identity = {}
         self.yesButton.setText(tr("Close"))
         self.hideCancelButton()
         form = self.form()
@@ -72,15 +73,17 @@ class RepositoryManagerDialog(FormDialog):
             add_row.addWidget(button)
         form.addRow(add_row)
         operations = QHBoxLayout()
+        self.inspect = PushButton(tr("Inspect status"), self)
         self.fetch = PushButton(tr("Fetch"), self)
         self.pull = PushButton(tr("Pull"), self)
         self.push = PushButton(tr("Push"), self)
-        for button in (self.fetch, self.pull, self.push):
+        for button in (self.inspect, self.fetch, self.pull, self.push):
             operations.addWidget(button)
         form.addRow(operations)
         self.create_button.clicked.connect(self.create_requested.emit)
         self.clone_button.clicked.connect(self.clone_requested.emit)
         self.refresh_button.clicked.connect(self.refresh_requested.emit)
+        self.inspect.clicked.connect(lambda: self._request("status"))
         self.fetch.clicked.connect(lambda: self._request("fetch"))
         self.pull.clicked.connect(lambda: self._request("pull"))
         self.push.clicked.connect(lambda: self._request("push"))
@@ -111,6 +114,11 @@ class RepositoryManagerDialog(FormDialog):
             self.show_error("")
         self._selection(self.list.currentRow())
 
+    def show_status(self, identity, status):
+        """Display status without retaining or exposing a remote URL."""
+        self.status_by_identity[identity] = status
+        self._selection(self.list.currentRow())
+
     def _selected(self):
         item = self.list.currentItem()
         return item.data(Qt.ItemDataRole.UserRole) if item else None
@@ -118,21 +126,26 @@ class RepositoryManagerDialog(FormDialog):
     def _selection(self, _):
         identity = self._selected()
         entry = next((item for item in self.entries if item.identity == identity), None)
-        for button in (self.fetch, self.pull, self.push):
+        for button in (self.inspect, self.fetch, self.pull, self.push):
             button.setEnabled(not self.busy and entry is not None)
         if entry is None:
             self.details.clear()
             return
         content = entry.content
-        self.details.setText(
-            f"{content.metadata.description}\n"
-            + tr(
-                "Variables: {variables} · Commands: {commands} · Scripts: {scripts}",
-                variables=len(content.variables),
-                commands=len(content.commands),
-                scripts=len(content.scripts),
-            )
+        text = f"{content.metadata.description}\n" + tr(
+            "Variables: {variables} · Commands: {commands} · Scripts: {scripts}",
+            variables=len(content.variables),
+            commands=len(content.commands),
+            scripts=len(content.scripts),
         )
+        status = self.status_by_identity.get(identity)
+        if status is not None:
+            text += "\n" + tr("Branch: {branch}", branch=status.branch or tr("Detached"))
+            text += " · " + (
+                tr("Remote configured") if status.remote_configured else tr("No remote")
+            )
+            text += " · " + (tr("Local changes") if status.modified else tr("No local changes"))
+        self.details.setText(text)
 
     def _request(self, operation):
         identity = self._selected()

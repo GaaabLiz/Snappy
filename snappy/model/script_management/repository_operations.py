@@ -38,6 +38,8 @@ class CheckoutStatus:
 
     content: RepositoryContent
     modified: bool
+    branch: str
+    remote_configured: bool
 
 
 class RepositoryOperations:
@@ -107,20 +109,29 @@ class RepositoryOperations:
             raise RepositoryOperationError("Git could not complete the operation")
         return result.stdout if capture else b""
 
+    def _status_unlocked(self) -> CheckoutStatus:
+        content = read_repository(self.path)
+        changes = self._git("status", "--porcelain=v1", "-z", capture=True)
+        try:
+            raw_branch = self._git("symbolic-ref", "--short", "HEAD", capture=True)
+            branch = raw_branch.decode("utf-8", errors="replace").strip()[:160]
+        except RepositoryOperationError:
+            branch = ""
+        # Do not expose remote URLs: they may contain credentials or tokens.
+        remote_configured = bool(self._git("remote", capture=True).strip())
+        return CheckoutStatus(content, bool(changes), branch, remote_configured)
+
     def status(self) -> CheckoutStatus:
-        """Validate the checkout and report whether it has local changes."""
+        """Validate the checkout and report branch, remote presence and changes."""
         with self._locked():
-            content = read_repository(self.path)
-            changes = self._git("status", "--porcelain=v1", "-z", capture=True)
-            return CheckoutStatus(content, bool(changes))
+            return self._status_unlocked()
 
     def fetch(self) -> CheckoutStatus:
         """Fetch the configured remote without changing the working tree."""
         with self._locked():
-            content = read_repository(self.path)
+            read_repository(self.path)
             self._git("fetch")
-            changes = self._git("status", "--porcelain=v1", "-z", capture=True)
-            return CheckoutStatus(content, bool(changes))
+            return self._status_unlocked()
 
     def _commit_id(self, ref: str) -> str:
         value = self._git("rev-parse", "--verify", ref, capture=True).strip()
@@ -178,7 +189,7 @@ class RepositoryOperations:
                 raise RepositoryOperationError("The remote branch changed during validation")
             self._require_clean_checkout()
             self._git("merge", "--ff-only", "--no-overwrite-ignore", incoming)
-            return CheckoutStatus(read_repository(self.path), False)
+            return self._status_unlocked()
 
     def _validate_commit_tree(self, paths: tuple[str, ...], has_head: bool) -> None:
         """Validate the tree Git would commit, without changing the real index."""

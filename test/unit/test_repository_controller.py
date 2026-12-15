@@ -43,6 +43,11 @@ def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_pa
     assert manager.view.list.count() == 1
     assert manager.view.list.item(0).text() == "Shared"
     identity = manager.view.entries[0].identity
+    manager.view.list.setCurrentRow(0)
+    manager.operation("status", identity)
+    qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
+    assert "Branch:" in manager.view.details.text()
+    assert "No remote" in manager.view.details.text()
 
     started, release = Event(), Event()
 

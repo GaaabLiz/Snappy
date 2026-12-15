@@ -38,7 +38,7 @@ class RepositoryManagerController(QObject):
         self.view.exec()
         self.view.deleteLater()
 
-    def _run(self, work):
+    def _run(self, work, *, display=None):
         if self.view.busy:
             return
         self.view.set_busy(True)
@@ -50,7 +50,9 @@ class RepositoryManagerController(QObject):
             self.view.set_busy(False)
 
         try:
-            self.submit(work, self.view.show_checkouts, on_error=self._error, finally_call=finish)
+            self.submit(
+                work, display or self.view.show_checkouts, on_error=self._error, finally_call=finish
+            )
         except Exception:
             finish()
             raise
@@ -86,14 +88,20 @@ class RepositoryManagerController(QObject):
         self._run(work)
 
     def operation(self, action, identity):
-        if action not in {"fetch", "pull", "push"}:
+        if action not in {"status", "fetch", "pull", "push"}:
             raise ValueError("Unsupported repository operation")
         configured_git = app_settings.get(AppSettings.script_git_path)
 
         def work():
             git = resolve_git(configured_git)
             service = RepositoryOperations(self.root, identity, git)
-            getattr(service, action)()
-            return RepositoryCheckout(self.root, git).list_checkouts()
+            result = getattr(service, action)()
+            status = service.status() if action == "push" else result
+            return RepositoryCheckout(self.root, git).list_checkouts(), status
 
-        self._run(work)
+        def display(result):
+            snapshot, status = result
+            self.view.show_checkouts(snapshot)
+            self.view.show_status(identity, status)
+
+        self._run(work, display=display)

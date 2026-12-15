@@ -8,6 +8,13 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Inspect status": {"it": "Verifica stato"},
+    "Branch: {branch}": {"it": "Branch: {branch}"},
+    "Detached": {"it": "Scollegato"},
+    "Remote configured": {"it": "Remoto configurato"},
+    "No remote": {"it": "Nessun remoto"},
+    "Local changes": {"it": "Modifiche locali"},
+    "No local changes": {"it": "Nessuna modifica locale"},
     "Repositories": {"it": "Repository"},
     "Repository operation failed: {error}": {"it": "Operazione sul repository non riuscita: {error}"},
     "Refresh": {"it": "Aggiorna"},
