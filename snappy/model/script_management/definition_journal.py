@@ -81,10 +81,13 @@ class DefinitionJournal:
         directory: Path,
         path_for: Callable[[str, str], Path],
         check_path: Callable[[Path], None],
+        *,
+        retain_previous: bool = True,
     ):
         self.directory = directory
         self._path_for = path_for
         self._check_path = check_path
+        self._retain_previous = retain_previous
 
     def _manifest_path(self, transaction_id: str) -> Path:
         return self.directory / f"{transaction_id}.json"
@@ -189,7 +192,7 @@ class DefinitionJournal:
         # A completed deletion must also remove the private previous-version
         # sidecar; otherwise a deleted variable's old value remains on disk.
         for entry in entries:
-            if committed and entry.after is None:
+            if committed and (entry.after is None or not self._retain_previous):
                 paths.append(AtomicFile.previous_path(self._path_for(entry.kind, entry.identity)))
         manifest = self._manifest_path(transaction_id)
         paths.extend([AtomicFile.previous_path(manifest), manifest])

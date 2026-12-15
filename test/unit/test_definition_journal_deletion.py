@@ -75,3 +75,37 @@ def test_rollback_before_decision_keeps_existing_previous_copy(tmp_path, monkeyp
     assert journal.recover() == ()
     assert target.read_bytes() == b"current"
     assert previous.read_bytes() == b"previous"
+
+
+def test_repository_mode_cleans_previous_file_after_recovery(tmp_path, monkeypatch):
+    from pylizlib.core.os.filesystem.atomic import AtomicFile
+
+    directory = tmp_path / "journal"
+    directory.mkdir()
+    target = tmp_path / "definition.json"
+    target.write_bytes(b"old")
+    journal = DefinitionJournal(
+        directory, lambda kind, identity: target, lambda path: None, retain_previous=False
+    )
+    entry = JournalEntry(
+        "scripts",
+        "template.json",
+        hashlib.sha256(b"old").hexdigest(),
+        hashlib.sha256(b"new").hexdigest(),
+    )
+    write_manifest = journal._write_manifest
+
+    def fail_before_done(transaction_id, state, entries):
+        if state == "done":
+            raise OSError("simulated interruption")
+        write_manifest(transaction_id, state, entries)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(journal, "_write_manifest", fail_before_done)
+        with pytest.raises(PendingTransactionError):
+            journal.publish((entry,), (b"new",))
+    assert target.read_bytes() == b"new"
+    assert AtomicFile.previous_path(target).exists()
+    assert journal.recover() == ()
+    assert not AtomicFile.previous_path(target).exists()
+    assert target.read_bytes() == b"new"
