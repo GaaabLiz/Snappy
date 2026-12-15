@@ -1,0 +1,246 @@
+"""Edit one trigger or action without publishing the enclosing script."""
+
+import json
+from uuid import uuid4
+
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QGroupBox,
+    QLineEdit,
+    QMessageBox,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from snappy.application.i18n import tr
+from snappy.domain import script_definitions as d
+
+
+class ScriptNodeEditor(QDialog):
+    """Configure a single node while preserving its ID when it is edited.
+
+    The dialog returns a definition only; validation and publication of the
+    complete script remain the responsibility of the enclosing editor.
+    """
+
+    TYPES = (
+        ("Manual start", d.ManualTrigger),
+        ("Automatic start", d.AutomaticTrigger),
+        ("Run command", d.RunCommand),
+        ("Replace text", d.ReplaceText),
+        ("Replace text with regex", d.ReplaceRegex),
+        ("Set INI value", d.SetIni),
+        ("Set JSON value", d.SetJson),
+        ("Create backup", d.CreateBackup),
+    )
+
+    def __init__(self, parent: QWidget, commands=(), node: d.Node | None = None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Configure node"))
+        self.node = node
+        self.setMinimumWidth(520)
+        layout = QVBoxLayout(self)
+        common = QFormLayout()
+        self.kind = QComboBox(self)
+        for label, cls in self.TYPES:
+            self.kind.addItem(tr(label), cls)
+        self.name = QLineEdit(self)
+        self.description = QLineEdit(self)
+        common.addRow(tr("Type"), self.kind)
+        common.addRow(tr("Name"), self.name)
+        common.addRow(tr("Description"), self.description)
+        layout.addLayout(common)
+        self.pages = QStackedWidget(self)
+        layout.addWidget(self.pages)
+        self.pages.addWidget(QWidget(self))
+        auto, form = self._page()
+        self.event = self._enum(form, "Event", d.EventType)
+        self.catalogue = self._line(form, "Catalogue ID (empty means all)")
+        self.snapshot_ids = self._line(form, "Snapshot IDs (comma separated)")
+        self.tags = self._line(form, "Tags (comma separated)")
+        self.pages.addWidget(auto)
+        command, form = self._page()
+        self.command = QComboBox(self)
+        for item in commands:
+            self.command.addItem(item.name, item.id)
+        form.addRow(tr("Command"), self.command)
+        self.pages.addWidget(command)
+        self.file_fields = []
+        for cls in (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson):
+            page, form = self._page()
+            target = self._target_form(form)
+            fields = {}
+            for field, label in {
+                d.ReplaceText: (("find", "Find"), ("replacement", "Replace with")),
+                d.ReplaceRegex: (("pattern", "Pattern"), ("replacement", "Replace with")),
+                d.SetIni: (("section", "Section"), ("key", "Key"), ("value", "Value")),
+                d.SetJson: (("key", "Key"), ("value", "JSON value")),
+            }[cls]:
+                fields[field] = self._line(form, label)
+            if cls is d.ReplaceRegex:
+                fields["first_only"] = QCheckBox(tr("Replace first match only"), page)
+                fields["first_only"].setChecked(True)
+                form.addRow(fields["first_only"])
+            self.file_fields.append((target, fields))
+            self.pages.addWidget(page)
+        backup, form = self._page()
+        self.backup_source = self._enum(form, "Snapshot source", d.TargetSource)
+        self.backup_type = self._enum(form, "Backup type", d.BackupType)
+        self.backup_catalogue = self._line(form, "Catalogue ID")
+        self.backup_snapshot = self._line(form, "Snapshot ID")
+        self.pages.addWidget(backup)
+        self.kind.currentIndexChanged.connect(self.pages.setCurrentIndex)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self._accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        if node is not None:
+            self._load(node)
+
+    def _page(self):
+        page = QWidget(self)
+        form = QFormLayout(page)
+        return page, form
+
+    def _line(self, form, label):
+        widget = QLineEdit(self)
+        form.addRow(tr(label), widget)
+        return widget
+
+    def _enum(self, form, label, cls):
+        widget = QComboBox(self)
+        for value in cls:
+            widget.addItem(tr(value.value.replace("_", " ").capitalize()), value)
+        form.addRow(tr(label), widget)
+        return widget
+
+    def _target_form(self, form):
+        group = QGroupBox(tr("Target file"), self)
+        target_form = QFormLayout(group)
+        fields = {
+            "location": self._enum(target_form, "Location", d.FileLocation),
+            "path": self._line(target_form, "File path"),
+            "association_source": self._enum(
+                target_form, "Association source", d.AssociationSource
+            ),
+            "catalogue_id": self._line(target_form, "Catalogue ID"),
+            "snapshot_id": self._line(target_form, "Snapshot ID"),
+            "folder_id": self._line(target_form, "Associated folder ID"),
+        }
+        form.addRow(group)
+        return fields
+
+    @staticmethod
+    def _select(combo, data):
+        index = combo.findData(data)
+        if index < 0 and data is not None:
+            combo.addItem(str(data), data)
+            index = combo.count() - 1
+        combo.setCurrentIndex(index)
+
+    def _load(self, node):
+        self._select(self.kind, type(node))
+        self.name.setText(node.name)
+        self.description.setText(node.description)
+        if isinstance(node, d.AutomaticTrigger):
+            self._select(self.event, node.event)
+            self.catalogue.setText(node.catalogue_id)
+            self.snapshot_ids.setText(", ".join(node.snapshot_ids))
+            self.tags.setText(", ".join(node.snapshot_tags))
+        elif isinstance(node, d.RunCommand):
+            self._select(self.command, node.command_id)
+        elif isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
+            target, fields = self.file_fields[self.kind.currentIndex() - 3]
+            if node.target:
+                for key, widget in target.items():
+                    value = getattr(node.target, key)
+                    self._select(widget, value) if isinstance(
+                        widget, QComboBox
+                    ) else widget.setText(value)
+            for key, widget in fields.items():
+                value = getattr(node, key)
+                if isinstance(widget, QCheckBox):
+                    widget.setChecked(value)
+                elif isinstance(node, d.SetJson) and key == "value":
+                    widget.setText(json.dumps(value, ensure_ascii=False))
+                else:
+                    widget.setText(value)
+        elif isinstance(node, d.CreateBackup):
+            self._select(self.backup_source, node.source)
+            self._select(self.backup_type, node.backup_type)
+            self.backup_catalogue.setText(node.catalogue_id)
+            self.backup_snapshot.setText(node.snapshot_id)
+
+    def get_node(self) -> d.Node:
+        """Return the configured node; raise on invalid JSON or missing input."""
+        cls = self.kind.currentData()
+        name = self.name.text().strip()
+        if not name:
+            raise ValueError(tr("Enter a node name."))
+        common = dict(
+            id=self.node.id if self.node else uuid4().hex,
+            name=name,
+            description=self.description.text().strip(),
+        )
+        if cls is d.ManualTrigger:
+            return cls(**common)
+        if cls is d.AutomaticTrigger:
+            catalogue = self.catalogue.text().strip()
+
+            def split(text):
+                return tuple(item.strip() for item in text.split(",") if item.strip())
+
+            return cls(
+                **common,
+                event=self.event.currentData(),
+                catalogue_scope=d.CatalogueScope.SELECTED if catalogue else d.CatalogueScope.ALL,
+                catalogue_id=catalogue,
+                snapshot_ids=split(self.snapshot_ids.text()),
+                snapshot_tags=split(self.tags.text()),
+            )
+        if cls is d.RunCommand:
+            if self.command.currentData() is None:
+                raise ValueError(tr("Select a command."))
+            return cls(**common, command_id=self.command.currentData())
+        if cls is d.CreateBackup:
+            return cls(
+                **common,
+                source=self.backup_source.currentData(),
+                backup_type=self.backup_type.currentData(),
+                catalogue_id=self.backup_catalogue.text().strip(),
+                snapshot_id=self.backup_snapshot.text().strip(),
+            )
+        target_fields, fields = self.file_fields[self.kind.currentIndex() - 3]
+        target = d.FileTarget(
+            **{
+                key: widget.currentData()
+                if isinstance(widget, QComboBox)
+                else widget.text().strip()
+                for key, widget in target_fields.items()
+            }
+        )
+        values = {
+            key: widget.isChecked() if isinstance(widget, QCheckBox) else widget.text()
+            for key, widget in fields.items()
+        }
+        if cls is d.SetJson:
+            values["value"] = json.loads(
+                values["value"],
+                parse_constant=lambda _: (_ for _ in ()).throw(ValueError("Invalid JSON value")),
+            )
+        return cls(**common, target=target, **values)
+
+    def _accept(self):
+        try:
+            self.get_node()
+        except (ValueError, TypeError) as error:
+            QMessageBox.warning(self, tr("Invalid node"), str(error))
+            return
+        self.accept()
