@@ -1,0 +1,94 @@
+"""Transactional repository edits use isolated Git checkouts."""
+
+from dataclasses import replace
+
+import pytest
+from pylizlib.core.os.git import resolve_git
+
+from snappy.model.script_management.definition_journal import (
+    DefinitionJournal,
+    PendingTransactionError,
+)
+from snappy.model.script_management.repository_checkout import RepositoryCheckout
+from snappy.model.script_management.repository_edits import (
+    RepositoryEdit,
+    RepositoryEditConflict,
+    RepositoryEdits,
+)
+from snappy.model.script_management.repository_operations import RepositoryOperations
+from test.unit.test_script_definitions import CMD, REPO, SCRIPT, VAR
+
+
+def make_store(tmp_path):
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    return checkout, RepositoryEdits(
+        RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    )
+
+
+def test_related_definitions_publish_together_and_allow_missing_dependencies(tmp_path):
+    checkout, store = make_store(tmp_path)
+    metadata = store.snapshot()[0]
+    result = store.save(
+        (
+            RepositoryEdit("repo.json", metadata.revision, replace(REPO, name="Updated")),
+            RepositoryEdit("variables/root.json", None, VAR),
+            RepositoryEdit("commands/prepare.json", None, CMD),
+            RepositoryEdit("scripts/example.json", None, SCRIPT),
+        )
+    )
+    assert len(result) == 4
+    assert {item.path for item in result} == {
+        "repo.json",
+        "variables/root.json",
+        "commands/prepare.json",
+        "scripts/example.json",
+    }
+    assert not list(checkout.path.rglob("*.previous"))
+    command = next(item for item in result if item.path == "commands/prepare.json")
+    store.save((RepositoryEdit(command.path, command.revision, None),))
+    assert not (checkout.path / command.path).exists()
+    assert store.operations.status().content.missing
+
+
+def test_stale_revision_and_invalid_group_do_not_publish(tmp_path):
+    checkout, store = make_store(tmp_path)
+    metadata = store.snapshot()[0]
+    store.save((RepositoryEdit("repo.json", metadata.revision, replace(REPO, name="Other")),))
+    before = (checkout.path / "repo.json").read_bytes()
+    with pytest.raises(RepositoryEditConflict):
+        store.save((RepositoryEdit("repo.json", metadata.revision, REPO),))
+    with pytest.raises(ValueError):
+        store.save(
+            (
+                RepositoryEdit("scripts/one.json", None, SCRIPT),
+                RepositoryEdit("scripts/two.json", None, SCRIPT),
+            )
+        )
+    assert (checkout.path / "repo.json").read_bytes() == before
+    assert not (checkout.path / "scripts").exists()
+
+
+def test_interrupted_group_is_recovered_before_next_read(tmp_path, monkeypatch):
+    checkout, store = make_store(tmp_path)
+    metadata = store.snapshot()[0]
+    original_write = DefinitionJournal._write
+
+    def fail_script(self, path, data):
+        if path == checkout.path / "scripts" / "example.json":
+            raise OSError("simulated interruption")
+        return original_write(self, path, data)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(DefinitionJournal, "_write", fail_script)
+        with pytest.raises(PendingTransactionError):
+            store.save(
+                (
+                    RepositoryEdit("repo.json", metadata.revision, replace(REPO, name="Updated")),
+                    RepositoryEdit("scripts/example.json", None, SCRIPT),
+                )
+            )
+    result = store.snapshot()
+    assert {item.path for item in result} == {"repo.json", "scripts/example.json"}
+    assert next(item for item in result if item.path == "repo.json").definition.name == "Updated"
+    assert not list(checkout.path.rglob("*.previous"))
