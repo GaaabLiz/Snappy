@@ -8,6 +8,7 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Partially staged": {"it": "Parzialmente preparato"},
     "Set repository remote": {"it": "Configura remoto repository"},
     "Set remote": {"it": "Configura remoto"},
     "This replaces the origin remote if one exists.": {"it": "Sostituisce il remoto origin, se già presente."},

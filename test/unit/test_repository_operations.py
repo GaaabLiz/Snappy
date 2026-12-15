@@ -77,8 +77,13 @@ def test_selective_commit_preserves_other_staged_files(tmp_path):
         .splitlines()
     )
     assert staged == ["variables/root.json"]
-    with pytest.raises(ValueError, match="already has staged"):
+    from dataclasses import replace
+
+    (variables / "root.json").write_bytes(serialize_resource(replace(VAR, value="new")))
+    with pytest.raises(ValueError, match="partially staged"):
         operations.commit(("variables/root.json",), "Do not overwrite staging")
+    (variables / "root.json").write_bytes(serialize_resource(VAR))
+    operations.commit(("variables/root.json",), "Commit staged variable")
     with pytest.raises(ValueError, match="outside"):
         operations.commit(("../repo.json",), "Invalid path")
 
@@ -324,3 +329,23 @@ def test_configure_origin_adds_and_replaces_remote_without_exposing_url(tmp_path
     )
     assert actual.endswith("/two")
     assert "secret" not in repr(operations.status())
+
+
+def test_failed_commit_keeps_previously_staged_file(tmp_path):
+    import subprocess
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    git("-C", checkout.path, "config", "user.name", "")
+    git("-C", checkout.path, "config", "user.email", "")
+    git("-C", checkout.path, "add", "repo.json")
+    operations = RepositoryOperations(tmp_path, checkout.identity, resolve_git())
+    with pytest.raises(RepositoryOperationError):
+        operations.commit(("repo.json",), "Fails without identity")
+    staged = (
+        subprocess.check_output(
+            [str(resolve_git()), "-C", str(checkout.path), "diff", "--cached", "--name-only"]
+        )
+        .decode()
+        .splitlines()
+    )
+    assert staged == ["repo.json"]

@@ -56,9 +56,15 @@ def test_commit_dialog_requires_selection_and_excludes_staged_files(qtbot):
     parent = QWidget()
     qtbot.addWidget(parent)
     dialog = RepositoryCommitDialog(
-        parent, (ChangedFile("repo.json", False), ChangedFile("staged.json", True))
+        parent,
+        (
+            ChangedFile("repo.json", False),
+            ChangedFile("staged.json", True, True),
+            ChangedFile("complete.json", True),
+        ),
     )
     assert not dialog.files.item(1).flags() & Qt.ItemFlag.ItemIsEnabled
+    assert dialog.files.item(2).flags() & Qt.ItemFlag.ItemIsEnabled
     assert not dialog.validate()
     dialog.files.item(0).setCheckState(Qt.CheckState.Checked)
     assert not dialog.validate()

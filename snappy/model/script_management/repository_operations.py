@@ -46,10 +46,11 @@ class RepositoryPushStatusError(RepositoryOperationError):
 
 @dataclass(frozen=True)
 class ChangedFile:
-    """One changed path and whether it already has changes in Git's index."""
+    """One changed path and whether its index has only part of its changes."""
 
     path: str
     staged: bool
+    partially_staged: bool = False
 
 
 @dataclass(frozen=True)
@@ -189,7 +190,8 @@ class RepositoryOperations:
         unstaged = paths("diff", "--no-renames", "--name-only")
         untracked = paths("ls-files", "--others", "--exclude-standard")
         files = tuple(
-            ChangedFile(path, path in staged) for path in sorted(staged | unstaged | untracked)
+            ChangedFile(path, path in staged, path in staged and path in (unstaged | untracked))
+            for path in sorted(staged | unstaged | untracked)
         )
         return CheckoutStatus(content, bool(changes), branch, remote_configured, files)
 
@@ -376,9 +378,9 @@ class RepositoryOperations:
     def commit(self, paths: tuple[str, ...], message: str) -> None:
         """Commit selected definition files without consuming other staged changes.
 
-        Files already staged are rejected so partial staging is never silently
-        replaced. If Git cannot create the commit, newly staged selections are
-        restored to their original unstaged state when possible.
+        Files staged only in part are rejected so their index contents are
+        never silently replaced. If Git cannot create the commit, only newly
+        staged selections are restored to their original unstaged state.
         """
         if not message.strip() or "\0" in message:
             raise ValueError("A commit message is required")
@@ -397,35 +399,40 @@ class RepositoryOperations:
                 raise ValueError("Selected file is outside the repository definitions")
         with self._locked():
             read_repository(self.path)
-            staged = set(
-                self._git(
-                    "diff", "--cached", "--no-renames", "--name-only", "-z", capture=True
-                ).split(b"\0")
-            )
-            if any(os.fsencode(path) in staged for path in paths):
-                raise ValueError("A selected file already has staged changes")
+
+            def changed(*args):
+                return set(self._git(*args, "-z", capture=True).split(b"\0"))
+
+            staged = changed("diff", "--cached", "--no-renames", "--name-only")
+            unstaged = changed("diff", "--no-renames", "--name-only")
+            untracked = changed("ls-files", "--others", "--exclude-standard")
+            if any(os.fsencode(path) in staged & (unstaged | untracked) for path in paths):
+                raise ValueError("A selected file is only partially staged")
+            newly_staged = tuple(path for path in paths if os.fsencode(path) not in staged)
             try:
                 self._git("rev-parse", "--verify", "HEAD")
                 has_head = True
             except RepositoryOperationError:
                 has_head = False
             self._validate_commit_tree(paths, has_head)
-            self._git("--literal-pathspecs", "add", "-A", "--", *paths)
+            if newly_staged:
+                self._git("--literal-pathspecs", "add", "-A", "--", *newly_staged)
             try:
                 self._git("--literal-pathspecs", "commit", "--only", "-m", message, "--", *paths)
             except RepositoryOperationError:
-                if has_head:
-                    self._git("--literal-pathspecs", "reset", "-q", "HEAD", "--", *paths)
-                else:
-                    self._git(
-                        "--literal-pathspecs",
-                        "rm",
-                        "--cached",
-                        "-q",
-                        "--ignore-unmatch",
-                        "--",
-                        *paths,
-                    )
+                if newly_staged:
+                    if has_head:
+                        self._git("--literal-pathspecs", "reset", "-q", "HEAD", "--", *newly_staged)
+                    else:
+                        self._git(
+                            "--literal-pathspecs",
+                            "rm",
+                            "--cached",
+                            "-q",
+                            "--ignore-unmatch",
+                            "--",
+                            *newly_staged,
+                        )
                 raise
 
     def _removal_preview_unlocked(self) -> RemovalPreview:

@@ -47,10 +47,11 @@ class RepositoryCommitDialog(FormDialog):
         self.files = ListWidget(self)
         self.files.setMinimumHeight(200)
         for entry in files:
-            label = entry.path + (" · " + tr("Already staged") if entry.staged else "")
+            suffix = tr("Partially staged") if entry.partially_staged else tr("Already staged")
+            label = entry.path + (" · " + suffix if entry.staged else "")
             item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, entry.path)
-            if entry.staged:
+            if entry.partially_staged:
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
             else:
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
@@ -446,7 +447,9 @@ class RepositoryManagerDialog(FormDialog):
         )
         status = self.status_by_identity.get(identity)
         self.commit_button.setEnabled(
-            not self.busy and status is not None and any(not item.staged for item in status.files)
+            not self.busy
+            and status is not None
+            and any(not item.partially_staged for item in status.files)
         )
         if status is not None:
             text += "\n" + tr("Branch: {branch}", branch=status.branch or tr("Detached"))
