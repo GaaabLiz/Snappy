@@ -1,5 +1,7 @@
 """Script execution settings tab."""
 
+from pylizlib.core.os.git import GitUnavailableError, resolve_git
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 from PySide6.QtWidgets import QFileDialog
 from qfluentwidgets import FluentIcon, PushButton, PushSettingCard, SwitchSettingCard
 
@@ -8,6 +10,30 @@ from snappy.application.i18n import tr
 from snappy.view.common.setting import ComboSettingCard
 from snappy.view.setting_custom import _ScriptsShellSettingsCard
 from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
+
+
+class _GitProbeSignals(QObject):
+    finished = Signal(object, int, object)
+
+
+_git_probe_signals = _GitProbeSignals()
+
+
+class _GitProbe(QRunnable):
+    """Check Git away from the GUI thread; the result never contains process output."""
+
+    def __init__(self, token, generation: int, configured: str):
+        super().__init__()
+        self.token = token
+        self.generation = generation
+        self.configured = configured
+
+    def run(self):
+        try:
+            path = resolve_git(self.configured)
+        except GitUnavailableError:
+            path = None
+        _git_probe_signals.finished.emit(self.token, self.generation, path)
 
 
 class ScriptsSettingsTab(SettingsTabBase):
@@ -23,6 +49,24 @@ class ScriptsSettingsTab(SettingsTabBase):
                 AppSettings.script_shells,
                 self.card_script_shells,
             )
+
+    class ToolsSection(SettingsSectionBase):
+        title_key = "External tools"
+
+        def build(self) -> None:
+            setting = AppSettings.script_git_path
+            self.card_git = PushSettingCard(
+                tr("Choose executable"), FluentIcon.COMMAND_PROMPT,
+                tr("Git executable"), tr("Checking Git…"), self.tab,
+            )
+            self.reset_git = PushButton(tr("Use PATH"), self.card_git)
+            self.card_git.hBoxLayout.insertWidget(
+                self.card_git.hBoxLayout.count() - 1, self.reset_git
+            )
+            self.card_git.clicked.connect(self.tab._choose_git)
+            self.reset_git.clicked.connect(lambda: app_settings.set(setting, ""))
+            setting.valueChanged.connect(self.tab._probe_git)
+            self.add_card(setting, self.card_git)
 
     class GeneralSection(SettingsSectionBase):
         title_key = "General"
@@ -124,9 +168,15 @@ class ScriptsSettingsTab(SettingsTabBase):
 
     def __init__(self, settings):
         super().__init__(settings)
+        self._git_token = object()
+        self._git_generation = 0
+        _git_probe_signals.finished.connect(self._git_checked)
+        self._git_jobs = {}
         self.build()
+        self._probe_git(app_settings.get(AppSettings.script_git_path))
 
     def build(self) -> None:
+        self.tools_section = self.ToolsSection(self)
         self.shell_section = self.ShellSection(self)
         self.general_section = self.GeneralSection(self)
         self.log_section = self.LogSection(self)
@@ -146,3 +196,28 @@ class ScriptsSettingsTab(SettingsTabBase):
     def _show_script_working_directory(self, directory: str) -> None:
         self.card_script_working_directory.setContent(directory or tr("Automatic per execution"))
         self.general_section.reset_script_working_directory.setEnabled(bool(directory))
+
+    def _choose_git(self) -> None:
+        current = app_settings.get(AppSettings.script_git_path)
+        path, _ = QFileDialog.getOpenFileName(self, tr("Choose Git executable"), current)
+        if path:
+            app_settings.set(AppSettings.script_git_path, path)
+
+    def _probe_git(self, configured: str) -> None:
+        self._git_generation += 1
+        generation = self._git_generation
+        self.tools_section.reset_git.setEnabled(bool(configured))
+        self.card_git.setContent(tr("Checking Git…"))
+        job = _GitProbe(self._git_token, generation, configured)
+        self._git_jobs[generation] = job
+        QThreadPool.globalInstance().start(job)
+
+    def _git_checked(self, token, generation: int, path) -> None:
+        if token is not self._git_token:
+            return
+        self._git_jobs.pop(generation, None)
+        if generation != self._git_generation:
+            return
+        self.card_git.setContent(
+            tr("Git available: {path}", path=str(path)) if path else tr("Git is unavailable.")
+        )

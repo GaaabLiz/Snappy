@@ -8,6 +8,14 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "External tools": {"it": "Strumenti esterni"},
+    "Choose executable": {"it": "Scegli eseguibile"},
+    "Git executable": {"it": "Eseguibile Git"},
+    "Checking Git…": {"it": "Verifica di Git…"},
+    "Use PATH": {"it": "Usa PATH"},
+    "Choose Git executable": {"it": "Scegli eseguibile Git"},
+    "Git available: {path}": {"it": "Git disponibile: {path}"},
+    "Git is unavailable.": {"it": "Git non è disponibile."},
     "Yes": {"it": "Sì"},
     "No": {"it": "No"},
     "Discard": {"it": "Scarta"},
