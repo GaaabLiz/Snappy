@@ -8,6 +8,8 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Repositories": {"it": "Repository"},
+    "Repository operation failed: {error}": {"it": "Operazione sul repository non riuscita: {error}"},
     "Refresh": {"it": "Aggiorna"},
     "Fetch": {"it": "Fetch"},
     "Pull": {"it": "Pull"},

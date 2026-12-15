@@ -34,6 +34,7 @@ class ScriptWorkspace(SnappyQFrame):
     enabled_requested = Signal(str, bool)
     variables_requested = Signal()
     commands_requested = Signal()
+    repositories_requested = Signal()
 
     def __init__(self):
         super().__init__(tr("Scripts"), subtitle=tr("Manage scripts and their executions."))
@@ -45,6 +46,7 @@ class ScriptWorkspace(SnappyQFrame):
             ("create", "Create script", self.create_requested),
             ("variables", "Variables", self.variables_requested),
             ("commands", "Commands", self.commands_requested),
+            ("repositories", "Repositories", self.repositories_requested),
         ):
             button = (PrimaryPushButton if name == "create" else PushButton)(tr(title), self)
             setattr(self, name, button)

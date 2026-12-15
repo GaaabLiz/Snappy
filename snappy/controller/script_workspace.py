@@ -18,6 +18,7 @@ from qfluentwidgets import ComboBox, PushButton, TextEdit
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.controller.repositories import RepositoryManagerController
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
@@ -74,6 +75,7 @@ class ScriptWorkspaceController(QObject):
         self._editors = set()
         self._refresh_version = 0
         self._pending_starts = {}
+        self._repository_jobs = 0
         self.view.create_requested.connect(self.create)
         self.view.edit_requested.connect(self.edit)
         self.view.remove_requested.connect(self.remove)
@@ -84,6 +86,7 @@ class ScriptWorkspaceController(QObject):
         self.view.detail_requested.connect(self.detail)
         self.view.variables_requested.connect(lambda: self.manage(DefinitionKind.VARIABLE))
         self.view.commands_requested.connect(lambda: self.manage(DefinitionKind.COMMAND))
+        self.view.repositories_requested.connect(self.manage_repositories)
         service.finished.connect(self._run_finished)
         service.start_failed.connect(self._start_failed)
         service.stopping.connect(lambda _: self.refresh())
@@ -93,20 +96,20 @@ class ScriptWorkspaceController(QObject):
     def _terminal_preference(self, value):
         self.terminals.keep_running = value == "keep"
 
-    def _submit(self, work, callback, *, finally_call=None):
+    def _submit(self, work, callback, *, finally_call=None, on_error=None):
         job = _Job(work)
         self._jobs.add(job)
         job.signals.completed.connect(
-            lambda result, error: self._done(job, callback, result, error, finally_call),
+            lambda result, error: self._done(job, callback, result, error, finally_call, on_error),
             Qt.ConnectionType.QueuedConnection,
         )
         self.pool.start(job)
 
-    def _done(self, job, callback, result, error, finally_call):
+    def _done(self, job, callback, result, error, finally_call, on_error):
         self._jobs.discard(job)
         try:
             if error is not None:
-                self._error(error)
+                (on_error or self._error)(error)
             else:
                 callback(result)
         except Exception as failure:
@@ -222,6 +225,16 @@ class ScriptWorkspaceController(QObject):
         """Ask each open editor to close, respecting its unsaved-change choice."""
         return all(editor.close() for editor in tuple(self._editors) if editor.isVisible())
 
+    def _track_repository_job(self, change):
+        self._repository_jobs += change
+
+    def manage_repositories(self):
+        manager = RepositoryManagerController(
+            self.view, self.store.repositories_dir, self._submit, self._track_repository_job
+        )
+        manager.open()
+        manager.deleteLater()
+
     def manage(self, kind):
         self._submit(
             lambda: DefinitionDraft(self.store), lambda draft: self._show_manager(draft, kind)
@@ -318,7 +331,7 @@ class ScriptWorkspaceController(QObject):
 
     def has_active_work(self):
         """Include launches still preparing as well as running executions."""
-        return bool(self._pending_starts or self.service.active_ids())
+        return bool(self._pending_starts or self._repository_jobs or self.service.active_ids())
 
     def stop(self, run_id):
         if not self.service.stop(run_id):
