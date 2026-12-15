@@ -286,10 +286,14 @@ class ExecutionService(QObject):
                                         )
                                         return file_handler(local, task)
 
+                                def resolve_selected(identity):
+                                    current = self.resolve_catalogue(identity)
+                                    return current if current is selected_catalogue else None
+
                                 value = run_associated_action(
                                     target,
                                     prepared.execution.context,
-                                    lambda _: selected_catalogue,
+                                    resolve_selected,
                                     edit_associated,
                                     is_cancelled=lambda: task.is_cancelled,
                                     verify_event_snapshot=self.verify_event_snapshot,

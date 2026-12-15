@@ -358,3 +358,33 @@ def test_event_association_rejects_recreated_snapshot(qtbot):
         assert result.status == d.ExecutionStatus.FAILED
         assert "identity" in result.results[0].detail.lower()
         assert path.read_text() == "old"
+
+
+def test_catalogue_selection_change_prevents_association_access(tmp_path):
+    from pylizlib.core.os.snap import SnapshotOperationPhase
+
+    root = tmp_path / "catalogue"
+    root.mkdir()
+    catalogue = SimpleNamespace(path_catalogue=root, remote_identity=None)
+    selected = [catalogue]
+    target = d.FileTarget(
+        d.FileLocation.SNAPSHOT_FOLDER,
+        "config.txt",
+        catalogue_id="cat",
+        snapshot_id="snap",
+        folder_id="folder",
+    )
+
+    def update_status(status):
+        if status.phase is SnapshotOperationPhase.PREPARING:
+            selected[0] = None
+
+    with pytest.raises(ValueError, match="changed"):
+        run_associated_action(
+            target,
+            None,
+            lambda _: selected[0],
+            lambda _: None,
+            is_cancelled=lambda: False,
+            on_update=update_status,
+        )

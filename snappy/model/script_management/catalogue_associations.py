@@ -55,6 +55,8 @@ def run_associated_action(
         raise ValueError("The selected catalogue is unavailable")
 
     def resolve_and_run():
+        if resolve_catalogue(catalogue_id) is not catalogue:
+            raise ValueError("The selected catalogue changed while waiting")
         snapshot = catalogue.get_by_id(snapshot_id)
         if snapshot is None:
             raise ValueError("The snapshot is no longer available")

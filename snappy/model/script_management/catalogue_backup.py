@@ -62,6 +62,8 @@ class CatalogueBackupHandler:
             raise ValueError("Invalid backup type")
 
         def create():
+            if self.resolve_catalogue(catalogue_id) is not catalogue:
+                raise ValueError("The selected catalogue changed while waiting")
             if catalogue.settings.backup_path != expected_backup_path:
                 raise ValueError("The backup directory changed while waiting")
             snapshot = catalogue.get_by_id(snapshot_id)
