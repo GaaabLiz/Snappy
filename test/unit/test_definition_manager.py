@@ -148,9 +148,8 @@ def test_cancel_dependency_review_keeps_previous_draft(qtbot, tmp_path, monkeypa
 def test_automation_choice_in_manager(qtbot, tmp_path, monkeypatch, disable):
     from dataclasses import replace
 
-    from snappy.view import definition_manager
-
     from snappy.model.script_management.definition_store import DefinitionChange, LocalEnvironment
+    from snappy.view import definition_manager
 
     env = LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
     store = DefinitionStore(tmp_path, environment=env)
@@ -177,3 +176,26 @@ def test_automation_choice_in_manager(qtbot, tmp_path, monkeypatch, disable):
     assert dialog.validate()
     assert store.get(command_record.key).definition.text == "echo changed"
     assert store.get(script_record.key).definition.automatic_enabled is (not disable)
+
+
+def test_real_command_editor_callback_keeps_cancelled_variable_out_of_draft(
+    qtbot, tmp_path, monkeypatch
+):
+    from snappy.view import definition_manager as module
+
+    draft = DefinitionDraft(DefinitionStore(tmp_path))
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.COMMAND)
+
+    class CancelledCommand:
+        def __init__(self, parent, variables, resource, *, add_variable_draft, shareable):
+            self.add_variable_draft = add_variable_draft
+
+        def exec(self):
+            self.add_variable_draft(VAR)
+            return False
+
+    monkeypatch.setattr(module, "CommandDefinitionEditor", CancelledCommand)
+    dialog._add()
+    assert not draft.changes

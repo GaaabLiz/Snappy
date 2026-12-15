@@ -38,6 +38,7 @@ class DefinitionManagerDialog(FormDialog):
         kind: DefinitionKind,
         *,
         save_on_accept: bool = True,
+        shareable: bool = False,
     ):
         if kind not in (DefinitionKind.VARIABLE, DefinitionKind.COMMAND):
             raise ValueError("Only variables and commands have definition editors")
@@ -48,6 +49,7 @@ class DefinitionManagerDialog(FormDialog):
         self.rejected.connect(self._restore_draft)
         self.kind = kind
         self.save_on_accept = save_on_accept
+        self.shareable = shareable
         self.list = ListWidget(self)
         self.add_button = PushButton(tr("Add"), self)
         self.edit_button = PushButton(tr("Edit"), self)
@@ -92,11 +94,17 @@ class DefinitionManagerDialog(FormDialog):
 
     def _editor(self, resource=None, *, add_variable_draft=None):
         if self.kind is DefinitionKind.VARIABLE:
-            return VariableDefinitionEditor(self, resource)
+            return VariableDefinitionEditor(self, resource, shareable=self.shareable)
         variables = tuple(
             item for item in self._resources().values() if isinstance(item, d.Variable)
         )
-        return CommandDefinitionEditor(self, variables, resource, add_variable_draft=self.draft.put)
+        return CommandDefinitionEditor(
+            self,
+            variables,
+            resource,
+            add_variable_draft=add_variable_draft,
+            shareable=self.shareable,
+        )
 
     def _edit_resource(self, resource=None):
         pending_variables = []
@@ -118,7 +126,7 @@ class DefinitionManagerDialog(FormDialog):
             previous_removals = dict(self.draft.removals)
             for variable in pending_variables:
                 self.draft.put(variable)
-            if isinstance(result, d.Command):
+            if isinstance(result, d.Command) and not self.shareable:
                 review = DependencyReviewDialog(self, result, self.draft)
                 if not review.exec():
                     self.draft.changes = previous_changes
