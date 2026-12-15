@@ -441,6 +441,22 @@ def validate_filenames(names):
         seen.add(key)
 
 
+def validate_template(resource):
+    """Reject incompatible script templates while allowing missing dependencies.
+
+    Repository templates do not need this computer's shells, catalogues or
+    variable values. Their triggers and actions must nevertheless be mutually
+    compatible, and a template must have at least one of each.
+    """
+    validate_structure(resource)
+    if not isinstance(resource, d.Script):
+        return
+    required = {"missing_trigger", "missing_action", "working_directory", "incompatible_trigger"}
+    for issue in find_local_problems(resource):
+        if issue.code in required:
+            raise ValueError(issue.detail)
+
+
 def validate_event_context(context: d.EventContext) -> None:
     """Validate producer data for the event-to-action boundary."""
     if not isinstance(context.event, d.EventType):

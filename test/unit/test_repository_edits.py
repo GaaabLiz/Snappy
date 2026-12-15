@@ -109,3 +109,26 @@ def test_unrelated_concurrent_change_invalidates_reviewed_snapshot(tmp_path):
         )
     assert store.inspect().content.metadata.name == REPO.name
     assert (checkout.path / "variables" / "root.json").exists()
+
+
+def test_template_rejects_incompatible_trigger_but_allows_missing_command(tmp_path):
+    from snappy.domain import script_definitions as d
+
+    _, store = make_store(tmp_path)
+    allowed = replace(
+        SCRIPT,
+        nodes=(d.ManualTrigger("start", "Start"), d.RunCommand("run", "Run", command_id="missing")),
+    )
+    store.save((RepositoryEdit("scripts/template.json", None, allowed),))
+    assert store.inspect().content.missing
+    record = next(item for item in store.inspect().files if item.path == "scripts/template.json")
+    invalid = replace(
+        allowed,
+        nodes=(
+            d.ManualTrigger("start", "Start"),
+            d.CreateBackup("backup", "Backup", source=d.TargetSource.EVENT),
+        ),
+    )
+    with pytest.raises(ValueError, match="Invalid template"):
+        store.save((RepositoryEdit(record.path, record.revision, invalid),))
+    assert store.inspect().content.scripts == (allowed,)

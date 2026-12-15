@@ -17,6 +17,7 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.serialization import deserialize_resource
+from snappy.model.script_management.validation import validate_template
 
 _MAX_JSON_BYTES = 8 * 1024 * 1024
 _KINDS = {"variables": d.Variable, "commands": d.Command, "scripts": d.Script}
@@ -123,6 +124,10 @@ def read_repository(path: Path) -> RepositoryContent:
                 value = _read(file)
                 if type(value) is not expected_type:
                     raise ValueError(f"Incorrect resource type in {file.name}")
+                try:
+                    validate_template(value)
+                except ValueError as error:
+                    raise ValueError(f"Invalid template in {file.name}: {error}") from error
                 identity = value.key if kind == "variables" else value.id
                 if identity in identities:
                     raise ValueError(f"Duplicate {kind} identity: {identity}")

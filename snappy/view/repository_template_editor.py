@@ -8,7 +8,7 @@ from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.repository_template_draft import RepositoryTemplateDraft
 from snappy.model.script_management.script_editing import ScriptEditingSession
-from snappy.model.script_management.validation import validate_structure
+from snappy.model.script_management.validation import validate_template
 from snappy.view.common.dialogs import show_message
 from snappy.view.script_editor import ScriptEditor
 
@@ -36,7 +36,7 @@ class RepositoryTemplateEditor(ScriptEditor):
             return True
         self.session.update(modified_at=datetime.now(timezone.utc))
         try:
-            validate_structure(self.session.script)
+            validate_template(self.session.script)
             changes = self.session.draft.proposed_edits(self.session.script)
         except (ValueError, TypeError) as error:
             show_message(self, tr("Save script"), str(error))
