@@ -1,7 +1,7 @@
 """Guard the script workspace against regressions to unstyled controls."""
 
-from qfluentwidgets import CheckBox, ComboBox, LineEdit, ListWidget, PushButton, SegmentedWidget
 from PySide6.QtWidgets import QWidget
+from qfluentwidgets import CheckBox, ComboBox, LineEdit, ListWidget, PushButton, SegmentedWidget
 
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_node_editor import ScriptNodeEditor

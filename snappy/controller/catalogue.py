@@ -33,10 +33,10 @@ from snappy.model.script_management.event_bridge import (
 from snappy.model.script_management.event_bridge import (
     with_catalogue_event as with_script_event,
 )
-from snappy.view.common.dialogs import choose_item
 from snappy.view.catalogue import SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig
 from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
+from snappy.view.common.dialogs import choose_item
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:

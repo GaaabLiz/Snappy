@@ -18,9 +18,9 @@ from snappy.model.script_management.definition_store import (
     definition_key,
 )
 from snappy.view.command_definition_editor import CommandDefinitionEditor
+from snappy.view.common.dialogs import choose_three
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
-from snappy.view.common.dialogs import choose_three
 
 
 class DefinitionManagerDialog(FormDialog):

@@ -23,10 +23,10 @@ from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource
+from snappy.view.common.dialogs import confirm, show_message
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_workspace import ScriptWorkspace
-from snappy.view.common.dialogs import confirm, show_message
 from snappy.view.terminal_manager import TerminalManager
 
 

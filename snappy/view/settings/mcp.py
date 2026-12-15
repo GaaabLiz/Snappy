@@ -4,8 +4,8 @@ from qfluentwidgets import FluentIcon, MessageBox, PushSettingCard, SwitchSettin
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
-from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
 from snappy.view.common.dialogs import ask_integer, ask_text, choose_item
+from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
 
 
 class MCPSettingsTab(SettingsTabBase):

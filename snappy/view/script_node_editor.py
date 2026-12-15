@@ -6,15 +6,21 @@ from uuid import uuid4
 
 from PySide6.QtWidgets import (
     QDialog,
-    QFormLayout,
     QFileDialog,
+    QFormLayout,
     QHBoxLayout,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 from qfluentwidgets import (
-    BodyLabel, CardWidget, CheckBox, ComboBox, LineEdit, PrimaryPushButton, PushButton,
+    BodyLabel,
+    CardWidget,
+    CheckBox,
+    ComboBox,
+    LineEdit,
+    PrimaryPushButton,
+    PushButton,
 )
 
 from snappy.application.i18n import tr
@@ -41,7 +47,9 @@ class ScriptNodeEditor(QDialog):
         ("Create backup", d.CreateBackup),
     )
 
-    def __init__(self, parent: QWidget, commands=(), node: d.Node | None = None, *, catalogues=None):
+    def __init__(
+        self, parent: QWidget, commands=(), node: d.Node | None = None, *, catalogues=None
+    ):
         super().__init__(parent)
         self.setWindowTitle(tr("Configure node"))
         self.node = node
@@ -64,7 +72,9 @@ class ScriptNodeEditor(QDialog):
         auto, form = self._page()
         self.event = self._enum(form, "Event", d.EventType)
         self.catalogue = self._identity(form, "Catalogue ID (empty means all)", "catalogue")
-        self.snapshot_ids = self._identity(form, "Snapshot IDs (comma separated)", "snapshot", multiple=True)
+        self.snapshot_ids = self._identity(
+            form, "Snapshot IDs (comma separated)", "snapshot", multiple=True
+        )
         self.tags = self._line(form, "Tags (comma separated)")
         self.pages.addWidget(auto)
         command, form = self._page()
@@ -214,9 +224,9 @@ class ScriptNodeEditor(QDialog):
             if node.target:
                 for key, widget in target.items():
                     value = getattr(node.target, key)
-                    self._select(widget, value) if isinstance(
-                        widget, ComboBox
-                    ) else widget.setText(value)
+                    self._select(widget, value) if isinstance(widget, ComboBox) else widget.setText(
+                        value
+                    )
             for key, widget in fields.items():
                 value = getattr(node, key)
                 if isinstance(widget, CheckBox):
@@ -273,9 +283,7 @@ class ScriptNodeEditor(QDialog):
         target_fields, fields = self.file_fields[self.kind.currentIndex() - 3]
         target = d.FileTarget(
             **{
-                key: widget.currentData()
-                if isinstance(widget, ComboBox)
-                else widget.text().strip()
+                key: widget.currentData() if isinstance(widget, ComboBox) else widget.text().strip()
                 for key, widget in target_fields.items()
             }
         )

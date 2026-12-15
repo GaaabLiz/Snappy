@@ -5,15 +5,21 @@ from datetime import datetime, timezone
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QDialog,
-    QFormLayout,
     QFileDialog,
+    QFormLayout,
     QHBoxLayout,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 from qfluentwidgets import (
-    CheckBox, LineEdit, ListWidget, PrimaryPushButton, PushButton, SegmentedWidget, TextEdit,
+    CheckBox,
+    LineEdit,
+    ListWidget,
+    PrimaryPushButton,
+    PushButton,
+    SegmentedWidget,
+    TextEdit,
 )
 
 from snappy.application.i18n import tr
@@ -25,9 +31,9 @@ from snappy.model.script_management.definition_store import (
     SnapshotConflict,
 )
 from snappy.model.script_management.script_editing import ScriptEditingSession
+from snappy.view.common.dialogs import choose_three, show_message
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_node_editor import ScriptNodeEditor
-from snappy.view.common.dialogs import choose_three, show_message
 
 
 class ScriptEditor(QDialog):
