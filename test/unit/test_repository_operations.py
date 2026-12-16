@@ -349,3 +349,42 @@ def test_failed_commit_keeps_previously_staged_file(tmp_path):
         .splitlines()
     )
     assert staged == ["repo.json"]
+
+
+def test_rejected_push_keeps_local_commit_and_hides_remote_output(tmp_path):
+    import subprocess
+
+    remote = tmp_path / "remote.git"
+    git("init", "--quiet", "--bare", remote)
+    hook = remote / "hooks" / "pre-receive"
+    hook.write_text(
+        '#!/bin/sh\ntouch "$(dirname "$0")/invoked"\n'
+        "echo 'user:secret@example.invalid' >&2\nexit 1\n"
+    )
+    hook.chmod(0o755)
+    root = tmp_path / "managed"
+    root.mkdir()
+    checkout = RepositoryCheckout(root, resolve_git()).create(REPO, str(remote))
+    git("-C", checkout.path, "config", "user.name", "Test")
+    git("-C", checkout.path, "config", "user.email", "test@example.invalid")
+    git("-C", checkout.path, "config", "push.default", "current")
+    operations = RepositoryOperations(root, checkout.identity, resolve_git())
+    operations.commit(("repo.json",), "Initial metadata")
+    head = subprocess.check_output(
+        [str(resolve_git()), "-C", str(checkout.path), "rev-parse", "HEAD"]
+    )
+    with pytest.raises(RepositoryPushUncertainError) as failure:
+        operations.push()
+    assert "secret" not in str(failure.value)
+    assert (remote / "hooks" / "invoked").exists()
+    assert (
+        subprocess.check_output([str(resolve_git()), "-C", str(checkout.path), "rev-parse", "HEAD"])
+        == head
+    )
+    assert operations.status().content.metadata == REPO
+    result = subprocess.run(
+        [str(resolve_git()), "--git-dir", str(remote), "show-ref"],
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 1 and not result.stdout
