@@ -14,6 +14,9 @@ _translations: dict[str, dict[str, str]] = {
     "This replaces the origin remote if one exists.": {"it": "Sostituisce il remoto origin, se già presente."},
     'New script': {"it": 'Nuovo script'},
     'Another repository operation is in progress.': {"it": 'Un’altra operazione sul repository è in corso.'},
+    "Could not start saving the repository.": {
+        "it": "Impossibile avviare il salvataggio del repository."
+    },
     'The selected definition is no longer available.': {"it": 'La definizione selezionata non è più disponibile.'},
     'Remove definition': {"it": 'Rimuovi definizione'},
     'Remove the selected definition?': {"it": 'Rimuovere la definizione selezionata?'},
