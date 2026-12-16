@@ -166,18 +166,30 @@ class RepositoryManagerController(QObject):
             return
         metadata = details.snapshot.content.metadata
         dialog = RepositoryMetadataDialog(details, metadata)
-        if not dialog.exec():
-            return
-        updated = replace(
-            metadata,
-            name=dialog.name.text().strip(),
-            description=dialog.description.text().strip(),
-            modified_at=datetime.now(timezone.utc),
-        )
-        record = next(item for item in details.snapshot.files if item.path == "repo.json")
-        self._save_details(
-            identity, details, (RepositoryEdit("repo.json", record.revision, updated),)
-        )
+
+        def edit():
+            if not dialog.exec():
+                return
+            updated = replace(
+                metadata,
+                name=dialog.name.text().strip(),
+                description=dialog.description.text().strip(),
+                modified_at=datetime.now(timezone.utc),
+            )
+            record = next(item for item in details.snapshot.files if item.path == "repo.json")
+
+            def retry(message):
+                dialog.show_error(message)
+                edit()
+
+            self._save_details(
+                identity,
+                details,
+                (RepositoryEdit("repo.json", record.revision, updated),),
+                on_failure=retry,
+            )
+
+        edit()
 
     def _save_details(self, identity, details, changes, *, on_failure=None, on_success=None):
         if self.view.busy:

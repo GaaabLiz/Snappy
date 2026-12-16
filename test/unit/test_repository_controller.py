@@ -460,3 +460,54 @@ def test_template_editor_recovers_when_background_job_cannot_start(qtbot, tmp_pa
     assert not manager.view.busy
     assert not workspace.has_active_work()
     service.pool.pool.waitForDone(5000)
+
+
+def test_metadata_editor_retains_text_after_save_conflict(qtbot, tmp_path, monkeypatch):
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import repositories
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.model.script_management.repository_edits import RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    workspace = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(workspace.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    snapshot = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git())
+    ).inspect()
+    manager = RepositoryManagerController(
+        workspace.view, store.repositories_dir, workspace._submit, workspace._track_repository_job
+    )
+    details = RepositoryDetailsDialog(manager.view, checkout, snapshot)
+    dialogs = []
+
+    class Field:
+        def text(self):
+            return "Unsaved text"
+
+    class Editor:
+        def __init__(self, parent, metadata):
+            self.name = self.description = Field()
+            self.opens = 0
+            self.error = ""
+            dialogs.append(self)
+
+        def exec(self):
+            self.opens += 1
+            return self.opens == 1
+
+        def show_error(self, message):
+            self.error = message
+
+    monkeypatch.setattr(repositories, "RepositoryMetadataDialog", Editor)
+    monkeypatch.setattr(
+        manager, "_save_details", lambda *args, on_failure, **kwargs: on_failure("Conflict")
+    )
+    manager._edit_metadata(checkout.identity, details)
+    assert len(dialogs) == 1 and dialogs[0].opens == 2
+    assert dialogs[0].name.text() == "Unsaved text" and dialogs[0].error == "Conflict"
+    service.pool.pool.waitForDone(5000)
