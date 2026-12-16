@@ -367,7 +367,6 @@ def test_rejected_push_keeps_local_commit_and_hides_remote_output(tmp_path):
     checkout = RepositoryCheckout(root, resolve_git()).create(REPO, str(remote))
     git("-C", checkout.path, "config", "user.name", "Test")
     git("-C", checkout.path, "config", "user.email", "test@example.invalid")
-    git("-C", checkout.path, "config", "push.default", "current")
     operations = RepositoryOperations(root, checkout.identity, resolve_git())
     operations.commit(("repo.json",), "Initial metadata")
     head = subprocess.check_output(
@@ -388,3 +387,34 @@ def test_rejected_push_keeps_local_commit_and_hides_remote_output(tmp_path):
         check=False,
     )
     assert result.returncode == 1 and not result.stdout
+
+
+def test_first_push_sets_up_tracking_branch(tmp_path):
+    import subprocess
+
+    remote = tmp_path / "remote.git"
+    git("init", "--quiet", "--bare", remote)
+    root = tmp_path / "managed"
+    root.mkdir()
+    checkout = RepositoryCheckout(root, resolve_git()).create(REPO, str(remote))
+    git("-C", checkout.path, "config", "user.name", "Test")
+    git("-C", checkout.path, "config", "user.email", "test@example.invalid")
+    operations = RepositoryOperations(root, checkout.identity, resolve_git())
+    operations.commit(("repo.json",), "Initial metadata")
+    operations.push()
+    upstream = (
+        subprocess.check_output(
+            [
+                str(resolve_git()),
+                "-C",
+                str(checkout.path),
+                "rev-parse",
+                "--abbrev-ref",
+                "@{upstream}",
+            ]
+        )
+        .decode()
+        .strip()
+    )
+    assert upstream.startswith("origin/")
+    operations.push()

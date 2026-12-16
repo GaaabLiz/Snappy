@@ -557,8 +557,21 @@ class RepositoryOperations:
         """Push using Git's configured upstream and existing credentials."""
         with self._locked():
             read_repository(self.path)
+            # A checkout created in Snappy has no upstream until its first push.
+            # Keep existing tracking configuration, and otherwise publish the
+            # current branch to origin while establishing its tracking branch.
+            branch = self._git("symbolic-ref", "--quiet", "--short", "HEAD", capture=True).strip()
+            if not branch:
+                raise RepositoryOperationError("Cannot push a detached checkout")
+            upstream = self._git(
+                "for-each-ref",
+                "--format=%(upstream)",
+                f"refs/heads/{os.fsdecode(branch)}",
+                capture=True,
+            ).strip()
+            arguments = ("push",) if upstream else ("push", "--set-upstream", "origin", "HEAD")
             try:
-                self._git("push")
+                self._git(*arguments)
             except RepositoryOperationError:
                 raise RepositoryPushUncertainError(
                     "Push not confirmed; inspect the remote before retrying"
