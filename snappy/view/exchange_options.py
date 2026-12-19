@@ -42,7 +42,10 @@ class ExchangeOptionsDialog(FormDialog):
 
     def _refresh_values(self, *_):
         while self.values_layout.count():
-            child = self.values_layout.takeAt(0).widget()
+            item = self.values_layout.takeAt(0)
+            if item is None:
+                continue
+            child = item.widget()
             if child is not None:
                 child.deleteLater()
         self.checks = {}
