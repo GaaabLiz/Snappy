@@ -31,8 +31,12 @@ def test_scripts_share_one_card_list_and_keep_card_actions(qtbot):
     qtbot.addWidget(page)
     page.update_scripts((manual, mixed), {"cmd": "Build"})
 
+    assert page.window_name == "Scripts"
+    assert page.window_subtitle == "Manage local scripts, commands and triggers."
     assert list(page.cards) == ["manual", "mixed"]
     assert page.card_layout.count() == 3  # Empty state plus both cards.
+    assert page.cards["manual"].subtitle.text() == "Custom CLI script"
+    assert page.cards["mixed"].subtitle.text() == "Snapshot installed"
     assert page.cards["manual"].play_button.isHidden() is False
     assert page.cards["manual"].enable_switch is None
     assert page.cards["mixed"].manual_badge is not None

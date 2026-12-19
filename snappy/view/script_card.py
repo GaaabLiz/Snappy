@@ -60,6 +60,17 @@ _TRIGGER_COLORS = {
     d.EventType.BACKUP_DELETED: AppColor.SCRIPT_ROSE,
 }
 
+_TRIGGER_LABELS = {
+    d.EventType.SNAPSHOT_INSTALLED: "Snapshot installed",
+    d.EventType.SNAPSHOT_CREATED: "Snapshot created",
+    d.EventType.SNAPSHOT_EDITED: "Snapshot modified",
+    d.EventType.SNAPSHOT_DELETED: "Snapshot deleted",
+    d.EventType.SNAPSHOT_DUPLICATED: "Snapshot duplicated",
+    d.EventType.LOCAL_FOLDERS_UPDATED: "Local folders updated",
+    d.EventType.BACKUP_CREATED: "Manual backup created",
+    d.EventType.BACKUP_DELETED: "Manual backup deleted",
+}
+
 
 class ScriptIconTile(QWidget):
     """Render the original rounded Fluent icon tile using v2 node types."""
@@ -259,13 +270,24 @@ class ScriptCard(SimpleCardWidget):
         return any(isinstance(node, d.AutomaticTrigger) for node in self.script.nodes)
 
     def _subtitle(self) -> str:
-        manual, automatic = self._has_manual_start(), self._has_automatic_start()
-        if manual and automatic:
-            return f"{tr('Manual')} · {tr('Automatic')}"
-        if automatic:
-            return tr("Automatic start")
-        if manual:
-            return tr("Manual start")
+        automatic = next(
+            (node for node in self.script.nodes if isinstance(node, d.AutomaticTrigger)), None
+        )
+        if automatic is not None:
+            return tr(_TRIGGER_LABELS[automatic.event])
+        action = next((node for node in self.script.nodes if isinstance(node, d.Action)), None)
+        if isinstance(action, d.CreateBackup):
+            return tr("Create snapshot backup")
+        if isinstance(action, d.ReplaceText):
+            return tr("Replace text in a file")
+        if isinstance(action, d.ReplaceRegex):
+            return tr("Replace text with regex")
+        if isinstance(action, d.SetIni):
+            return tr("Set INI value")
+        if isinstance(action, d.SetJson):
+            return tr("Set JSON value")
+        if isinstance(action, d.RunCommand):
+            return tr("Custom CLI script")
         return tr("Script")
 
     def _definition_details(self) -> list[tuple[str, str]]:

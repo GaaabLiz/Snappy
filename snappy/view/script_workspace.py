@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QListWidgetItem, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QListWidgetItem, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     CaptionLabel,
@@ -45,7 +45,7 @@ class ScriptWorkspace(SnappyQFrame):
     repositories_requested = Signal()
 
     def __init__(self):
-        super().__init__(tr("Scripts"), subtitle=tr("Manage scripts and their executions."))
+        super().__init__(tr("Scripts"), subtitle=tr("Manage local scripts, commands and triggers."))
         self.install_label_title()
         self.master_layout.setContentsMargins(26, 18, 26, 10)
         self.master_layout.setSpacing(12)
@@ -111,7 +111,11 @@ class ScriptWorkspace(SnappyQFrame):
             triggered=lambda: self.history_requested.emit(),
         )
 
-        self.bar = CommandBar(self)
+        bar_container = QWidget(self)
+        bar_layout = QVBoxLayout(bar_container)
+        bar_layout.setContentsMargins(0, 16, 0, 0)
+        bar_layout.setSpacing(0)
+        self.bar = CommandBar(bar_container)
         self.bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.bar.addWidget(self.create_button)
         self.bar.addAction(self.import_action)
@@ -120,10 +124,9 @@ class ScriptWorkspace(SnappyQFrame):
         self.bar.addSeparator()
         self.bar.addAction(self.history_action)
         self.bar.setMinimumWidth(self.bar.suitableWidth())
-        row = QHBoxLayout()
-        row.addWidget(self.bar)
-        row.addStretch(1)
-        self.master_layout.addLayout(row)
+        bar_layout.addWidget(self.bar)
+        self.master_layout.addWidget(bar_container)
+        self.master_layout.addSpacing(10)
 
     def update_scripts(
         self,
