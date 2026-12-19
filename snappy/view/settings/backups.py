@@ -1,5 +1,7 @@
 """Backup settings tab and its categorized subsections."""
 
+from typing import cast
+
 from PySide6.QtWidgets import QFileDialog
 from qfluentwidgets import FluentIcon, PushButton, PushSettingCard, SwitchSettingCard
 
@@ -12,11 +14,15 @@ from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
 class BackupsSettingsTab(SettingsTabBase):
     route_key = "backups"
     title_key = "Backups"
+    card_backup_path: PushSettingCard
+    card_archive_temp: PushSettingCard
+    reset_archive_temp: PushButton
 
     class GeneralSection(SettingsSectionBase):
         title_key = "General"
 
         def build(self) -> None:
+            tab = cast(BackupsSettingsTab, self.tab)
             setting_backup_path = AppSettings.backup_path
             self.card_backup_path = PushSettingCard(
                 text=tr("Choose directory"),
@@ -41,22 +47,22 @@ class BackupsSettingsTab(SettingsTabBase):
                 title=tr("Temporary archive directory"),
                 content=app_settings.get(setting_archive_temp) or tr("Automatic location"),
             )
-            self.tab.reset_archive_temp = PushButton(
+            tab.reset_archive_temp = PushButton(
                 tr("Use automatic location"), self.card_archive_temp
             )
             self.card_archive_temp.hBoxLayout.insertWidget(
                 self.card_archive_temp.hBoxLayout.count() - 1,
-                self.tab.reset_archive_temp,
+                tab.reset_archive_temp,
             )
             self.card_archive_temp.hBoxLayout.insertSpacing(
                 self.card_archive_temp.hBoxLayout.count() - 1, 16
             )
-            self.tab.reset_archive_temp.setEnabled(bool(app_settings.get(setting_archive_temp)))
-            self.tab.reset_archive_temp.clicked.connect(
+            tab.reset_archive_temp.setEnabled(bool(app_settings.get(setting_archive_temp)))
+            tab.reset_archive_temp.clicked.connect(
                 lambda: app_settings.set(setting_archive_temp, "")
             )
-            self.card_archive_temp.clicked.connect(self.tab._choose_archive_temp_directory)
-            setting_archive_temp.valueChanged.connect(self.tab._show_archive_temp_directory)
+            self.card_archive_temp.clicked.connect(tab._choose_archive_temp_directory)
+            setting_archive_temp.valueChanged.connect(tab._show_archive_temp_directory)
             self.add_card(setting_archive_temp, self.card_archive_temp)
 
             setting_delete_to_trash = AppSettings.backup_delete_to_trash
