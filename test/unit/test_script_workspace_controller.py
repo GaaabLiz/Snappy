@@ -440,3 +440,57 @@ def test_cancel_export_options_creates_no_file(qtbot, tmp_path, monkeypatch):
     assert not list(tmp_path.glob("*.json"))
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+@pytest.mark.parametrize("cancel_at", ["repository", "template", "dependencies"])
+def test_cancel_template_selection_never_publishes(qtbot, tmp_path, monkeypatch, cancel_at):
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.dependency_review import DependencyReviewDialog
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    source = next(
+        item.definition
+        for item in store.snapshot().definitions.values()
+        if isinstance(item.definition, d.Script)
+    )
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    edits = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git())
+    )
+    edits.save((RepositoryEdit("scripts/template.json", None, source),))
+    before = store.snapshot()
+    choices = []
+
+    def select(parent, title, labels):
+        choices.append(title)
+        if (cancel_at == "repository" and len(choices) == 1) or (
+            cancel_at == "template" and len(choices) == 2
+        ):
+            return None
+        return labels[0]
+
+    reviewed = []
+    monkeypatch.setattr(script_workspace, "choose_item", select)
+    monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: reviewed.append(True) or False)
+    sessions = []
+    monkeypatch.setattr(controller, "_show_editor", sessions.append)
+    controller.view.from_template.click()
+    qtbot.waitUntil(
+        lambda: (
+            len(choices) >= (1 if cancel_at == "repository" else 2)
+            and (cancel_at != "dependencies" or bool(reviewed))
+        ),
+        timeout=5000,
+    )
+    assert not sessions
+    assert store.snapshot() == before
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
