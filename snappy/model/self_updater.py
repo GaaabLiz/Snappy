@@ -13,12 +13,12 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
 from snappy.application.app import (
-    AppSettings,
     CHECK_INTERVAL_SECONDS,
     GITHUB_OWNER,
     GITHUB_REPOSITORY,
     LAST_CHECK_FILE,
     UPDATE_DIRECTORY,
+    AppSettings,
     app,
     app_settings,
 )
