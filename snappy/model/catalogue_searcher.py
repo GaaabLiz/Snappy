@@ -234,9 +234,7 @@ class CatalogueSearcherModel(QObject):
             )
             self._search_timeout_timer.start(int(timeout_seconds * 1000))
             self.runner.start()
-            self._last_history_query = (
-                history_query if history_query is not None else params.query
-            )
+            self._last_history_query = history_query if history_query is not None else params.query
             self._last_history_parameters = dict(saved_parameters)
             return True
         except Exception as error:
