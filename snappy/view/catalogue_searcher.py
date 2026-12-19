@@ -388,9 +388,7 @@ class CatalogueSearcherView(SnappyQFrame):
         self.action_case_sensitive.setChecked(
             not ignore_case if query_type == QueryType.TEXT else True
         )
-        self.action_match_whole_word.setChecked(
-            match_whole_word and query_type == QueryType.TEXT
-        )
+        self.action_match_whole_word.setChecked(match_whole_word and query_type == QueryType.TEXT)
 
         selected_extensions = set(extensions).intersection(self._extension_actions)
         for extension, action in self._extension_actions.items():
