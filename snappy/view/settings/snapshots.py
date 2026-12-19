@@ -17,17 +17,19 @@ from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
 class SnapshotsSettingsTab(SettingsTabBase):
     route_key = "snapshots"
     title_key = "Snapshots"
+    card_general_catalogue: PushSettingCard
 
     class CatalogueSection(SettingsSectionBase):
         title_key = "Catalogue"
 
         def build(self) -> None:
+            tab = cast(SnapshotsSettingsTab, self.tab)
             setting_catalogue = AppSettings.catalogue_path
             self.card_general_catalogue = PushSettingCard(
                 text=tr("Choose directory"),
                 icon=FluentIcon.BOOK_SHELF,
                 title=tr("Catalogue path"),
-                content=self.tab.catalogue_content(app_settings.get(setting_catalogue)),
+                content=tab.catalogue_content(app_settings.get(setting_catalogue)),
             )
             self.install_tooltip(
                 self.card_general_catalogue,
