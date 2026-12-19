@@ -44,12 +44,12 @@ def test_workspace_plays_and_dismisses_finished_run(qtbot, tmp_path):
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
-    controller.view.script_list.setCurrentRow(0)
-    controller.view.play.click()
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
+    next(iter(controller.view.cards.values())).play_button.click()
     qtbot.waitUntil(
         lambda: bool(history.entries()) and history.entries()[0].status == "succeeded", timeout=8000
     )
+    controller.view.open_history()
     qtbot.waitUntil(lambda: controller.view.run_list.count() == 1, timeout=5000)
     controller.view.run_list.setCurrentRow(0)
     qtbot.waitUntil(lambda: controller.view.dismiss.isEnabled(), timeout=5000)
@@ -79,11 +79,10 @@ def test_workspace_removes_published_script(qtbot, tmp_path, monkeypatch):
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
     monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
-    controller.view.script_list.setCurrentRow(0)
-    controller.view.remove.click()
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 0, timeout=5000)
+    next(iter(controller.view.cards.values())).remove_action.trigger()
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 0, timeout=5000)
     assert not service.active_ids()
     controller.pool.waitForDone(5000)
 
@@ -94,7 +93,7 @@ def test_preparing_launch_blocks_script_removal(qtbot, tmp_path, monkeypatch):
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
     started, release = Event(), Event()
     original_snapshot = store.snapshot
 
@@ -129,7 +128,7 @@ def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monk
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
     target = tmp_path / "shared.json"
     monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
     monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
@@ -138,9 +137,8 @@ def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monk
     )
     messages = []
     monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args))
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
-    controller.view.script_list.setCurrentRow(0)
-    controller.view.export.click()
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
+    next(iter(controller.view.cards.values())).export_action.trigger()
     qtbot.waitUntil(lambda: target.exists() and bool(messages), timeout=5000)
     assert preview_exchange(target).exchange.resource.id == "job"
     controller.pool.waitForDone(5000)
@@ -313,7 +311,7 @@ def test_script_export_to_repository_publishes_separate_file(qtbot, tmp_path, mo
     edits = RepositoryEdits(
         RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git())
     )
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
     monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
     monkeypatch.setattr(
         script_workspace,
@@ -326,8 +324,7 @@ def test_script_export_to_repository_publishes_separate_file(qtbot, tmp_path, mo
     )
     messages = []
     monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args))
-    controller.view.script_list.setCurrentRow(0)
-    controller.view.export.click()
+    next(iter(controller.view.cards.values())).export_action.trigger()
     qtbot.waitUntil(lambda: bool(messages), timeout=10000)
     content = edits.inspect().content
     assert len(content.scripts) == 1 and content.scripts[0].id == "job"
@@ -385,9 +382,8 @@ def test_script_repository_collision_requires_explicit_review(
     )
     messages = []
     monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args))
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
-    controller.view.script_list.setCurrentRow(0)
-    controller.view.export.click()
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
+    next(iter(controller.view.cards.values())).export_action.trigger()
     qtbot.waitUntil(lambda: bool(chosen), timeout=5000)
     if resolution != "Cancel":
         qtbot.waitUntil(lambda: bool(messages), timeout=10000)
@@ -471,7 +467,7 @@ def test_export_does_not_replace_destination_changed_during_confirmation(
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
     target = tmp_path / "existing.json"
     target.write_text("original")
     monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
@@ -487,8 +483,7 @@ def test_export_does_not_replace_destination_changed_during_confirmation(
     errors = []
     monkeypatch.setattr(script_workspace, "confirm", confirm_changed)
     monkeypatch.setattr(controller, "_error", errors.append)
-    controller.view.script_list.setCurrentRow(0)
-    controller.view.export.click()
+    next(iter(controller.view.cards.values())).export_action.trigger()
     qtbot.waitUntil(lambda: bool(errors), timeout=5000)
     assert "changed after confirmation" in str(errors[0])
     assert target.read_text() == "another process changed this"
@@ -519,12 +514,11 @@ def test_cancel_export_options_creates_no_file(qtbot, tmp_path, monkeypatch):
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
     before = store.snapshot()
     opened = []
     monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: opened.append(True) or False)
-    controller.view.script_list.setCurrentRow(0)
-    controller.view.export.click()
+    next(iter(controller.view.cards.values())).export_action.trigger()
     qtbot.waitUntil(lambda: bool(opened), timeout=5000)
     assert store.snapshot() == before
     assert not list(tmp_path.glob("*.json"))
@@ -626,7 +620,7 @@ def test_cancel_existing_file_replacement_preserves_contents(qtbot, tmp_path, mo
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
     before = store.snapshot()
     target = tmp_path / "existing.json"
     target.write_text("original contents")
@@ -637,8 +631,7 @@ def test_cancel_existing_file_replacement_preserves_contents(qtbot, tmp_path, mo
     )
     asked = []
     monkeypatch.setattr(script_workspace, "confirm", lambda *args: asked.append(True) and False)
-    controller.view.script_list.setCurrentRow(0)
-    controller.view.export.click()
+    next(iter(controller.view.cards.values())).export_action.trigger()
     qtbot.waitUntil(lambda: bool(asked), timeout=5000)
     assert target.read_text() == "original contents"
     assert store.snapshot() == before
@@ -776,7 +769,7 @@ def test_cancel_repository_export_leaves_checkout_unchanged(
         RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git())
     )
     before = edits.inspect()
-    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
     monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
     choices = []
 
@@ -789,8 +782,7 @@ def test_cancel_repository_export_leaves_checkout_unchanged(
     prompts = []
     monkeypatch.setattr(script_workspace, "choose_item", select)
     monkeypatch.setattr(script_workspace, "confirm", lambda *args: prompts.append(True) and False)
-    controller.view.script_list.setCurrentRow(0)
-    controller.view.export.click()
+    next(iter(controller.view.cards.values())).export_action.trigger()
     qtbot.waitUntil(
         lambda: len(choices) >= 2 and (cancel_at != "confirmation" or bool(prompts)), timeout=5000
     )

@@ -42,7 +42,7 @@ def test_fresh_profile_runs_event_once_and_updates_workspace(qtbot):
         )
         runtime.store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
         runtime.workspace.refresh()
-        qtbot.waitUntil(lambda: runtime.workspace.view.script_list.count() == 1, timeout=5000)
+        qtbot.waitUntil(lambda: len(runtime.workspace.view.cards) == 1, timeout=5000)
         errors, results = [], []
         runtime.delivery.failed.connect(lambda *args: errors.append(args))
         runtime.service.finished.connect(lambda run_id, result: results.append(result))
@@ -191,9 +191,8 @@ def test_local_mixed_script_editor_play_and_event(qtbot):
         assert editor.save()
         assert [node.id for node in session.script.nodes] == ["play", "auto", "node"]
         editor.close()
-        qtbot.waitUntil(lambda: runtime.workspace.view.script_list.count() == 1, timeout=5000)
-        runtime.workspace.view.script_list.setCurrentRow(0)
-        runtime.workspace.view.play.click()
+        qtbot.waitUntil(lambda: len(runtime.workspace.view.cards) == 1, timeout=5000)
+        next(iter(runtime.workspace.view.cards.values())).play_button.click()
         qtbot.waitUntil(
             lambda: (
                 len(runtime.history.entries()) == 1

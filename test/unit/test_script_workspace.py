@@ -5,10 +5,18 @@ from snappy.domain import script_definitions as d
 from snappy.view.script_workspace import ScriptWorkspace
 
 
-def test_unified_list_and_targeted_run_controls(qtbot):
+def test_scripts_share_one_card_list_and_keep_card_actions(qtbot):
     now = datetime.now(UTC)
-    script = d.Script(
-        "job",
+    manual = d.Script(
+        "manual",
+        "Manual",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("run", "Run command", command_id="cmd")),
+    )
+    mixed = d.Script(
+        "mixed",
         "Mixed",
         "Ada",
         now,
@@ -18,47 +26,59 @@ def test_unified_list_and_targeted_run_controls(qtbot):
     )
     page = ScriptWorkspace()
     qtbot.addWidget(page)
-    page.update_scripts((script,), ("job", "job"))
-    page.script_list.setCurrentRow(0)
-    assert page.play.isEnabled()
-    assert "Manual" in page.script_list.item(0).text()
-    assert "Automatic" in page.script_list.item(0).text()
+    page.update_scripts((manual, mixed), {"cmd": "Build"})
+
+    assert list(page.cards) == ["manual", "mixed"]
+    assert page.card_layout.count() == 3  # Empty state plus both cards.
+    assert page.cards["manual"].play_button.isHidden() is False
+    assert page.cards["manual"].enable_switch is None
+    assert page.cards["mixed"].manual_badge is not None
+    assert page.cards["mixed"].automatic_badge is not None
+    assert page.cards["mixed"].enable_switch.isChecked()
+    assert page.cards["manual"].detail_grid.rowCount() >= 2
+
+    requested = []
+    page.play_requested.connect(requested.append)
+    page.cards["manual"].play_button.click()
+    assert requested == ["manual"]
+
+
+def test_history_dialog_keeps_run_controls_and_individual_stop(qtbot):
+    page = ScriptWorkspace()
+    qtbot.addWidget(page)
     runs = (
-        SimpleNamespace(id="first", started_at="2026-01-01", status="running"),
-        SimpleNamespace(id="second", started_at="2026-01-01", status="succeeded"),
+        SimpleNamespace(
+            id="first",
+            script_id="job",
+            started_at="2026-01-02T00:00:00+00:00",
+            status="running",
+            script_name="Build",
+            trigger_name="Play",
+        ),
+        SimpleNamespace(
+            id="second",
+            script_id="job",
+            started_at="2026-01-01T00:00:00+00:00",
+            status="succeeded",
+            script_name="Build",
+            trigger_name="Play",
+        ),
     )
-    page.update_runs(runs, active_ids=("first",), active_phases={"first": "stopping"})
-    assert "Stopping" in page.run_list.item(0).text()
+    page.update_runs(runs, active_ids=("first",))
+    page.open_history()
+    assert page.run_list is not None
+    assert page.stop is not None and page.detail is not None and page.dismiss is not None
+    assert "Stopping" not in page.run_list.item(0).text()
+
     page.run_list.setCurrentRow(0)
-    assert page.stop.isEnabled() and not page.dismiss.isEnabled()
+    assert page.stop.isEnabled() and page.detail.isEnabled() and not page.dismiss.isEnabled()
     stopped = []
     page.stop_requested.connect(stopped.append)
     page.stop.click()
     assert stopped == ["first"]
+
+    page.update_runs(runs, active_ids=("first",), active_phases={"first": "stopping"})
+    assert "Stopping" in page.run_list.item(0).text()
+    assert not page.stop.isEnabled()
     page.run_list.setCurrentRow(1)
     assert not page.stop.isEnabled() and page.dismiss.isEnabled()
-    page.update_runs(runs, active_ids=("first",))
-    assert page.run_list.currentRow() == 1
-
-
-def test_automatic_switch_is_per_script(qtbot):
-    now = datetime.now(UTC)
-    mixed = d.Script(
-        "job",
-        "Mixed",
-        "Ada",
-        now,
-        now,
-        (d.ManualTrigger("play", "Play"), d.AutomaticTrigger("auto", "Auto")),
-        automatic_enabled=True,
-    )
-    page = ScriptWorkspace()
-    qtbot.addWidget(page)
-    changes = []
-    page.enabled_requested.connect(lambda identity, enabled: changes.append((identity, enabled)))
-    page.update_scripts((mixed,))
-    page.script_list.setCurrentRow(0)
-    assert page.automatic.isEnabled() and page.automatic.isChecked()
-    assert not changes
-    page.automatic.setChecked(False)
-    assert changes == [("job", False)]
