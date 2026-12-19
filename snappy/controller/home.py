@@ -43,4 +43,3 @@ class HomeController:
             for script in scripts
         )
         self.view.set_script_counts(automatic, manual)
-
