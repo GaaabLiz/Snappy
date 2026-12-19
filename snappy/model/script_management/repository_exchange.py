@@ -127,10 +127,10 @@ def resolve_repository_exchange(exchange: d.Exchange, snapshot, resolutions):
             raise ValueError("Repository exchange was cancelled")
 
     command_ids = {
-        key.identity: value.id for key, value in copies.items() if key.kind.value == "commands"
+        key.identity: value.id for key, value in copies.items() if isinstance(value, d.Command)
     }
     variable_keys = {
-        key.identity: value.key for key, value in copies.items() if key.kind.value == "variables"
+        key.identity: value.key for key, value in copies.items() if isinstance(value, d.Variable)
     }
 
     def remap(resource):
