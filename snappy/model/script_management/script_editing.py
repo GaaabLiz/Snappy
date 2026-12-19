@@ -75,7 +75,10 @@ class ScriptEditingSession:
         validate_structure(self.script)
         self.draft.put(self.script)
         result = self.draft.save(disable_automations=disable_automations)
-        self.original = deepcopy(self.draft.base.definitions[self.key].definition)
+        saved = self.draft.base.definitions[self.key].definition
+        if not isinstance(saved, d.Script):
+            raise TypeError("The saved definition is not a script")
+        self.original = deepcopy(saved)
         self.script = deepcopy(self.original)
         self.is_new = False
         return result
