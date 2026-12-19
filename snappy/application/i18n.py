@@ -49,6 +49,7 @@ _translations: dict[str, dict[str, str]] = {
     "Missing references:": {"it": "Riferimenti mancanti:"},
     "Source:": {"it": "Origine:"},
     "Script:": {"it": "Script:"},
+    "Definition:": {"it": "Definizione:"},
     "Share definition": {"it": "Condividi definizione"},
     "Include dependencies": {"it": "Includi dipendenze"},
     "Include current value": {"it": "Includi valore corrente"},

@@ -278,6 +278,7 @@ def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeyp
         script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(path), "")
     )
     monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
     monkeypatch.setattr(VariableDefinitionEditor, "exec", lambda self: True)
     manager.import_button.click()
     qtbot.waitUntil(lambda: bool(manager.draft.changes), timeout=5000)
@@ -361,6 +362,7 @@ def test_variable_import_from_repository_rechecks_source(qtbot, tmp_path, monkey
         "choose_item",
         lambda parent, title, choices: choices[1] if title == "Import source" else choices[0],
     )
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
     monkeypatch.setattr(VariableDefinitionEditor, "exec", lambda self: True)
     manager.import_button.click()
     qtbot.waitUntil(lambda: bool(manager.draft.changes), timeout=5000)
@@ -655,5 +657,31 @@ def test_cancel_script_import_preview_displays_source_and_preserves_store(
     qtbot.waitUntil(lambda: bool(prompts), timeout=5000)
     assert str(path) in prompts[0][2] and source.name in prompts[0][2]
     assert store.snapshot() == before and not controller._editors
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_cancel_variable_import_preview_preserves_draft(qtbot, tmp_path, monkeypatch):
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.definition_draft import DefinitionDraft
+    from snappy.model.script_management.definition_store import DefinitionKind
+    from snappy.view.definition_manager import DefinitionManagerDialog
+    from test.unit.test_script_definitions import VAR
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    manager = DefinitionManagerDialog(
+        controller.view, DefinitionDraft(store), DefinitionKind.VARIABLE
+    )
+    qtbot.addWidget(manager)
+    before = store.snapshot()
+    prompts = []
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: prompts.append(args) and False)
+    controller._review_imported_definition(
+        manager, d.Exchange(VAR), lambda: None, "/tmp/share.json"
+    )
+    assert "/tmp/share.json" in prompts[0][2] and VAR.key in prompts[0][2]
+    assert not manager.draft.changes and store.snapshot() == before
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)

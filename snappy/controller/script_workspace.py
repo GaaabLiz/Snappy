@@ -498,7 +498,10 @@ class ScriptWorkspaceController(QObject):
 
             def review_file(preview):
                 self._review_imported_definition(
-                    manager, preview.exchange, lambda: verify_exchange_preview(preview)
+                    manager,
+                    preview.exchange,
+                    lambda: verify_exchange_preview(preview),
+                    str(preview.path),
                 )
 
             self._submit(
@@ -541,7 +544,10 @@ class ScriptWorkspaceController(QObject):
                     variables=snapshot.content.variables if isinstance(resource, d.Command) else (),
                 )
                 self._review_imported_definition(
-                    manager, exchange, lambda: verify_repository_snapshot(edits, snapshot)
+                    manager,
+                    exchange,
+                    lambda: verify_repository_snapshot(edits, snapshot),
+                    f"{snapshot.content.metadata.name} — {identity}",
                 )
 
             self._submit(
@@ -554,7 +560,7 @@ class ScriptWorkspaceController(QObject):
             on_error=lambda e: manager.show_error(str(e)),
         )
 
-    def _review_imported_definition(self, manager, exchange, check):
+    def _review_imported_definition(self, manager, exchange, check, origin=""):
         from snappy.model.script_management.definition_store import definition_key
 
         resource = exchange.resource
@@ -564,6 +570,10 @@ class ScriptWorkspaceController(QObject):
             return
         if definition_key(resource) in manager._resources():
             manager.show_error(tr("A definition with this identity already exists."))
+            return
+        label = resource.key if isinstance(resource, d.Variable) else resource.name
+        summary = f"{tr('Source:')} {origin}\n{tr('Definition:')} {label}"
+        if not confirm(manager, tr("Import"), summary):
             return
         pending = []
         editor = manager._editor(resource, add_variable_draft=pending.append)
