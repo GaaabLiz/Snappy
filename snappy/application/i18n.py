@@ -223,8 +223,14 @@ _translations: dict[str, dict[str, str]] = {
     "Replace first match only": {"it": "Sostituisci solo la prima corrispondenza"},
     "Select a command.": {"it": "Seleziona un comando."},
     "Invalid node": {"it": "Nodo non valido"},
-    "Used only for new scripts. When unset, each execution gets its own directory. Existing scripts stay unchanged.": {
-        "it": "Usata solo per i nuovi script. Se non impostata, ogni esecuzione ha una propria cartella. Gli script esistenti non vengono modificati."
+    (
+        "Used only for new scripts. When unset, each execution gets its own directory. "
+        "Existing scripts stay unchanged."
+    ): {
+        "it": (
+            "Usata solo per i nuovi script. Se non impostata, ogni esecuzione ha una propria "
+            "cartella. Gli script esistenti non vengono modificati."
+        )
     },
     "Use automatic directory": {"it": "Usa cartella automatica"},
     "Closing an active terminal": {"it": "Chiusura di un terminale attivo"},
