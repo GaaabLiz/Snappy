@@ -300,6 +300,8 @@ class ScriptWorkspaceController(QObject):
             record = draft.base.definitions.get(DefinitionKey(DefinitionKind.SCRIPT, script_id))
             if record is None:
                 raise ValueError(tr("The script is no longer available."))
+            if not isinstance(record.definition, d.Script):
+                raise TypeError("The selected definition is not a script")
             return ScriptEditingSession(draft, record.definition)
 
         self._submit(make, self._show_editor)
