@@ -387,8 +387,58 @@ class ScriptWorkspaceController(QObject):
     def _show_manager(self, draft, kind):
         manager = DefinitionManagerDialog(self.view, draft, kind)
         manager.export_requested.connect(lambda key: self.export_definition(key, manager))
+        manager.import_requested.connect(lambda: self.import_definition(manager))
         if manager.exec():
             self.refresh()
+
+    def import_definition(self, manager):
+        """Review a shared command or variable before adding it to the draft."""
+        filename, _ = QFileDialog.getOpenFileName(manager, tr("Import JSON"), "", "JSON (*.json)")
+        if not filename:
+            return
+        from pathlib import Path
+
+        from snappy.model.script_management.definition_store import definition_key
+
+        def review(preview):
+            exchange = preview.exchange
+            resource = exchange.resource
+            expected = d.Variable if manager.kind is DefinitionKind.VARIABLE else d.Command
+            if not isinstance(resource, expected):
+                manager.show_error(tr("The file contains a different definition type."))
+                return
+            if definition_key(resource) in manager._resources():
+                manager.show_error(tr("A definition with this identity already exists."))
+                return
+            pending = []
+            editor = manager._editor(resource, add_variable_draft=pending.append)
+            if not editor.exec():
+                return
+            result = (
+                editor.get_variable()
+                if isinstance(resource, d.Variable)
+                else editor.get_definition()
+            )
+            previous = dict(manager.draft.changes)
+            for item in pending:
+                manager.draft.put(item)
+            if isinstance(result, d.Command):
+                review_dialog = DependencyReviewDialog(
+                    manager, result, manager.draft, variables=exchange.variables
+                )
+                if not review_dialog.exec():
+                    manager.draft.changes = previous
+                    return
+                result = review_dialog.resource
+            manager.draft.put(result)
+            manager.import_previews.append(preview)
+            manager._refresh()
+
+        self._submit(
+            lambda: preview_exchange(Path(filename)),
+            review,
+            on_error=lambda error: manager.show_error(str(error)),
+        )
 
     def remove(self, script_id):
         if self.service.active_ids(script_id) or self._pending_starts.get(script_id, 0):

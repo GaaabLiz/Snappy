@@ -18,6 +18,7 @@ from snappy.model.script_management.definition_store import (
     SnapshotConflict,
     definition_key,
 )
+from snappy.model.script_management.exchange_file import verify_exchange_preview
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import choose_three
 from snappy.view.dependency_review import DependencyReviewDialog
@@ -33,6 +34,7 @@ class DefinitionManagerDialog(FormDialog):
     """
 
     export_requested = Signal(object)
+    import_requested = Signal()
 
     def __init__(
         self,
@@ -47,6 +49,7 @@ class DefinitionManagerDialog(FormDialog):
             raise ValueError("Only variables and commands have definition editors")
         super().__init__(tr("Manage definitions"), parent, translate=tr)
         self.draft = draft
+        self.import_previews = []
         self._initial_changes = dict(draft.changes)
         self._initial_removals = dict(draft.removals)
         self.rejected.connect(self._restore_draft)
@@ -58,16 +61,20 @@ class DefinitionManagerDialog(FormDialog):
         self.edit_button = PushButton(tr("Edit"), self)
         self.remove_button = PushButton(tr("Remove"), self)
         self.export_button = PushButton(tr("Export"), self)
+        self.import_button = PushButton(tr("Import"), self)
+        self.import_button.setVisible(save_on_accept and not shareable)
         self.export_button.setVisible(save_on_accept and not shareable)
         form = self.form()
         form.addRow(self.list)
         form.addRow(self.add_button, self.edit_button)
         form.addRow(self.remove_button, self.export_button)
+        form.addRow(self.import_button)
         self.list.currentRowChanged.connect(self._selection)
         self.add_button.clicked.connect(self._add)
         self.edit_button.clicked.connect(self._edit)
         self.remove_button.clicked.connect(self._remove)
         self.export_button.clicked.connect(self._export)
+        self.import_button.clicked.connect(self.import_requested.emit)
         self._refresh()
 
     def _restore_draft(self):
@@ -179,6 +186,8 @@ class DefinitionManagerDialog(FormDialog):
         if not self.draft.changes and not self.draft.removals:
             return True
         try:
+            for preview in self.import_previews:
+                verify_exchange_preview(preview)
             self.draft.save()
         except AutomationChoiceRequired as error:
             message = tr("Disable automatic starts for: ") + ", ".join(error.script_ids)

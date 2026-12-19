@@ -249,3 +249,35 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
     assert len(store.snapshot().definitions) == 2
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeypatch):
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.definition_draft import DefinitionDraft
+    from snappy.model.script_management.definition_store import DefinitionKind
+    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.view.definition_manager import DefinitionManagerDialog
+    from snappy.view.variable_definition_editor import VariableDefinitionEditor
+    from test.unit.test_script_definitions import VAR
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    manager = DefinitionManagerDialog(
+        controller.view, DefinitionDraft(store), DefinitionKind.VARIABLE
+    )
+    qtbot.addWidget(manager)
+    manager.import_requested.connect(lambda: controller.import_definition(manager))
+    path = tmp_path / "variable.json"
+    path.write_bytes(serialize_resource(VAR))
+    monkeypatch.setattr(
+        script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(path), "")
+    )
+    monkeypatch.setattr(VariableDefinitionEditor, "exec", lambda self: True)
+    manager.import_button.click()
+    qtbot.waitUntil(lambda: bool(manager.draft.changes), timeout=5000)
+    assert len(store.snapshot().definitions) == 2
+    assert manager.validate()
+    assert len(store.snapshot().definitions) == 3
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)

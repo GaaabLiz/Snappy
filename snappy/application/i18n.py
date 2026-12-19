@@ -30,6 +30,9 @@ _translations: dict[str, dict[str, str]] = {
     "Select repository": {"it": "Seleziona repository"},
     "No script templates available.": {"it": "Nessun template di script disponibile."},
     "Select template": {"it": "Seleziona template"},
+    "The file contains a different definition type.": {
+        "it": "Il file contiene un diverso tipo di definizione."
+    },
     "Share definition": {"it": "Condividi definizione"},
     "Include dependencies": {"it": "Includi dipendenze"},
     "Include current value": {"it": "Includi valore corrente"},
