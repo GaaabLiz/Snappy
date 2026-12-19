@@ -37,6 +37,8 @@ class RepositoryTemplateEditor(ScriptEditor):
         self.session.update(modified_at=datetime.now(timezone.utc))
         try:
             validate_template(self.session.script)
+            if not isinstance(self.session.draft, RepositoryTemplateDraft):
+                raise TypeError("Repository template drafts are required")
             changes = self.session.draft.proposed_edits(self.session.script)
         except (ValueError, TypeError) as error:
             show_message(self, tr("Save script"), str(error))
