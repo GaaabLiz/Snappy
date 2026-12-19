@@ -56,3 +56,36 @@ def verify_exchange_preview(preview: ExchangePreview) -> None:
     """Reject a file changed since the user reviewed it."""
     if preview_exchange(preview.path).revision != preview.revision:
         raise ValueError("Exchange file changed after preview")
+
+
+def export_exchange(path: Path, exchange: d.Exchange, repositories_dir: Path, *, replace=False):
+    """Publish a reviewed exchange atomically outside managed repository checkouts.
+
+    Creating a new file never overwrites an entry that appears concurrently.
+    Replacing an existing file requires the caller's explicit confirmation;
+    AtomicFile preserves the previous contents if publication is interrupted.
+    """
+    import tempfile
+
+    from pylizlib.core.os.filesystem.durability import sync_directory
+
+    from snappy.model.script_management.serialization import serialize_resource
+
+    path = Path(path).absolute()
+    root = Path(repositories_dir).resolve()
+    if path.resolve(strict=False).is_relative_to(root):
+        raise ValueError("Use the repository manager for managed checkouts")
+    data = serialize_resource(exchange)
+    if replace:
+        AtomicFile.write_bytes(path, data)
+        return
+    descriptor, temporary = tempfile.mkstemp(prefix=".snappy-export-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, path, follow_symlinks=False)
+        sync_directory(path.parent)
+    finally:
+        os.unlink(temporary)

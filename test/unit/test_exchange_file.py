@@ -34,3 +34,23 @@ def test_preview_rejects_non_shareable_large_and_linked_files(tmp_path):
     link.symlink_to(path)
     with pytest.raises((ValueError, OSError)):
         preview_exchange(link)
+
+
+def test_export_requires_confirmation_and_rejects_managed_checkouts(tmp_path):
+    from snappy.domain.script_definitions import Exchange
+    from snappy.model.script_management.exchange_file import export_exchange
+
+    repositories = tmp_path / "repositories"
+    repositories.mkdir()
+    path = tmp_path / "export.json"
+    path.write_text("original")
+    with pytest.raises(FileExistsError):
+        export_exchange(path, Exchange(VAR), repositories)
+    assert path.read_text() == "original"
+    export_exchange(path, Exchange(VAR), repositories, replace=True)
+    assert preview_exchange(path).exchange == Exchange(VAR)
+    with pytest.raises(ValueError, match="repository manager"):
+        export_exchange(repositories / "export.json", Exchange(VAR), repositories)
+    fresh = tmp_path / "new.json"
+    export_exchange(fresh, Exchange(SCRIPT), repositories)
+    assert preview_exchange(fresh).exchange == Exchange(SCRIPT)
