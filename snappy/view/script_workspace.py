@@ -25,6 +25,7 @@ class ScriptWorkspace(SnappyQFrame):
     """
 
     create_requested = Signal()
+    import_requested = Signal()
     edit_requested = Signal(str)
     export_requested = Signal(str)
     remove_requested = Signal(str)
@@ -45,6 +46,7 @@ class ScriptWorkspace(SnappyQFrame):
         toolbar = QHBoxLayout()
         for name, title, signal in (
             ("create", "Create script", self.create_requested),
+            ("import_script", "Import", self.import_requested),
             ("variables", "Variables", self.variables_requested),
             ("commands", "Commands", self.commands_requested),
             ("repositories", "Repositories", self.repositories_requested),

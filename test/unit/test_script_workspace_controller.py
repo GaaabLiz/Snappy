@@ -179,3 +179,36 @@ def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
     assert not manager.export_button.isEnabled()
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_script_import_opens_unsaved_editor_with_automation_off(qtbot, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.view.dependency_review import DependencyReviewDialog
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    original = next(
+        item.definition
+        for item in store.snapshot().definitions.values()
+        if isinstance(item.definition, d.Script)
+    )
+    path = tmp_path / "import.json"
+    path.write_bytes(serialize_resource(replace(original, id="imported", automatic_enabled=True)))
+    monkeypatch.setattr(
+        script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(path), "")
+    )
+    monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: True)
+    sessions = []
+    monkeypatch.setattr(controller, "_show_editor", sessions.append)
+    controller.view.import_script.click()
+    qtbot.waitUntil(lambda: bool(sessions), timeout=5000)
+    assert sessions[0].script.id == "imported"
+    assert not sessions[0].script.automatic_enabled
+    assert sessions[0].dirty
+    assert len(store.snapshot().definitions) == 2
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)

@@ -23,11 +23,13 @@ from snappy.controller.repositories import RepositoryManagerController
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
-from snappy.model.script_management.exchange_file import export_exchange
+from snappy.model.script_management.exchange_file import export_exchange, preview_exchange
+from snappy.model.script_management.imported_script import ImportedScriptSession
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource
 from snappy.view.common.dialogs import confirm, show_message
 from snappy.view.definition_manager import DefinitionManagerDialog
+from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.exchange_options import ExchangeOptionsDialog
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_workspace import ScriptWorkspace
@@ -80,6 +82,7 @@ class ScriptWorkspaceController(QObject):
         self._pending_starts = {}
         self._repository_jobs = 0
         self.view.create_requested.connect(self.create)
+        self.view.import_requested.connect(self.import_script)
         self.view.edit_requested.connect(self.edit)
         self.view.export_requested.connect(self.export_script)
         self.view.remove_requested.connect(self.remove)
@@ -212,6 +215,40 @@ class ScriptWorkspaceController(QObject):
             return ScriptEditingSession(draft, record.definition)
 
         self._submit(make, self._show_editor)
+
+    def import_script(self):
+        """Review a JSON script and its dependencies in an unpublished draft."""
+        filename, _ = QFileDialog.getOpenFileName(self.view, tr("Import JSON"), "", "JSON (*.json)")
+        if not filename:
+            return
+        from pathlib import Path
+
+        def read():
+            preview = preview_exchange(Path(filename))
+            if not isinstance(preview.exchange.resource, d.Script):
+                raise ValueError(tr("Select a script JSON file."))
+            return preview, DefinitionDraft(self.store)
+
+        def review(result):
+            preview, draft = result
+            exchange = preview.exchange
+            script = replace(exchange.resource, automatic_enabled=False)
+            if DefinitionKey(DefinitionKind.SCRIPT, script.id) in draft.base.definitions:
+                if not confirm(
+                    self.view,
+                    tr("Import JSON"),
+                    tr("A script with this identity exists. Import a separate copy?"),
+                ):
+                    return
+                script = replace(script, id=uuid4().hex)
+            dialog = DependencyReviewDialog(
+                self.view, script, draft, commands=exchange.commands, variables=exchange.variables
+            )
+            if not dialog.exec():
+                return
+            self._show_editor(ImportedScriptSession(draft, dialog.resource, preview))
+
+        self._submit(read, review)
 
     def export_script(self, script_id):
         """Review a script and write its selected sharing data as JSON."""

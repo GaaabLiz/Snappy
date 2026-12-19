@@ -20,6 +20,11 @@ _translations: dict[str, dict[str, str]] = {
     "Definitions changed after the preview.": {"it": "Le definizioni sono cambiate dopo l’anteprima."},
     "Export completed.": {"it": "Esportazione completata."},
     "Save changes before exporting.": {"it": "Salva le modifiche prima di esportare."},
+    "Import JSON": {"it": "Importa JSON"},
+    "Select a script JSON file.": {"it": "Seleziona un file JSON con uno script."},
+    "A script with this identity exists. Import a separate copy?": {
+        "it": "Esiste uno script con questa identità. Importare una copia separata?"
+    },
     "Share definition": {"it": "Condividi definizione"},
     "Include dependencies": {"it": "Includi dipendenze"},
     "Include current value": {"it": "Includi valore corrente"},
