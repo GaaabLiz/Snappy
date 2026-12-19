@@ -526,3 +526,54 @@ def test_cancel_script_dependency_review_leaves_store_unchanged(qtbot, tmp_path,
     assert not sessions and store.snapshot() == before
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_cancel_existing_file_replacement_preserves_contents(qtbot, tmp_path, monkeypatch):
+    from snappy.controller import script_workspace
+    from snappy.view.exchange_options import ExchangeOptionsDialog
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    before = store.snapshot()
+    target = tmp_path / "existing.json"
+    target.write_text("original contents")
+    monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
+    monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
+    monkeypatch.setattr(
+        script_workspace.QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), "")
+    )
+    asked = []
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: asked.append(True) and False)
+    controller.view.script_list.setCurrentRow(0)
+    controller.view.export.click()
+    qtbot.waitUntil(lambda: bool(asked), timeout=5000)
+    assert target.read_text() == "original contents"
+    assert store.snapshot() == before
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_import_duplicate_variable_does_not_replace_local(qtbot, tmp_path, monkeypatch):
+    from snappy.model.script_management.definition_draft import DefinitionDraft
+    from snappy.model.script_management.definition_store import DefinitionKind
+    from snappy.view.definition_manager import DefinitionManagerDialog
+    from test.unit.test_script_definitions import VAR
+
+    store, history, service = setup_workspace(tmp_path)
+    store.save(VAR, expected_revision=None)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    manager = DefinitionManagerDialog(
+        controller.view, DefinitionDraft(store), DefinitionKind.VARIABLE
+    )
+    qtbot.addWidget(manager)
+    before = store.snapshot()
+    errors = []
+    monkeypatch.setattr(manager, "show_error", errors.append)
+    controller._review_imported_definition(manager, d.Exchange(VAR), lambda: None)
+    assert errors and not manager.draft.changes
+    assert store.snapshot() == before
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
