@@ -82,7 +82,7 @@ class _QFluentWidgetsItalianTranslator(QTranslator):
         common = _QFW_IT_COMMON_TRANSLATIONS.get(sourceText)
         if common is not None:
             return common
-        return super().translate(context, sourceText, disambiguation, n)
+        return super().translate(context, sourceText, disambiguation, n) or ""
 
 
 def install_extra_translators(qt_app, locale: QLocale, lang: str) -> None:
