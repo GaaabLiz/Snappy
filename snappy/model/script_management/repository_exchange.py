@@ -154,6 +154,42 @@ def resolve_repository_exchange(exchange: d.Exchange, snapshot, resolutions):
         tuple(map(remap, exchange.commands)),
         tuple(map(remap, exchange.variables)),
     )
+    if variable_keys:
+        existing = {
+            definition_key(item.definition): item
+            for item in snapshot.files
+            if isinstance(item.definition, (d.Variable, d.Command, d.Script))
+        }
+
+        def copy_command_if_rewired(command):
+            key = definition_key(command)
+            previous = existing.get(key)
+            if (
+                previous is not None
+                and previous.definition != command
+                and key not in required
+                and any(value in variable_keys.values() for value in command.variables)
+            ):
+                identifier = _fresh_identity(command, reserved)
+                command_ids[command.id] = identifier
+                copied = replace(command, id=identifier)
+                reserved.add(definition_key(copied))
+                return copied
+            return command
+
+        resource = reviewed.resource
+        if isinstance(resource, d.Command):
+            resource = copy_command_if_rewired(resource)
+        commands = tuple(copy_command_if_rewired(item) for item in reviewed.commands)
+        if isinstance(resource, d.Script):
+            nodes = tuple(
+                replace(node, command_id=command_ids.get(node.command_id, node.command_id))
+                if isinstance(node, d.RunCommand)
+                else node
+                for node in resource.nodes
+            )
+            resource = replace(resource, nodes=nodes)
+        reviewed = replace(reviewed, resource=resource, commands=commands)
     # A copied command changes any included script that points to it. If that
     # script otherwise still has its saved identity, keep the saved script
     # untouched and publish the updated template as a second copy.

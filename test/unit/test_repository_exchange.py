@@ -104,6 +104,51 @@ def test_repository_copy_collision_remaps_included_variable_reference(tmp_path):
     assert {item.key for item in store.inspect().content.variables} == {VAR.key, copied_key}
 
 
+def test_repository_copy_variable_also_copies_rewired_command_and_script(tmp_path):
+    from test.unit.test_script_definitions import SCRIPT
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    store = RepositoryEdits(RepositoryOperations(tmp_path, checkout.identity, resolve_git()))
+    snapshot = store.inspect()
+    original_variable = replace(VAR, description="saved")
+    store.save(
+        plan_repository_exchange(
+            Exchange(SCRIPT, commands=(CMD,), variables=(original_variable,)), snapshot
+        ),
+        expected_snapshot=snapshot,
+    )
+
+    exchange = Exchange(SCRIPT, commands=(CMD,), variables=(replace(VAR, description="incoming"),))
+    snapshot = store.inspect()
+    collision = repository_exchange_collisions(exchange, snapshot)[0]
+    reviewed, edits = resolve_repository_exchange(exchange, snapshot, {collision.key: "copy"})
+    copied_variable = reviewed.variables[0].key
+    copied_command = reviewed.commands[0].id
+    copied_script = reviewed.resource.id
+    assert copied_variable != VAR.key
+    assert copied_command != CMD.id
+    assert copied_script != SCRIPT.id
+    assert reviewed.commands[0].variables == (copied_variable,)
+    assert (
+        next(node for node in reviewed.resource.nodes if isinstance(node, d.RunCommand)).command_id
+        == copied_command
+    )
+    store.save(edits, expected_snapshot=snapshot)
+
+    content = store.inspect().content
+    assert {item.id for item in content.commands} == {CMD.id, copied_command}
+    assert next(item for item in content.commands if item.id == CMD.id).variables == (VAR.key,)
+    assert {item.key for item in content.variables} == {VAR.key, copied_variable}
+    assert {item.id for item in content.scripts} == {SCRIPT.id, copied_script}
+    assert (
+        next(item for item in content.scripts if item.id == SCRIPT.id).nodes[2].command_id == CMD.id
+    )
+    assert (
+        next(item for item in content.scripts if item.id == copied_script).nodes[2].command_id
+        == copied_command
+    )
+
+
 def test_repository_replace_collision_carries_revision_and_affected_scripts(tmp_path):
     from test.unit.test_script_definitions import SCRIPT
 
