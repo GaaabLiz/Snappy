@@ -39,6 +39,20 @@ class ScriptWorkspace(SnappyQFrame):
     commands_requested = Signal()
     repositories_requested = Signal()
 
+    create: PrimaryPushButton
+    import_script: PushButton
+    from_template: PushButton
+    variables: PushButton
+    commands: PushButton
+    repositories: PushButton
+    play: PushButton
+    edit: PushButton
+    export: PushButton
+    remove: PushButton
+    stop: PushButton
+    detail: PushButton
+    dismiss: PushButton
+
     def __init__(self):
         super().__init__(tr("Scripts"), subtitle=tr("Manage scripts and their executions."))
         self.scripts = ()
