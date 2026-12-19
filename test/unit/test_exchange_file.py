@@ -54,3 +54,14 @@ def test_export_requires_confirmation_and_rejects_managed_checkouts(tmp_path):
     fresh = tmp_path / "new.json"
     export_exchange(fresh, Exchange(SCRIPT), repositories)
     assert preview_exchange(fresh).exchange == Exchange(SCRIPT)
+
+
+def test_preview_rejects_fifo_without_waiting_for_a_writer(tmp_path):
+    import os
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("Named pipes are unavailable")
+    path = tmp_path / "pipe.json"
+    os.mkfifo(path)
+    with pytest.raises((ValueError, OSError)):
+        preview_exchange(path)

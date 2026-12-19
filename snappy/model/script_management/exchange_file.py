@@ -31,7 +31,7 @@ class ExchangePreview:
 def preview_exchange(path: Path) -> ExchangePreview:
     """Read a bounded regular JSON file and parse it without executing its contents."""
     path = Path(path).absolute()
-    descriptor = AtomicFile.open_file(path, os.O_RDONLY)
+    descriptor = AtomicFile.open_file(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
     with os.fdopen(descriptor, "rb") as stream:
         before = os.fstat(stream.fileno())
         if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_EXCHANGE_BYTES:
