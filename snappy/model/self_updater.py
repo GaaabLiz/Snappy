@@ -140,14 +140,22 @@ class AutoUpdateController(QObject):
         except OSError as error:
             self.notification.emit(tr("Update check failed"), str(error), True)
             return
+        version = app.version
+        if not version:
+            self.notification.emit(
+                tr("Update check failed"),
+                tr("The current application version is unavailable."),
+                True,
+            )
+            return
         self.status_changed.emit(tr("Checking for updates…"))
         updater = GitHubReleaseUpdater(
             GITHUB_OWNER,
             GITHUB_REPOSITORY,
-            app.version,
+            version,
             asset_name,
             UPDATE_DIRECTORY,
-            user_agent=f"{app.name}/{app.version}",
+            user_agent=f"{app.name}/{version}",
         )
         self._worker = _UpdateWorker(updater, manual=manual)
         self._worker.completed.connect(self._check_completed)
