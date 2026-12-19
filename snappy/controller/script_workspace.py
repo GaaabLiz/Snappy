@@ -27,6 +27,7 @@ from snappy.model.script_management.exchange_file import export_exchange, previe
 from snappy.model.script_management.imported_script import ImportedScriptSession
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdits
+from snappy.model.script_management.repository_exchange import plan_repository_exchange
 from snappy.model.script_management.repository_operations import RepositoryOperations
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource
@@ -324,6 +325,13 @@ class ScriptWorkspaceController(QObject):
             if not dialog.exec():
                 return
             exchange = dialog.exchange()
+            destinations = [tr("JSON file"), tr("Repository")]
+            destination = choose_item(parent, tr("Export destination"), destinations)
+            if destination is None:
+                return
+            if destination == destinations[1]:
+                self._export_to_repository(parent, exchange, snapshot)
+                return
             filename, _ = QFileDialog.getSaveFileName(
                 parent,
                 tr("Export JSON"),
@@ -352,6 +360,59 @@ class ScriptWorkspaceController(QObject):
             )
 
         self._submit(self.store.snapshot, show)
+
+    def _export_to_repository(self, parent, exchange, source_snapshot):
+        """Review destination files before one transaction; never commit or push."""
+        from pathlib import Path
+
+        from pylizlib.core.os.git import resolve_git
+
+        root = self.store.repositories_dir
+        configured_git = app_settings.get(AppSettings.script_git_path)
+
+        def choose(listing):
+            if not listing.ready:
+                show_message(parent, tr("Repository"), tr("No repositories available."))
+                return
+            labels = [f"{item.content.metadata.name} — {item.identity}" for item in listing.ready]
+            selection = choose_item(parent, tr("Select repository"), labels)
+            if selection is None:
+                return
+            identity = listing.ready[labels.index(selection)].identity
+
+            def inspect():
+                git = resolve_git(configured_git)
+                operations = RepositoryOperations(root, identity, git)
+                status = operations.status()
+                edits = RepositoryEdits(operations)
+                snapshot = edits.inspect()
+                return status, edits, snapshot, plan_repository_exchange(exchange, snapshot)
+
+            def confirm_plan(result):
+                status, edits, snapshot, changes = result
+                if not changes:
+                    show_message(parent, tr("Repository"), tr("Definitions are already present."))
+                    return
+                message = tr("Branch:") + " " + (status.branch or "—") + "\n\n"
+                message += tr("Files to add:") + "\n" + "\n".join(item.path for item in changes)
+                if not confirm(parent, tr("Export to repository"), message):
+                    return
+
+                def publish():
+                    if self.store.snapshot().revision != source_snapshot.revision:
+                        raise ValueError(tr("Definitions changed after the preview."))
+                    if edits.operations.status().branch != status.branch:
+                        raise ValueError(tr("Repository branch changed after the preview."))
+                    edits.save(changes, expected_snapshot=snapshot)
+
+                self._submit(
+                    publish,
+                    lambda _: show_message(parent, tr("Repository"), tr("Export completed.")),
+                )
+
+            self._submit(inspect, confirm_plan)
+
+        self._submit(lambda: RepositoryCheckout(root, Path("git")).list_checkouts(), choose)
 
     def _open_editor(self, script):
         self._submit(

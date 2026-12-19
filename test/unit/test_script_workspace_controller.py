@@ -132,6 +132,7 @@ def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monk
     qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
     target = tmp_path / "shared.json"
     monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
+    monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
     monkeypatch.setattr(
         script_workspace.QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), "")
     )
@@ -163,6 +164,7 @@ def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
     manager.export_requested.connect(lambda key: controller.export_definition(key, manager))
     target = tmp_path / "command.json"
     monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
+    monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
     monkeypatch.setattr(
         script_workspace.QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), "")
     )
@@ -279,5 +281,46 @@ def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeyp
     assert len(store.snapshot().definitions) == 2
     assert manager.validate()
     assert len(store.snapshot().definitions) == 3
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_script_export_to_repository_publishes_separate_file(qtbot, tmp_path, monkeypatch):
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.model.script_management.repository_edits import RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    edits = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git())
+    )
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_item",
+        lambda parent, title, choices: choices[1] if len(choices) == 2 else choices[0],
+    )
+    confirmations = []
+    monkeypatch.setattr(
+        script_workspace, "confirm", lambda *args: confirmations.append(args) or True
+    )
+    messages = []
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args))
+    controller.view.script_list.setCurrentRow(0)
+    controller.view.export.click()
+    qtbot.waitUntil(lambda: bool(messages), timeout=10000)
+    content = edits.inspect().content
+    assert len(content.scripts) == 1 and content.scripts[0].id == "job"
+    assert confirmations and "scripts/" in confirmations[0][2]
+    assert content.missing
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)

@@ -33,6 +33,16 @@ _translations: dict[str, dict[str, str]] = {
     "The file contains a different definition type.": {
         "it": "Il file contiene un diverso tipo di definizione."
     },
+    "Branch:": {"it": "Branch:"},
+    "Repository": {"it": "Repository"},
+    "JSON file": {"it": "File JSON"},
+    "Export destination": {"it": "Destinazione esportazione"},
+    "Definitions are already present.": {"it": "Le definizioni sono già presenti."},
+    "Files to add:": {"it": "File da aggiungere:"},
+    "Export to repository": {"it": "Esporta nel repository"},
+    "Repository branch changed after the preview.": {
+        "it": "Il branch del repository è cambiato dopo l’anteprima."
+    },
     "Share definition": {"it": "Condividi definizione"},
     "Include dependencies": {"it": "Includi dipendenze"},
     "Include current value": {"it": "Includi valore corrente"},
