@@ -21,12 +21,17 @@ def main():
         root = Path(temporary).resolve()
         for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
             os.environ[name] = str(root)
+        from pylizlib.core.os.git import resolve_git
         from pylizlib.core.os.shells import Shell, ShellProfile
         from pylizlib.core.os.snap import SnapshotCatalogue
 
         from snappy.domain import script_definitions as d
         from snappy.model.script_management.definition_store import DefinitionChange
         from snappy.model.script_management.event_bridge import CatalogueEventRequest
+        from snappy.model.script_management.repository_checkout import RepositoryCheckout
+        from snappy.model.script_management.repository_edits import RepositoryEdits
+        from snappy.model.script_management.repository_exchange import plan_repository_exchange
+        from snappy.model.script_management.repository_operations import RepositoryOperations
         from snappy.model.script_management.runtime import ScriptRuntime
 
         app = QApplication.instance() or QApplication(sys.argv)
@@ -66,6 +71,16 @@ def main():
             automatic_enabled=True,
         )
         runtime.store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
+        git = resolve_git()
+        checkout = RepositoryCheckout(runtime.store.repositories_dir, git).create(
+            d.Repository("Fixture templates", now, now, "Disposable phase 9 walkthrough")
+        )
+        repository = RepositoryEdits(
+            RepositoryOperations(runtime.store.repositories_dir, checkout.identity, git)
+        )
+        reviewed = repository.inspect()
+        shared = plan_repository_exchange(d.Exchange(script, commands=(command,)), reviewed)
+        repository.save(shared, expected_snapshot=reviewed)
         runtime.workspace.refresh()
 
         class Window(QWidget):
