@@ -578,3 +578,47 @@ def test_import_duplicate_variable_does_not_replace_local(qtbot, tmp_path, monke
     assert store.snapshot() == before
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+@pytest.mark.parametrize("cancel_at", ["repository", "confirmation"])
+def test_cancel_repository_export_leaves_checkout_unchanged(
+    qtbot, tmp_path, monkeypatch, cancel_at
+):
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.model.script_management.repository_edits import RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    edits = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git())
+    )
+    before = edits.inspect()
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
+    choices = []
+
+    def select(parent, title, labels):
+        choices.append(title)
+        if len(choices) == 1:
+            return labels[1]
+        return None if cancel_at == "repository" else labels[0]
+
+    prompts = []
+    monkeypatch.setattr(script_workspace, "choose_item", select)
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: prompts.append(True) and False)
+    controller.view.script_list.setCurrentRow(0)
+    controller.view.export.click()
+    qtbot.waitUntil(
+        lambda: len(choices) >= 2 and (cancel_at != "confirmation" or bool(prompts)), timeout=5000
+    )
+    assert edits.inspect() == before
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
