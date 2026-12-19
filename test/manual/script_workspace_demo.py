@@ -66,6 +66,17 @@ def main():
             "sh",
             shell,
         )
+        interactive_command = d.Command(
+            "demo-interactive-command",
+            "Interactive input",
+            "Fixture",
+            now,
+            now,
+            'printf "Ready for input\\n"; read answer; printf "answer:%s\\n" "$answer"',
+            "sh",
+            shell,
+            interactive=True,
+        )
         script = d.Script(
             "demo-script",
             "Mixed example",
@@ -78,10 +89,17 @@ def main():
                     "auto", "On snapshot creation", event=d.EventType.SNAPSHOT_CREATED
                 ),
                 d.RunCommand("run", "Example command", command_id="demo-command"),
+                d.RunCommand(
+                    "interactive",
+                    "Interactive input",
+                    command_id="demo-interactive-command",
+                ),
             ),
             automatic_enabled=True,
         )
-        runtime.store.save_many(tuple(DefinitionChange(item, None) for item in (command, script)))
+        runtime.store.save_many(
+            tuple(DefinitionChange(item, None) for item in (command, interactive_command, script))
+        )
         git = resolve_git()
         checkout = RepositoryCheckout(runtime.store.repositories_dir, git).create(
             d.Repository("Fixture templates", now, now, "Disposable phase 9 walkthrough")

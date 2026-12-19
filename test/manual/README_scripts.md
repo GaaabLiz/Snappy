@@ -11,7 +11,9 @@ prova vengono eliminati; non vengono usati gli script o i cataloghi personali.
 La fixture richiede una shell POSIX `sh`.
 
 1. Selezionare **Mixed example** e premere **Play**. La lista delle esecuzioni
-   mostra il risultato; il dettaglio contiene il comando e il registro.
+   mostra il risultato; il dettaglio contiene il comando e il registro. Dopo il
+   primo comando si apre un terminale interattivo: digitare `phase10-input` e
+   premere Invio, poi verificare che la console riporti `answer:phase10-input`.
 2. Premere **Simulate snapshot creation**: la creazione nel catalogo temporaneo
    genera un avvio automatico dello stesso script. Confrontare le due esecuzioni.
 3. Modificare lo script, aggiungere o riordinare nodi e premere **Save**: la
