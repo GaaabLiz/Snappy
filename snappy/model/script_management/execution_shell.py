@@ -63,14 +63,18 @@ class ShellActionHandler:
             load_profile=command.load_profile,
             interactive=command.interactive,
         )
+        output = None
+        if self.output is not None:
+            output_callback = self.output
+            output = lambda text: output_callback(action.id, text)
+        stream_output = None
+        if self.stream_output is not None:
+            stream_callback = self.stream_output
+            stream_output = lambda stream, data: stream_callback(action.id, stream, data)
         return self.runner.run(
             request,
-            output=(lambda text: self.output(action.id, text)) if self.output else None,
-            stream_output=(
-                (lambda stream, data: self.stream_output(action.id, stream, data))
-                if self.stream_output
-                else None
-            ),
+            output=output,
+            stream_output=stream_output,
             is_cancelled=lambda: task.is_cancelled,
             on_terminal=self.on_terminal,
         )
