@@ -25,6 +25,11 @@ _translations: dict[str, dict[str, str]] = {
     "A script with this identity exists. Import a separate copy?": {
         "it": "Esiste uno script con questa identità. Importare una copia separata?"
     },
+    "From repository": {"it": "Da repository"},
+    "No repositories available.": {"it": "Nessun repository disponibile."},
+    "Select repository": {"it": "Seleziona repository"},
+    "No script templates available.": {"it": "Nessun template di script disponibile."},
+    "Select template": {"it": "Seleziona template"},
     "Share definition": {"it": "Condividi definizione"},
     "Include dependencies": {"it": "Includi dipendenze"},
     "Include current value": {"it": "Includi valore corrente"},

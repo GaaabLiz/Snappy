@@ -25,9 +25,14 @@ from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
 from snappy.model.script_management.exchange_file import export_exchange, preview_exchange
 from snappy.model.script_management.imported_script import ImportedScriptSession
+from snappy.model.script_management.repository_checkout import RepositoryCheckout
+from snappy.model.script_management.repository_edits import RepositoryEdits
+from snappy.model.script_management.repository_operations import RepositoryOperations
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource
-from snappy.view.common.dialogs import confirm, show_message
+from snappy.model.script_management.template_copy import copy_template
+from snappy.model.script_management.template_session import TemplateScriptSession
+from snappy.view.common.dialogs import choose_item, confirm, show_message
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.exchange_options import ExchangeOptionsDialog
@@ -83,6 +88,7 @@ class ScriptWorkspaceController(QObject):
         self._repository_jobs = 0
         self.view.create_requested.connect(self.create)
         self.view.import_requested.connect(self.import_script)
+        self.view.template_requested.connect(self.create_from_template)
         self.view.edit_requested.connect(self.edit)
         self.view.export_requested.connect(self.export_script)
         self.view.remove_requested.connect(self.remove)
@@ -215,6 +221,56 @@ class ScriptWorkspaceController(QObject):
             return ScriptEditingSession(draft, record.definition)
 
         self._submit(make, self._show_editor)
+
+    def create_from_template(self):
+        """Select a reviewed template and open an independent local draft."""
+        from pathlib import Path
+
+        root = self.store.repositories_dir
+
+        def choose_repository(listing):
+            entries = listing.ready
+            if not entries:
+                show_message(self.view, tr("From repository"), tr("No repositories available."))
+                return
+            labels = [f"{item.content.metadata.name} — {item.identity}" for item in entries]
+            selected = choose_item(self.view, tr("Select repository"), labels)
+            if selected is None:
+                return
+            identity = entries[labels.index(selected)].identity
+            edits = RepositoryEdits(RepositoryOperations(root, identity, Path("git")))
+
+            def choose_template(result):
+                snapshot, draft = result
+                records = [item for item in snapshot.files if isinstance(item.definition, d.Script)]
+                if not records:
+                    show_message(
+                        self.view, tr("From repository"), tr("No script templates available.")
+                    )
+                    return
+                names = [f"{item.definition.name} — {item.definition.id}" for item in records]
+                choice = choose_item(self.view, tr("Select template"), names)
+                if choice is None:
+                    return
+                record = records[names.index(choice)]
+                script = copy_template(record.definition, identity, record.revision)
+                review = DependencyReviewDialog(
+                    self.view,
+                    script,
+                    draft,
+                    commands=snapshot.content.commands,
+                    variables=snapshot.content.variables,
+                )
+                if review.exec():
+                    self._show_editor(
+                        TemplateScriptSession(draft, review.resource, edits, snapshot)
+                    )
+
+            self._submit(lambda: (edits.inspect(), DefinitionDraft(self.store)), choose_template)
+
+        self._submit(
+            lambda: RepositoryCheckout(root, Path("git")).list_checkouts(), choose_repository
+        )
 
     def import_script(self):
         """Review a JSON script and its dependencies in an unpublished draft."""

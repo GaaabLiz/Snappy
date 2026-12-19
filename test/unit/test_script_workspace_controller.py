@@ -212,3 +212,40 @@ def test_script_import_opens_unsaved_editor_with_automation_off(qtbot, tmp_path,
     assert len(store.snapshot().definitions) == 2
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, monkeypatch):
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.dependency_review import DependencyReviewDialog
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    source = next(
+        item.definition
+        for item in store.snapshot().definitions.values()
+        if isinstance(item.definition, d.Script)
+    )
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    edits = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git())
+    )
+    edits.save((RepositoryEdit("scripts/template.json", None, source),))
+    monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
+    monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: True)
+    sessions = []
+    monkeypatch.setattr(controller, "_show_editor", sessions.append)
+    controller.view.from_template.click()
+    qtbot.waitUntil(lambda: bool(sessions), timeout=5000)
+    assert sessions[0].script.id != source.id
+    assert not sessions[0].script.automatic_enabled
+    assert sessions[0].script.provenance.repository == checkout.identity
+    assert len(store.snapshot().definitions) == 2
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
