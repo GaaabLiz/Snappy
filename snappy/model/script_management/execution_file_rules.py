@@ -47,8 +47,12 @@ def transform_file_action(
             raise ValueError("NUL characters are not allowed")
         RegexReplacer.validate(action.pattern, action.replacement)
         return RegexReplacer.replace(
-            text, action.pattern, action.replacement, first_only=action.first_only,
-            max_size=max_size, timeout=regex_timeout,
+            text,
+            action.pattern,
+            action.replacement,
+            first_only=action.first_only,
+            max_size=max_size,
+            timeout=regex_timeout,
         )
     if isinstance(action, d.SetIni):
         if path.suffix.lower() != ".ini":
