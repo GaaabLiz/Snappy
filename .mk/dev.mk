@@ -48,9 +48,10 @@ format-check:
 	uv run ruff format --config $(RUFF_CONFIG_FILE) --check .
 
 ## type-check           – Run static type analysis with ty
+TY_EXTRA_SEARCH_PATH ?= ../../pyliz/pyliz
 .PHONY: type-check
 type-check:
-	uv run --group typing ty check --config-file $(TY_CONFIG_FILE) $(PYTHON_MAIN_PACKAGE)
+	uv run --group typing ty check --extra-search-path "$(TY_EXTRA_SEARCH_PATH)" --config-file $(TY_CONFIG_FILE) $(PYTHON_MAIN_PACKAGE)
 
 ## test                 – Run the full test suite with pytest
 .PHONY: test
