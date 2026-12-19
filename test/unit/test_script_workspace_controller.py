@@ -322,6 +322,7 @@ def test_script_export_to_repository_publishes_separate_file(qtbot, tmp_path, mo
     content = edits.inspect().content
     assert len(content.scripts) == 1 and content.scripts[0].id == "job"
     assert confirmations and "scripts/" in confirmations[0][2]
+    assert "Missing references:" in confirmations[0][2] and "cmd" in confirmations[0][2]
     assert content.missing
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)

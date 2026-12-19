@@ -33,6 +33,7 @@ from snappy.model.script_management.imported_script import ImportedScriptSession
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdits
 from snappy.model.script_management.repository_exchange import (
+    missing_exchange_references,
     plan_repository_exchange,
     verify_repository_snapshot,
 )
@@ -413,6 +414,13 @@ class ScriptWorkspaceController(QObject):
                     return
                 message = tr("Branch:") + " " + (status.branch or "—") + "\n\n"
                 message += tr("Files to add:") + "\n" + "\n".join(item.path for item in changes)
+                missing = missing_exchange_references(exchange, snapshot)
+                if missing:
+                    message += "\n\n" + tr("Missing references:") + "\n"
+                    message += "\n".join(
+                        f"{tr('Command') if kind == 'command' else tr('Variable')}: {identity}"
+                        for kind, identity in missing
+                    )
                 if not confirm(parent, tr("Export to repository"), message):
                     return
 

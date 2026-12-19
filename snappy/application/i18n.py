@@ -46,6 +46,7 @@ _translations: dict[str, dict[str, str]] = {
     "Import source": {"it": "Origine importazione"},
     "No definitions available.": {"it": "Nessuna definizione disponibile."},
     "Select definition": {"it": "Seleziona definizione"},
+    "Missing references:": {"it": "Riferimenti mancanti:"},
     "Share definition": {"it": "Condividi definizione"},
     "Include dependencies": {"it": "Includi dipendenze"},
     "Include current value": {"it": "Includi valore corrente"},
