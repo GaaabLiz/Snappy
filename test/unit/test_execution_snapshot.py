@@ -91,8 +91,11 @@ def test_automatic_event_runs_captured_command_and_saves_context(qtbot, tmp_path
     if not shell:
         pytest.skip("POSIX shell is unavailable")
     trigger = d.AutomaticTrigger(
-        "auto", "Auto", event=d.EventType.SNAPSHOT_INSTALLED,
-        catalogue_scope=d.CatalogueScope.SELECTED, catalogue_id="cat",
+        "auto",
+        "Auto",
+        event=d.EventType.SNAPSHOT_INSTALLED,
+        catalogue_scope=d.CatalogueScope.SELECTED,
+        catalogue_id="cat",
         snapshot_ids=("source",),
     )
     command = replace(CMD, executable=shell)
