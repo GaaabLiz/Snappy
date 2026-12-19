@@ -2,7 +2,7 @@
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtWidgets import QVBoxLayout, QWidget
-from qfluentwidgets import BodyLabel, CheckBox
+from qfluentwidgets import BodyLabel, CheckBox, SingleDirectionScrollArea
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
@@ -23,9 +23,17 @@ class ExchangeOptionsDialog(FormDialog):
         self.include_dependencies = CheckBox(tr("Include dependencies"), self)
         self.include_dependencies.setVisible(not isinstance(resource, d.Variable))
         self.form().addRow(self.include_dependencies)
-        self.values_widget = QWidget(self)
+        # Histories can contain many entries; keep the confirmation buttons
+        # reachable even when the parent window is small.
+        self.values_scroll = SingleDirectionScrollArea(self)
+        self.values_scroll.setWidgetResizable(True)
+        self.values_scroll.enableTransparentBackground()
+        self.values_scroll.setMinimumHeight(100)
+        self.values_scroll.setMaximumHeight(max(140, parent.height() - 220))
+        self.values_widget = QWidget(self.values_scroll)
         self.values_layout = QVBoxLayout(self.values_widget)
-        self.form().addRow(self.values_widget)
+        self.values_scroll.setWidget(self.values_widget)
+        self.form().addRow(self.values_scroll)
         self.checks = {}
         self.include_dependencies.toggled.connect(self._refresh_values)
         self._refresh_values()

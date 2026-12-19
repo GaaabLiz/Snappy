@@ -33,3 +33,24 @@ def test_dialog_reports_missing_dependency(qtbot):
     qtbot.addWidget(dialog)
     dialog.include_dependencies.setChecked(True)
     assert not dialog.validate()
+
+
+def test_long_variable_history_remains_scrollable(qtbot):
+    variable = replace(
+        VAR, value="current", history=tuple(PreviousValue(str(i), NOW) for i in range(50))
+    )
+    parent = QWidget()
+    parent.resize(700, 450)
+    qtbot.addWidget(parent)
+    parent.show()
+    dialog = ExchangeOptionsDialog(parent, variable)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    qtbot.waitUntil(lambda: dialog.values_scroll.verticalScrollBar().maximum() > 0)
+    current, history = dialog.checks[variable.key]
+    history[-1].setChecked(True)
+    dialog.values_scroll.verticalScrollBar().setValue(
+        dialog.values_scroll.verticalScrollBar().maximum()
+    )
+    assert history[-1].isChecked() and not current.isChecked()
+    assert dialog.exchange().resource.history == (variable.history[-1],)
