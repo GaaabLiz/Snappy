@@ -8,11 +8,25 @@ is never replayed: inspection reports only what the recorded identities prove.
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from pylizlib.core.os.filesystem.text_replacement import PublicationIntent
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.model.script_management.execution_history import ExecutionHistory
+
+
+class PublicationRecorder(Protocol):
+    """Record the outcome around one atomic file replacement.
+
+    Normal writes store this record in execution history. Writes performed
+    under a shared catalogue lock use a durable sidecar and transfer it to
+    history only after releasing that lock.
+    """
+
+    def begin(self, run_id: str, node_id: str, intent: PublicationIntent) -> None: ...
+
+    def finish(self, run_id: str, node_id: str, state: str) -> None: ...
 
 
 @dataclass(frozen=True)
