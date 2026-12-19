@@ -23,5 +23,3 @@ class VariableEditor(FormDialog):
 
     def get_variable(self) -> Variable:
         return Variable(self.key.text().strip(), self.value.text())
-
-
