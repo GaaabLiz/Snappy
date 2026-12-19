@@ -243,7 +243,8 @@ class ExecutionService(QObject):
                             else ExecutionPublications(self.history)
                         )
                         protected = (*self.protected, *self.storage_paths)
-                        if associated and self.resolve_catalogue is not None:
+                        resolve_catalogue = self.resolve_catalogue
+                        if associated and resolve_catalogue is not None:
                             catalogue_id = (
                                 target.catalogue_id
                                 if target.association_source
@@ -252,28 +253,26 @@ class ExecutionService(QObject):
                                 if prepared.execution.context is not None
                                 else ""
                             )
-                            selected_catalogue = self.resolve_catalogue(catalogue_id)
+                            selected_catalogue = resolve_catalogue(catalogue_id)
                             if selected_catalogue is None:
                                 raise ValueError("The selected catalogue is unavailable")
                             protected = (*protected, selected_catalogue.path_catalogue)
+                        association_scope = None
+                        resolve_association = self.association_scope
+                        if resolve_association is not None:
+                            association_scope = lambda item: resolve_association(
+                                item, prepared.execution.context
+                            )
                         file_handler = FileActionHandler(
                             publication,
                             run_id,
                             directory.path,
                             protected=protected,
-                            association_scope=(
-                                (
-                                    lambda item: self.association_scope(
-                                        item, prepared.execution.context
-                                    )
-                                )
-                                if self.association_scope is not None
-                                else None
-                            ),
+                            association_scope=association_scope,
                             confirmed_targets=state["confirmed_targets"],
                         )
                         try:
-                            if associated and self.resolve_catalogue is not None:
+                            if associated and resolve_catalogue is not None:
 
                                 def edit_associated(folder):
                                     relative = d.FileTarget(
@@ -287,7 +286,7 @@ class ExecutionService(QObject):
                                         return file_handler(local, task)
 
                                 def resolve_selected(identity):
-                                    current = self.resolve_catalogue(identity)
+                                    current = resolve_catalogue(identity)
                                     return current if current is selected_catalogue else None
 
                                 value = run_associated_action(
@@ -304,7 +303,7 @@ class ExecutionService(QObject):
                             else:
                                 value = file_handler(action, task)
                         finally:
-                            if associated:
+                            if isinstance(publication, DeferredPublication):
                                 publication.flush()
                 except (CommandCancelled, FileActionCancelled, CatalogueActionCancelled):
                     lease.update_action(
