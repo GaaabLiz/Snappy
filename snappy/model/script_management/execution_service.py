@@ -260,9 +260,10 @@ class ExecutionService(QObject):
                         association_scope = None
                         resolve_association = self.association_scope
                         if resolve_association is not None:
-                            association_scope = lambda item: resolve_association(
-                                item, prepared.execution.context
-                            )
+
+                            def association_scope(item):
+                                return resolve_association(item, prepared.execution.context)
+
                         file_handler = FileActionHandler(
                             publication,
                             run_id,
