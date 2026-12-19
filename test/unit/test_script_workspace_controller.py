@@ -206,7 +206,7 @@ def test_script_import_opens_unsaved_editor_with_automation_off(qtbot, tmp_path,
     monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: True)
     sessions = []
     monkeypatch.setattr(controller, "_show_editor", sessions.append)
-    controller.view.import_script.click()
+    controller.view.import_action.trigger()
     qtbot.waitUntil(lambda: bool(sessions), timeout=5000)
     assert sessions[0].script.id == "imported"
     assert not sessions[0].script.automatic_enabled
@@ -247,7 +247,7 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
     monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: True)
     sessions = []
     monkeypatch.setattr(controller, "_show_editor", sessions.append)
-    controller.view.from_template.click()
+    controller.view.create_button.menu().actions()[1].trigger()
     qtbot.waitUntil(lambda: bool(sessions), timeout=5000)
     assert sessions[0].script.id != source.id
     assert not sessions[0].script.automatic_enabled
@@ -501,7 +501,7 @@ def test_cancel_import_file_picker_leaves_definitions_unchanged(qtbot, tmp_path,
     monkeypatch.setattr(
         script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: ("", "")
     )
-    controller.view.import_script.click()
+    controller.view.import_action.trigger()
     assert store.snapshot() == before
     assert not controller._editors
     controller.pool.waitForDone(5000)
@@ -566,7 +566,7 @@ def test_cancel_template_selection_never_publishes(qtbot, tmp_path, monkeypatch,
     monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: reviewed.append(True) or False)
     sessions = []
     monkeypatch.setattr(controller, "_show_editor", sessions.append)
-    controller.view.from_template.click()
+    controller.view.create_button.menu().actions()[1].trigger()
     qtbot.waitUntil(
         lambda: (
             len(choices) >= (1 if cancel_at == "repository" else 2)
@@ -606,7 +606,7 @@ def test_cancel_script_dependency_review_leaves_store_unchanged(qtbot, tmp_path,
     monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: opened.append(True) or False)
     sessions = []
     monkeypatch.setattr(controller, "_show_editor", sessions.append)
-    controller.view.import_script.click()
+    controller.view.import_action.trigger()
     qtbot.waitUntil(lambda: bool(opened), timeout=5000)
     assert not sessions and store.snapshot() == before
     controller.pool.waitForDone(5000)
@@ -815,7 +815,7 @@ def test_cancel_script_import_preview_displays_source_and_preserves_store(
     )
     prompts = []
     monkeypatch.setattr(script_workspace, "confirm", lambda *args: prompts.append(args) and False)
-    controller.view.import_script.click()
+    controller.view.import_action.trigger()
     qtbot.waitUntil(lambda: bool(prompts), timeout=5000)
     assert str(path) in prompts[0][2] and source.name in prompts[0][2]
     assert store.snapshot() == before and not controller._editors
