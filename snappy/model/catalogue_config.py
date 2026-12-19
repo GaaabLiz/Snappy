@@ -259,6 +259,8 @@ def prepare_catalogue_configuration(
         if previous is not None and previous.is_remote and previous.path == selected:
             identity = previous.remote_identity
             # Verify the mounted volume before writing even a temporary permission probe.
+            if identity is None:
+                raise ValueError("Remote catalogue identity is unavailable")
             identity.verify(selected)
             _check_share_file_operations(selected)
         else:
