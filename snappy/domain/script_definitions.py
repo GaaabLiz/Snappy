@@ -52,7 +52,7 @@ class Variable:
 
 def validate_variable(variable: Variable, *, local: bool = False) -> None:
     """Validate the definition; local variables must have a current value."""
-    if not re.fullmatch(r"[A-Z_][A-Z_0-9]*", variable.key):
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", variable.key):
         raise ValueError("Invalid variable key")
     if not isinstance(variable.type, VariableType):
         raise ValueError("Invalid variable type")

@@ -49,7 +49,7 @@ def _unique(values, label):
 
 
 def _key(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[A-Z_][A-Z_0-9]*", value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", value):
         raise ValueError("Invalid variable key")
 
 

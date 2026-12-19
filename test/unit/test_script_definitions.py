@@ -78,6 +78,19 @@ def test_export_omitted_value_empty_and_selected_history():
     assert not find_local_problems(var)
 
 
+def test_variable_keys_accept_shell_identifier_case():
+    variable = replace(VAR, key="serial")
+    command = replace(CMD, variables=("serial",))
+    validate_structure(variable)
+    validate_structure(command)
+
+
+@pytest.mark.parametrize("key", ["", "9serial", "serial-id", "serial.name"])
+def test_variable_keys_reject_invalid_shell_identifiers(key):
+    with pytest.raises(ValueError, match="Invalid variable key"):
+        validate_structure(replace(VAR, key=key))
+
+
 @pytest.mark.parametrize("value", [True, float("nan"), "42"])
 def test_invalid_number(value):
     with pytest.raises(ValueError):
