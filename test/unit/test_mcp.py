@@ -279,7 +279,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     group = next(
         group
         for group in settings.findChildren(SettingCardGroup)
-        if group.titleLabel.text() == "MCP"
+        if group.titleLabel.text() == "MCP server"
     )
     assert len({card.height() for card in group.findChildren(SettingCard)}) == 1
     view = controller.view
