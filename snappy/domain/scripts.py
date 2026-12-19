@@ -24,5 +24,3 @@ class Command:
     output_encoding: str = ""
     load_profile: bool = False
     interactive: bool = False
-
-
