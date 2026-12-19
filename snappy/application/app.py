@@ -178,9 +178,7 @@ class AppSettings(QConfig):
     favorites, backups, and general app settings.
     """
 
-    mcp_enabled = QtFwQConfigItem(
-        True, SETTING_GROUP_MCP, "enabled", False, BoolValidator()
-    )
+    mcp_enabled = QtFwQConfigItem(True, SETTING_GROUP_MCP, "enabled", False, BoolValidator())
     mcp_port = RangeConfigItem(SETTING_GROUP_MCP, "port", 8765, RangeValidator(1024, 65535))
 
     script_font_size = OptionsConfigItem(
