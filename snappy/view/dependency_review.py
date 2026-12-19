@@ -154,8 +154,14 @@ class DependencyReviewDialog(FormDialog):
                 return
             message = (
                 tr("Choose the local command or create a copy of the imported command.")
-                + "\n\n" + tr("Imported command:") + "\n" + decision.incoming.text
-                + "\n\n" + tr("Local command:") + "\n" + decision.local.text
+                + "\n\n"
+                + tr("Imported command:")
+                + "\n"
+                + decision.incoming.text
+                + "\n\n"
+                + tr("Local command:")
+                + "\n"
+                + decision.local.text
             )
             choice = choose_three(
                 self, tr("Command conflict"), message, tr("Use local"), tr("Create copy")
@@ -172,8 +178,14 @@ class DependencyReviewDialog(FormDialog):
             if not isinstance(decision.incoming, d.Command):
                 raise ValueError("Invalid command dependency")
             message = (
-                tr("Author:") + " " + decision.incoming.author + "\n"
-                + tr("Shell:") + " " + decision.incoming.executable + "\n\n"
+                tr("Author:")
+                + " "
+                + decision.incoming.author
+                + "\n"
+                + tr("Shell:")
+                + " "
+                + decision.incoming.executable
+                + "\n\n"
                 + decision.incoming.text
             )
             if confirm(self, tr("Review command"), message):
