@@ -173,8 +173,9 @@ class ScriptNodeEditor(FormDialog):
         group_layout.addWidget(BodyLabel(tr("Target file"), group))
         target_form = QFormLayout()
         group_layout.addLayout(target_form)
+        location = self._enum(target_form, "Location", d.FileLocation)
         fields = {
-            "location": self._enum(target_form, "Location", d.FileLocation),
+            "location": location,
             "path": LineEdit(self),
             "association_source": self._enum(
                 target_form, "Association source", d.AssociationSource
@@ -188,9 +189,9 @@ class ScriptNodeEditor(FormDialog):
         browse = PushButton(tr("File…"), group)
         path_row.addWidget(browse)
         target_form.insertRow(1, tr("File path"), path_row)
-        browse.setEnabled(fields["location"].currentData() is d.FileLocation.LOCAL)
-        fields["location"].currentIndexChanged.connect(
-            lambda: browse.setEnabled(fields["location"].currentData() is d.FileLocation.LOCAL)
+        browse.setEnabled(location.currentData() is d.FileLocation.LOCAL)
+        location.currentIndexChanged.connect(
+            lambda: browse.setEnabled(location.currentData() is d.FileLocation.LOCAL)
         )
         browse.clicked.connect(lambda: self._choose_local_file(fields["path"]))
         form.addRow(group)
