@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 from qfluentwidgets import ComboBox, PushButton, TextEdit
+from shiboken6 import isValid
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
@@ -204,18 +205,21 @@ class ScriptWorkspaceController(QObject):
     def _done(self, job, callback, result, error, finally_call, on_error):
         self._jobs.discard(job)
         try:
-            if error is not None:
-                (on_error or self._error)(error)
-            else:
-                callback(result)
+            if isValid(self.view):
+                if error is not None:
+                    (on_error or self._error)(error)
+                else:
+                    callback(result)
         except Exception as failure:
-            self._error(failure)
+            if isValid(self.view):
+                self._error(failure)
         finally:
             if finally_call is not None:
                 finally_call()
 
     def _error(self, error):
-        show_message(self.view, tr("Scripts"), str(error))
+        if isValid(self.view):
+            show_message(self.view, tr("Scripts"), str(error))
 
     def refresh(self):
         """Refresh published definitions and history outside the GUI thread."""

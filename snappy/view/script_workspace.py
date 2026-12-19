@@ -14,6 +14,7 @@ from qfluentwidgets import (
     RoundMenu,
     TransparentDropDownPushButton,
 )
+from shiboken6 import isValid
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
@@ -135,11 +136,13 @@ class ScriptWorkspace(SnappyQFrame):
     ) -> None:
         """Refresh the single ordered card list while preserving expanded cards."""
         expanded = {
-            identity for identity, card in self.cards.items() if card.expand_button.isChecked()
+            identity
+            for identity, card in self.cards.items()
+            if isValid(card) and isValid(card.expand_button) and card.expand_button.isChecked()
         }
         while (item := self.card_layout.takeAt(0)) is not None:
             widget = item.widget()
-            if widget is not None and widget is not self.empty_state:
+            if widget is not None and widget is not self.empty_state and isValid(widget):
                 widget.hide()
                 widget.deleteLater()
         self.cards.clear()

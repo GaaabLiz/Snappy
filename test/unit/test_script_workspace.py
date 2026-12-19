@@ -116,3 +116,25 @@ def test_create_button_opens_menu_with_both_creation_paths(qtbot, monkeypatch):
     qtbot.mouseClick(page.create_button, Qt.MouseButton.LeftButton)
     assert opened == [menu]
     page.close()
+
+
+def test_refresh_skips_deleted_card_controls(qtbot):
+    import shiboken6
+
+    now = datetime.now(UTC)
+    script = d.Script(
+        "manual",
+        "Manual",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.RunCommand("run", "Run command", command_id="cmd")),
+    )
+    page = ScriptWorkspace()
+    qtbot.addWidget(page)
+    page.update_scripts((script,), {"cmd": "Build"})
+    shiboken6.delete(page.cards["manual"].expand_button)
+
+    page.update_scripts((script,), {"cmd": "Build"})
+
+    assert list(page.cards) == ["manual"]
