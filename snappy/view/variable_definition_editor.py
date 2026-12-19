@@ -5,6 +5,8 @@ from dataclasses import replace
 from datetime import datetime, timezone
 
 from pylizlib.qtfw.ui.forms import FormDialog
+from PySide6.QtCore import QRegularExpression
+from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QWidget
 from qfluentwidgets import BodyLabel, CheckBox, ComboBox, LineEdit, PushButton
 
@@ -85,9 +87,21 @@ class VariableDefinitionEditor(FormDialog):
         self.suggestions.setEnabled(included and self.suggestions.count() > 1)
 
     def _refresh_suggestions(self):
-        is_path = self.kind.currentData() == VariableType.PATH
+        variable_type = self.kind.currentData()
+        is_path = variable_type == VariableType.PATH
         self.browse.setVisible(is_path)
         self.browse_folder.setVisible(is_path)
+        if variable_type == VariableType.NUMBER:
+            self.value.setValidator(
+                QRegularExpressionValidator(
+                    QRegularExpression(
+                        r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]*)?"
+                    ),
+                    self.value,
+                )
+            )
+        else:
+            self.value.setValidator(None)
         self.suggestions.blockSignals(True)
         self.suggestions.clear()
         self.suggestions.addItem(tr("Choose a previous value"), userData=None)

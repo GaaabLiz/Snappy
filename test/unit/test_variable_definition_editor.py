@@ -43,6 +43,24 @@ def test_type_change_filters_previous_values(qtbot):
     assert variable.value == "hello"
 
 
+def test_number_field_rejects_non_numeric_input_and_accepts_lowercase_key(qtbot):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    editor = VariableDefinitionEditor(parent)
+    qtbot.addWidget(editor)
+    editor.key.setText("serial")
+    editor.kind.setCurrentIndex(1)
+    editor.show()
+    editor.value.setFocus()
+    qtbot.keyClicks(editor.value, "56x.25")
+
+    assert editor.value.text() == "56.25"
+    assert editor.validate()
+    variable = editor.get_variable()
+    assert variable.key == "serial"
+    assert variable.value == 56.25
+
+
 def test_select_folder_path(qtbot, monkeypatch):
     from PySide6.QtWidgets import QFileDialog
 
