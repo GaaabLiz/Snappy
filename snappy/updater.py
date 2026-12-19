@@ -90,9 +90,7 @@ class GitHubReleaseUpdater:
 
     def check(self) -> ReleaseUpdate | None:
         """Return the newer stable release, or ``None`` when the app is current."""
-        endpoint = (
-            f"https://api.github.com/repos/{self.owner}/{self.repository}/releases/latest"
-        )
+        endpoint = f"https://api.github.com/repos/{self.owner}/{self.repository}/releases/latest"
         request = Request(
             endpoint,
             headers={
@@ -264,14 +262,12 @@ def launch_update(
         )
         if protected_target:
             encoded_script = base64.b64encode(script.encode("utf-8")).decode("ascii")
-            shell_command = (
-                f"/bin/echo {encoded_script} | /usr/bin/base64 -D | /bin/sh"
-            )
+            shell_command = f"/bin/echo {encoded_script} | /usr/bin/base64 -D | /bin/sh"
             apple_command = (
                 f"do shell script {_applescript_literal(shell_command)} "
                 "with administrator privileges\n"
                 'tell application "Finder" to open POSIX file '
-                f'{_applescript_literal(str(target))}'
+                f"{_applescript_literal(str(target))}"
             )
             return subprocess.Popen(
                 ["/usr/bin/osascript", "-e", apple_command],
@@ -282,9 +278,7 @@ def launch_update(
         helper.write_text(script, encoding="utf-8")
         helper.chmod(0o700)
     elif platform_name.startswith("linux"):
-        helper.write_text(
-            _linux_install_script(target, installer, wait_for_pid), encoding="utf-8"
-        )
+        helper.write_text(_linux_install_script(target, installer, wait_for_pid), encoding="utf-8")
         helper.chmod(0o700)
     else:
         raise ValueError(f"Automatic installation is not supported on {platform_name}.")
@@ -306,14 +300,14 @@ def _windows_install_script(installer: Path, executable: Path, wait_for_pid: int
         ":wait_for_app\r\n"
         f'tasklist /FI "PID eq {wait_for_pid}" /NH | findstr /C:"{wait_for_pid}" >NUL\r\n'
         "if not errorlevel 1 (timeout /t 1 /nobreak >NUL & goto wait_for_app)\r\n"
-        f"start /wait \"\" {installer_arg} /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-\r\n"
+        f'start /wait "" {installer_arg} /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-\r\n'
         "if errorlevel 1 goto failed\r\n"
-        f"start \"\" {executable_arg}\r\n"
+        f'start "" {executable_arg}\r\n'
         f"del /q {installer_arg}\r\n"
         'del /q "%~f0"\r\n'
         "exit /b 0\r\n"
         ":failed\r\n"
-        f"start \"\" {executable_arg}\r\n"
+        f'start "" {executable_arg}\r\n'
         'del /q "%~f0"\r\n'
         "exit /b 1\r\n"
     )
@@ -342,11 +336,11 @@ def _macos_install_script(
         'work="$(mktemp -d)"\n'
         "trap 'rm -rf \"$work\"' EXIT\n"
         'archive_copy="$work/update.zip"\n'
-        f"cp {archive_arg} \"$archive_copy\"\n"
+        f'cp {archive_arg} "$archive_copy"\n'
         'actual_sha256="$(/usr/bin/shasum -a 256 "$archive_copy" | /usr/bin/awk \'{print $1}\')"\n'
         f"expected_sha256={shlex.quote(sha256.lower())}\n"
         '[ "$actual_sha256" = "$expected_sha256" ]\n'
-        f"/usr/bin/ditto -x -k --sequesterRsrc --keepParent \"$archive_copy\" \"$work\"\n"
+        f'/usr/bin/ditto -x -k --sequesterRsrc --keepParent "$archive_copy" "$work"\n'
         'replacement="$(find "$work" -type d -name "*.app" -print -quit)"\n'
         '[ -n "$replacement" ]\n'
         f"target={target_arg}\n"
@@ -357,11 +351,10 @@ def _macos_install_script(
         '  rm -rf "$backup"\n'
         f"  rm -f {archive_arg}\n"
         + (f"  /usr/bin/open {target_arg}\n" if launch_app else "")
-        + 'else\n'
+        + "else\n"
         '  mv "$backup" "$target"\n'
         "  exit 1\n"
-        "fi\n"
-        + ('rm -f "$0"\n' if remove_helper else "")
+        "fi\n" + ('rm -f "$0"\n' if remove_helper else "")
     )
 
 
