@@ -2032,7 +2032,7 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Lo script partirà solo per eventi del catalogo di destinazione ({path})."
     },
     "Current catalogue only": {"it": "Solo catalogo corrente"},
-    "Custom script": {"it": "Script personalizzato"},
+    "Custom script": {"it": "Personalizzato"},
     "Disabled": {"it": "Disattivato"},
     "Default working directory for new scripts": {
         "it": "Cartella di lavoro predefinita per i nuovi script"

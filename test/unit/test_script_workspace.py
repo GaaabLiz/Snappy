@@ -92,6 +92,8 @@ def test_history_dialog_keeps_run_controls_and_individual_stop(qtbot):
 
 
 def test_create_button_opens_menu_with_both_creation_paths(qtbot, monkeypatch):
+    from snappy.application import i18n
+
     page = ScriptWorkspace()
     qtbot.addWidget(page)
     menu = page.create_button.menu()
@@ -116,6 +118,13 @@ def test_create_button_opens_menu_with_both_creation_paths(qtbot, monkeypatch):
     qtbot.mouseClick(page.create_button, Qt.MouseButton.LeftButton)
     assert opened == [menu]
     page.close()
+
+    monkeypatch.setattr(i18n, "_current_language", "it")
+    italian_page = ScriptWorkspace()
+    qtbot.addWidget(italian_page)
+    custom, repository = italian_page.create_button.menu().actions()
+    assert custom.text() == "Personalizzato"
+    assert repository.text() == "Da repository"
 
 
 def test_refresh_skips_deleted_card_controls(qtbot):
