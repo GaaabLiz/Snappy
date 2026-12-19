@@ -46,9 +46,9 @@ def test_unavailable_backup_path_preserves_other_saved_preferences(tmp_path):
     config_file.write_text(
         json.dumps(
             {
-                "Backups": {"Backup Path": unavailable.as_posix(), "Backup Before Install": False},
-                "Configurazioni": {"Catalogue Path": catalogue_path},
-                "App": {"Language": "it"},
+                "backups": {"backup_path": unavailable.as_posix(), "backup_before_install": False},
+                "snapshots": {"catalogue_path": catalogue_path},
+                "app": {"language": "it"},
             }
         ),
         encoding="utf-8",
@@ -70,7 +70,7 @@ def test_unavailable_backup_path_preserves_other_saved_preferences(tmp_path):
             "it",
         ]
         reader.save()
-        assert json.loads(config_file.read_text(encoding="utf-8"))["App"]["Language"] == "it"
+        assert json.loads(config_file.read_text(encoding="utf-8"))["app"]["language"] == "it"
         future_folder = tmp_path / "future"
         assert (
             app.AppSettings.backup_path.validator.correct(future_folder) == future_folder.as_posix()
@@ -122,6 +122,7 @@ def test_everyone_full_control_switch_is_visible_and_updates_settings(qtbot):
         view = WidgetSettings()
         qtbot.addWidget(view)
         view.show()
+        view.tabs.setCurrentItem(view.snapshots_tab.route_key)
         card = view.card_install_with_everyone_full_control
         assert card.isVisible()
         assert not card.isChecked()
@@ -150,6 +151,7 @@ def test_search_hidden_items_switch_is_visible_and_updates_settings(qtbot):
         view = WidgetSettings()
         qtbot.addWidget(view)
         view.show()
+        view.tabs.setCurrentItem(view.search_tab.route_key)
         card = view.card_search_include_hidden
         assert card.isVisible()
         assert not card.isChecked()
@@ -225,11 +227,11 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         assert app_settings.get(AppSettings.verify_backup_before_removal) is False
 
         monkeypatch.setattr(
-            "snappy.view.setting.QFileDialog.getExistingDirectory", lambda *_: str(tmp_path)
+            "snappy.view.settings.backups.QFileDialog.getExistingDirectory", lambda *_: str(tmp_path)
         )
         view.card_archive_temp.clicked.emit()
         assert snap_settings.archive_temp_directory == tmp_path
-        view.reset_archive_temp.click()
+        view.backups_tab.reset_archive_temp.click()
         assert snap_settings.archive_temp_directory is None
     finally:
         for item, value in zip(items, previous):
