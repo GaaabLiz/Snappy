@@ -25,6 +25,8 @@ def shared_catalogue_setup(tmp_path):
         name="Shared E2E snapshot",
         directory_paths=[source],
     )
+    # Snapshot creation records this client's source path; clear it so the test exercises the mapping dialog.
+    catalogue.set_client_paths(snapshot.id, {})
     return SimpleNamespace(
         catalogue=catalogue,
         snapshot=snapshot,
