@@ -2,7 +2,7 @@
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 from qfluentwidgets import ListWidget, PushButton
 
 from snappy.application.i18n import tr
@@ -47,6 +47,8 @@ class DefinitionManagerDialog(FormDialog):
         if kind not in (DefinitionKind.VARIABLE, DefinitionKind.COMMAND):
             raise ValueError("Only variables and commands have definition editors")
         super().__init__(tr("Manage definitions"), parent, translate=tr)
+        if save_on_accept and not shareable:
+            self.widget.setMinimumWidth(760)
         self.draft = draft
         self.import_checks = []
         self._initial_changes = dict(draft.changes)
@@ -65,9 +67,21 @@ class DefinitionManagerDialog(FormDialog):
         self.export_button.setVisible(save_on_accept and not shareable)
         form = self.form()
         form.addRow(self.list)
-        form.addRow(self.add_button, self.edit_button)
-        form.addRow(self.remove_button, self.export_button)
-        form.addRow(self.import_button)
+        self.action_buttons_widget = QWidget(self)
+        self.action_buttons_layout = QHBoxLayout(self.action_buttons_widget)
+        self.action_buttons_layout.setContentsMargins(0, 0, 0, 0)
+        self.action_buttons_layout.setSpacing(8)
+        self.action_buttons = (
+            self.add_button,
+            self.edit_button,
+            self.remove_button,
+            self.export_button,
+            self.import_button,
+        )
+        for button in self.action_buttons:
+            self.action_buttons_layout.addWidget(button)
+        self.action_buttons_layout.addStretch(1)
+        form.addRow(self.action_buttons_widget)
         self.list.currentRowChanged.connect(self._selection)
         self.add_button.clicked.connect(self._add)
         self.edit_button.clicked.connect(self._edit)

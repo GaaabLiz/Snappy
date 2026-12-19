@@ -27,6 +27,18 @@ def test_selection_and_cancelled_removal_are_isolated(qtbot, tmp_path):
     assert record.key in draft.removals
 
 
+@pytest.mark.parametrize("kind", [DefinitionKind.VARIABLE, DefinitionKind.COMMAND])
+def test_definition_actions_share_one_wide_row(qtbot, tmp_path, kind):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DefinitionManagerDialog(parent, DefinitionDraft(DefinitionStore(tmp_path)), kind)
+    qtbot.addWidget(dialog)
+
+    assert dialog.widget.minimumWidth() >= 760
+    assert all(dialog.action_buttons_layout.indexOf(button) >= 0 for button in dialog.action_buttons)
+    assert all(not button.isHidden() for button in dialog.action_buttons)
+
+
 def test_save_removes_selected_definition(qtbot, tmp_path):
     store = DefinitionStore(tmp_path)
     record = store.save(VAR, expected_revision=None)
