@@ -196,6 +196,8 @@ _translations: dict[str, dict[str, str]] = {
     "This script has no manual start.": {"it": "Questo script non prevede un avvio manuale."},
     "Preparing": {"it": "Preparazione"},
     "Scripts running": {"it": "Script in esecuzione"},
+    "No scripts yet.": {"it": "Nessuno script configurato."},
+    "Notes": {"it": "Note"},
     "Stop script executions before changing the catalogue.": {
         "it": "Interrompi gli script prima di cambiare catalogo."
     },

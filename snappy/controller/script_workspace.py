@@ -171,6 +171,7 @@ class ScriptWorkspaceController(QObject):
         self.view.create_requested.connect(self.create)
         self.view.import_requested.connect(self.import_script)
         self.view.template_requested.connect(self.create_from_template)
+        self.view.history_requested.connect(self.show_history)
         self.view.edit_requested.connect(self.edit)
         self.view.export_requested.connect(self.export_script)
         self.view.remove_requested.connect(self.remove)
@@ -223,6 +224,11 @@ class ScriptWorkspaceController(QObject):
 
         def read():
             snapshot = self.store.snapshot()
+            commands = {
+                record.definition.id: record.definition.name
+                for record in snapshot.definitions.values()
+                if isinstance(record.definition, d.Command)
+            }
             scripts = tuple(
                 sorted(
                     (
@@ -245,16 +251,17 @@ class ScriptWorkspaceController(QObject):
                         id=entry.id,
                         started_at=entry.started_at,
                         status=entry.status,
+                        script_id=script.id,
                         script_name=script.name,
                         trigger_name=trigger,
                     )
                 )
-            return scripts, tuple(rows)
+            return scripts, commands, tuple(rows)
 
         def display(result):
             if version != self._refresh_version:
                 return
-            scripts, entries = result
+            scripts, commands, entries = result
             active = self.service.active_details()
             known = {entry.id for entry in entries}
             names = {script.id: script.name for script in scripts}
@@ -263,16 +270,17 @@ class ScriptWorkspaceController(QObject):
                     id=run_id,
                     started_at=tr("Preparing"),
                     status=phase,
+                    script_id=script_id,
                     script_name=names.get(script_id, script_id),
                     trigger_name="",
                 )
                 for run_id, script_id, phase in active
                 if run_id not in known
             )
-            self.view.update_scripts(scripts, (script_id for _, script_id, _ in active))
+            self.view.update_scripts(scripts, commands)
             self.view.update_runs(
                 (*pending, *entries),
-                (run_id for run_id, _, _ in active),
+                tuple(run_id for run_id, _, _ in active),
                 active_phases={run_id: phase for run_id, _, phase in active},
             )
             self.active_changed.emit(len(active))
@@ -819,7 +827,7 @@ class ScriptWorkspaceController(QObject):
             )
             draft.save()
 
-        self.view.automatic.setEnabled(False)
+        self.view.set_automatic_pending(script_id)
         self._submit(save, lambda _: None, finally_call=self.refresh)
 
     def play(self, script_id):
@@ -935,8 +943,8 @@ class ScriptWorkspaceController(QObject):
         dialog.exec()
 
     def show_history(self):
-        """Focus the unified execution list when opened from Home."""
-        self.view.run_list.setFocus()
+        """Open execution history from the dashboard or Scripts command bar."""
+        self.view.open_history()
 
     def _run_finished(self, *_):
         self.refresh()

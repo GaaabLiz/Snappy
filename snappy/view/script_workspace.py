@@ -1,32 +1,37 @@
-"""Unified list of scripts and their independent execution records."""
+"""One Fluent Scripts page containing the saved script cards and run history."""
 
-from collections import Counter
+from collections.abc import Mapping, Sequence
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QListWidgetItem,
-    QSplitter,
-    QVBoxLayout,
-    QWidget,
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QListWidgetItem, QVBoxLayout
+from qfluentwidgets import (
+    Action,
+    CaptionLabel,
+    CommandBar,
+    FluentIcon,
+    ListWidget,
+    PushButton,
+    RoundMenu,
+    TransparentDropDownPushButton,
 )
-from qfluentwidgets import BodyLabel, CheckBox, ListWidget, PrimaryPushButton, PushButton
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.view.common.frame import SnappyQFrame
+from snappy.view.script_card import ScriptCard
 
 
 class ScriptWorkspace(SnappyQFrame):
-    """Present one script list alongside individually selectable executions.
+    """Present all saved scripts in one page and keep runs in a history dialog.
 
-    This widget only emits user requests. The controller performs disk access,
-    rechecks run state and connects the requests to the execution service.
+    This widget emits requests only. The controller performs persistence and
+    execution work, then refreshes cards and run history from the v2 services.
     """
 
     create_requested = Signal()
     import_requested = Signal()
     template_requested = Signal()
+    history_requested = Signal()
     edit_requested = Signal(str)
     export_requested = Signal(str)
     remove_requested = Signal(str)
@@ -39,175 +44,244 @@ class ScriptWorkspace(SnappyQFrame):
     commands_requested = Signal()
     repositories_requested = Signal()
 
-    create: PrimaryPushButton
-    import_script: PushButton
-    from_template: PushButton
-    variables: PushButton
-    commands: PushButton
-    repositories: PushButton
-    play: PushButton
-    edit: PushButton
-    export: PushButton
-    remove: PushButton
-    stop: PushButton
-    detail: PushButton
-    dismiss: PushButton
-
     def __init__(self):
         super().__init__(tr("Scripts"), subtitle=tr("Manage scripts and their executions."))
-        self.scripts = ()
-        self.runs = ()
-        self.active = set()
-        toolbar = QHBoxLayout()
-        for name, title, signal in (
-            ("create", "Create script", self.create_requested),
-            ("import_script", "Import", self.import_requested),
-            ("from_template", "From repository", self.template_requested),
-            ("variables", "Variables", self.variables_requested),
-            ("commands", "Commands", self.commands_requested),
-            ("repositories", "Repositories", self.repositories_requested),
-        ):
-            button = (PrimaryPushButton if name == "create" else PushButton)(tr(title), self)
-            setattr(self, name, button)
-            button.clicked.connect(lambda checked=False, target=signal: target.emit())
-            toolbar.addWidget(button)
-        self.master_layout.addLayout(toolbar)
-        splitter = QSplitter(Qt.Orientation.Horizontal, self)
-        self.master_layout.addWidget(splitter)
-        script_panel = QWidget(splitter)
-        script_layout = QVBoxLayout(script_panel)
-        script_layout.addWidget(BodyLabel(tr("Scripts"), script_panel))
-        self.script_list = ListWidget(script_panel)
-        script_layout.addWidget(self.script_list)
-        script_buttons = QHBoxLayout()
-        for name, label, callback in (
-            ("play", "Play", self._play),
-            ("edit", "Edit", self._edit),
-            ("export", "Export", self._export),
-            ("remove", "Remove", self._remove),
-        ):
-            button = PushButton(tr(label), script_panel)
-            setattr(self, name, button)
-            button.clicked.connect(callback)
-            script_buttons.addWidget(button)
-        script_layout.addLayout(script_buttons)
-        self.automatic = CheckBox(tr("Enable automatic starts"), script_panel)
-        self.automatic.toggled.connect(self._automatic_toggled)
-        script_layout.addWidget(self.automatic)
-        run_panel = QWidget(splitter)
-        run_layout = QVBoxLayout(run_panel)
-        run_layout.addWidget(BodyLabel(tr("Executions"), run_panel))
-        self.run_list = ListWidget(run_panel)
-        run_layout.addWidget(self.run_list)
-        run_buttons = QHBoxLayout()
-        for name, label, callback in (
-            ("stop", "Stop", self._stop),
-            ("detail", "Details", self._detail),
-            ("dismiss", "Remove from history", self._dismiss),
-        ):
-            button = PushButton(tr(label), run_panel)
-            setattr(self, name, button)
-            button.clicked.connect(callback)
-            run_buttons.addWidget(button)
-        run_layout.addLayout(run_buttons)
-        splitter.addWidget(script_panel)
-        splitter.addWidget(run_panel)
-        self.script_list.currentRowChanged.connect(self._selection)
-        self.run_list.currentRowChanged.connect(self._selection)
-        self._selection()
+        self.install_label_title()
+        self.master_layout.setContentsMargins(26, 18, 26, 10)
+        self.master_layout.setSpacing(12)
+        self._setup_command_bar()
 
-    @staticmethod
-    def _selected(widget):
-        item = widget.currentItem()
-        return item.data(Qt.ItemDataRole.UserRole) if item else None
+        self.install_scroll_on(self.master_layout)
+        self.card_layout = self.get_scroll_layout()
+        self.card_layout.setContentsMargins(0, 0, 12, 12)
+        self.card_layout.setSpacing(8)
+        self.card_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.empty_state = CaptionLabel(tr("No scripts yet."), self)
+        self.empty_state.setWordWrap(True)
+        self.card_layout.addWidget(self.empty_state)
 
-    def update_scripts(self, scripts, active_by_script=None):
-        """Refresh published definitions while keeping the selected ID."""
-        selected = self._selected(self.script_list)
+        self.scripts: tuple[d.Script, ...] = ()
+        self.commands: dict[str, str] = {}
+        self.cards: dict[str, ScriptCard] = {}
+        self.runs: tuple[object, ...] = ()
+        self.active_ids: set[str] = set()
+        self.active_phases: dict[str, str] = {}
+        self.history_dialog: QDialog | None = None
+        self.run_list: ListWidget | None = None
+        self.stop: PushButton | None = None
+        self.detail: PushButton | None = None
+        self.dismiss: PushButton | None = None
+
+    def _setup_command_bar(self) -> None:
+        self.create_button = TransparentDropDownPushButton(
+            tr("Create script"), self, FluentIcon.ADD
+        )
+        self.create_button.setFixedHeight(34)
+        create_menu = RoundMenu(parent=self)
+        create_custom = Action(FluentIcon.ADD, tr("New script"), self)
+        create_template = Action(FluentIcon.FOLDER, tr("From repository"), self)
+        create_custom.triggered.connect(lambda: self.create_requested.emit())
+        create_template.triggered.connect(lambda: self.template_requested.emit())
+        create_menu.addActions([create_custom, create_template])
+        self.create_button.setMenu(create_menu)
+
+        self.import_action = Action(
+            FluentIcon.DOWNLOAD,
+            tr("Import script"),
+            triggered=lambda: self.import_requested.emit(),
+        )
+        self.variables_action = Action(
+            FluentIcon.EDIT,
+            tr("Manage variables"),
+            triggered=lambda: self.variables_requested.emit(),
+        )
+        self.commands_action = Action(
+            FluentIcon.COMMAND_PROMPT,
+            tr("Manage commands"),
+            triggered=lambda: self.commands_requested.emit(),
+        )
+        self.repositories_action = Action(
+            FluentIcon.FOLDER,
+            tr("Manage repositories"),
+            triggered=lambda: self.repositories_requested.emit(),
+        )
+        self.history_action = Action(
+            FluentIcon.HISTORY,
+            tr("Execution history"),
+            triggered=lambda: self.history_requested.emit(),
+        )
+
+        self.bar = CommandBar(self)
+        self.bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.bar.addWidget(self.create_button)
+        self.bar.addAction(self.import_action)
+        self.bar.addSeparator()
+        self.bar.addActions([self.variables_action, self.commands_action, self.repositories_action])
+        self.bar.addSeparator()
+        self.bar.addAction(self.history_action)
+        self.bar.setMinimumWidth(self.bar.suitableWidth())
+        row = QHBoxLayout()
+        row.addWidget(self.bar)
+        row.addStretch(1)
+        self.master_layout.addLayout(row)
+
+    def update_scripts(
+        self,
+        scripts: Sequence[d.Script],
+        commands: Mapping[str, str] | None = None,
+    ) -> None:
+        """Refresh the single ordered card list while preserving expanded cards."""
+        expanded = {
+            identity for identity, card in self.cards.items() if card.expand_button.isChecked()
+        }
+        while (item := self.card_layout.takeAt(0)) is not None:
+            widget = item.widget()
+            if widget is not None and widget is not self.empty_state:
+                widget.hide()
+                widget.deleteLater()
+        self.cards.clear()
         self.scripts = tuple(scripts)
-        counts = Counter(active_by_script or ())
-        self.script_list.clear()
-        for script in self.scripts:
-            kinds = []
-            if any(isinstance(node, d.ManualTrigger) for node in script.nodes):
-                kinds.append(tr("Manual"))
-            if any(isinstance(node, d.AutomaticTrigger) for node in script.nodes):
-                kinds.append(
-                    tr("Automatic") if script.automatic_enabled else tr("Automatic disabled")
-                )
-            label = f"{script.name} · {', '.join(kinds)}"
-            if counts[script.id]:
-                label += f" · {counts[script.id]} {tr('running')}"
-            item = QListWidgetItem(label)
-            item.setData(Qt.ItemDataRole.UserRole, script.id)
-            self.script_list.addItem(item)
-            if script.id == selected:
-                self.script_list.setCurrentItem(item)
-        self._selection()
+        self.commands = dict(commands or {})
+        self.empty_state.setVisible(not self.scripts)
+        self.card_layout.addWidget(self.empty_state)
 
-    def update_runs(self, runs, active_ids=(), *, active_phases=None):
-        """Refresh recorded runs, marking active IDs independently of status text."""
-        selected = self._selected(self.run_list)
+        for script in self.scripts:
+            card = ScriptCard(script, self.commands, self)
+            self.cards[script.id] = card
+            card.play_requested.connect(self.play_requested)
+            card.stop_requested.connect(self.stop_requested)
+            card.enabled_requested.connect(self.enabled_requested)
+            card.edit_requested.connect(self.edit_requested)
+            card.export_requested.connect(self.export_requested)
+            card.remove_requested.connect(self.remove_requested)
+            card.detail_requested.connect(self.detail_requested)
+            card.expand_button.setChecked(script.id in expanded)
+            self.card_layout.addWidget(card)
+        self._apply_execution_state()
+
+    def update_runs(
+        self,
+        runs: Sequence[object],
+        active_ids: Sequence[str] = (),
+        *,
+        active_phases: Mapping[str, str] | None = None,
+    ) -> None:
+        """Refresh execution records for cards and the separate history dialog."""
+        selected = self._selected_run_id()
         self.runs = tuple(runs)
-        self.active = set(active_ids)
-        phases = active_phases or {}
+        self.active_ids = set(active_ids)
+        self.active_phases = dict(active_phases or {})
+        self._apply_execution_state()
+        self._refresh_history(selected)
+
+    def set_automatic_pending(self, script_id: str, pending: bool = True) -> None:
+        """Disable one card's switch while its setting is being saved."""
+        card = self.cards.get(script_id)
+        if card is not None:
+            card.set_automatic_enabled(not pending)
+
+    def _apply_execution_state(self) -> None:
+        for script_id, card in self.cards.items():
+            script_runs = tuple(
+                run for run in self.runs if getattr(run, "script_id", None) == script_id
+            )
+            active_runs = tuple(
+                run for run in script_runs if getattr(run, "id", None) in self.active_ids
+            )
+            card.set_execution_state(script_runs, active_runs, self.active_phases)
+
+    def open_history(self) -> None:
+        """Open the execution history outside the main card list."""
+        if self.history_dialog is None:
+            self._create_history_dialog()
+        dialog = self.history_dialog
+        if dialog is None:
+            return
+        self._refresh_history(self._selected_run_id())
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+        if self.run_list is not None:
+            self.run_list.setFocus()
+
+    def _create_history_dialog(self) -> None:
+        dialog = QDialog(self.window())
+        dialog.setWindowTitle(tr("Execution history"))
+        dialog.resize(760, 500)
+        layout = QVBoxLayout(dialog)
+        self.run_list = ListWidget(dialog)
+        layout.addWidget(self.run_list)
+
+        buttons = QHBoxLayout()
+        self.stop = PushButton(tr("Stop"), dialog)
+        self.detail = PushButton(tr("Details"), dialog)
+        self.dismiss = PushButton(tr("Remove from history"), dialog)
+        for button in (self.stop, self.detail, self.dismiss):
+            buttons.addWidget(button)
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
+        self.stop.clicked.connect(self._stop)
+        self.detail.clicked.connect(self._detail)
+        self.dismiss.clicked.connect(self._dismiss)
+        self.run_list.currentRowChanged.connect(self._selection)
+        self.history_dialog = dialog
+        self._refresh_history()
+
+    def _refresh_history(self, selected: str | None = None) -> None:
+        if self.run_list is None:
+            return
         self.run_list.clear()
         for run in self.runs:
-            status = tr("Stopping") if phases.get(run.id) == "stopping" else run.status
-            name = getattr(run, "script_name", "")
-            trigger = getattr(run, "trigger_name", "")
+            status = (
+                tr("Stopping")
+                if self.active_phases.get(getattr(run, "id", "")) == "stopping"
+                else getattr(run, "status", "")
+            )
             label = " · ".join(
-                str(part) for part in (name, trigger, run.started_at, status, run.id[:8]) if part
+                str(part)
+                for part in (
+                    getattr(run, "script_name", ""),
+                    getattr(run, "trigger_name", ""),
+                    getattr(run, "started_at", ""),
+                    status,
+                    getattr(run, "id", "")[:8],
+                )
+                if part
             )
             item = QListWidgetItem(label)
-            item.setData(Qt.ItemDataRole.UserRole, run.id)
+            item.setData(Qt.ItemDataRole.UserRole, getattr(run, "id", ""))
             self.run_list.addItem(item)
-            if run.id == selected:
+            if getattr(run, "id", None) == selected:
                 self.run_list.setCurrentItem(item)
         self._selection()
 
-    def _selection(self, *_):
-        script_id, run_id = self._selected(self.script_list), self._selected(self.run_list)
-        script = next((item for item in self.scripts if item.id == script_id), None)
-        has_automatic = script is not None and any(
-            isinstance(node, d.AutomaticTrigger) for node in script.nodes
-        )
-        self.automatic.blockSignals(True)
-        self.automatic.setChecked(bool(script and script.automatic_enabled))
-        self.automatic.setEnabled(has_automatic)
-        self.automatic.blockSignals(False)
-        self.edit.setEnabled(script is not None)
-        self.export.setEnabled(script is not None)
-        self.remove.setEnabled(script is not None)
-        self.play.setEnabled(
-            script is not None and any(isinstance(n, d.ManualTrigger) for n in script.nodes)
-        )
-        self.stop.setEnabled(run_id in self.active)
-        self.detail.setEnabled(run_id is not None)
-        self.dismiss.setEnabled(run_id is not None and run_id not in self.active)
+    def _selected_run_id(self) -> str | None:
+        if self.run_list is None or self.run_list.currentItem() is None:
+            return None
+        return self.run_list.currentItem().data(Qt.ItemDataRole.UserRole)
 
-    def _automatic_toggled(self, enabled):
-        script_id = self._selected(self.script_list)
-        if script_id is not None:
-            self.enabled_requested.emit(script_id, enabled)
+    def _selection(self, *_: object) -> None:
+        run_id = self._selected_run_id()
+        if self.stop is not None:
+            self.stop.setEnabled(
+                run_id in self.active_ids and self.active_phases.get(run_id) != "stopping"
+            )
+        if self.detail is not None:
+            self.detail.setEnabled(run_id is not None)
+        if self.dismiss is not None:
+            self.dismiss.setEnabled(run_id is not None and run_id not in self.active_ids)
 
-    def _play(self):
-        self.play_requested.emit(self._selected(self.script_list))
+    def _stop(self) -> None:
+        run_id = self._selected_run_id()
+        if run_id is not None:
+            self.stop_requested.emit(run_id)
 
-    def _edit(self):
-        self.edit_requested.emit(self._selected(self.script_list))
+    def _detail(self) -> None:
+        run_id = self._selected_run_id()
+        if run_id is not None:
+            self.detail_requested.emit(run_id)
 
-    def _export(self):
-        self.export_requested.emit(self._selected(self.script_list))
-
-    def _remove(self):
-        self.remove_requested.emit(self._selected(self.script_list))
-
-    def _stop(self):
-        self.stop_requested.emit(self._selected(self.run_list))
-
-    def _detail(self):
-        self.detail_requested.emit(self._selected(self.run_list))
-
-    def _dismiss(self):
-        self.dismiss_requested.emit(self._selected(self.run_list))
+    def _dismiss(self) -> None:
+        run_id = self._selected_run_id()
+        if run_id is not None:
+            self.dismiss_requested.emit(run_id)
