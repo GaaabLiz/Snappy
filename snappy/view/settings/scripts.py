@@ -16,9 +16,6 @@ class _GitProbeSignals(QObject):
     finished = Signal(object, int, object)
 
 
-_git_probe_signals = _GitProbeSignals()
-
-
 class _GitProbe(QRunnable):
     """Check Git away from the GUI thread; the result never contains process output."""
 
@@ -27,13 +24,14 @@ class _GitProbe(QRunnable):
         self.token = token
         self.generation = generation
         self.configured = configured
+        self.signals = _GitProbeSignals()
 
     def run(self):
         try:
             path = resolve_git(self.configured)
         except GitUnavailableError:
             path = None
-        _git_probe_signals.finished.emit(self.token, self.generation, path)
+        self.signals.finished.emit(self.token, self.generation, path)
 
 
 class ScriptsSettingsTab(SettingsTabBase):
@@ -173,7 +171,6 @@ class ScriptsSettingsTab(SettingsTabBase):
         super().__init__(settings)
         self._git_token = object()
         self._git_generation = 0
-        _git_probe_signals.finished.connect(self._git_checked)
         self._git_jobs = {}
         self.build()
         self._probe_git(app_settings.get(AppSettings.script_git_path))
@@ -212,6 +209,7 @@ class ScriptsSettingsTab(SettingsTabBase):
         self.tools_section.reset_git.setEnabled(bool(configured))
         self.card_git.setContent(tr("Checking Git…"))
         job = _GitProbe(self._git_token, generation, configured)
+        job.signals.finished.connect(self._git_checked)
         self._git_jobs[generation] = job
         QThreadPool.globalInstance().start(job)
 
