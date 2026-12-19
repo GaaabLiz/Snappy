@@ -26,6 +26,7 @@ from snappy.model.script_management.definition_store import DefinitionKey, Defin
 from snappy.model.script_management.exchange_file import (
     export_exchange,
     preview_exchange,
+    target_revision,
     verify_exchange_preview,
 )
 from snappy.model.script_management.imported_script import ImportedScriptSession
@@ -351,20 +352,30 @@ class ScriptWorkspaceController(QObject):
             from pathlib import Path
 
             path = Path(filename)
-            overwrite = path.exists()
-            if overwrite and not confirm(
-                parent, tr("Export JSON"), tr("Replace the existing file?")
-            ):
-                return
 
-            def write():
-                if self.store.snapshot().revision != snapshot.revision:
-                    raise ValueError(tr("Definitions changed after the preview."))
-                export_exchange(path, exchange, self.store.repositories_dir, replace=overwrite)
+            def confirm_destination(revision):
+                if revision is not None and not confirm(
+                    parent, tr("Export JSON"), tr("Replace the existing file?")
+                ):
+                    return
 
-            self._submit(
-                write, lambda _: show_message(parent, tr("Export JSON"), tr("Export completed."))
-            )
+                def write():
+                    if self.store.snapshot().revision != snapshot.revision:
+                        raise ValueError(tr("Definitions changed after the preview."))
+                    export_exchange(
+                        path,
+                        exchange,
+                        self.store.repositories_dir,
+                        replace=revision is not None,
+                        expected_revision=revision,
+                    )
+
+                self._submit(
+                    write,
+                    lambda _: show_message(parent, tr("Export JSON"), tr("Export completed.")),
+                )
+
+            self._submit(lambda: target_revision(path), confirm_destination)
 
         self._submit(self.store.snapshot, show)
 

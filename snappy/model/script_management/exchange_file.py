@@ -58,7 +58,45 @@ def verify_exchange_preview(preview: ExchangePreview) -> None:
         raise ValueError("Exchange file changed after preview")
 
 
-def export_exchange(path: Path, exchange: d.Exchange, repositories_dir: Path, *, replace=False):
+def target_revision(path: Path) -> str | None:
+    """Fingerprint an existing destination, or return None for an absent file.
+
+    This permits the caller to confirm replacing a particular observed version
+    and detects changes before staging a replacement. Symlinks and special files
+    are rejected; file contents are never interpreted as an exchange.
+    """
+    path = Path(path).absolute()
+    try:
+        descriptor = AtomicFile.open_file(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    except FileNotFoundError:
+        if os.path.lexists(path):
+            raise ValueError("Invalid export destination") from None
+        return None
+    digest = hashlib.sha256()
+    with os.fdopen(descriptor, "rb") as stream:
+        before = os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("Invalid export destination")
+        while chunk := stream.read(1024 * 1024):
+            digest.update(chunk)
+        after = os.fstat(stream.fileno())
+        current = path.lstat()
+    if not os.path.samestat(before, current) or (before.st_size, before.st_mtime_ns) != (
+        after.st_size,
+        after.st_mtime_ns,
+    ):
+        raise ValueError("Export destination changed while reading")
+    return digest.hexdigest()
+
+
+def export_exchange(
+    path: Path,
+    exchange: d.Exchange,
+    repositories_dir: Path,
+    *,
+    replace=False,
+    expected_revision=None,
+):
     """Publish a reviewed exchange atomically outside managed repository checkouts.
 
     Creating a new file never overwrites an entry that appears concurrently.
@@ -77,6 +115,8 @@ def export_exchange(path: Path, exchange: d.Exchange, repositories_dir: Path, *,
         raise ValueError("Use the repository manager for managed checkouts")
     data = serialize_resource(exchange)
     if replace:
+        if expected_revision is None or target_revision(path) != expected_revision:
+            raise ValueError("Export destination changed after confirmation")
         AtomicFile.write_bytes(path, data)
         return
     descriptor, temporary = tempfile.mkstemp(prefix=".snappy-export-", dir=path.parent)

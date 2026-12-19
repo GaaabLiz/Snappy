@@ -370,3 +370,37 @@ def test_variable_import_from_repository_rechecks_source(qtbot, tmp_path, monkey
     assert len(store.snapshot().definitions) == 2
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_export_does_not_replace_destination_changed_during_confirmation(
+    qtbot, tmp_path, monkeypatch
+):
+    from snappy.controller import script_workspace
+    from snappy.view.exchange_options import ExchangeOptionsDialog
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    target = tmp_path / "existing.json"
+    target.write_text("original")
+    monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
+    monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
+    monkeypatch.setattr(
+        script_workspace.QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), "")
+    )
+
+    def confirm_changed(*args):
+        target.write_text("another process changed this")
+        return True
+
+    errors = []
+    monkeypatch.setattr(script_workspace, "confirm", confirm_changed)
+    monkeypatch.setattr(controller, "_error", errors.append)
+    controller.view.script_list.setCurrentRow(0)
+    controller.view.export.click()
+    qtbot.waitUntil(lambda: bool(errors), timeout=5000)
+    assert "changed after confirmation" in str(errors[0])
+    assert target.read_text() == "another process changed this"
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
