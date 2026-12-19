@@ -76,9 +76,8 @@ def test_cancel_review_restores_initial_draft(qtbot, tmp_path):
 def test_conflicting_command_can_be_copied_with_new_reference(qtbot, tmp_path, monkeypatch):
     from dataclasses import replace
 
-    from snappy.view import dependency_review
-
     from snappy.model.script_management.definition_store import definition_key
+    from snappy.view import dependency_review
 
     draft = DefinitionDraft(DefinitionStore(tmp_path))
     draft.put(CMD)
