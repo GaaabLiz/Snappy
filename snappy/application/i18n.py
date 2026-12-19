@@ -19,6 +19,7 @@ _translations: dict[str, dict[str, str]] = {
     "Replace the existing file?": {"it": "Sostituire il file esistente?"},
     "Definitions changed after the preview.": {"it": "Le definizioni sono cambiate dopo l’anteprima."},
     "Export completed.": {"it": "Esportazione completata."},
+    "Save changes before exporting.": {"it": "Salva le modifiche prima di esportare."},
     "Share definition": {"it": "Condividi definizione"},
     "Include dependencies": {"it": "Includi dipendenze"},
     "Include current value": {"it": "Includi valore corrente"},

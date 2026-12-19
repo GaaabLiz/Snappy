@@ -1,6 +1,7 @@
 """Manage command or variable definitions through one private draft."""
 
 from pylizlib.qtfw.ui.forms import FormDialog
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 from qfluentwidgets import ListWidget, PushButton
 
@@ -31,6 +32,8 @@ class DefinitionManagerDialog(FormDialog):
     with a test profile or inside a later script editor.
     """
 
+    export_requested = Signal(object)
+
     def __init__(
         self,
         parent: QWidget,
@@ -54,14 +57,17 @@ class DefinitionManagerDialog(FormDialog):
         self.add_button = PushButton(tr("Add"), self)
         self.edit_button = PushButton(tr("Edit"), self)
         self.remove_button = PushButton(tr("Remove"), self)
+        self.export_button = PushButton(tr("Export"), self)
+        self.export_button.setVisible(save_on_accept and not shareable)
         form = self.form()
         form.addRow(self.list)
         form.addRow(self.add_button, self.edit_button)
-        form.addRow(self.remove_button)
+        form.addRow(self.remove_button, self.export_button)
         self.list.currentRowChanged.connect(self._selection)
         self.add_button.clicked.connect(self._add)
         self.edit_button.clicked.connect(self._edit)
         self.remove_button.clicked.connect(self._remove)
+        self.export_button.clicked.connect(self._export)
         self._refresh()
 
     def _restore_draft(self):
@@ -91,6 +97,18 @@ class DefinitionManagerDialog(FormDialog):
         selected = 0 <= row < len(self.keys)
         self.edit_button.setEnabled(selected)
         self.remove_button.setEnabled(selected)
+        self.export_button.setEnabled(
+            selected
+            and self.keys[row] in self.draft.base.definitions
+            and not self.draft.changes
+            and not self.draft.removals
+        )
+        self.export_button.setToolTip(tr("Save changes before exporting."))
+
+    def _export(self):
+        row = self.list.currentRow()
+        if 0 <= row < len(self.keys):
+            self.export_requested.emit(self.keys[row])
 
     def _editor(self, resource=None, *, add_variable_draft=None):
         if self.kind is DefinitionKind.VARIABLE:

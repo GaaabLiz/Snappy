@@ -215,20 +215,24 @@ class ScriptWorkspaceController(QObject):
 
     def export_script(self, script_id):
         """Review a script and write its selected sharing data as JSON."""
+        self.export_definition(DefinitionKey(DefinitionKind.SCRIPT, script_id), self.view)
+
+    def export_definition(self, key, parent):
+        """Export the published definition selected in any resource list."""
 
         def show(snapshot):
-            record = snapshot.definitions.get(DefinitionKey(DefinitionKind.SCRIPT, script_id))
+            record = snapshot.definitions.get(key)
             if record is None:
-                raise ValueError(tr("The script is no longer available."))
+                raise ValueError(tr("The selected definition is no longer available."))
             resources = tuple(item.definition for item in snapshot.definitions.values())
             commands = tuple(item for item in resources if isinstance(item, d.Command))
             variables = tuple(item for item in resources if isinstance(item, d.Variable))
-            dialog = ExchangeOptionsDialog(self.view, record.definition, commands, variables)
+            dialog = ExchangeOptionsDialog(parent, record.definition, commands, variables)
             if not dialog.exec():
                 return
             exchange = dialog.exchange()
             filename, _ = QFileDialog.getSaveFileName(
-                self.view,
+                parent,
                 tr("Export JSON"),
                 "",
                 "JSON (*.json)",
@@ -241,7 +245,7 @@ class ScriptWorkspaceController(QObject):
             path = Path(filename)
             overwrite = path.exists()
             if overwrite and not confirm(
-                self.view, tr("Export JSON"), tr("Replace the existing file?")
+                parent, tr("Export JSON"), tr("Replace the existing file?")
             ):
                 return
 
@@ -251,7 +255,7 @@ class ScriptWorkspaceController(QObject):
                 export_exchange(path, exchange, self.store.repositories_dir, replace=overwrite)
 
             self._submit(
-                write, lambda _: show_message(self.view, tr("Export JSON"), tr("Export completed."))
+                write, lambda _: show_message(parent, tr("Export JSON"), tr("Export completed."))
             )
 
         self._submit(self.store.snapshot, show)
@@ -288,7 +292,9 @@ class ScriptWorkspaceController(QObject):
         )
 
     def _show_manager(self, draft, kind):
-        if DefinitionManagerDialog(self.view, draft, kind).exec():
+        manager = DefinitionManagerDialog(self.view, draft, kind)
+        manager.export_requested.connect(lambda key: self.export_definition(key, manager))
+        if manager.exec():
             self.refresh()
 
     def remove(self, script_id):

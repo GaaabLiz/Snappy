@@ -143,3 +143,39 @@ def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monk
     assert preview_exchange(target).exchange.resource.id == "job"
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.definition_draft import DefinitionDraft
+    from snappy.model.script_management.definition_store import DefinitionKind
+    from snappy.model.script_management.exchange_file import preview_exchange
+    from snappy.view.definition_manager import DefinitionManagerDialog
+    from snappy.view.exchange_options import ExchangeOptionsDialog
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    manager = DefinitionManagerDialog(
+        controller.view, DefinitionDraft(store), DefinitionKind.COMMAND
+    )
+    qtbot.addWidget(manager)
+    manager.export_requested.connect(lambda key: controller.export_definition(key, manager))
+    target = tmp_path / "command.json"
+    monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
+    monkeypatch.setattr(
+        script_workspace.QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), "")
+    )
+    messages = []
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args))
+    manager.list.setCurrentRow(0)
+    assert manager.export_button.isEnabled()
+    manager.export_button.click()
+    qtbot.waitUntil(lambda: target.exists() and bool(messages), timeout=5000)
+    assert preview_exchange(target).exchange.resource.id == "cmd"
+    manager.draft.put(manager._resources()[manager.keys[0]])
+    manager._refresh()
+    manager.list.setCurrentRow(0)
+    assert not manager.export_button.isEnabled()
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
