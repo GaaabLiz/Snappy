@@ -31,6 +31,8 @@ class ExchangeOptionsDialog(FormDialog):
         self.values_scroll.setMinimumHeight(100)
         self.values_scroll.setMaximumHeight(max(140, parent.height() - 220))
         self.values_widget = QWidget(self.values_scroll)
+        self.values_widget.setObjectName("exchangeValues")
+        self.values_widget.setStyleSheet("QWidget#exchangeValues { background: transparent; }")
         self.values_layout = QVBoxLayout(self.values_widget)
         self.values_scroll.setWidget(self.values_widget)
         self.form().addRow(self.values_scroll)
