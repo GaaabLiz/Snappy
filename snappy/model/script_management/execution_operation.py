@@ -45,10 +45,11 @@ def build_operation(prepared: PreparedExecution, handler: Callable) -> Operation
     actions = [node for node in prepared.execution.script.nodes if isinstance(node, d.Action)]
     if not actions:
         raise ValueError("An execution needs at least one action")
-    tasks = [
+    tasks: list[Task] = []
+    tasks.extend(
         ActionTask(action, handler, stop_on_error=prepared.execution.script.stop_on_error)
         for action in actions
-    ]
+    )
     return Operation(tasks, OperationInfo(prepared.execution.id, prepared.execution.script.name))
 
 
