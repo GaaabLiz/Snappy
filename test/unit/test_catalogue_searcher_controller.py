@@ -294,7 +294,7 @@ def test_catalogue_searcher_controller(monkeypatch):
     ctrl.view.ignore_case = True
     ctrl.view.action_start.triggered.emit()
     assert search_calls[-1][1] == QueryType.TEXT
-    assert search_calls[-1][-1] == {"ignore_case": True}
+    assert search_calls[-1][-1] == {"ignore_case": True, "match_whole_word": False}
     ctrl.model.signal_search_finished.emit(SearchOutcome())
 
     ctrl.view.query_type = QueryType.REGEX
