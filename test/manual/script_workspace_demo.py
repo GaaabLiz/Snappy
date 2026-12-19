@@ -75,6 +75,7 @@ def main():
             'printf "Ready for input\\n"; read answer; printf "answer:%s\\n" "$answer"',
             "sh",
             shell,
+            timeout_seconds=180,
             interactive=True,
         )
         script = d.Script(
