@@ -157,9 +157,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
         super().__init__(
             name=tr("Catalogue"),
             parent=parent,
-            subtitle=tr(
-                "Manage all your snapshots, import new ones, or install them."
-            ),
+            subtitle=tr("Manage all your snapshots, import new ones, or install them."),
         )
 
         # The model acts as the single source of truth for the table data
