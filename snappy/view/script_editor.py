@@ -46,6 +46,12 @@ class ScriptEditor(QDialog):
 
     saved = Signal()
 
+    add_node: PushButton
+    edit_node: PushButton
+    remove_node: PushButton
+    move_up: PushButton
+    move_down: PushButton
+
     def __init__(self, parent: QWidget, session: ScriptEditingSession, *, shareable=False):
         super().__init__(parent)
         FluentStyleSheet.DIALOG.apply(self)
