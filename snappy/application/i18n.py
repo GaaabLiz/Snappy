@@ -43,6 +43,9 @@ _translations: dict[str, dict[str, str]] = {
     "Repository branch changed after the preview.": {
         "it": "Il branch del repository è cambiato dopo l’anteprima."
     },
+    "Import source": {"it": "Origine importazione"},
+    "No definitions available.": {"it": "Nessuna definizione disponibile."},
+    "Select definition": {"it": "Seleziona definizione"},
     "Share definition": {"it": "Condividi definizione"},
     "Include dependencies": {"it": "Includi dipendenze"},
     "Include current value": {"it": "Includi valore corrente"},

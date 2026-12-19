@@ -23,11 +23,18 @@ from snappy.controller.repositories import RepositoryManagerController
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
-from snappy.model.script_management.exchange_file import export_exchange, preview_exchange
+from snappy.model.script_management.exchange_file import (
+    export_exchange,
+    preview_exchange,
+    verify_exchange_preview,
+)
 from snappy.model.script_management.imported_script import ImportedScriptSession
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdits
-from snappy.model.script_management.repository_exchange import plan_repository_exchange
+from snappy.model.script_management.repository_exchange import (
+    plan_repository_exchange,
+    verify_repository_snapshot,
+)
 from snappy.model.script_management.repository_operations import RepositoryOperations
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource
@@ -453,53 +460,110 @@ class ScriptWorkspaceController(QObject):
             self.refresh()
 
     def import_definition(self, manager):
-        """Review a shared command or variable before adding it to the draft."""
-        filename, _ = QFileDialog.getOpenFileName(manager, tr("Import JSON"), "", "JSON (*.json)")
-        if not filename:
+        """Select a file or repository definition and review it in a private draft."""
+        origins = [tr("JSON file"), tr("Repository")]
+        choice = choose_item(manager, tr("Import source"), origins)
+        if choice is None:
             return
         from pathlib import Path
 
-        from snappy.model.script_management.definition_store import definition_key
-
-        def review(preview):
-            exchange = preview.exchange
-            resource = exchange.resource
-            expected = d.Variable if manager.kind is DefinitionKind.VARIABLE else d.Command
-            if not isinstance(resource, expected):
-                manager.show_error(tr("The file contains a different definition type."))
-                return
-            if definition_key(resource) in manager._resources():
-                manager.show_error(tr("A definition with this identity already exists."))
-                return
-            pending = []
-            editor = manager._editor(resource, add_variable_draft=pending.append)
-            if not editor.exec():
-                return
-            result = (
-                editor.get_variable()
-                if isinstance(resource, d.Variable)
-                else editor.get_definition()
+        if choice == origins[0]:
+            filename, _ = QFileDialog.getOpenFileName(
+                manager, tr("Import JSON"), "", "JSON (*.json)"
             )
-            previous = dict(manager.draft.changes)
-            for item in pending:
-                manager.draft.put(item)
-            if isinstance(result, d.Command):
-                review_dialog = DependencyReviewDialog(
-                    manager, result, manager.draft, variables=exchange.variables
+            if not filename:
+                return
+
+            def review_file(preview):
+                self._review_imported_definition(
+                    manager, preview.exchange, lambda: verify_exchange_preview(preview)
                 )
-                if not review_dialog.exec():
-                    manager.draft.changes = previous
+
+            self._submit(
+                lambda: preview_exchange(Path(filename)),
+                review_file,
+                on_error=lambda error: manager.show_error(str(error)),
+            )
+            return
+        root = self.store.repositories_dir
+
+        def choose_repository(listing):
+            if not listing.ready:
+                manager.show_error(tr("No repositories available."))
+                return
+            labels = [f"{item.content.metadata.name} — {item.identity}" for item in listing.ready]
+            selected = choose_item(manager, tr("Select repository"), labels)
+            if selected is None:
+                return
+            identity = listing.ready[labels.index(selected)].identity
+            edits = RepositoryEdits(RepositoryOperations(root, identity, Path("git")))
+
+            def choose_definition(snapshot):
+                kind = d.Variable if manager.kind is DefinitionKind.VARIABLE else d.Command
+                records = [item for item in snapshot.files if isinstance(item.definition, kind)]
+                if not records:
+                    manager.show_error(tr("No definitions available."))
                     return
-                result = review_dialog.resource
-            manager.draft.put(result)
-            manager.import_previews.append(preview)
-            manager._refresh()
+                labels = [
+                    item.definition.key
+                    if isinstance(item.definition, d.Variable)
+                    else f"{item.definition.name} — {item.definition.id}"
+                    for item in records
+                ]
+                selected = choose_item(manager, tr("Select definition"), labels)
+                if selected is None:
+                    return
+                resource = records[labels.index(selected)].definition
+                exchange = d.Exchange(
+                    resource,
+                    variables=snapshot.content.variables if isinstance(resource, d.Command) else (),
+                )
+                self._review_imported_definition(
+                    manager, exchange, lambda: verify_repository_snapshot(edits, snapshot)
+                )
+
+            self._submit(
+                edits.inspect, choose_definition, on_error=lambda e: manager.show_error(str(e))
+            )
 
         self._submit(
-            lambda: preview_exchange(Path(filename)),
-            review,
-            on_error=lambda error: manager.show_error(str(error)),
+            lambda: RepositoryCheckout(root, Path("git")).list_checkouts(),
+            choose_repository,
+            on_error=lambda e: manager.show_error(str(e)),
         )
+
+    def _review_imported_definition(self, manager, exchange, check):
+        from snappy.model.script_management.definition_store import definition_key
+
+        resource = exchange.resource
+        expected = d.Variable if manager.kind is DefinitionKind.VARIABLE else d.Command
+        if not isinstance(resource, expected):
+            manager.show_error(tr("The file contains a different definition type."))
+            return
+        if definition_key(resource) in manager._resources():
+            manager.show_error(tr("A definition with this identity already exists."))
+            return
+        pending = []
+        editor = manager._editor(resource, add_variable_draft=pending.append)
+        if not editor.exec():
+            return
+        result = (
+            editor.get_variable() if isinstance(resource, d.Variable) else editor.get_definition()
+        )
+        previous = dict(manager.draft.changes)
+        for item in pending:
+            manager.draft.put(item)
+        if isinstance(result, d.Command):
+            review_dialog = DependencyReviewDialog(
+                manager, result, manager.draft, variables=exchange.variables
+            )
+            if not review_dialog.exec():
+                manager.draft.changes = previous
+                return
+            result = review_dialog.resource
+        manager.draft.put(result)
+        manager.import_checks.append(check)
+        manager._refresh()
 
     def remove(self, script_id):
         if self.service.active_ids(script_id) or self._pending_starts.get(script_id, 0):

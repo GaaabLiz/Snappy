@@ -275,6 +275,7 @@ def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeyp
     monkeypatch.setattr(
         script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(path), "")
     )
+    monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
     monkeypatch.setattr(VariableDefinitionEditor, "exec", lambda self: True)
     manager.import_button.click()
     qtbot.waitUntil(lambda: bool(manager.draft.changes), timeout=5000)
@@ -322,5 +323,50 @@ def test_script_export_to_repository_publishes_separate_file(qtbot, tmp_path, mo
     assert len(content.scripts) == 1 and content.scripts[0].id == "job"
     assert confirmations and "scripts/" in confirmations[0][2]
     assert content.missing
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_variable_import_from_repository_rechecks_source(qtbot, tmp_path, monkeypatch):
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.definition_draft import DefinitionDraft
+    from snappy.model.script_management.definition_store import DefinitionKind
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.definition_manager import DefinitionManagerDialog
+    from snappy.view.variable_definition_editor import VariableDefinitionEditor
+    from test.unit.test_script_definitions import REPO, VAR
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    edits = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git())
+    )
+    edits.save((RepositoryEdit("variables/shared.json", None, VAR),))
+    manager = DefinitionManagerDialog(
+        controller.view, DefinitionDraft(store), DefinitionKind.VARIABLE
+    )
+    qtbot.addWidget(manager)
+    manager.import_requested.connect(lambda: controller.import_definition(manager))
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_item",
+        lambda parent, title, choices: choices[1] if title == "Import source" else choices[0],
+    )
+    monkeypatch.setattr(VariableDefinitionEditor, "exec", lambda self: True)
+    manager.import_button.click()
+    qtbot.waitUntil(lambda: bool(manager.draft.changes), timeout=5000)
+    snapshot = edits.inspect()
+    metadata = next(item for item in snapshot.files if item.path == "repo.json")
+    from dataclasses import replace
+
+    edits.save((RepositoryEdit("repo.json", metadata.revision, replace(REPO, name="Changed")),))
+    assert not manager.validate()
+    assert len(store.snapshot().definitions) == 2
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)

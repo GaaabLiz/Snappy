@@ -18,7 +18,6 @@ from snappy.model.script_management.definition_store import (
     SnapshotConflict,
     definition_key,
 )
-from snappy.model.script_management.exchange_file import verify_exchange_preview
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import choose_three
 from snappy.view.dependency_review import DependencyReviewDialog
@@ -49,7 +48,7 @@ class DefinitionManagerDialog(FormDialog):
             raise ValueError("Only variables and commands have definition editors")
         super().__init__(tr("Manage definitions"), parent, translate=tr)
         self.draft = draft
-        self.import_previews = []
+        self.import_checks = []
         self._initial_changes = dict(draft.changes)
         self._initial_removals = dict(draft.removals)
         self.rejected.connect(self._restore_draft)
@@ -186,8 +185,8 @@ class DefinitionManagerDialog(FormDialog):
         if not self.draft.changes and not self.draft.removals:
             return True
         try:
-            for preview in self.import_previews:
-                verify_exchange_preview(preview)
+            for check in self.import_checks:
+                check()
             self.draft.save()
         except AutomationChoiceRequired as error:
             message = tr("Disable automatic starts for: ") + ", ".join(error.script_ids)
