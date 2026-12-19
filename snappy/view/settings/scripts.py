@@ -56,8 +56,11 @@ class ScriptsSettingsTab(SettingsTabBase):
         def build(self) -> None:
             setting = AppSettings.script_git_path
             self.card_git = PushSettingCard(
-                tr("Choose executable"), FluentIcon.COMMAND_PROMPT,
-                tr("Git executable"), tr("Checking Git…"), self.tab,
+                tr("Choose executable"),
+                FluentIcon.COMMAND_PROMPT,
+                tr("Git executable"),
+                tr("Checking Git…"),
+                self.tab,
             )
             self.reset_git = PushButton(tr("Use PATH"), self.card_git)
             self.card_git.hBoxLayout.insertWidget(
