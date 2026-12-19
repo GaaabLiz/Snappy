@@ -25,6 +25,7 @@ from snappy.application.app import (
 from snappy.application.i18n import tr
 from snappy.updater import GitHubReleaseUpdater, ReleaseUpdate, launch_update
 
+
 class _UpdateWorker(QThread):
     completed = Signal(object, object, bool)
     failed = Signal(str, bool)
@@ -59,9 +60,7 @@ class AutoUpdateController(QObject):
         self._daily_timer = QTimer(self)
         self._daily_timer.setInterval(CHECK_INTERVAL_SECONDS * 1000)
         self._daily_timer.timeout.connect(self._check_if_due)
-        AppSettings.auto_check_updates.valueChanged.connect(
-            self._on_auto_check_updates_changed
-        )
+        AppSettings.auto_check_updates.valueChanged.connect(self._on_auto_check_updates_changed)
         application = QApplication.instance()
         if application is not None:
             application.aboutToQuit.connect(self._install_pending_update)
@@ -72,9 +71,7 @@ class AutoUpdateController(QObject):
         if sys.platform == "win32":
             return "snappy-setup.exe" if machine in {"amd64", "x86_64", "x64"} else None
         if sys.platform == "darwin":
-            architecture = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "x86_64"}.get(
-                machine
-            )
+            architecture = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "x86_64"}.get(machine)
             return f"snappy-macos-{architecture}.app.zip" if architecture else None
         if sys.platform.startswith("linux"):
             return "snappy-linux-x86_64.AppImage" if machine in {"x86_64", "amd64"} else None
@@ -211,9 +208,7 @@ class AutoUpdateController(QObject):
     def _install_target() -> Path | None:
         if sys.platform == "darwin":
             executable = Path(sys.executable)
-            return next(
-                (parent for parent in executable.parents if parent.suffix == ".app"), None
-            )
+            return next((parent for parent in executable.parents if parent.suffix == ".app"), None)
         if sys.platform.startswith("linux"):
             appimage = os.environ.get("APPIMAGE")
             return Path(appimage) if appimage else Path(sys.executable)
