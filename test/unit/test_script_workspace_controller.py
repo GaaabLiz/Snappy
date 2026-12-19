@@ -670,6 +670,91 @@ def test_import_duplicate_variable_does_not_replace_local(qtbot, tmp_path, monke
     service.pool.pool.waitForDone(5000)
 
 
+@pytest.mark.parametrize("kind", ["variable", "command"])
+@pytest.mark.parametrize("resolution", ["Create copy", "Replace", "Cancel"])
+def test_definition_import_collision_is_reviewed_before_draft_changes(
+    qtbot, tmp_path, monkeypatch, kind, resolution
+):
+    from dataclasses import replace
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.definition_draft import DefinitionDraft
+    from snappy.model.script_management.definition_store import (
+        DefinitionChange,
+        DefinitionKey,
+        DefinitionKind,
+    )
+    from snappy.view.definition_manager import DefinitionManagerDialog
+    from test.unit.test_script_definitions import VAR
+
+    store, history, service = setup_workspace(tmp_path)
+    if kind == "variable":
+        current = store.snapshot().definitions[DefinitionKey(DefinitionKind.COMMAND, "cmd")]
+        store.save_many(
+            (
+                DefinitionChange(VAR, None),
+                DefinitionChange(
+                    replace(current.definition, variables=(VAR.key,)), current.revision
+                ),
+            )
+        )
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    manager_kind = DefinitionKind.VARIABLE if kind == "variable" else DefinitionKind.COMMAND
+    manager = DefinitionManagerDialog(controller.view, DefinitionDraft(store), manager_kind)
+    qtbot.addWidget(manager)
+    if kind == "variable":
+        incoming = replace(VAR, value="imported")
+    else:
+        current = manager._resources()[DefinitionKey(DefinitionKind.COMMAND, "cmd")]
+        incoming = replace(current, text="printf imported")
+
+    class Editor:
+        def __init__(self, resource):
+            self.resource = resource
+
+        def exec(self):
+            return True
+
+        def get_variable(self):
+            return self.resource
+
+        def get_definition(self):
+            return self.resource
+
+    monkeypatch.setattr(manager, "_editor", lambda resource=None, **kwargs: Editor(resource))
+    monkeypatch.setattr(script_workspace, "choose_detailed_item", lambda *args: resolution)
+    confirmations = []
+    monkeypatch.setattr(
+        script_workspace, "confirm", lambda *args: confirmations.append(args) or True
+    )
+    monkeypatch.setattr(script_workspace.DependencyReviewDialog, "exec", lambda self: True)
+    controller._review_imported_definition(
+        manager, d.Exchange(incoming), lambda: None, "test source"
+    )
+    changes = manager.draft.changes
+    original_key = DefinitionKey(manager_kind, "ROOT" if kind == "variable" else "cmd")
+    if resolution == "Cancel":
+        assert not changes
+        assert not manager.import_checks
+    elif resolution == "Create copy":
+        assert original_key not in changes
+        assert len(changes) == 1
+        copied = next(iter(changes.values()))
+        assert (
+            copied.key if isinstance(copied, d.Variable) else copied.id
+        ) != original_key.identity
+    else:
+        assert changes[original_key] == incoming
+        assert len(manager.import_checks) == 1
+    if kind == "variable" and resolution == "Replace":
+        assert confirmations[0][1] == "Confirm replacement"
+        assert "Command: Echo (cmd)" in confirmations[0][2]
+        assert "Script: Job (job; automatic starts disabled)" in confirmations[0][2]
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
 @pytest.mark.parametrize("cancel_at", ["repository", "confirmation"])
 def test_cancel_repository_export_leaves_checkout_unchanged(
     qtbot, tmp_path, monkeypatch, cancel_at

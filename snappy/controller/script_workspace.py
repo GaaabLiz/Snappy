@@ -2,7 +2,7 @@
 
 import getpass
 import json
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
@@ -77,6 +77,67 @@ class _Job(QRunnable):
             self.signals.completed.emit(self.work(), None)
         except Exception as error:
             self.signals.completed.emit(None, error)
+
+
+def _definition_difference_lines(current, incoming):
+    """Show every changed field while keeping long command text readable."""
+    result = []
+    for field in fields(current):
+        before, after = getattr(current, field.name), getattr(incoming, field.name)
+        if before == after:
+            continue
+        before, after = repr(before), repr(after)
+        if len(before) > 180:
+            before = before[:177] + "..."
+        if len(after) > 180:
+            after = after[:177] + "..."
+        result.append(f"{field.name}: {before} → {after}")
+    return tuple(result)
+
+
+def _local_definition_impact(resource, resources):
+    """List saved commands and scripts that keep referring to a replaced key."""
+    commands = tuple(item for item in resources.values() if isinstance(item, d.Command))
+    scripts = tuple(item for item in resources.values() if isinstance(item, d.Script))
+    if isinstance(resource, d.Variable):
+        affected = tuple(item for item in commands if resource.key in item.variables)
+    elif isinstance(resource, d.Command):
+        affected = tuple(item for item in commands if item.id == resource.id)
+    else:
+        return ()
+    result = [f"Command: {item.name} ({item.id})" for item in affected]
+    identities = {item.id for item in affected}
+    for script in scripts:
+        if any(
+            isinstance(node, d.RunCommand) and node.command_id in identities
+            for node in script.nodes
+        ):
+            status = (
+                tr("automatic starts enabled")
+                if script.automatic_enabled
+                else tr("automatic starts disabled")
+            )
+            result.append(f"Script: {script.name} ({script.id}; {status})")
+    return tuple(result)
+
+
+def _copy_local_definition(resource, resources):
+    """Give an imported variable or command a fresh, valid local identity."""
+    keys = set(resources)
+    if isinstance(resource, d.Variable):
+        base = f"{resource.key}_COPY"
+        identity, suffix = base, 2
+        key = DefinitionKey(DefinitionKind.VARIABLE, identity)
+        while key in keys:
+            identity, suffix = f"{base}_{suffix}", suffix + 1
+            key = DefinitionKey(DefinitionKind.VARIABLE, identity)
+        return replace(resource, key=identity)
+    identity = uuid4().hex
+    key = DefinitionKey(DefinitionKind.COMMAND, identity)
+    while key in keys:
+        identity = uuid4().hex
+        key = DefinitionKey(DefinitionKind.COMMAND, identity)
+    return replace(resource, id=identity)
 
 
 class ScriptWorkspaceController(QObject):
@@ -637,16 +698,48 @@ class ScriptWorkspaceController(QObject):
         )
 
     def _review_imported_definition(self, manager, exchange, check, origin=""):
-        from snappy.model.script_management.definition_store import definition_key
-
         resource = exchange.resource
         expected = d.Variable if manager.kind is DefinitionKind.VARIABLE else d.Command
         if not isinstance(resource, expected):
             manager.show_error(tr("The file contains a different definition type."))
             return
-        if definition_key(resource) in manager._resources():
-            manager.show_error(tr("A definition with this identity already exists."))
-            return
+        resources = manager._resources()
+        key = definition_key(resource)
+        current = resources.get(key)
+        if current is not None:
+            differences = _definition_difference_lines(current, resource)
+            if not differences:
+                manager.show_error(tr("This definition is already present with the same content."))
+                return
+            details = (
+                f"{tr('Identity:')} {key.kind.value}/{key.identity}\n\n"
+                f"{tr('Current and imported values:')}\n" + "\n".join(differences)
+            )
+            choices = [tr("Cancel"), tr("Create copy"), tr("Replace")]
+            choice = choose_detailed_item(
+                manager, tr("Review imported definition"), details, choices
+            )
+            if choice is None or choice == choices[0]:
+                return
+            if choice == choices[1]:
+                resource = _copy_local_definition(resource, resources)
+            else:
+                affected = _local_definition_impact(current, resources)
+                impact = (
+                    "\n".join(affected)
+                    if affected
+                    else tr("No saved commands or scripts reference this identity.")
+                )
+                message = (
+                    tr("Replace the local definition at this identity?\n\n")
+                    + details
+                    + "\n\n"
+                    + tr("Existing resources that keep this identity:")
+                    + "\n"
+                    + impact
+                )
+                if not confirm(manager, tr("Confirm replacement"), message):
+                    return
         label = resource.key if isinstance(resource, d.Variable) else resource.name
         summary = f"{tr('Source:')} {origin}\n{tr('Definition:')} {label}"
         if not confirm(manager, tr("Import"), summary):
