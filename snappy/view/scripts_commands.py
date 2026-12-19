@@ -514,5 +514,3 @@ class ShellCommandInput(PlainTextEdit):
             cursor.insertText(reference)
             self.setTextCursor(cursor)
             self.show_error("")
-
-
