@@ -18,6 +18,7 @@ def test_fluent_dialog_shares_only_selected_values(qtbot):
     assert dialog.exchange().variables == ()
     dialog.include_dependencies.setChecked(True)
     current, history = dialog.checks["ROOT"]
+    assert "current" in current.text() and "old" in history[0].text()
     assert not current.isChecked() and not history[0].isChecked()
     assert dialog.exchange().variables[0].value is None
     history[0].setChecked(True)

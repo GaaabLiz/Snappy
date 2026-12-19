@@ -56,7 +56,10 @@ class ExchangeOptionsDialog(FormDialog):
         for key in sorted(keys):
             variable = variables[key]
             self.values_layout.addWidget(BodyLabel(key, self.values_widget))
-            current = CheckBox(tr("Include current value"), self.values_widget)
+            label = tr("Include current value")
+            if variable.value is not None:
+                label += f": {variable.value}"
+            current = CheckBox(label, self.values_widget)
             current.setEnabled(variable.value is not None)
             self.values_layout.addWidget(current)
             history = []
