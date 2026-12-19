@@ -249,9 +249,7 @@ def sync_snapshot(
 ) -> None:
     """Recapture local folders and record both pre-update archives when requested."""
     if backup_before_update:
-        result = catalogue.sync_with_result(
-            snap.id, expected_plan=plan, backup_before_update=True
-        )
+        result = catalogue.sync_with_result(snap.id, expected_plan=plan, backup_before_update=True)
     else:
         result = catalogue.sync_with_result(snap.id, expected_plan=plan)
     logger.info(f"Associated folders update for {snap.name} completed.")
