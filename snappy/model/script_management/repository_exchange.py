@@ -37,3 +37,11 @@ def plan_repository_exchange(exchange: d.Exchange, snapshot) -> tuple[Repository
         paths.add(path)
         result.append(RepositoryEdit(path, None, resource))
     return tuple(result)
+
+
+def verify_repository_snapshot(edits, reviewed) -> None:
+    """Reject a checkout changed after definitions were reviewed for import."""
+    expected = {item.path: item.revision for item in reviewed.files}
+    actual = {item.path: item.revision for item in edits.inspect().files}
+    if expected != actual:
+        raise ValueError("Repository changed after the preview")

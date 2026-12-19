@@ -26,3 +26,16 @@ def test_repository_exchange_reuses_identical_and_refuses_different_definitions(
     with pytest.raises(ValueError, match="different definition"):
         plan_repository_exchange(Exchange(replace(CMD, text="changed")), updated)
     assert store.inspect() == updated
+
+
+def test_repository_import_preview_detects_later_changes(tmp_path):
+    from snappy.model.script_management.repository_exchange import verify_repository_snapshot
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    store = RepositoryEdits(RepositoryOperations(tmp_path, checkout.identity, resolve_git()))
+    preview = store.inspect()
+    verify_repository_snapshot(store, preview)
+    changes = plan_repository_exchange(Exchange(CMD), preview)
+    store.save(changes, expected_snapshot=preview)
+    with pytest.raises(ValueError, match="changed after the preview"):
+        verify_repository_snapshot(store, preview)
