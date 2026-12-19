@@ -106,6 +106,7 @@ def main():
             NavigationItemPosition.TOP,
         )
         fixture_page = QWidget()
+        fixture_page.setObjectName("Fixture")
         layout = QVBoxLayout(fixture_page)
         simulate = PrimaryPushButton("Simulate snapshot creation", fixture_page)
         layout.addWidget(simulate)
