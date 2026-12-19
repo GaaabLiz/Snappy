@@ -48,6 +48,7 @@ class DefinitionManagerDialog(FormDialog):
             raise ValueError("Only variables and commands have definition editors")
         super().__init__(tr("Manage definitions"), parent, translate=tr)
         if save_on_accept and not shareable:
+            self.setMinimumWidth(840)
             self.widget.setMinimumWidth(760)
         self.draft = draft
         self.import_checks = []

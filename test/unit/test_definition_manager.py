@@ -34,6 +34,7 @@ def test_definition_actions_share_one_wide_row(qtbot, tmp_path, kind):
     dialog = DefinitionManagerDialog(parent, DefinitionDraft(DefinitionStore(tmp_path)), kind)
     qtbot.addWidget(dialog)
 
+    assert dialog.minimumWidth() >= 840
     assert dialog.widget.minimumWidth() >= 760
     assert all(dialog.action_buttons_layout.indexOf(button) >= 0 for button in dialog.action_buttons)
     assert all(not button.isHidden() for button in dialog.action_buttons)
