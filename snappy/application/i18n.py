@@ -332,7 +332,8 @@ _translations: dict[str, dict[str, str]] = {
     ): {
         "it": (
             "L’aggiornamento è pronto, ma Snappy è installato in una cartella protetta. "
-            "Spostalo in una cartella scrivibile dal tuo utente per abilitare gli aggiornamenti automatici."
+            "Spostalo in una cartella scrivibile dal tuo utente per abilitare gli aggiornamenti "
+            "automatici."
         )
     },
     "Update downloaded": {"it": "Aggiornamento scaricato"},
@@ -341,7 +342,10 @@ _translations: dict[str, dict[str, str]] = {
         "it": "La versione {version} verrà installata alla chiusura di Snappy."
     },
     "Snappy {version} has been downloaded. It will install automatically when you close Snappy.": {
-        "it": "Snappy {version} è stato scaricato. Verrà installato automaticamente alla chiusura di Snappy."
+        "it": (
+            "Snappy {version} è stato scaricato. Verrà installato automaticamente alla chiusura "
+            "di Snappy."
+        )
     },
     "Could not check for updates.": {"it": "Impossibile controllare gli aggiornamenti."},
     "Update check failed": {"it": "Controllo degli aggiornamenti non riuscito"},
@@ -1008,7 +1012,8 @@ _translations: dict[str, dict[str, str]] = {
             "l'esportazione degli snapshot, oltre alla creazione, al ripristino, "
             "all'eliminazione e alla pulizia dei backup.\n\n"
             "Registra anche le importazioni del catalogo, i controlli d'integrità, la gestione "
-            "delle ricerche salvate, le esecuzioni degli script e le modifiche agli accessi MCP.\n\n"
+            "delle ricerche salvate, le esecuzioni degli script e le modifiche agli accessi "
+            "MCP.\n\n"
             "Informazioni sulle voci:\n"
             "• Data/Ora: Il momento esatto in cui è avvenuta l'operazione.\n"
             "• Schermata: Il modulo di Snappy che ha avviato l'operazione (ad es. "
@@ -1035,10 +1040,19 @@ _translations: dict[str, dict[str, str]] = {
     "Automatic backups": {"it": "Backup automatici"},
     "Enable pre-update backup": {"it": "Abilita il backup pre-aggiornamento"},
     "Back up the stored snapshot and existing local folders before updating with local files": {
-        "it": "Salva lo snapshot archiviato e le cartelle locali esistenti prima dell’aggiornamento con i file locali"
+        "it": (
+            "Salva lo snapshot archiviato e le cartelle locali esistenti prima dell’aggiornamento "
+            "con i file locali"
+        )
     },
-    "Create one backup of the current snapshot and one of its existing local folders before updating it": {
-        "it": "Crea un backup dello snapshot corrente e uno delle cartelle locali esistenti prima di aggiornarlo"
+    (
+        "Create one backup of the current snapshot and one of its existing local folders "
+        "before updating it"
+    ): {
+        "it": (
+            "Crea un backup dello snapshot corrente e uno delle cartelle locali esistenti prima "
+            "di aggiornarlo"
+        )
     },
     "Danger zone": {"it": "Zona di pericolo"},
     "Clear search history": {"it": "Cancella la cronologia delle ricerche"},
@@ -3232,7 +3246,8 @@ _translations: dict[str, dict[str, str]] = {
     ): {
         "it": (
             "Snappy non ha alcun registro di installazione confermato per questo snapshot su "
-            "questo computer. Installalo almeno una volta prima di rimuovere le cartelle installate."
+            "questo computer. Installalo almeno una volta prima di rimuovere le cartelle "
+            "installate."
         )
     },
     (
