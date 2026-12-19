@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 from qfluentwidgets import (
     CheckBox,
+    FluentStyleSheet,
     LineEdit,
     ListWidget,
     PrimaryPushButton,
@@ -47,6 +48,7 @@ class ScriptEditor(QDialog):
 
     def __init__(self, parent: QWidget, session: ScriptEditingSession, *, shareable=False):
         super().__init__(parent)
+        FluentStyleSheet.DIALOG.apply(self)
         self.session = session
         self.shareable = shareable
         self.resize(760, 580)

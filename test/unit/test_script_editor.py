@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 
+from qfluentwidgets import FluentStyleSheet, renderQss
+
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import DefinitionStore
@@ -92,5 +94,17 @@ def test_working_directory_picker_updates_draft(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: "")
     editor.choose_directory.click()
     assert session.script.working_directory == str(tmp_path)
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    editor.close()
+
+
+def test_editor_uses_fluent_dialog_surface(qtbot, tmp_path, monkeypatch):
+    _, session = make_session(tmp_path)
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+
+    assert editor.styleSheet() == renderQss(FluentStyleSheet.DIALOG.content())
+    assert "QDialog {" in editor.styleSheet()
+    assert "background-color:" in editor.styleSheet()
     monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     editor.close()
