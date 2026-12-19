@@ -494,3 +494,35 @@ def test_cancel_template_selection_never_publishes(qtbot, tmp_path, monkeypatch,
     assert store.snapshot() == before
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_cancel_script_dependency_review_leaves_store_unchanged(qtbot, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.view.dependency_review import DependencyReviewDialog
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    before = store.snapshot()
+    source = next(
+        item.definition
+        for item in before.definitions.values()
+        if isinstance(item.definition, d.Script)
+    )
+    path = tmp_path / "import.json"
+    path.write_bytes(serialize_resource(replace(source, id="new-import")))
+    monkeypatch.setattr(
+        script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(path), "")
+    )
+    opened = []
+    monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: opened.append(True) or False)
+    sessions = []
+    monkeypatch.setattr(controller, "_show_editor", sessions.append)
+    controller.view.import_script.click()
+    qtbot.waitUntil(lambda: bool(opened), timeout=5000)
+    assert not sessions and store.snapshot() == before
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
