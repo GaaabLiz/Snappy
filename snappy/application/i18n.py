@@ -14,6 +14,10 @@ _translations: dict[str, dict[str, str]] = {
     "This replaces the origin remote if one exists.": {"it": "Sostituisce il remoto origin, se già presente."},
     'New script': {"it": 'Nuovo script'},
     'Another repository operation is in progress.': {"it": 'Un’altra operazione sul repository è in corso.'},
+    "Continue": {"it": "Continua"},
+    "Share definition": {"it": "Condividi definizione"},
+    "Include dependencies": {"it": "Includi dipendenze"},
+    "Include current value": {"it": "Includi valore corrente"},
     "Could not start saving the repository.": {
         "it": "Impossibile avviare il salvataggio del repository."
     },

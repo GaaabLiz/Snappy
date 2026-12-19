@@ -1,0 +1,34 @@
+"""The sharing dialog defaults to withholding private variable values."""
+
+from dataclasses import replace
+
+from PySide6.QtWidgets import QWidget
+
+from snappy.domain.script_definitions import PreviousValue
+from snappy.view.exchange_options import ExchangeOptionsDialog
+from test.unit.test_script_definitions import CMD, NOW, SCRIPT, VAR
+
+
+def test_fluent_dialog_shares_only_selected_values(qtbot):
+    variable = replace(VAR, value="current", history=(PreviousValue("old", NOW),))
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = ExchangeOptionsDialog(parent, SCRIPT, (CMD,), (variable,))
+    qtbot.addWidget(dialog)
+    assert dialog.exchange().variables == ()
+    dialog.include_dependencies.setChecked(True)
+    current, history = dialog.checks["ROOT"]
+    assert not current.isChecked() and not history[0].isChecked()
+    assert dialog.exchange().variables[0].value is None
+    history[0].setChecked(True)
+    result = dialog.exchange().variables[0]
+    assert result.value is None and result.history == variable.history
+
+
+def test_dialog_reports_missing_dependency(qtbot):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = ExchangeOptionsDialog(parent, SCRIPT)
+    qtbot.addWidget(dialog)
+    dialog.include_dependencies.setChecked(True)
+    assert not dialog.validate()
