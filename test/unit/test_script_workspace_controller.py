@@ -203,6 +203,7 @@ def test_script_import_opens_unsaved_editor_with_automation_off(qtbot, tmp_path,
     monkeypatch.setattr(
         script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(path), "")
     )
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
     monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: True)
     sessions = []
     monkeypatch.setattr(controller, "_show_editor", sessions.append)
@@ -240,6 +241,7 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
     )
     edits.save((RepositoryEdit("scripts/template.json", None, source),))
     monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
     monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: True)
     sessions = []
     monkeypatch.setattr(controller, "_show_editor", sessions.append)
@@ -519,6 +521,7 @@ def test_cancel_script_dependency_review_leaves_store_unchanged(qtbot, tmp_path,
         script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(path), "")
     )
     opened = []
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
     monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: opened.append(True) or False)
     sessions = []
     monkeypatch.setattr(controller, "_show_editor", sessions.append)
@@ -620,5 +623,37 @@ def test_cancel_repository_export_leaves_checkout_unchanged(
         lambda: len(choices) >= 2 and (cancel_at != "confirmation" or bool(prompts)), timeout=5000
     )
     assert edits.inspect() == before
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_cancel_script_import_preview_displays_source_and_preserves_store(
+    qtbot, tmp_path, monkeypatch
+):
+    from dataclasses import replace
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.serialization import serialize_resource
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    before = store.snapshot()
+    source = next(
+        item.definition
+        for item in before.definitions.values()
+        if isinstance(item.definition, d.Script)
+    )
+    path = tmp_path / "import.json"
+    path.write_bytes(serialize_resource(replace(source, id="new-import")))
+    monkeypatch.setattr(
+        script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(path), "")
+    )
+    prompts = []
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: prompts.append(args) and False)
+    controller.view.import_script.click()
+    qtbot.waitUntil(lambda: bool(prompts), timeout=5000)
+    assert str(path) in prompts[0][2] and source.name in prompts[0][2]
+    assert store.snapshot() == before and not controller._editors
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)

@@ -299,6 +299,9 @@ class ScriptWorkspaceController(QObject):
             preview, draft = result
             exchange = preview.exchange
             script = replace(exchange.resource, automatic_enabled=False)
+            summary = f"{tr('Source:')} {preview.path}\n{tr('Script:')} {script.name}"
+            if not confirm(self.view, tr("Import JSON"), summary):
+                return
             if DefinitionKey(DefinitionKind.SCRIPT, script.id) in draft.base.definitions:
                 if not confirm(
                     self.view,
