@@ -404,3 +404,39 @@ def test_export_does_not_replace_destination_changed_during_confirmation(
     assert target.read_text() == "another process changed this"
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_cancel_import_file_picker_leaves_definitions_unchanged(qtbot, tmp_path, monkeypatch):
+    from snappy.controller import script_workspace
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    before = store.snapshot()
+    monkeypatch.setattr(
+        script_workspace.QFileDialog, "getOpenFileName", lambda *args, **kwargs: ("", "")
+    )
+    controller.view.import_script.click()
+    assert store.snapshot() == before
+    assert not controller._editors
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_cancel_export_options_creates_no_file(qtbot, tmp_path, monkeypatch):
+    from snappy.view.exchange_options import ExchangeOptionsDialog
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    before = store.snapshot()
+    opened = []
+    monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: opened.append(True) or False)
+    controller.view.script_list.setCurrentRow(0)
+    controller.view.export.click()
+    qtbot.waitUntil(lambda: bool(opened), timeout=5000)
+    assert store.snapshot() == before
+    assert not list(tmp_path.glob("*.json"))
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
