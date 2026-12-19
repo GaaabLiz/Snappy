@@ -5,10 +5,16 @@ from dataclasses import replace
 import pytest
 from pylizlib.core.os.git import resolve_git
 
+from snappy.domain import script_definitions as d
 from snappy.domain.script_definitions import Exchange
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdits
-from snappy.model.script_management.repository_exchange import plan_repository_exchange
+from snappy.model.script_management.repository_exchange import (
+    plan_repository_exchange,
+    repository_collision_differences,
+    repository_exchange_collisions,
+    resolve_repository_exchange,
+)
 from snappy.model.script_management.repository_operations import RepositoryOperations
 from test.unit.test_script_definitions import CMD, REPO, VAR
 
@@ -39,6 +45,97 @@ def test_repository_import_preview_detects_later_changes(tmp_path):
     store.save(changes, expected_snapshot=preview)
     with pytest.raises(ValueError, match="changed after the preview"):
         verify_repository_snapshot(store, preview)
+
+
+def test_repository_copy_collision_remaps_included_command_and_script(tmp_path):
+    from test.unit.test_script_definitions import SCRIPT
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    store = RepositoryEdits(RepositoryOperations(tmp_path, checkout.identity, resolve_git()))
+    initial = store.inspect()
+    original = replace(CMD, text="echo original")
+    store.save(
+        plan_repository_exchange(Exchange(SCRIPT, commands=(original,)), initial),
+        expected_snapshot=initial,
+    )
+
+    incoming = replace(CMD, text="echo copied")
+    exchange = Exchange(SCRIPT, commands=(incoming,))
+    snapshot = store.inspect()
+    collisions = repository_exchange_collisions(exchange, snapshot)
+    assert len(collisions) == 1
+    assert {name for name, _, _ in repository_collision_differences(collisions[0])} == {"text"}
+
+    reviewed, edits = resolve_repository_exchange(exchange, snapshot, {collisions[0].key: "copy"})
+    copied_id = reviewed.commands[0].id
+    assert copied_id != CMD.id
+    assert reviewed.resource.id != SCRIPT.id
+    assert (
+        next(node for node in reviewed.resource.nodes if isinstance(node, d.RunCommand)).command_id
+        == copied_id
+    )
+    store.save(edits, expected_snapshot=snapshot)
+
+    content = store.inspect().content
+    assert {item.id for item in content.commands} == {CMD.id, copied_id}
+    assert (
+        next(item for item in content.scripts if item.id == SCRIPT.id).nodes[2].command_id == CMD.id
+    )
+    copied_script = next(item for item in content.scripts if item.id != SCRIPT.id)
+    assert copied_script.nodes[2].command_id == copied_id
+
+
+def test_repository_copy_collision_remaps_included_variable_reference(tmp_path):
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    store = RepositoryEdits(RepositoryOperations(tmp_path, checkout.identity, resolve_git()))
+    initial = store.inspect()
+    original = replace(VAR, description="original")
+    store.save(plan_repository_exchange(Exchange(original), initial), expected_snapshot=initial)
+
+    incoming = replace(VAR, description="copy")
+    exchange = Exchange(CMD, variables=(incoming,))
+    snapshot = store.inspect()
+    collisions = repository_exchange_collisions(exchange, snapshot)
+    reviewed, edits = resolve_repository_exchange(exchange, snapshot, {collisions[0].key: "copy"})
+    copied_key = reviewed.variables[0].key
+    assert copied_key != VAR.key
+    assert reviewed.resource.variables == (copied_key,)
+    store.save(edits, expected_snapshot=snapshot)
+    assert {item.key for item in store.inspect().content.variables} == {VAR.key, copied_key}
+
+
+def test_repository_replace_collision_carries_revision_and_affected_scripts(tmp_path):
+    from test.unit.test_script_definitions import SCRIPT
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    store = RepositoryEdits(RepositoryOperations(tmp_path, checkout.identity, resolve_git()))
+    initial = store.inspect()
+    original = replace(CMD, text="echo original")
+    store.save(
+        plan_repository_exchange(Exchange(SCRIPT, commands=(original,)), initial),
+        expected_snapshot=initial,
+    )
+
+    incoming = replace(CMD, text="echo replacement")
+    exchange = Exchange(incoming)
+    snapshot = store.inspect()
+    collision = repository_exchange_collisions(exchange, snapshot)[0]
+    assert collision.impact == (
+        f"Command: {CMD.name} ({CMD.id})",
+        f"Script: {SCRIPT.name} ({SCRIPT.id})",
+    )
+    reviewed, edits = resolve_repository_exchange(exchange, snapshot, {collision.key: "replace"})
+    assert len(edits) == 1
+    assert edits[0].path == collision.path
+    assert edits[0].expected_revision == next(
+        item.revision for item in snapshot.files if item.path == collision.path
+    )
+    assert edits[0].definition == reviewed.resource
+    store.save(edits, expected_snapshot=snapshot)
+    assert (
+        next(item for item in store.inspect().content.commands if item.id == CMD.id).text
+        == "echo replacement"
+    )
 
 
 @pytest.mark.parametrize("kind", ["script", "command", "variable"])
