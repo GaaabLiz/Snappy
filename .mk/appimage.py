@@ -30,7 +30,10 @@ def _download_tool(url: str, target: Path, expected_digest: str) -> Path:
     digest = hashlib.sha256()
     try:
         request = urllib.request.Request(url, headers={"User-Agent": "python-ci-make-template"})
-        with urllib.request.urlopen(request, timeout=60) as response, temporary.open("wb") as output:
+        with (
+            urllib.request.urlopen(request, timeout=60) as response,
+            temporary.open("wb") as output,
+        ):
             if urlparse(response.geturl()).scheme != "https":
                 raise RuntimeError(f"Refusing a non-HTTPS AppImage tool URL: {response.geturl()}")
             while chunk := response.read(CHUNK_SIZE):
@@ -75,8 +78,13 @@ def build_appimage(
     parsed_repository = urlparse(repository_url.rstrip("/"))
     if parsed_repository.scheme != "https" or parsed_repository.netloc != "github.com":
         raise ValueError("PROJECT_REPOSITORY_URL must be an HTTPS GitHub repository URL.")
-    if not app_id or any(character not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for character in app_id):
-        raise ValueError("The app identifier may contain only letters, numbers, underscores, and hyphens.")
+    if not app_id or any(
+        character not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+        for character in app_id
+    ):
+        raise ValueError(
+            "The app identifier may contain only letters, numbers, underscores, and hyphens."
+        )
 
     build_dir = Path("build") / "appimage"
     tool_dir = build_dir / "tools"
