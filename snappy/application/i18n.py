@@ -349,6 +349,9 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Could not check for updates.": {"it": "Impossibile controllare gli aggiornamenti."},
     "Update check failed": {"it": "Controllo degli aggiornamenti non riuscito"},
+    "The current application version is unavailable.": {
+        "it": "La versione corrente dell’applicazione non è disponibile."
+    },
     "Execution mode": {"it": "Modalità di esecuzione"},
     "In background": {"it": "In background"},
     "Interactive terminal": {"it": "Terminale interattivo"},
