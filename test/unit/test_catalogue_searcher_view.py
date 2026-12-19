@@ -7,30 +7,45 @@ from snappy.model.search_results import SearchResultsTreeModel
 from snappy.view.catalogue_searcher import CatalogueSearcherView, SearchResultsWindow
 
 
-def test_ignore_case_control_applies_only_to_text_searches(qtbot):
+def test_text_matching_options_apply_only_to_text_searches(qtbot):
     from snappy.application.i18n import tr
 
     view = CatalogueSearcherView()
     qtbot.addWidget(view)
 
-    assert view.ignore_case_checkbox.text() == tr("Ignore case")
-    assert not view.ignore_case_checkbox.isHidden()
+    case_sensitive = view.action_case_sensitive
+    whole_word = view.action_match_whole_word
+    assert case_sensitive.text() == tr("Case sensitive")
+    assert whole_word.text() == tr("Match whole word")
+    assert case_sensitive.isChecked()
+    assert case_sensitive.isEnabled()
     assert not view.get_ignore_case()
+    assert not view.get_match_whole_word()
 
-    view.ignore_case_checkbox.setChecked(True)
+    case_sensitive.setChecked(False)
+    whole_word.setChecked(True)
     assert view.get_ignore_case()
+    assert view.get_match_whole_word()
 
     view.action_query_type_map[QueryType.REGEX].trigger()
-    assert view.ignore_case_checkbox.isHidden()
+    assert not case_sensitive.isEnabled()
+    assert not whole_word.isEnabled()
     assert not view.get_ignore_case()
+    assert not view.get_match_whole_word()
 
-    view.set_search_parameters("Config", QueryType.TEXT, SearchTarget.FILE_CONTENT, [], True)
-    assert not view.ignore_case_checkbox.isHidden()
+    view.set_search_parameters("Config", QueryType.TEXT, SearchTarget.FILE_CONTENT, [], True, True)
+    assert case_sensitive.isEnabled()
+    assert not case_sensitive.isChecked()
+    assert whole_word.isChecked()
     assert view.get_ignore_case()
+    assert view.get_match_whole_word()
 
-    view.set_search_parameters("Config", QueryType.REGEX, SearchTarget.FILE_CONTENT, [], True)
-    assert view.ignore_case_checkbox.isHidden()
+    view.set_search_parameters("Config", QueryType.REGEX, SearchTarget.FILE_CONTENT, [], True, True)
+    assert not case_sensitive.isEnabled()
+    assert not whole_word.isEnabled()
+    assert case_sensitive.isChecked()
     assert not view.get_ignore_case()
+    assert not view.get_match_whole_word()
 
 
 def test_target_menu_keeps_file_name_and_adds_relative_path(qtbot):
