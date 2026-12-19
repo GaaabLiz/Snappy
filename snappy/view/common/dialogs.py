@@ -50,6 +50,20 @@ def choose_item(parent, title, choices):
     return combo.currentText() if dialog.exec() else None
 
 
+def choose_detailed_item(parent, title, details, choices):
+    """Show a Fluent review summary beside explicit choices, or return None."""
+    dialog = FormDialog(title, parent, translate=tr)
+    dialog.yesButton.setText(tr("Continue"))
+    label = BodyLabel(details, dialog)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setWordWrap(True)
+    dialog.form().addRow(label)
+    combo = ComboBox(dialog)
+    combo.addItems(choices)
+    dialog.form().addRow(combo)
+    return combo.currentText() if dialog.exec() else None
+
+
 def ask_text(parent, title, label):
     """Return entered text, or None when the prompt is cancelled."""
     dialog = FormDialog(title, parent, translate=tr)
