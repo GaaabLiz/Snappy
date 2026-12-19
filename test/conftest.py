@@ -3,8 +3,17 @@ import os
 import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 import pytest
+
+if sys.platform == "darwin":
+    system_temp = Path(tempfile.gettempdir()).resolve(strict=False)
+    protected_temp = Path("/var").resolve(strict=False)
+    if system_temp == protected_temp or system_temp.is_relative_to(protected_temp):
+        # Pyliz rejects paths through macOS's /var symlink for destructive test fixtures.
+        os.environ["TMPDIR"] = "/private/tmp"
+        tempfile.tempdir = None
 
 temp_home = None
 
