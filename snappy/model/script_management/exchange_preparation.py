@@ -64,7 +64,7 @@ def prepare_exchange(
 
     def shared(variable):
         choice = choices.get(variable.key, VariableSharing())
-        if not isinstance(choice, VariableSharing):
+        if not isinstance(choice, VariableSharing) or type(choice.current) is not bool:
             raise TypeError("Invalid variable sharing choice")
         indexes = choice.history_indexes
         if len(set(indexes)) != len(indexes) or any(

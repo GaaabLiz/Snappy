@@ -45,3 +45,8 @@ def test_missing_dependencies_and_invalid_choices_are_rejected():
         prepare_exchange(VAR, sharing={"ROOT": VariableSharing(history_indexes=(0,))})
     with pytest.raises(ValueError, match="unrelated"):
         prepare_exchange(VAR, sharing={"OTHER": VariableSharing()})
+
+
+def test_current_value_requires_an_explicit_boolean_choice():
+    with pytest.raises(TypeError, match="sharing choice"):
+        prepare_exchange(VAR, sharing={"ROOT": VariableSharing(current="yes")})
