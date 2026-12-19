@@ -522,7 +522,8 @@ class ScriptWorkspaceController(QObject):
                                 else tr("No saved commands or scripts reference this identity.")
                             )
                             replacement = (
-                                tr("Replace the saved definition at this identity?\n\n")
+                                tr("Replace the saved definition at this identity?")
+                                + "\n\n"
                                 + message
                                 + "\n\n"
                                 + tr("Existing resources that keep this identity:")
@@ -731,7 +732,8 @@ class ScriptWorkspaceController(QObject):
                     else tr("No saved commands or scripts reference this identity.")
                 )
                 message = (
-                    tr("Replace the local definition at this identity?\n\n")
+                    tr("Replace the local definition at this identity?")
+                    + "\n\n"
                     + details
                     + "\n\n"
                     + tr("Existing resources that keep this identity:")

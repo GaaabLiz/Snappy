@@ -1756,6 +1756,37 @@ _translations: dict[str, dict[str, str]] = {
     "This script runs on its trigger.": {"it": "Questo script si avvia quando scatta il trigger."},
     "A script is already running.": {"it": "Un altro script è in esecuzione."},
     "Create script": {"it": "Crea script"},
+    "Identity:": {"it": "Identità:"},
+    "Repository file:": {"it": "File del repository:"},
+    "Current and incoming values:": {"it": "Valori attuali e in arrivo:"},
+    "Create copy assigns a new identity and updates references included in this export.": {
+        "it": (
+            "Crea una copia con una nuova identità e aggiorna i riferimenti inclusi in "
+            "questa esportazione."
+        )
+    },
+    "Review repository definition": {"it": "Rivedi definizione del repository"},
+    "Confirm replacement": {"it": "Conferma sostituzione"},
+    "Replace the saved definition at this identity?": {
+        "it": "Sostituire la definizione salvata con questa identità?"
+    },
+    "Existing resources that keep this identity:": {
+        "it": "Risorse esistenti che mantengono questa identità:"
+    },
+    "No saved commands or scripts reference this identity.": {
+        "it": "Nessun comando o script salvato usa questa identità."
+    },
+    "Files to add or replace:": {"it": "File da aggiungere o sostituire:"},
+    "automatic starts enabled": {"it": "avvii automatici abilitati"},
+    "automatic starts disabled": {"it": "avvii automatici disabilitati"},
+    "This definition is already present with the same content.": {
+        "it": "Questa definizione è già presente con lo stesso contenuto."
+    },
+    "Review imported definition": {"it": "Rivedi definizione importata"},
+    "Current and imported values:": {"it": "Valori attuali e importati:"},
+    "Replace the local definition at this identity?": {
+        "it": "Sostituire la definizione locale con questa identità?"
+    },
     "Create snapshot backup": {"it": "Crea backup dello snapshot"},
     "Script activation status": {"it": "Stato di attivazione dello script"},
     "Activate immediately": {"it": "Attiva immediatamente"},
