@@ -76,7 +76,7 @@ def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_pa
     assert not workspace.has_active_work()
     assert manager.view.list.count() == 1
     monkeypatch.setattr(repositories, "confirm", lambda *args: True)
-    manager.disconnect(identity)
+    manager.disconnect_repository(identity)
     qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
     assert manager.view.list.count() == 0
     assert (checkout_path / "repo.json").exists()
