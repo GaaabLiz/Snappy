@@ -11,6 +11,8 @@ def test_create_empty_string_and_future_path(qtbot):
     qtbot.addWidget(parent)
     editor = VariableDefinitionEditor(parent)
     qtbot.addWidget(editor)
+    assert editor.suggestions.isHidden()
+    assert editor.suggestions_label.isHidden()
     editor.key.setText("TARGET")
     assert editor.validate() and editor.get_variable().value == ""
     editor.kind.setCurrentIndex(2)
@@ -35,6 +37,7 @@ def test_type_change_filters_previous_values(qtbot):
     qtbot.addWidget(editor)
     editor.kind.setCurrentIndex(1)
     assert editor.suggestions.count() == 2
+    assert not editor.suggestions.isHidden()
     editor.suggestions.setCurrentIndex(1)
     assert editor.value.text() == "3"
     assert editor.get_variable().value == 3

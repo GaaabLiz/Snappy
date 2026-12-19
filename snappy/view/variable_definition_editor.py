@@ -61,6 +61,7 @@ class VariableDefinitionEditor(FormDialog):
             form.addRow(self.include_value)
         form.addRow(tr("Value"), path_row)
         form.addRow(tr("Previous values"), self.suggestions)
+        self.suggestions_label = form.labelForField(self.suggestions)
         form.addRow(tr("Description"), self.description)
         if variable:
             self.key.setText(variable.key)
@@ -113,9 +114,12 @@ class VariableDefinitionEditor(FormDialog):
                     userData=previous.value,
                 )
         self.suggestions.blockSignals(False)
+        has_suggestions = self.suggestions.count() > 1
+        self.suggestions.setVisible(has_suggestions)
+        if self.suggestions_label is not None:
+            self.suggestions_label.setVisible(has_suggestions)
         self.suggestions.setEnabled(
-            self.suggestions.count() > 1
-            and (self.include_value is None or self.include_value.isChecked())
+            has_suggestions and (self.include_value is None or self.include_value.isChecked())
         )
 
     def _select_suggestion(self):
