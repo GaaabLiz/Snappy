@@ -227,7 +227,8 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         assert app_settings.get(AppSettings.verify_backup_before_removal) is False
 
         monkeypatch.setattr(
-            "snappy.view.settings.backups.QFileDialog.getExistingDirectory", lambda *_: str(tmp_path)
+            "snappy.view.settings.backups.QFileDialog.getExistingDirectory",
+            lambda *_: str(tmp_path),
         )
         view.card_archive_temp.clicked.emit()
         assert snap_settings.archive_temp_directory == tmp_path
