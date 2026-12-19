@@ -38,11 +38,9 @@ def test_splash_e2e_catalogue_missing_use_default(qtbot, monkeypatch):
     controller.start()
 
     # In case 1 (yes), it sets default catalogue path
-    from pathlib import Path
+    from snappy.application.app import DEFAULT_SETTING_CATALOGUE_PATH, AppSettings, app_settings
 
-    from snappy.application.app import AppSettings, app, app_settings
-
-    assert app_settings.get(AppSettings.catalogue_path) == str(Path(app.path) / "Catalogue")
+    assert app_settings.get(AppSettings.catalogue_path) == DEFAULT_SETTING_CATALOGUE_PATH
 
 
 def test_splash_e2e_catalogue_missing_exit(qtbot, monkeypatch):
