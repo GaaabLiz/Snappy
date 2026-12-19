@@ -13,7 +13,15 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from uuid import uuid4
 
-from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+from qfluentwidgets import (
+    FluentIcon,
+    NavigationItemPosition,
+    PrimaryPushButton,
+    qconfig,
+    setTheme,
+    setThemeColor,
+)
 
 
 def main():
@@ -24,7 +32,6 @@ def main():
         from pylizlib.core.os.git import resolve_git
         from pylizlib.core.os.shells import Shell, ShellProfile
         from pylizlib.core.os.snap import SnapshotCatalogue
-        from qfluentwidgets import qconfig, setTheme, setThemeColor
 
         from snappy.domain import script_definitions as d
         from snappy.model.script_management.definition_store import DefinitionChange
@@ -34,6 +41,7 @@ def main():
         from snappy.model.script_management.repository_exchange import plan_repository_exchange
         from snappy.model.script_management.repository_operations import RepositoryOperations
         from snappy.model.script_management.runtime import ScriptRuntime
+        from snappy.view.dashboard import DashboardView
 
         app = QApplication.instance() or QApplication(sys.argv)
         setThemeColor(qconfig.get(qconfig.themeColor), save=False)
@@ -86,21 +94,27 @@ def main():
         repository.save(shared, expected_snapshot=reviewed)
         runtime.workspace.refresh()
 
-        class Window(QWidget):
-            def closeEvent(self, event):
-                if runtime.has_active_work():
-                    event.ignore()
-                    QMessageBox.warning(self, "Scripts", "Wait for active executions to finish.")
-                    return
-                super().closeEvent(event)
-
-        window = Window()
+        window = DashboardView()
+        window.scripts_active = runtime.has_active_work
+        window.close_script_editors = runtime.workspace.close_editors
         window.setWindowTitle("Scripts — disposable fixture")
         window.resize(1100, 700)
-        layout = QVBoxLayout(window)
-        layout.addWidget(runtime.workspace.view)
-        simulate = QPushButton("Simulate snapshot creation", window)
+        window.addSubInterface(
+            runtime.workspace.view,
+            FluentIcon.COMMAND_PROMPT,
+            "Scripts",
+            NavigationItemPosition.TOP,
+        )
+        fixture_page = QWidget()
+        layout = QVBoxLayout(fixture_page)
+        simulate = PrimaryPushButton("Simulate snapshot creation", fixture_page)
         layout.addWidget(simulate)
+        window.addSubInterface(
+            fixture_page,
+            FluentIcon.APPLICATION,
+            "Fixture",
+            NavigationItemPosition.BOTTOM,
+        )
 
         def simulate_event():
             snapshot_id = uuid4().hex[:12]
