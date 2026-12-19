@@ -3176,7 +3176,6 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Condivisione remota · {filesystem} · {source}\n{path}\nUUID {catalogue_id}"
     },
     "Replace": {"it": "Sostituisci"},
-    "Replace the existing file?": {"it": "Sostituire il file esistente?"},
     "Script running": {"it": "Script in esecuzione"},
     "Shell": {"it": "Shell"},
     (
