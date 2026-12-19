@@ -11,13 +11,19 @@ _translations: dict[str, dict[str, str]] = {
     "Partially staged": {"it": "Parzialmente preparato"},
     "Set repository remote": {"it": "Configura remoto repository"},
     "Set remote": {"it": "Configura remoto"},
-    "This replaces the origin remote if one exists.": {"it": "Sostituisce il remoto origin, se già presente."},
-    'New script': {"it": 'Nuovo script'},
-    'Another repository operation is in progress.': {"it": 'Un’altra operazione sul repository è in corso.'},
+    "This replaces the origin remote if one exists.": {
+        "it": "Sostituisce il remoto origin, se già presente."
+    },
+    "New script": {"it": "Nuovo script"},
+    "Another repository operation is in progress.": {
+        "it": "Un’altra operazione sul repository è in corso."
+    },
     "Continue": {"it": "Continua"},
     "Export JSON": {"it": "Esporta JSON"},
     "Replace the existing file?": {"it": "Sostituire il file esistente?"},
-    "Definitions changed after the preview.": {"it": "Le definizioni sono cambiate dopo l’anteprima."},
+    "Definitions changed after the preview.": {
+        "it": "Le definizioni sono cambiate dopo l’anteprima."
+    },
     "Export completed.": {"it": "Esportazione completata."},
     "Save changes before exporting.": {"it": "Salva le modifiche prima di esportare."},
     "Import JSON": {"it": "Importa JSON"},
@@ -56,29 +62,41 @@ _translations: dict[str, dict[str, str]] = {
     "Could not start saving the repository.": {
         "it": "Impossibile avviare il salvataggio del repository."
     },
-    'The selected definition is no longer available.': {"it": 'La definizione selezionata non è più disponibile.'},
-    'Remove definition': {"it": 'Rimuovi definizione'},
-    'Remove the selected definition?': {"it": 'Rimuovere la definizione selezionata?'},
-    'New variable': {"it": 'Nuova variabile'},
+    "The selected definition is no longer available.": {
+        "it": "La definizione selezionata non è più disponibile."
+    },
+    "Remove definition": {"it": "Rimuovi definizione"},
+    "Remove the selected definition?": {"it": "Rimuovere la definizione selezionata?"},
+    "New variable": {"it": "Nuova variabile"},
     "Include current value in repository": {"it": "Includi il valore attuale nel repository"},
     "Edit repository metadata": {"it": "Modifica metadati repository"},
     "Edit metadata": {"it": "Modifica metadati"},
     "Repository details": {"it": "Dettagli repository"},
     "Missing dependencies: {count}": {"it": "Dipendenze mancanti: {count}"},
-    "Push not confirmed. Check the remote before retrying.": {"it": "Push non confermato. Controlla il remoto prima di riprovare."},
-    "Push completed, but the repository status could not be refreshed.": {"it": "Push completato, ma non è stato possibile aggiornare lo stato del repository."},
+    "Push not confirmed. Check the remote before retrying.": {
+        "it": "Push non confermato. Controlla il remoto prima di riprovare."
+    },
+    "Push completed, but the repository status could not be refreshed.": {
+        "it": "Push completato, ma non è stato possibile aggiornare lo stato del repository."
+    },
     "Remove local checkout": {"it": "Rimuovi copia locale"},
     "Delete local copy": {"it": "Elimina copia locale"},
     "Remove local copy": {"it": "Rimuovi copia locale"},
     "Path: {path}": {"it": "Percorso: {path}"},
-    "Local commits not in cached remote refs: {count}": {"it": "Commit locali non presenti nei riferimenti remoti memorizzati: {count}"},
+    "Local commits not in cached remote refs: {count}": {
+        "it": "Commit locali non presenti nei riferimenti remoti memorizzati: {count}"
+    },
     "Remote state has not been verified.": {"it": "Lo stato del remoto non è stato verificato."},
-    "No remote is configured; local commits may exist only here.": {"it": "Non è configurato un remoto; i commit locali potrebbero esistere solo qui."},
+    "No remote is configured; local commits may exist only here.": {
+        "it": "Non è configurato un remoto; i commit locali potrebbero esistere solo qui."
+    },
     "Modified or added files:": {"it": "File modificati o aggiunti:"},
     "No changed files": {"it": "Nessun file modificato"},
     "Disconnect": {"it": "Scollega"},
     "Disconnect repository": {"it": "Scollega repository"},
-    "Disconnect this repository? Its local files will be kept.": {"it": "Scollegare il repository? I file locali saranno conservati."},
+    "Disconnect this repository? Its local files will be kept.": {
+        "it": "Scollegare il repository? I file locali saranno conservati."
+    },
     "Commit changes": {"it": "Crea commit"},
     "Commit": {"it": "Commit"},
     "Already staged": {"it": "Già preparato"},
@@ -93,7 +111,9 @@ _translations: dict[str, dict[str, str]] = {
     "Local changes": {"it": "Modifiche locali"},
     "No local changes": {"it": "Nessuna modifica locale"},
     "Repositories": {"it": "Repository"},
-    "Repository operation failed: {error}": {"it": "Operazione sul repository non riuscita: {error}"},
+    "Repository operation failed: {error}": {
+        "it": "Operazione sul repository non riuscita: {error}"
+    },
     "Refresh": {"it": "Aggiorna"},
     "Fetch": {"it": "Fetch"},
     "Pull": {"it": "Pull"},
@@ -105,8 +125,12 @@ _translations: dict[str, dict[str, str]] = {
     "Connect": {"it": "Collega"},
     "Enter a remote URL.": {"it": "Inserisci un URL remoto."},
     "Enter a repository name.": {"it": "Inserisci il nome del repository."},
-    "Some repositories are unavailable or busy.": {"it": "Alcuni repository non sono disponibili o sono occupati."},
-    "Variables: {variables} · Commands: {commands} · Scripts: {scripts}": {"it": "Variabili: {variables} · Comandi: {commands} · Script: {scripts}"},
+    "Some repositories are unavailable or busy.": {
+        "it": "Alcuni repository non sono disponibili o sono occupati."
+    },
+    "Variables: {variables} · Commands: {commands} · Scripts: {scripts}": {
+        "it": "Variabili: {variables} · Comandi: {commands} · Script: {scripts}"
+    },
     "External tools": {"it": "Strumenti esterni"},
     "Choose executable": {"it": "Scegli eseguibile"},
     "Git executable": {"it": "Eseguibile Git"},
@@ -120,82 +144,100 @@ _translations: dict[str, dict[str, str]] = {
     "Discard": {"it": "Scarta"},
     "No available items.": {"it": "Nessun elemento disponibile."},
     "Choose an item": {"it": "Scegli un elemento"},
-    'File path': {"it": 'Percorso del file'},
-    'Manual start': {"it": 'Avvio manuale'},
-    'Automatic start': {"it": 'Avvio automatico'},
-    'Run command': {"it": 'Esegui comando'},
-    'Replace text': {"it": 'Sostituisci testo'},
-    'Replace text with regex': {"it": 'Sostituisci testo con espressione regolare'},
-    'Set INI value': {"it": 'Imposta valore INI'},
-    'Set JSON value': {"it": 'Imposta valore JSON'},
-    'Event': {"it": 'Evento'},
-    'Catalogue ID (empty means all)': {"it": 'ID catalogo (vuoto per tutti)'},
-    'Snapshot IDs (comma separated)': {"it": 'ID snapshot (separati da virgola)'},
-    'Tags (comma separated)': {"it": 'Tag (separati da virgola)'},
-    'Find': {"it": 'Trova'},
-    'Replace with': {"it": 'Sostituisci con'},
-    'Pattern': {"it": 'Espressione'},
-    'Section': {"it": 'Sezione'},
-    'Snapshot source': {"it": 'Origine snapshot'},
-    'Backup type': {"it": 'Tipo di backup'},
-    'Catalogue ID': {"it": 'ID catalogo'},
-    'Location': {"it": 'Posizione'},
-    'Association source': {"it": 'Origine associazione'},
-    'Associated folder ID': {"it": 'ID cartella associata'},
-    'Local': {"it": 'Locale'},
-    'Configured': {"it": 'Configurato'},
-    'All': {"it": 'Tutti'},
-    'Selected': {"it": 'Selezionato'},
-    'Configured snapshot': {"it": 'Snapshot configurato'},
-    'Event snapshot': {"it": 'Snapshot dell’evento'},
-    'Installation': {"it": 'Installazione'},
-    'Remove the selected script?': {"it": 'Rimuovere lo script selezionato?'},
-    'Execution details': {"it": 'Dettagli esecuzione'},
-    'Reopen terminal': {"it": 'Riapri terminale'},
-    'Open working directory': {"it": 'Apri cartella di lavoro'},
-    'Stop active executions before removing this script.': {"it": 'Interrompi le esecuzioni attive prima di rimuovere questo script.'},
-    'An execution started. Stop it before removing this script.': {"it": 'È iniziata un’esecuzione. Interrompila prima di rimuovere lo script.'},
-    'This execution is no longer active.': {"it": 'Questa esecuzione non è più attiva.'},
-    'An active execution cannot be removed.': {"it": 'Non è possibile rimuovere un’esecuzione attiva.'},
-    'This execution is active or no longer available.': {"it": 'Questa esecuzione è attiva o non è più disponibile.'},
-    'This execution is not yet available.': {"it": 'Questa esecuzione non è ancora disponibile.'},
-    'Open logs': {"it": 'Apri registri'},
-    'The script is no longer available.': {"it": 'Lo script non è più disponibile.'},
-    'This script has no manual start.': {"it": 'Questo script non prevede un avvio manuale.'},
-    'Preparing': {"it": 'Preparazione'},
-    'Scripts running': {"it": 'Script in esecuzione'},
-    'Stop script executions before changing the catalogue.': {"it": 'Interrompi gli script prima di cambiare catalogo.'},
-    'Enable automatic starts': {"it": 'Abilita avvii automatici'},
-    'Manage scripts and their executions.': {"it": 'Gestisci script ed esecuzioni.'},
-    'Executions': {"it": 'Esecuzioni'},
-    'Stopping': {"it": 'Interruzione in corso'},
-    'Manual': {"it": 'Manuale'},
-    'Automatic': {"it": 'Automatico'},
-    'Automatic disabled': {"it": 'Avvio automatico disabilitato'},
-    'running': {"it": 'in esecuzione'},
-    'Stop all active script executions before closing Snappy.': {"it": 'Interrompi tutti gli script attivi prima di chiudere Snappy.'},
-    'Automatic working directory': {"it": 'Cartella di lavoro automatica'},
-    'Stop after the first error': {"it": 'Interrompi al primo errore'},
-    'Nodes': {"it": 'Nodi'},
-    'Commands': {"it": 'Comandi'},
-    'Unsaved changes': {"it": 'Modifiche non salvate'},
-    'Save changes before closing?': {"it": 'Salvare le modifiche prima di chiudere?'},
-    'Save script': {"it": 'Salva script'},
-    'Configure node': {"it": 'Configura nodo'},
-    'Target file': {"it": 'File di destinazione'},
-    'Enter a node name.': {"it": 'Inserisci il nome del nodo.'},
-    'Replace first match only': {"it": 'Sostituisci solo la prima corrispondenza'},
-    'Select a command.': {"it": 'Seleziona un comando.'},
-    'Invalid node': {"it": 'Nodo non valido'},
-    'Used only for new scripts. When unset, each execution gets its own directory. Existing scripts stay unchanged.': {"it": 'Usata solo per i nuovi script. Se non impostata, ogni esecuzione ha una propria cartella. Gli script esistenti non vengono modificati.'},
-    'Use automatic directory': {"it": 'Usa cartella automatica'},
-    'Closing an active terminal': {"it": 'Chiusura di un terminale attivo'},
-    'Choose whether closing the terminal stops or keeps the execution.': {"it": 'Scegli se chiudere il terminale interrompe o mantiene l’esecuzione.'},
-    'Keep execution directories': {"it": 'Conserva le cartelle di esecuzione'},
-    'Remove expired automatic working directories after executions finish.': {"it": 'Rimuovi le cartelle di lavoro automatiche scadute dopo la fine delle esecuzioni.'},
-    'Automatic per execution': {"it": 'Automatica per ogni esecuzione'},
-    'Script cancelled': {"it": 'Script annullato'},
-    'Script completed with errors': {"it": 'Script terminato con errori'},
+    "File path": {"it": "Percorso del file"},
+    "Manual start": {"it": "Avvio manuale"},
+    "Automatic start": {"it": "Avvio automatico"},
+    "Run command": {"it": "Esegui comando"},
+    "Replace text": {"it": "Sostituisci testo"},
+    "Replace text with regex": {"it": "Sostituisci testo con espressione regolare"},
+    "Set INI value": {"it": "Imposta valore INI"},
+    "Set JSON value": {"it": "Imposta valore JSON"},
+    "Event": {"it": "Evento"},
+    "Catalogue ID (empty means all)": {"it": "ID catalogo (vuoto per tutti)"},
+    "Snapshot IDs (comma separated)": {"it": "ID snapshot (separati da virgola)"},
+    "Tags (comma separated)": {"it": "Tag (separati da virgola)"},
+    "Find": {"it": "Trova"},
+    "Replace with": {"it": "Sostituisci con"},
+    "Pattern": {"it": "Espressione"},
+    "Section": {"it": "Sezione"},
+    "Snapshot source": {"it": "Origine snapshot"},
+    "Backup type": {"it": "Tipo di backup"},
+    "Catalogue ID": {"it": "ID catalogo"},
+    "Location": {"it": "Posizione"},
+    "Association source": {"it": "Origine associazione"},
+    "Associated folder ID": {"it": "ID cartella associata"},
+    "Local": {"it": "Locale"},
+    "Configured": {"it": "Configurato"},
+    "All": {"it": "Tutti"},
+    "Selected": {"it": "Selezionato"},
+    "Configured snapshot": {"it": "Snapshot configurato"},
+    "Event snapshot": {"it": "Snapshot dell’evento"},
+    "Installation": {"it": "Installazione"},
+    "Remove the selected script?": {"it": "Rimuovere lo script selezionato?"},
+    "Execution details": {"it": "Dettagli esecuzione"},
+    "Reopen terminal": {"it": "Riapri terminale"},
+    "Open working directory": {"it": "Apri cartella di lavoro"},
+    "Stop active executions before removing this script.": {
+        "it": "Interrompi le esecuzioni attive prima di rimuovere questo script."
+    },
+    "An execution started. Stop it before removing this script.": {
+        "it": "È iniziata un’esecuzione. Interrompila prima di rimuovere lo script."
+    },
+    "This execution is no longer active.": {"it": "Questa esecuzione non è più attiva."},
+    "An active execution cannot be removed.": {
+        "it": "Non è possibile rimuovere un’esecuzione attiva."
+    },
+    "This execution is active or no longer available.": {
+        "it": "Questa esecuzione è attiva o non è più disponibile."
+    },
+    "This execution is not yet available.": {"it": "Questa esecuzione non è ancora disponibile."},
+    "Open logs": {"it": "Apri registri"},
+    "The script is no longer available.": {"it": "Lo script non è più disponibile."},
+    "This script has no manual start.": {"it": "Questo script non prevede un avvio manuale."},
+    "Preparing": {"it": "Preparazione"},
+    "Scripts running": {"it": "Script in esecuzione"},
+    "Stop script executions before changing the catalogue.": {
+        "it": "Interrompi gli script prima di cambiare catalogo."
+    },
+    "Enable automatic starts": {"it": "Abilita avvii automatici"},
+    "Manage scripts and their executions.": {"it": "Gestisci script ed esecuzioni."},
+    "Executions": {"it": "Esecuzioni"},
+    "Stopping": {"it": "Interruzione in corso"},
+    "Manual": {"it": "Manuale"},
+    "Automatic": {"it": "Automatico"},
+    "Automatic disabled": {"it": "Avvio automatico disabilitato"},
+    "running": {"it": "in esecuzione"},
+    "Stop all active script executions before closing Snappy.": {
+        "it": "Interrompi tutti gli script attivi prima di chiudere Snappy."
+    },
+    "Automatic working directory": {"it": "Cartella di lavoro automatica"},
+    "Stop after the first error": {"it": "Interrompi al primo errore"},
+    "Nodes": {"it": "Nodi"},
+    "Commands": {"it": "Comandi"},
+    "Unsaved changes": {"it": "Modifiche non salvate"},
+    "Save changes before closing?": {"it": "Salvare le modifiche prima di chiudere?"},
+    "Save script": {"it": "Salva script"},
+    "Configure node": {"it": "Configura nodo"},
+    "Target file": {"it": "File di destinazione"},
+    "Enter a node name.": {"it": "Inserisci il nome del nodo."},
+    "Replace first match only": {"it": "Sostituisci solo la prima corrispondenza"},
+    "Select a command.": {"it": "Seleziona un comando."},
+    "Invalid node": {"it": "Nodo non valido"},
+    "Used only for new scripts. When unset, each execution gets its own directory. Existing scripts stay unchanged.": {
+        "it": "Usata solo per i nuovi script. Se non impostata, ogni esecuzione ha una propria cartella. Gli script esistenti non vengono modificati."
+    },
+    "Use automatic directory": {"it": "Usa cartella automatica"},
+    "Closing an active terminal": {"it": "Chiusura di un terminale attivo"},
+    "Choose whether closing the terminal stops or keeps the execution.": {
+        "it": "Scegli se chiudere il terminale interrompe o mantiene l’esecuzione."
+    },
+    "Keep execution directories": {"it": "Conserva le cartelle di esecuzione"},
+    "Remove expired automatic working directories after executions finish.": {
+        "it": "Rimuovi le cartelle di lavoro automatiche scadute dopo la fine delle esecuzioni."
+    },
+    "Automatic per execution": {"it": "Automatica per ogni esecuzione"},
+    "Script cancelled": {"it": "Script annullato"},
+    "Script completed with errors": {"it": "Script terminato con errori"},
     "File…": {"it": "File…"},
     "Folder…": {"it": "Cartella…"},
     "Executable": {"it": "Eseguibile"},
@@ -251,7 +293,6 @@ _translations: dict[str, dict[str, str]] = {
     "Conflict": {"it": "Conflitto"},
     "Value required": {"it": "Valore richiesto"},
     "Variable": {"it": "Variabile"},
-
     "Check for updates automatically": {"it": "Controlla automaticamente gli aggiornamenti"},
     "Check GitHub Releases daily and download available updates.": {
         "it": "Controlla ogni giorno le release di GitHub e scarica gli aggiornamenti disponibili."
@@ -265,7 +306,9 @@ _translations: dict[str, dict[str, str]] = {
     "Updates are available in the installed Snappy application.": {
         "it": "Gli aggiornamenti sono disponibili nell’applicazione Snappy installata."
     },
-    "An update check is already running.": {"it": "È già in corso un controllo degli aggiornamenti."},
+    "An update check is already running.": {
+        "it": "È già in corso un controllo degli aggiornamenti."
+    },
     "Updates are not available for this operating system or architecture.": {
         "it": "Gli aggiornamenti non sono disponibili per questo sistema operativo o architettura."
     },
@@ -2524,8 +2567,7 @@ _translations: dict[str, dict[str, str]] = {
     "Starred services": {"it": "Servizi preferiti"},
     "Add service": {"it": "Aggiungi servizio"},
     (
-        "Save a Windows service name, a macOS launchd label, or a Linux systemd unit "
-        "as a favorite."
+        "Save a Windows service name, a macOS launchd label, or a Linux systemd unit as a favorite."
     ): {
         "it": (
             "Salva nei preferiti un nome di servizio Windows, un'etichetta launchd di macOS "
@@ -3237,9 +3279,7 @@ _translations: dict[str, dict[str, str]] = {
     "Invalid case-insensitive search setting": {
         "it": "Impostazione ricerca senza distinzione maiuscole/minuscole non valida"
     },
-    "Invalid whole-word search setting": {
-        "it": "Impostazione ricerca parole intere non valida"
-    },
+    "Invalid whole-word search setting": {"it": "Impostazione ricerca parole intere non valida"},
     "Invalid snapshot selection": {"it": "Selezione snapshot non valida"},
     "Cannot clear search history while a search is running.": {
         "it": "Impossibile cancellare la cronologia delle ricerche mentre è in corso una ricerca."
