@@ -111,9 +111,7 @@ class SnapshotsSettingsTab(SettingsTabBase):
                 ),
                 configItem=AppSettings.allow_legacy_snapshots,
             )
-            self.add_card(
-                AppSettings.allow_legacy_snapshots, self.card_allow_legacy_snapshots
-            )
+            self.add_card(AppSettings.allow_legacy_snapshots, self.card_allow_legacy_snapshots)
 
     class AdvancedSection(SettingsSectionBase):
         title_key = "Advanced"
@@ -154,9 +152,7 @@ class SnapshotsSettingsTab(SettingsTabBase):
                 AppSettings.copy_metadata_mode,
                 FluentIcon.COPY,
                 tr("Metadata to preserve"),
-                tr(
-                    "Extended mode also preserves additional filesystem metadata where supported."
-                ),
+                tr("Extended mode also preserves additional filesystem metadata where supported."),
                 {"basic": tr("Basic"), "extended": tr("Extended")}.__getitem__,
             )
             self.add_card(None, self.card_copy_metadata)
