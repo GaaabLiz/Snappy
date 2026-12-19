@@ -1,5 +1,7 @@
 """Script execution settings tab."""
 
+from typing import cast
+
 from pylizlib.core.os.git import GitUnavailableError, resolve_git
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 from PySide6.QtWidgets import QFileDialog
@@ -37,6 +39,8 @@ class _GitProbe(QRunnable):
 class ScriptsSettingsTab(SettingsTabBase):
     route_key = "scripts"
     title_key = "Scripts"
+    card_git: PushSettingCard
+    card_script_working_directory: PushSettingCard
 
     class ShellSection(SettingsSectionBase):
         title_key = "Shell settings"
@@ -52,6 +56,7 @@ class ScriptsSettingsTab(SettingsTabBase):
         title_key = "External tools"
 
         def build(self) -> None:
+            tab = cast(ScriptsSettingsTab, self.tab)
             setting = AppSettings.script_git_path
             self.card_git = PushSettingCard(
                 tr("Choose executable"),
@@ -64,15 +69,16 @@ class ScriptsSettingsTab(SettingsTabBase):
             self.card_git.hBoxLayout.insertWidget(
                 self.card_git.hBoxLayout.count() - 1, self.reset_git
             )
-            self.card_git.clicked.connect(self.tab._choose_git)
+            self.card_git.clicked.connect(tab._choose_git)
             self.reset_git.clicked.connect(lambda: app_settings.set(setting, ""))
-            setting.valueChanged.connect(self.tab._probe_git)
+            setting.valueChanged.connect(tab._probe_git)
             self.add_card(setting, self.card_git)
 
     class GeneralSection(SettingsSectionBase):
         title_key = "General"
 
         def build(self) -> None:
+            tab = cast(ScriptsSettingsTab, self.tab)
             setting_working_directory = AppSettings.script_default_working_directory
             self.card_script_working_directory = PushSettingCard(
                 text=tr("Choose directory"),
@@ -101,13 +107,11 @@ class ScriptsSettingsTab(SettingsTabBase):
             self.reset_script_working_directory.setEnabled(
                 bool(app_settings.get(setting_working_directory))
             )
-            self.card_script_working_directory.clicked.connect(
-                self.tab._choose_script_working_directory
-            )
+            self.card_script_working_directory.clicked.connect(tab._choose_script_working_directory)
             self.reset_script_working_directory.clicked.connect(
                 lambda: app_settings.set(setting_working_directory, "")
             )
-            setting_working_directory.valueChanged.connect(self.tab._show_script_working_directory)
+            setting_working_directory.valueChanged.connect(tab._show_script_working_directory)
             self.add_card(setting_working_directory, self.card_script_working_directory)
 
             setting_notify_success = AppSettings.script_notify_automatic_success
