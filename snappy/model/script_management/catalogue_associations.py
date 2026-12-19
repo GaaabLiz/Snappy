@@ -28,6 +28,8 @@ def run_associated_action(
     on the acquiring worker and must not wait for another worker or write script
     history while the catalogue lock is held.
     """
+    event_context = context
+    event_verifier = verify_event_snapshot
     if target.location is not d.FileLocation.SNAPSHOT_FOLDER or not target.folder_id:
         raise ValueError("A snapshot association is required")
     if target.association_source is d.AssociationSource.CONFIGURED_SNAPSHOT:
@@ -36,16 +38,16 @@ def run_associated_action(
         d.AssociationSource.EVENT_SNAPSHOT,
         d.AssociationSource.INSTALLATION,
     ):
-        if context is None or context.snapshot is None:
+        if event_context is None or event_context.snapshot is None:
             raise ValueError("The event has no snapshot")
-        if verify_event_snapshot is None:
+        if event_verifier is None:
             raise ValueError("Event snapshot identity cannot be verified")
         if (
             target.association_source is d.AssociationSource.INSTALLATION
-            and context.event is not d.EventType.SNAPSHOT_INSTALLED
+            and event_context.event is not d.EventType.SNAPSHOT_INSTALLED
         ):
             raise ValueError("Installation associations require an installation event")
-        catalogue_id, snapshot_id = context.catalogue_id, context.snapshot.id
+        catalogue_id, snapshot_id = event_context.catalogue_id, event_context.snapshot.id
     else:
         raise ValueError("Invalid association source")
     if not catalogue_id or not snapshot_id:
@@ -61,13 +63,17 @@ def run_associated_action(
         if snapshot is None:
             raise ValueError("The snapshot is no longer available")
         if target.association_source is not d.AssociationSource.CONFIGURED_SNAPSHOT:
-            if verify_event_snapshot(catalogue, snapshot, context) is not True:
+            if event_context is None or event_verifier is None:
+                raise ValueError("Event snapshot identity cannot be verified")
+            if event_verifier(catalogue, snapshot, event_context) is not True:
                 raise ValueError("Event snapshot identity changed or is unavailable")
         folders = {folder.folder_id: folder for folder in snapshot.directories}
         if target.folder_id not in folders:
             raise ValueError("The selected snapshot association is unavailable")
         if target.association_source is d.AssociationSource.INSTALLATION:
-            mapping = {item.folder_id: Path(item.path) for item in context.associations}
+            if event_context is None:
+                raise ValueError("The installation event is unavailable")
+            mapping = {item.folder_id: Path(item.path) for item in event_context.associations}
         elif catalogue.settings.client_state_directory is not None:
             mapping = catalogue.get_client_paths(snapshot.id)
         elif catalogue.remote_identity is None and snapshot.os_created == platform.system():
