@@ -17,7 +17,7 @@ def test_search_e2e(running_dashboard, qtbot):
     # "Any extension" must also search a custom extension such as .md.
     searcher_view.action_ext_any.trigger()
     assert searcher_view.get_selected_extensions() == []
-    searcher_view.ignore_case_checkbox.setChecked(True)
+    searcher_view.action_case_sensitive.setChecked(False)
     searcher_view.search_bar.setText("NEEDLE")
 
     with qtbot.waitSignal(dashboard.searcher.model.signal_search_finished, timeout=10000):
@@ -36,7 +36,7 @@ def test_search_e2e(running_dashboard, qtbot):
 
     # Search by relative path, then open the run through the results table signal.
     searcher_view.action_target_map[SearchTarget.FILE_NAME_OR_PATH].trigger()
-    searcher_view.ignore_case_checkbox.setChecked(False)
+    searcher_view.action_case_sensitive.setChecked(True)
     searcher_view.search_bar.setText("config/settings.ini")
     with qtbot.waitSignal(dashboard.searcher.model.signal_search_finished, timeout=10000):
         qtbot.keyClick(searcher_view.search_bar, Qt.Key.Key_Return)
