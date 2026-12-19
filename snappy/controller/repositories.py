@@ -14,6 +14,7 @@ from snappy.application.i18n import tr
 from snappy.domain import script_definitions as definitions
 from snappy.domain.script_definitions import Repository
 from snappy.model.script_management.dependencies import usages
+from snappy.model.script_management.definition_store import definition_key
 from snappy.model.script_management.repository_checkout import CreatedCheckout, RepositoryCheckout
 from snappy.model.script_management.repository_edits import (
     RepositoryEdit,
@@ -264,8 +265,12 @@ class RepositoryManagerController(QObject):
             pending.append(variable)
 
         if kind == "variables":
+            if original is not None and not isinstance(original, definitions.Variable):
+                raise TypeError("The selected repository resource is not a variable")
             dialog = VariableDefinitionEditor(details, original, shareable=True)
         else:
+            if original is not None and not isinstance(original, definitions.Command):
+                raise TypeError("The selected repository resource is not a command")
             variables = tuple(
                 item.definition
                 for item in records
@@ -277,14 +282,21 @@ class RepositoryManagerController(QObject):
 
         def edit():
             while dialog.exec():
-                resource = dialog.get_variable() if kind == "variables" else dialog.get_definition()
-                resource_id = resource.key if kind == "variables" else resource.id
-                if record is None and any(
-                    isinstance(item.definition, type(resource))
-                    and (item.definition.key if kind == "variables" else item.definition.id)
-                    == resource_id
+                if isinstance(dialog, VariableDefinitionEditor):
+                    resource = dialog.get_variable()
+                else:
+                    resource = dialog.get_definition()
+                resource_key = definition_key(resource)
+                resource_id = resource_key.identity
+                existing_resource_keys = {
+                    definition_key(item.definition)
                     for item in records
-                ):
+                    if isinstance(
+                        item.definition,
+                        (definitions.Variable, definitions.Command, definitions.Script),
+                    )
+                }
+                if record is None and resource_key in existing_resource_keys:
                     dialog.show_error(tr("A definition with this identity already exists."))
                     continue
                 changes = [
@@ -435,7 +447,7 @@ class RepositoryManagerController(QObject):
 
         self._run(work, display=display)
 
-    def disconnect(self, identity):
+    def disconnect_repository(self, identity):
         if not confirm(
             self.view,
             tr("Disconnect repository"),
