@@ -194,6 +194,8 @@ class DefinitionManagerDialog(FormDialog):
             if result == 0:
                 return False
             try:
+                for check in self.import_checks:
+                    check()
                 self.draft.save(disable_automations=result == 1)
             except (
                 ValueError,

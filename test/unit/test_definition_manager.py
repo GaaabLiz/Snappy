@@ -199,3 +199,31 @@ def test_real_command_editor_callback_keeps_cancelled_variable_out_of_draft(
     monkeypatch.setattr(module, "CommandDefinitionEditor", CancelledCommand)
     dialog._add()
     assert not draft.changes
+
+
+def test_import_origin_is_rechecked_after_automation_question(qtbot, tmp_path, monkeypatch):
+    from snappy.model.script_management.definition_draft import AutomationChoiceRequired
+    from snappy.view import definition_manager
+
+    store = DefinitionStore(tmp_path)
+    draft = DefinitionDraft(store)
+    draft.put(VAR)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.VARIABLE)
+    checks = []
+
+    def check():
+        checks.append(True)
+        if len(checks) == 2:
+            raise ValueError("Import source changed")
+
+    def save(**kwargs):
+        raise AutomationChoiceRequired(("script",))
+
+    dialog.import_checks.append(check)
+    monkeypatch.setattr(draft, "save", save)
+    monkeypatch.setattr(definition_manager, "choose_three", lambda *args: 1)
+    assert not dialog.validate()
+    assert len(checks) == 2
+    assert draft.changes
