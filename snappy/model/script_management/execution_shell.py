@@ -66,11 +66,17 @@ class ShellActionHandler:
         output = None
         if self.output is not None:
             output_callback = self.output
-            output = lambda text: output_callback(action.id, text)
+
+            def output(text):
+                output_callback(action.id, text)
+
         stream_output = None
         if self.stream_output is not None:
             stream_callback = self.stream_output
-            stream_output = lambda stream, data: stream_callback(action.id, stream, data)
+
+            def stream_output(stream, data):
+                stream_callback(action.id, stream, data)
+
         return self.runner.run(
             request,
             output=output,
