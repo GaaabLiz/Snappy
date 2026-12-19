@@ -691,3 +691,35 @@ def test_cancel_variable_import_preview_preserves_draft(qtbot, tmp_path, monkeyp
     assert not manager.draft.changes and store.snapshot() == before
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_repository_pull_does_not_start_scripts(qtbot, tmp_path):
+    from dataclasses import replace
+
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.model.script_management.serialization import serialize_resource
+    from test.unit.test_repository_checkout import git
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    source_root = tmp_path / "source"
+    source_root.mkdir()
+    source = RepositoryCheckout(source_root, resolve_git()).create(REPO)
+    git("-C", source.path, "config", "user.name", "Test")
+    git("-C", source.path, "config", "user.email", "test@example.invalid")
+    git("-C", source.path, "add", "--all")
+    git("-C", source.path, "commit", "-qm", "Initial")
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).clone(str(source.path))
+    (source.path / "repo.json").write_bytes(serialize_resource(replace(REPO, name="Updated")))
+    git("-C", source.path, "add", "repo.json")
+    git("-C", source.path, "commit", "-qm", "Update")
+    updated = RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git()).pull()
+    assert updated.content.metadata.name == "Updated"
+    assert not history.entries() and not service.active_details()
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
