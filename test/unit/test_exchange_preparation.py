@@ -50,3 +50,33 @@ def test_missing_dependencies_and_invalid_choices_are_rejected():
 def test_current_value_requires_an_explicit_boolean_choice():
     with pytest.raises(TypeError, match="sharing choice"):
         prepare_exchange(VAR, sharing={"ROOT": VariableSharing(current="yes")})
+
+
+@pytest.mark.parametrize("kind", ["script", "command", "variable"])
+@pytest.mark.parametrize("include_dependencies", [False, True])
+@pytest.mark.parametrize(
+    "include_current,history_indexes", [(False, ()), (True, ()), (False, (1,)), (True, (0, 1))]
+)
+def test_exchange_modes_preserve_only_explicitly_selected_values(
+    kind, include_dependencies, include_current, history_indexes
+):
+    variable = replace(
+        VAR,
+        value="current secret",
+        history=(PreviousValue("first secret", NOW), PreviousValue("second secret", NOW)),
+    )
+    resource = {"script": SCRIPT, "command": CMD, "variable": variable}[kind]
+    has_variable = kind == "variable" or include_dependencies
+    sharing = {"ROOT": VariableSharing(include_current, history_indexes)} if has_variable else {}
+    result = prepare_exchange(
+        resource, (CMD,), (variable,), include_dependencies=include_dependencies, sharing=sharing
+    )
+    decoded = deserialize_resource(serialize_resource(result))
+    assert decoded == result
+    assert len(result.commands) == int(kind == "script" and include_dependencies)
+    assert len(result.variables) == int(kind != "variable" and include_dependencies)
+    if has_variable:
+        shared = result.resource if kind == "variable" else result.variables[0]
+        assert shared.value == (variable.value if include_current else None)
+        assert shared.history == tuple(variable.history[index] for index in history_indexes)
+    assert variable.value == "current secret" and len(variable.history) == 2
