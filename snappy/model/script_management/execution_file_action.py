@@ -12,7 +12,7 @@ from snappy.model.script_management.execution_file_rules import (
     transform_file_action,
 )
 from snappy.model.script_management.execution_file_target import resolve_file_target
-from snappy.model.script_management.execution_publication import ExecutionPublications
+from snappy.model.script_management.execution_publication import PublicationRecorder
 
 
 class FileActionCancelled(ValueError):
@@ -38,7 +38,7 @@ class FileActionHandler:
 
     def __init__(
         self,
-        publications: ExecutionPublications,
+        publications: PublicationRecorder,
         run_id: str,
         working_directory: Path,
         *,
