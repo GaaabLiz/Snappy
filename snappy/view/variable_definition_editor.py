@@ -3,10 +3,11 @@
 import getpass
 from dataclasses import replace
 from datetime import datetime, timezone
+from typing import cast
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import QRegularExpression
-from PySide6.QtGui import QRegularExpressionValidator
+from PySide6.QtGui import QRegularExpressionValidator, QValidator
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QWidget
 from qfluentwidgets import BodyLabel, CheckBox, ComboBox, LineEdit, PushButton
 
@@ -102,7 +103,7 @@ class VariableDefinitionEditor(FormDialog):
                 )
             )
         else:
-            self.value.setValidator(None)
+            self.value.setValidator(cast(QValidator, None))
         self.suggestions.blockSignals(True)
         self.suggestions.clear()
         self.suggestions.addItem(tr("Choose a previous value"), userData=None)
