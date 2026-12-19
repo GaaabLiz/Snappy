@@ -45,3 +45,23 @@ def verify_repository_snapshot(edits, reviewed) -> None:
     actual = {item.path: item.revision for item in edits.inspect().files}
     if expected != actual:
         raise ValueError("Repository changed after the preview")
+
+
+def missing_exchange_references(exchange: d.Exchange, snapshot) -> tuple[tuple[str, str], ...]:
+    """List references still absent after adding the selected definitions."""
+    resources = (exchange.resource, *exchange.commands, *exchange.variables)
+    commands = {item.id for item in snapshot.content.commands}
+    variables = {item.key for item in snapshot.content.variables}
+    commands.update(item.id for item in resources if isinstance(item, d.Command))
+    variables.update(item.key for item in resources if isinstance(item, d.Variable))
+    missing = []
+    for resource in resources:
+        if isinstance(resource, d.Script):
+            missing.extend(
+                ("command", node.command_id)
+                for node in resource.nodes
+                if isinstance(node, d.RunCommand) and node.command_id not in commands
+            )
+        elif isinstance(resource, d.Command):
+            missing.extend(("variable", key) for key in resource.variables if key not in variables)
+    return tuple(dict.fromkeys(missing))

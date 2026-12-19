@@ -62,3 +62,20 @@ def test_repository_export_modes_publish_valid_separate_files(tmp_path, kind, in
     assert len(content.variables) == int(kind == "variable" or include_dependencies)
     if content.variables:
         assert content.variables[0].value is None and content.variables[0].history == ()
+
+
+def test_preview_lists_only_references_absent_after_export(tmp_path):
+    from snappy.model.script_management.repository_exchange import missing_exchange_references
+    from test.unit.test_script_definitions import SCRIPT
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    store = RepositoryEdits(RepositoryOperations(tmp_path, checkout.identity, resolve_git()))
+    snapshot = store.inspect()
+    assert missing_exchange_references(Exchange(SCRIPT), snapshot) == (("command", CMD.id),)
+    assert missing_exchange_references(Exchange(SCRIPT, commands=(CMD,)), snapshot) == (
+        ("variable", VAR.key),
+    )
+    assert (
+        missing_exchange_references(Exchange(SCRIPT, commands=(CMD,), variables=(VAR,)), snapshot)
+        == ()
+    )
