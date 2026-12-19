@@ -20,7 +20,7 @@ class ScriptEditingSession:
     def __init__(self, draft: DefinitionDraft, script: d.Script):
         self.draft = draft
         self.original = deepcopy(script)
-        self.script = deepcopy(script)
+        self.script: d.Script = deepcopy(script)
         self.key = definition_key(script)
         self.is_new = self.key not in draft.base.definitions
 
