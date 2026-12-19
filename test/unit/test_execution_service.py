@@ -315,11 +315,18 @@ def test_command_timeout_is_recorded_as_failure(qtbot, tmp_path):
         "cmd", "Slow", "Ada", now, now, "sleep 5", "sh", executable, timeout_seconds=1
     )
     script = d.Script(
-        "job", "Job", "Ada", now, now,
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
         (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Slow", command_id="cmd")),
     )
     execution = d.Execution(
-        uuid4().hex, script, "play", now,
+        uuid4().hex,
+        script,
+        "play",
+        now,
         results=(d.ActionResult("node", "Slow", d.ActionStatus.WAITING),),
     )
     root = tmp_path / "execution"
@@ -344,7 +351,7 @@ def test_forced_process_exit_marks_actual_running_command_interrupted(tmp_path):
 
     if not shutil.which("sh"):
         pytest.skip("POSIX shell is unavailable")
-    program = textwrap.dedent('''
+    program = textwrap.dedent("""
         import os, shutil, sys
         from datetime import UTC, datetime
         from uuid import uuid4
@@ -371,7 +378,7 @@ def test_forced_process_exit_marks_actual_running_command_interrupted(tmp_path):
         service.output.connect(lambda *_: os._exit(73))
         service.start(PreparedExecution(execution, (command,), ()))
         app.exec()
-    ''')
+    """)
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     result = subprocess.run([sys.executable, "-c", program, str(tmp_path)], env=env, timeout=15)
     assert result.returncode == 73
@@ -391,15 +398,29 @@ def test_two_interactive_sessions_keep_input_separate(qtbot, tmp_path):
         pytest.skip("POSIX shell is unavailable")
     now = datetime.now(UTC)
     command = d.Command(
-        "cmd", "Interactive", "Ada", now, now,
-        'read answer; printf "answer:%s\\n" "$answer"', "sh", executable, interactive=True,
+        "cmd",
+        "Interactive",
+        "Ada",
+        now,
+        now,
+        'read answer; printf "answer:%s\\n" "$answer"',
+        "sh",
+        executable,
+        interactive=True,
     )
     script = d.Script(
-        "job", "Job", "Ada", now, now,
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
         (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Interactive", command_id="cmd")),
     )
     first = d.Execution(
-        uuid4().hex, script, "play", now,
+        uuid4().hex,
+        script,
+        "play",
+        now,
         results=(d.ActionResult("node", "Interactive", d.ActionStatus.WAITING),),
     )
     second = replace(first, id=uuid4().hex)
