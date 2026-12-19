@@ -145,7 +145,9 @@ def init_action_history_db() -> bool:
     return True
 
 
-_deferred_actions = ContextVar("deferred_action_history", default=None)
+_deferred_actions: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
+    "deferred_action_history", default=None
+)
 
 
 @contextmanager
@@ -159,7 +161,7 @@ def defer_action_history():
     if existing is not None:
         yield
         return
-    pending = []
+    pending: list[tuple[str, str, str]] = []
     token = _deferred_actions.set(pending)
     try:
         yield
