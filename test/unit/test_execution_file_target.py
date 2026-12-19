@@ -9,8 +9,10 @@ from snappy.model.script_management.execution_file_target import resolve_file_ta
 def test_local_and_working_directory_targets(tmp_path):
     target = tmp_path / "file.txt"
     target.write_text("data")
-    for location, path in ((d.FileLocation.LOCAL, str(target)),
-                           (d.FileLocation.WORKING_DIRECTORY, "file.txt")):
+    for location, path in (
+        (d.FileLocation.LOCAL, str(target)),
+        (d.FileLocation.WORKING_DIRECTORY, "file.txt"),
+    ):
         with resolve_file_target(d.FileTarget(location, path), tmp_path) as resolved:
             assert resolved == target
 
@@ -29,8 +31,13 @@ def test_rejects_escape_and_links(tmp_path):
 
 def test_snapshot_scope_remains_held_until_edit_finishes(tmp_path):
     (tmp_path / "file.txt").write_text("data")
-    target = d.FileTarget(d.FileLocation.SNAPSHOT_FOLDER, "file.txt",
-                          catalogue_id="cat", snapshot_id="snap", folder_id="folder")
+    target = d.FileTarget(
+        d.FileLocation.SNAPSHOT_FOLDER,
+        "file.txt",
+        catalogue_id="cat",
+        snapshot_id="snap",
+        folder_id="folder",
+    )
     events = []
 
     @contextmanager
