@@ -26,6 +26,7 @@ class ScriptWorkspace(SnappyQFrame):
 
     create_requested = Signal()
     edit_requested = Signal(str)
+    export_requested = Signal(str)
     remove_requested = Signal(str)
     play_requested = Signal(str)
     stop_requested = Signal(str)
@@ -64,6 +65,7 @@ class ScriptWorkspace(SnappyQFrame):
         for name, label, callback in (
             ("play", "Play", self._play),
             ("edit", "Edit", self._edit),
+            ("export", "Export", self._export),
             ("remove", "Remove", self._remove),
         ):
             button = PushButton(tr(label), script_panel)
@@ -157,6 +159,7 @@ class ScriptWorkspace(SnappyQFrame):
         self.automatic.setEnabled(has_automatic)
         self.automatic.blockSignals(False)
         self.edit.setEnabled(script is not None)
+        self.export.setEnabled(script is not None)
         self.remove.setEnabled(script is not None)
         self.play.setEnabled(
             script is not None and any(isinstance(n, d.ManualTrigger) for n in script.nodes)
@@ -175,6 +178,9 @@ class ScriptWorkspace(SnappyQFrame):
 
     def _edit(self):
         self.edit_requested.emit(self._selected(self.script_list))
+
+    def _export(self):
+        self.export_requested.emit(self._selected(self.script_list))
 
     def _remove(self):
         self.remove_requested.emit(self._selected(self.script_list))

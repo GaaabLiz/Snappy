@@ -2,8 +2,8 @@ import shutil
 from datetime import UTC, datetime
 
 import pytest
-from snappy.controller import script_workspace
 
+from snappy.controller import script_workspace
 from snappy.controller.script_workspace import ScriptWorkspaceController
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_store import (
@@ -117,5 +117,29 @@ def test_preparing_launch_blocks_script_removal(qtbot, tmp_path, monkeypatch):
     qtbot.waitUntil(
         lambda: bool(history.entries()) and history.entries()[0].status == "succeeded", timeout=8000
     )
+    controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monkeypatch):
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.exchange_file import preview_exchange
+    from snappy.view.exchange_options import ExchangeOptionsDialog
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    target = tmp_path / "shared.json"
+    monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
+    monkeypatch.setattr(
+        script_workspace.QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), "")
+    )
+    messages = []
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args))
+    controller.view.script_list.setCurrentRow(0)
+    controller.view.export.click()
+    qtbot.waitUntil(lambda: target.exists() and bool(messages), timeout=5000)
+    assert preview_exchange(target).exchange.resource.id == "job"
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)

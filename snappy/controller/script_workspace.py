@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QDialog,
+    QFileDialog,
     QHBoxLayout,
     QVBoxLayout,
 )
@@ -22,10 +23,12 @@ from snappy.controller.repositories import RepositoryManagerController
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
+from snappy.model.script_management.exchange_file import export_exchange
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource
 from snappy.view.common.dialogs import confirm, show_message
 from snappy.view.definition_manager import DefinitionManagerDialog
+from snappy.view.exchange_options import ExchangeOptionsDialog
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_workspace import ScriptWorkspace
 from snappy.view.terminal_manager import TerminalManager
@@ -78,6 +81,7 @@ class ScriptWorkspaceController(QObject):
         self._repository_jobs = 0
         self.view.create_requested.connect(self.create)
         self.view.edit_requested.connect(self.edit)
+        self.view.export_requested.connect(self.export_script)
         self.view.remove_requested.connect(self.remove)
         self.view.play_requested.connect(self.play)
         self.view.enabled_requested.connect(self.set_enabled)
@@ -208,6 +212,49 @@ class ScriptWorkspaceController(QObject):
             return ScriptEditingSession(draft, record.definition)
 
         self._submit(make, self._show_editor)
+
+    def export_script(self, script_id):
+        """Review a script and write its selected sharing data as JSON."""
+
+        def show(snapshot):
+            record = snapshot.definitions.get(DefinitionKey(DefinitionKind.SCRIPT, script_id))
+            if record is None:
+                raise ValueError(tr("The script is no longer available."))
+            resources = tuple(item.definition for item in snapshot.definitions.values())
+            commands = tuple(item for item in resources if isinstance(item, d.Command))
+            variables = tuple(item for item in resources if isinstance(item, d.Variable))
+            dialog = ExchangeOptionsDialog(self.view, record.definition, commands, variables)
+            if not dialog.exec():
+                return
+            exchange = dialog.exchange()
+            filename, _ = QFileDialog.getSaveFileName(
+                self.view,
+                tr("Export JSON"),
+                "",
+                "JSON (*.json)",
+                options=QFileDialog.Option.DontConfirmOverwrite,
+            )
+            if not filename:
+                return
+            from pathlib import Path
+
+            path = Path(filename)
+            overwrite = path.exists()
+            if overwrite and not confirm(
+                self.view, tr("Export JSON"), tr("Replace the existing file?")
+            ):
+                return
+
+            def write():
+                if self.store.snapshot().revision != snapshot.revision:
+                    raise ValueError(tr("Definitions changed after the preview."))
+                export_exchange(path, exchange, self.store.repositories_dir, replace=overwrite)
+
+            self._submit(
+                write, lambda _: show_message(self.view, tr("Export JSON"), tr("Export completed."))
+            )
+
+        self._submit(self.store.snapshot, show)
 
     def _open_editor(self, script):
         self._submit(
