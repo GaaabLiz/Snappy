@@ -39,3 +39,26 @@ def test_repository_import_preview_detects_later_changes(tmp_path):
     store.save(changes, expected_snapshot=preview)
     with pytest.raises(ValueError, match="changed after the preview"):
         verify_repository_snapshot(store, preview)
+
+
+@pytest.mark.parametrize("kind", ["script", "command", "variable"])
+@pytest.mark.parametrize("include_dependencies", [False, True])
+def test_repository_export_modes_publish_valid_separate_files(tmp_path, kind, include_dependencies):
+    from snappy.model.script_management.exchange_preparation import prepare_exchange
+    from test.unit.test_script_definitions import SCRIPT
+
+    checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
+    store = RepositoryEdits(RepositoryOperations(tmp_path, checkout.identity, resolve_git()))
+    snapshot = store.inspect()
+    resource = {"script": SCRIPT, "command": CMD, "variable": VAR}[kind]
+    exchange = prepare_exchange(resource, (CMD,), (VAR,), include_dependencies=include_dependencies)
+    changes = plan_repository_exchange(exchange, snapshot)
+    store.save(changes, expected_snapshot=snapshot)
+    content = store.inspect().content
+    assert len(content.scripts) == int(kind == "script")
+    assert len(content.commands) == int(
+        kind == "command" or (kind == "script" and include_dependencies)
+    )
+    assert len(content.variables) == int(kind == "variable" or include_dependencies)
+    if content.variables:
+        assert content.variables[0].value is None and content.variables[0].history == ()
