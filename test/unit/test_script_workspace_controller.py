@@ -213,6 +213,9 @@ def test_script_import_opens_unsaved_editor_with_automation_off(qtbot, tmp_path,
     assert not sessions[0].script.automatic_enabled
     assert sessions[0].dirty
     assert len(store.snapshot().definitions) == 2
+    sessions[0].save()
+    assert len(store.snapshot().definitions) == 3
+    assert not history.entries() and not service.active_details()
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
 
@@ -251,6 +254,9 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
     assert not sessions[0].script.automatic_enabled
     assert sessions[0].script.provenance.repository == checkout.identity
     assert len(store.snapshot().definitions) == 2
+    sessions[0].save()
+    assert len(store.snapshot().definitions) == 3
+    assert not history.entries() and not service.active_details()
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
 
