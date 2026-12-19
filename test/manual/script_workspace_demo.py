@@ -24,6 +24,7 @@ def main():
         from pylizlib.core.os.git import resolve_git
         from pylizlib.core.os.shells import Shell, ShellProfile
         from pylizlib.core.os.snap import SnapshotCatalogue
+        from qfluentwidgets import qconfig, setTheme, setThemeColor
 
         from snappy.domain import script_definitions as d
         from snappy.model.script_management.definition_store import DefinitionChange
@@ -35,6 +36,8 @@ def main():
         from snappy.model.script_management.runtime import ScriptRuntime
 
         app = QApplication.instance() or QApplication(sys.argv)
+        setThemeColor(qconfig.get(qconfig.themeColor), save=False)
+        setTheme(qconfig.get(qconfig.themeMode), save=False)
         shell = shutil.which("sh")
         if not shell:
             raise RuntimeError("The fixture requires a POSIX shell")

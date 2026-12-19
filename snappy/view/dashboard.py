@@ -53,6 +53,7 @@ class DashboardView(FluentWindow):
         self.setWindowIcon(QIcon(RESOURCE_ID_LOGO))
         self.setWindowTitle(app.name)
         setThemeColor(qconfig.get(qconfig.themeColor), save=False)
+        setTheme(qconfig.get(qconfig.themeMode), save=False)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -129,6 +130,7 @@ class DashboardView(FluentWindow):
 
     def closeEvent(self, e):
         self._save_manual_window_size()
+
         def block_active_scripts():
             if not self.scripts_active():
                 return False
