@@ -78,7 +78,7 @@ class ScriptWorkspace(SnappyQFrame):
         )
         self.create_button.setFixedHeight(34)
         create_menu = RoundMenu(parent=self)
-        create_custom = Action(FluentIcon.ADD, tr("New script"), self)
+        create_custom = Action(FluentIcon.ADD, tr("Custom script"), self)
         create_template = Action(FluentIcon.FOLDER, tr("From repository"), self)
         create_custom.triggered.connect(lambda: self.create_requested.emit())
         create_template.triggered.connect(lambda: self.template_requested.emit())

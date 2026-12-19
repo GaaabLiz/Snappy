@@ -1,6 +1,9 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+from PySide6.QtCore import Qt
+from qfluentwidgets import RoundMenu
+
 from snappy.domain import script_definitions as d
 from snappy.view.script_workspace import ScriptWorkspace
 
@@ -82,3 +85,30 @@ def test_history_dialog_keeps_run_controls_and_individual_stop(qtbot):
     assert not page.stop.isEnabled()
     page.run_list.setCurrentRow(1)
     assert not page.stop.isEnabled() and page.dismiss.isEnabled()
+
+
+def test_create_button_opens_menu_with_both_creation_paths(qtbot, monkeypatch):
+    page = ScriptWorkspace()
+    qtbot.addWidget(page)
+    menu = page.create_button.menu()
+
+    assert isinstance(menu, RoundMenu)
+    custom, repository = menu.actions()
+    assert custom.text() == "Custom script"
+    assert repository.text() == "From repository"
+
+    requests = []
+    page.create_requested.connect(lambda: requests.append("custom"))
+    page.template_requested.connect(lambda: requests.append("repository"))
+    custom.trigger()
+    repository.trigger()
+    assert requests == ["custom", "repository"]
+
+    opened = []
+    monkeypatch.setattr(
+        RoundMenu, "exec", lambda instance, *args, **kwargs: opened.append(instance)
+    )
+    page.show()
+    qtbot.mouseClick(page.create_button, Qt.MouseButton.LeftButton)
+    assert opened == [menu]
+    page.close()
