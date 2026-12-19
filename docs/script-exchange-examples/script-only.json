@@ -1,0 +1,43 @@
+{
+  "commands": [],
+  "resource": {
+    "data": {
+      "author": "Snappy examples",
+      "automatic_enabled": false,
+      "created_at": "2026-12-19T00:00:00Z",
+      "description": "",
+      "id": "report-script",
+      "modified_at": "2026-12-19T00:00:00Z",
+      "name": "Build report",
+      "nodes": [
+        {
+          "category": "trigger",
+          "description": "",
+          "id": "manual",
+          "name": "Manual start",
+          "parameters": {},
+          "type": "manual"
+        },
+        {
+          "category": "action",
+          "description": "",
+          "id": "prepare",
+          "name": "Prepare report",
+          "parameters": {
+            "command_id": "prepare-report"
+          },
+          "type": "run_command"
+        }
+      ],
+      "notes": "",
+      "provenance": null,
+      "stop_on_error": true,
+      "working_directory": ""
+    },
+    "resource_type": "script",
+    "schema_version": 1
+  },
+  "resource_type": "exchange",
+  "schema_version": 1,
+  "variables": []
+}

@@ -1,0 +1,25 @@
+{
+  "commands": [],
+  "resource": {
+    "data": {
+      "author": "Snappy examples",
+      "created_at": "2026-12-19T00:00:00Z",
+      "description": "Directory where the report is written",
+      "history": [
+        {
+          "changed_at": "2026-12-19T00:00:00Z",
+          "value": "/tmp/previous-report"
+        }
+      ],
+      "key": "OUTPUT_DIR",
+      "modified_at": "2026-12-19T00:00:00Z",
+      "type": "path",
+      "value": "/tmp/report"
+    },
+    "resource_type": "variable",
+    "schema_version": 1
+  },
+  "resource_type": "exchange",
+  "schema_version": 1,
+  "variables": []
+}

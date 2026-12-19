@@ -1,0 +1,28 @@
+{
+  "commands": [],
+  "resource": {
+    "data": {
+      "author": "Snappy examples",
+      "created_at": "2026-12-19T00:00:00Z",
+      "description": "Write a small report file",
+      "executable": "/bin/sh",
+      "id": "prepare-report",
+      "interactive": false,
+      "load_profile": false,
+      "modified_at": "2026-12-19T00:00:00Z",
+      "name": "Prepare report",
+      "output_encoding": "",
+      "shell": "sh",
+      "text": "printf 'report\\n' > \"$OUTPUT_DIR/report.txt\"",
+      "timeout_seconds": 60,
+      "variables": [
+        "OUTPUT_DIR"
+      ]
+    },
+    "resource_type": "command",
+    "schema_version": 1
+  },
+  "resource_type": "exchange",
+  "schema_version": 1,
+  "variables": []
+}
