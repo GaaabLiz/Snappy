@@ -138,6 +138,7 @@ def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monk
     )
     messages = []
     monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args))
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
     controller.view.script_list.setCurrentRow(0)
     controller.view.export.click()
     qtbot.waitUntil(lambda: target.exists() and bool(messages), timeout=5000)
@@ -334,6 +335,84 @@ def test_script_export_to_repository_publishes_separate_file(qtbot, tmp_path, mo
     assert "Missing references:" in confirmations[0][2] and "cmd" in confirmations[0][2]
     assert content.missing
     controller.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+@pytest.mark.parametrize("resolution", ["Create copy", "Replace", "Cancel"])
+def test_script_repository_collision_requires_explicit_review(
+    qtbot, tmp_path, monkeypatch, resolution
+):
+    from dataclasses import replace
+
+    from pylizlib.core.os.git import resolve_git
+
+    from snappy.controller import script_workspace
+    from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
+    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
+    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from test.unit.test_script_definitions import REPO
+
+    store, history, service = setup_workspace(tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    checkout = RepositoryCheckout(store.repositories_dir, resolve_git()).create(REPO)
+    repository = RepositoryEdits(
+        RepositoryOperations(store.repositories_dir, checkout.identity, resolve_git())
+    )
+    source = store.snapshot().definitions[DefinitionKey(DefinitionKind.SCRIPT, "job")].definition
+    saved = replace(source, description="Published copy")
+    initial = repository.inspect()
+    repository.save((RepositoryEdit("scripts/saved.json", None, saved),), expected_snapshot=initial)
+    before = repository.inspect()
+
+    monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_item",
+        lambda parent, title, labels: labels[-1] if title == "Export destination" else labels[0],
+    )
+    chosen = []
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_detailed_item",
+        lambda *args: chosen.append(args[2]) or resolution,
+    )
+    confirmations = []
+    monkeypatch.setattr(
+        script_workspace, "confirm", lambda *args: confirmations.append(args) or True
+    )
+    messages = []
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args))
+    qtbot.waitUntil(lambda: controller.view.script_list.count() == 1, timeout=5000)
+    controller.view.script_list.setCurrentRow(0)
+    controller.view.export.click()
+    qtbot.waitUntil(lambda: bool(chosen), timeout=5000)
+    if resolution != "Cancel":
+        qtbot.waitUntil(lambda: bool(messages), timeout=10000)
+    controller.pool.waitForDone(5000)
+
+    content = repository.inspect().content
+    if resolution == "Create copy":
+        assert len(content.scripts) == 2
+        assert (
+            next(item for item in content.scripts if item.id == "job").description
+            == "Published copy"
+        )
+        assert len(confirmations) == 1
+        assert "scripts/" in confirmations[0][2]
+    elif resolution == "Replace":
+        assert len(content.scripts) == 1
+        assert content.scripts[0].description == source.description
+        assert [item[1] for item in confirmations] == [
+            "Confirm replacement",
+            "Export to repository",
+        ]
+        assert "description" in confirmations[0][2]
+    else:
+        assert repository.inspect() == before
+        assert not confirmations
     service.pool.pool.waitForDone(5000)
 
 

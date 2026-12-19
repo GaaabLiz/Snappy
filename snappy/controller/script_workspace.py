@@ -22,7 +22,11 @@ from snappy.application.i18n import tr
 from snappy.controller.repositories import RepositoryManagerController
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
-from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
+from snappy.model.script_management.definition_store import (
+    DefinitionKey,
+    DefinitionKind,
+    definition_key,
+)
 from snappy.model.script_management.exchange_file import (
     export_exchange,
     preview_exchange,
@@ -34,7 +38,9 @@ from snappy.model.script_management.repository_checkout import RepositoryCheckou
 from snappy.model.script_management.repository_edits import RepositoryEdits
 from snappy.model.script_management.repository_exchange import (
     missing_exchange_references,
-    plan_repository_exchange,
+    repository_collision_differences,
+    repository_exchange_collisions,
+    resolve_repository_exchange,
     verify_repository_snapshot,
 )
 from snappy.model.script_management.repository_operations import RepositoryOperations
@@ -42,7 +48,12 @@ from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource
 from snappy.model.script_management.template_copy import copy_template
 from snappy.model.script_management.template_session import TemplateScriptSession
-from snappy.view.common.dialogs import choose_item, confirm, show_message
+from snappy.view.common.dialogs import (
+    choose_detailed_item,
+    choose_item,
+    confirm,
+    show_message,
+)
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.exchange_options import ExchangeOptionsDialog
@@ -408,36 +419,101 @@ class ScriptWorkspaceController(QObject):
                 status = operations.status()
                 edits = RepositoryEdits(operations)
                 snapshot = edits.inspect()
-                return status, edits, snapshot, plan_repository_exchange(exchange, snapshot)
+                collisions = repository_exchange_collisions(exchange, snapshot)
+                return status, edits, snapshot, collisions
 
             def confirm_plan(result):
-                status, edits, snapshot, changes = result
-                if not changes:
-                    show_message(parent, tr("Repository"), tr("Definitions are already present."))
-                    return
-                message = tr("Branch:") + " " + (status.branch or "—") + "\n\n"
-                message += tr("Files to add:") + "\n" + "\n".join(item.path for item in changes)
-                missing = missing_exchange_references(exchange, snapshot)
-                if missing:
-                    message += "\n\n" + tr("Missing references:") + "\n"
-                    message += "\n".join(
-                        f"{tr('Command') if kind == 'command' else tr('Variable')}: {identity}"
-                        for kind, identity in missing
+                status, edits, snapshot, collisions = result
+                choices = [tr("Cancel"), tr("Create copy"), tr("Replace")]
+
+                def review_collision(index, resolutions):
+                    if index < len(collisions):
+                        collision = collisions[index]
+                        changes = repository_collision_differences(collision)
+
+                        def display(value):
+                            value = str(value)
+                            return value if len(value) <= 180 else value[:177] + "..."
+
+                        message = (
+                            f"{tr('Identity:')} "
+                            f"{collision.key.kind.value}/{collision.key.identity}\n"
+                            f"{tr('Repository file:')} {collision.path}\n\n"
+                            f"{tr('Current and incoming values:')}\n"
+                        )
+                        message += "\n".join(
+                            f"{name}: {display(current)} → {display(incoming)}"
+                            for name, current, incoming in changes
+                        )
+                        message += "\n\n" + tr(
+                            "Create copy assigns a new identity and updates references "
+                            "included in this export."
+                        )
+                        choice = choose_detailed_item(
+                            parent, tr("Review repository definition"), message, choices
+                        )
+                        if choice is None or choice == choices[0]:
+                            return
+                        if choice == choices[2]:
+                            impact = (
+                                "\n".join(collision.impact)
+                                if collision.impact
+                                else tr("No saved commands or scripts reference this identity.")
+                            )
+                            replacement = (
+                                tr("Replace the saved definition at this identity?\n\n")
+                                + message
+                                + "\n\n"
+                                + tr("Existing resources that keep this identity:")
+                                + "\n"
+                                + impact
+                            )
+                            if not confirm(parent, tr("Confirm replacement"), replacement):
+                                return
+                            resolutions[collision.key] = "replace"
+                        else:
+                            resolutions[collision.key] = "copy"
+                        review_collision(index + 1, resolutions)
+                        return
+
+                    reviewed, changes = resolve_repository_exchange(exchange, snapshot, resolutions)
+                    if not changes:
+                        show_message(
+                            parent, tr("Repository"), tr("Definitions are already present.")
+                        )
+                        return
+                    message = tr("Branch:") + " " + (status.branch or "—") + "\n\n"
+                    message += tr("Files to add or replace:") + "\n"
+                    for item in changes:
+                        definition = item.definition
+                        key = definition_key(definition)
+                        operation = (
+                            tr("Replace") if item.expected_revision is not None else tr("Add")
+                        )
+                        message += f"{item.path} — {operation} {key.kind.value}/{key.identity}\n"
+                    missing = missing_exchange_references(reviewed, snapshot)
+                    if missing:
+                        message += "\n" + tr("Missing references:") + "\n"
+                        message += "\n".join(
+                            f"{tr('Command') if kind == 'command' else tr('Variable')}: {identity}"
+                            for kind, identity in missing
+                        )
+                    if not confirm(parent, tr("Export to repository"), message):
+                        return
+
+                    def publish():
+                        if self.store.snapshot().revision != source_snapshot.revision:
+                            raise ValueError(tr("Definitions changed after the preview."))
+                        if edits.operations.status().branch != status.branch:
+                            raise ValueError(tr("Repository branch changed after the preview."))
+                        edits.save(changes, expected_snapshot=snapshot)
+
+                    self._submit(
+                        publish,
+                        lambda _: show_message(parent, tr("Repository"), tr("Export completed.")),
                     )
-                if not confirm(parent, tr("Export to repository"), message):
-                    return
 
-                def publish():
-                    if self.store.snapshot().revision != source_snapshot.revision:
-                        raise ValueError(tr("Definitions changed after the preview."))
-                    if edits.operations.status().branch != status.branch:
-                        raise ValueError(tr("Repository branch changed after the preview."))
-                    edits.save(changes, expected_snapshot=snapshot)
-
-                self._submit(
-                    publish,
-                    lambda _: show_message(parent, tr("Repository"), tr("Export completed.")),
-                )
+                review_collision(0, {})
 
             self._submit(inspect, confirm_plan)
 
