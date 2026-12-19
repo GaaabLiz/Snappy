@@ -33,8 +33,8 @@ class ExecutionMaintenance(QObject):
         super().__init__(parent)
         self.history = history
         self.root = Path(root)
-        self._runner = None
-        self._operation = None
+        self._runner: OperationRunner | None = None
+        self._operation: Operation | None = None
 
     def start(
         self,
@@ -89,6 +89,9 @@ class ExecutionMaintenance(QObject):
     def _finish(self, statistics) -> None:
         operation, runner = self._operation, self._runner
         self._operation = self._runner = None
+        if operation is None or runner is None:
+            self.failed.emit("Execution maintenance completed without an active operation")
+            return
         if operation.is_failed():
             self.failed.emit(operation.error or "Execution maintenance failed")
         else:
