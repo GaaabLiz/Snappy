@@ -262,6 +262,39 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Automatic working directory": {"it": "Cartella di lavoro automatica"},
     "Stop after the first error": {"it": "Interrompi al primo errore"},
+    "Configure starts, then define what the script does in order.": {
+        "it": "Configura gli avvii, poi definisci in ordine cosa deve fare lo script."
+    },
+    "Script name": {"it": "Nome script"},
+    "Description (optional)": {"it": "Descrizione (facoltativa)"},
+    "Notes (optional)": {"it": "Note (facoltative)"},
+    "Choose folder": {"it": "Scegli cartella"},
+    "If left blank, Snappy creates a separate working folder for each run.": {
+        "it": "Se lasci vuoto, Snappy crea una cartella di lavoro separata per ogni esecuzione."
+    },
+    "Automatic starts": {"it": "Avvii automatici"},
+    "Skip later actions when one action fails.": {
+        "it": "Salta le azioni successive se una fallisce."
+    },
+    "Allow automatic triggers to start this script.": {
+        "it": "Consenti ai trigger automatici di avviare questo script."
+    },
+    "Triggers": {"it": "Trigger"},
+    "Actions · execution sequence": {"it": "Azioni · sequenza di esecuzione"},
+    "Add a manual or automatic trigger to start the script.": {
+        "it": "Aggiungi un trigger manuale o automatico per avviare lo script."
+    },
+    "Add actions with the guided action wizard.": {
+        "it": "Aggiungi azioni con la procedura guidata."
+    },
+    "{count} triggers · {actions} actions · Actions are added only after the wizard is complete.": {
+        "it": (
+            "{count} trigger · {actions} azioni · Le azioni vengono aggiunte dopo "
+            "la procedura guidata."
+        )
+    },
+    "Tags: {tags}": {"it": "Tag: {tags}"},
+    "Node options": {"it": "Opzioni nodo"},
     "Nodes": {"it": "Nodi"},
     "Commands": {"it": "Comandi"},
     "Unsaved changes": {"it": "Modifiche non salvate"},
@@ -2387,7 +2420,7 @@ _translations: dict[str, dict[str, str]] = {
     "Edit automatic trigger": {"it": "Modifica trigger automatico"},
     "Scope": {"it": "Ambito"},
     "Activation": {"it": "Attivazione"},
-    "Trigger filter step": {"it": "Filtro"},
+    "Filter step": {"it": "Filtro"},
     "Configure when and on which snapshots this script starts.": {
         "it": "Configura quando e su quali snapshot deve partire questo script."
     },

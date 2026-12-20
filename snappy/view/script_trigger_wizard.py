@@ -200,7 +200,7 @@ class ScriptTriggerWizard(FormDialog):
         ),
     )
 
-    STEP_TITLES = ("Event", "Scope", "Trigger filter step", "Activation")
+    STEP_TITLES = ("Event", "Scope", "Filter step", "Activation")
     PAGE_HEADINGS = (
         "Which event should start the script?",
         "Where should it apply?",

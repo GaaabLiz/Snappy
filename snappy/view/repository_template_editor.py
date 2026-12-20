@@ -60,7 +60,7 @@ class RepositoryTemplateEditor(ScriptEditor):
         self.session = ScriptEditingSession(RepositoryTemplateDraft(snapshot), script)
         self._saving = False
         self.setEnabled(True)
-        self._refresh(self.node_list.currentRow())
+        self._refresh(self.selected_node_index)
         self.saved.emit()
         if self._close_after_save:
             self._close_after_save = False
