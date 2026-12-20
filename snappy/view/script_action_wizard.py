@@ -408,7 +408,16 @@ class ScriptActionWizard(FormDialog):
             def invalid_constant(_):
                 raise ValueError(tr("Invalid JSON value"))
 
-            values["value"] = json.loads(values["value"], parse_constant=invalid_constant)
+            try:
+                values["value"] = json.loads(values["value"], parse_constant=invalid_constant)
+            except json.JSONDecodeError as error:
+                raise ValueError(
+                    tr(
+                        "Correct the JSON value at line {line}, column {column}.",
+                        line=error.lineno,
+                        column=error.colno,
+                    )
+                ) from error
         return cls(**common, target=self.target.value(), **values)
 
     def _forward(self):

@@ -770,6 +770,9 @@ _translations: dict[str, dict[str, str]] = {
     "Full file path": {"it": "Percorso completo del file"},
     "Path relative to the selected folder": {"it": "Percorso relativo alla cartella selezionata"},
     "Choose file": {"it": "Scegli file"},
+    "Correct the JSON value at line {line}, column {column}.": {
+        "it": "Correggi il valore JSON alla riga {line}, colonna {column}.",
+    },
     "Notes": {"it": "Note"},
     "Stop script executions before changing the catalogue.": {
         "it": "Interrompi gli script prima di cambiare catalogo."
