@@ -2,10 +2,9 @@
 
 from math import floor
 
-from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QLineF, QPoint, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QAbstractButton,
     QApplication,
     QFrame,
     QGraphicsProxyWidget,
@@ -23,6 +22,8 @@ class ScriptCanvas(QGraphicsView):
     """Render a derived flow and let users pan, zoom, and reorder within each lane."""
 
     node_selected = Signal(str)
+    node_activated = Signal(str)
+    node_menu_requested = Signal(str, QPoint)
     nodes_reordered = Signal(str, str)
 
     def __init__(self, parent):
@@ -197,16 +198,10 @@ class ScriptCanvas(QGraphicsView):
     def mousePressEvent(self, event):
         if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
             pos = event.position().toPoint()
-            item = self.itemAt(pos)
-            if event.button() == Qt.MouseButton.LeftButton and isinstance(
-                item, QGraphicsProxyWidget
-            ):
-                child = item.widget().childAt(item.mapFromScene(self.mapToScene(pos)).toPoint())
-                if isinstance(child, QAbstractButton):
-                    super().mousePressEvent(event)
-                    return
-                if identity := item.data(0):
-                    self._drag = (identity, pos, item.pos())
+            if event.button() == Qt.MouseButton.LeftButton:
+                item = self._node_at(pos)
+                if item is not None:
+                    self._drag = (item.data(0), pos, item.pos())
                     event.accept()
                     return
             self._pan_at = pos
@@ -214,6 +209,29 @@ class ScriptCanvas(QGraphicsView):
             event.accept()
             return
         super().mousePressEvent(event)
+
+    def _node_at(self, position):
+        item = self.itemAt(position)
+        if isinstance(item, QGraphicsProxyWidget) and item.data(0):
+            return item
+        return None
+
+    def contextMenuEvent(self, event):
+        item = self._node_at(event.pos())
+        if item is not None:
+            self.node_menu_requested.emit(item.data(0), event.globalPos())
+            event.accept()
+            return
+        super().contextMenuEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        item = self._node_at(event.position().toPoint())
+        if event.button() == Qt.MouseButton.LeftButton and item is not None:
+            self._drag = None
+            self.node_activated.emit(item.data(0))
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
 
     def mouseMoveEvent(self, event):
         pos = event.position().toPoint()

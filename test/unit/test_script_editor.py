@@ -1,13 +1,12 @@
 from datetime import UTC, datetime
 
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QWheelEvent
+from PySide6.QtGui import QContextMenuEvent, QWheelEvent
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import (
     FluentStyleSheet,
     RoundMenu,
     StrongBodyLabel,
-    TransparentToolButton,
     renderQss,
 )
 
@@ -120,7 +119,7 @@ def test_editor_uses_fluent_dialog_surface(qtbot, tmp_path, monkeypatch):
     editor.close()
 
 
-def test_canvas_drag_and_menu_order_persist_in_script(qtbot, tmp_path):
+def test_canvas_drag_and_menu_order_persist_in_script(qtbot, tmp_path, monkeypatch):
     from dataclasses import replace
 
     store, session = make_session(tmp_path)
@@ -139,14 +138,23 @@ def test_canvas_drag_and_menu_order_persist_in_script(qtbot, tmp_path):
     assert canvas.cards["second"].y() < canvas.cards["edit"].y()
     edit = canvas.cards["edit"]
     card = edit.widget()
-    button = card.findChild(TransparentToolButton)
     menu = card.findChild(RoundMenu)
-    pos = canvas.mapFromScene(edit.mapToScene(button.geometry().center()))
-    qtbot.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    pos = canvas.mapFromScene(edit.sceneBoundingRect().center())
+    context = QContextMenuEvent(
+        QContextMenuEvent.Reason.Mouse, pos, canvas.viewport().mapToGlobal(pos)
+    )
+    QApplication.sendEvent(canvas.viewport(), context)
     qtbot.waitUntil(menu.isVisible)
     move_up = next(action for action in menu.actions() if action.text() == "Move up")
     menu.close()
     move_up.trigger()
+    edited = []
+    monkeypatch.setattr(editor, "_edit_node", edited.append)
+    canvas.node_activated.disconnect()
+    canvas.node_activated.connect(editor._edit_node)
+    pos = canvas.mapFromScene(canvas.cards["edit"].sceneBoundingRect().center())
+    qtbot.mouseDClick(canvas.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    assert edited == ["edit"]
     assert [node.id for node in session.script.nodes] == ["play", "edit", "second"]
     assert editor.save()
     assert store.snapshot().definitions[session.key].definition.nodes == session.script.nodes

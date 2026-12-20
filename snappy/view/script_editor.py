@@ -31,7 +31,6 @@ from qfluentwidgets import (
     StrongBodyLabel,
     SwitchButton,
     TextEdit,
-    TransparentToolButton,
     qconfig,
 )
 from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
@@ -148,6 +147,8 @@ class ScriptEditor(QDialog):
         self.splitter.setHandleWidth(5)
         self.canvas = ScriptCanvas(self.splitter)
         self.canvas.node_selected.connect(self._select_node)
+        self.canvas.node_activated.connect(self._edit_node)
+        self.canvas.node_menu_requested.connect(self._show_node_menu)
         self.canvas.nodes_reordered.connect(self._swap_nodes)
         self.splitter.addWidget(self.canvas)
         self.splitter.addWidget(self._build_inspector())
@@ -462,11 +463,7 @@ class ScriptEditor(QDialog):
         identity_layout.addWidget(detail)
         layout.addWidget(identity, 1)
 
-        options_button = TransparentToolButton(FluentIcon.MORE, card)
-        options_button.setFixedSize(30, 30)
-        options_button.setAccessibleName(tr("Node options"))
-        options_button.setToolTip(tr("Node options"))
-        menu = RoundMenu(parent=card)
+        menu = card.options_menu = RoundMenu(parent=card)
         edit_action = Action(FluentIcon.EDIT, tr("Edit"), menu)
         edit_action.triggered.connect(
             lambda _checked=False, identity=node.id: self._edit_node(identity)
@@ -491,14 +488,11 @@ class ScriptEditor(QDialog):
         )
         menu.addAction(remove_action)
 
-        def show_options():
-            item = self.canvas.cards[node.id]
-            anchor = item.mapToScene(options_button.geometry().bottomLeft())
-            menu.exec(self.canvas.viewport().mapToGlobal(self.canvas.mapFromScene(anchor)))
-
-        options_button.clicked.connect(show_options)
-        layout.addWidget(options_button)
         return card
+
+    def _show_node_menu(self, node_id, position):
+        self._select_node(node_id)
+        self.canvas.cards[node_id].widget().options_menu.exec(position)
 
     @staticmethod
     def _node_icon(node: d.Node):
