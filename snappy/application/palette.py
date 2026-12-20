@@ -22,6 +22,9 @@ class AppColor(Enum):
     ERROR = ("#b42335", "#ff99a4")
     STOP = ("#e5484d", "#e5484d")
 
+    SCRIPT_INSPECTOR_HEADER = ("#eef1f7", "#303039")
+    SCRIPT_INSPECTOR_BORDER = ("#c8cedb", "#50505b")
+
     SCRIPT_PURPLE = ("#6337a9", "#bea3ff")
     SCRIPT_BLUE = ("#235b91", "#8cbde8")
     SCRIPT_AMBER = ("#79530b", "#e8bb73")

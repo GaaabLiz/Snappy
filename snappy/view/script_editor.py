@@ -107,31 +107,48 @@ class ScriptInspectorSection(SimpleCardWidget):
 
     def __init__(self, parent, title, icon, *, expanded=False):
         super().__init__(parent)
+        self.setObjectName("scriptInspectorSection")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 8, 10, 10)
-        layout.setSpacing(6)
-        row = QHBoxLayout()
-        label = StrongBodyLabel(title, self)
-        glyph = IconWidget(icon, self)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(0)
+        self.header = QWidget(self)
+        self.header.setObjectName("scriptInspectorHeader")
+        row = QHBoxLayout(self.header)
+        row.setContentsMargins(12, 9, 10, 9)
+        label = StrongBodyLabel(title, self.header)
+        glyph = IconWidget(icon, self.header)
         glyph.setFixedSize(18, 18)
         row.addWidget(glyph)
         row.addWidget(label, 1)
-        self.toggle = ExpandButton(self)
+        self.toggle = ExpandButton(self.header)
         self.toggle.setAccessibleName(title)
         self.toggle.setToolTip(title)
         row.addWidget(self.toggle)
-        layout.addLayout(row)
+        layout.addWidget(self.header)
         self.body = QWidget(self)
         self.fields = QVBoxLayout(self.body)
-        self.fields.setContentsMargins(2, 4, 2, 0)
-        self.fields.setSpacing(10)
+        self.fields.setContentsMargins(12, 14, 12, 14)
+        self.fields.setSpacing(12)
         layout.addWidget(self.body)
         self.toggle.clicked.connect(lambda: self.set_expanded(self.body.isHidden()))
+        qconfig.themeChanged.connect(self._apply_style)
         self.set_expanded(expanded)
 
     def set_expanded(self, expanded: bool):
         self.body.setVisible(expanded)
         self.toggle.setExpand(expanded)
+        self._apply_style()
+
+    def _apply_style(self, *_):
+        expanded = not self.body.isHidden()
+        border = AppColor.SCRIPT_INSPECTOR_BORDER.css()
+        header = AppColor.SCRIPT_INSPECTOR_HEADER.css() if expanded else "transparent"
+        bottom = f"1px solid {border}" if expanded else "none"
+        self.setStyleSheet(
+            f"QWidget#scriptInspectorSection {{ border: 1px solid {border}; border-radius: 8px; }}"
+            f"QWidget#scriptInspectorHeader {{ background: {header}; "
+            f"border-bottom: {bottom}; border-top-left-radius: 7px; border-top-right-radius: 7px; }}"
+        )
 
 
 class ScriptEditor(QDialog):
