@@ -144,6 +144,7 @@ class ScriptEditor(QDialog):
         self.session = session
         self.shareable = shareable
         self._selected_node_id: str | None = None
+        self.node_menu: RoundMenu | None = None
         self.resize(1320, 760)
         self.setMinimumSize(980, 650)
 
@@ -416,11 +417,11 @@ class ScriptEditor(QDialog):
         commands = {command.id: command for command in self._commands()}
         self.canvas.set_flow(
             [
-                (node.id, self._node_card(node, index, len(triggers), commands))
+                (node.id, self._node_card(node, index, commands))
                 for index, node in enumerate(triggers)
             ],
             [
-                (node.id, self._node_card(node, index, len(actions), commands))
+                (node.id, self._node_card(node, index, commands))
                 for index, node in enumerate(actions)
             ],
         )
@@ -429,7 +430,7 @@ class ScriptEditor(QDialog):
         )
         self._title()
 
-    def _node_card(self, node: d.Node, index: int, count: int, commands):
+    def _node_card(self, node: d.Node, index: int, commands):
         trigger = isinstance(node, d.Trigger)
         accent = AppColor.SCRIPT_PURPLE if trigger else AppColor.SCRIPT_TEAL
         card = ScriptNodeCard(accent, trigger=trigger)
@@ -478,7 +479,19 @@ class ScriptEditor(QDialog):
                 )
         layout.addWidget(identity, 1, Qt.AlignmentFlag.AlignVCenter)
 
-        menu = card.options_menu = RoundMenu(parent=card)
+        return card
+
+    def _show_node_menu(self, node_id, position):
+        self._select_node(node_id)
+        nodes = self.session.script.nodes
+        node = next(node for node in nodes if node.id == node_id)
+        kind = d.Trigger if isinstance(node, d.Trigger) else d.Action
+        siblings = [entry.id for entry in nodes if isinstance(entry, kind)]
+        index = siblings.index(node_id)
+        if self.node_menu is not None:
+            self.node_menu.close()
+            self.node_menu.deleteLater()
+        menu = self.node_menu = RoundMenu(parent=self)
         edit_action = Action(FluentIcon.EDIT, tr("Edit"), menu)
         edit_action.triggered.connect(
             lambda _checked=False, identity=node.id: self._edit_node(identity)
@@ -489,7 +502,7 @@ class ScriptEditor(QDialog):
             (1, tr("Move down"), FluentIcon.DOWN),
         ):
             move = Action(icon, label, menu)
-            move.setEnabled(0 <= index + offset < count)
+            move.setEnabled(0 <= index + offset < len(siblings))
             move.triggered.connect(
                 lambda _checked=False, identity=node.id, step=offset: self._move_node(
                     identity, step
@@ -503,11 +516,7 @@ class ScriptEditor(QDialog):
         )
         menu.addAction(remove_action)
 
-        return card
-
-    def _show_node_menu(self, node_id, position):
-        self._select_node(node_id)
-        self.canvas.cards[node_id].widget().options_menu.exec(position)
+        menu.exec(position)
 
     @staticmethod
     def _node_icon(node: d.Node):

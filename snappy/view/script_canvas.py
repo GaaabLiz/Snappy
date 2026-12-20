@@ -216,14 +216,6 @@ class ScriptCanvas(QGraphicsView):
             return item
         return None
 
-    def contextMenuEvent(self, event):
-        item = self._node_at(event.pos())
-        if item is not None:
-            self.node_menu_requested.emit(item.data(0), event.globalPos())
-            event.accept()
-            return
-        super().contextMenuEvent(event)
-
     def mouseDoubleClickEvent(self, event):
         item = self._node_at(event.position().toPoint())
         if event.button() == Qt.MouseButton.LeftButton and item is not None:
@@ -260,6 +252,12 @@ class ScriptCanvas(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.RightButton:
+            item = self._node_at(event.position().toPoint())
+            if item is not None:
+                self.node_menu_requested.emit(item.data(0), event.globalPosition().toPoint())
+                event.accept()
+                return
         if self._pan_at is not None:
             self._pan_at = None
             self.setCursor(Qt.CursorShape.OpenHandCursor)

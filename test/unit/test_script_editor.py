@@ -1,11 +1,10 @@
 from datetime import UTC, datetime
 
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QContextMenuEvent, QWheelEvent
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import (
     FluentStyleSheet,
-    RoundMenu,
     StrongBodyLabel,
     renderQss,
 )
@@ -138,14 +137,10 @@ def test_canvas_drag_and_menu_order_persist_in_script(qtbot, tmp_path, monkeypat
     assert [node.id for node in session.script.nodes] == ["play", "second", "edit"]
     assert canvas.cards["second"].y() < canvas.cards["edit"].y()
     edit = canvas.cards["edit"]
-    card = edit.widget()
-    menu = card.findChild(RoundMenu)
     pos = canvas.mapFromScene(edit.sceneBoundingRect().center())
-    context = QContextMenuEvent(
-        QContextMenuEvent.Reason.Mouse, pos, canvas.viewport().mapToGlobal(pos)
-    )
-    QApplication.sendEvent(canvas.viewport(), context)
-    qtbot.waitUntil(menu.isVisible)
+    qtbot.mouseClick(canvas.viewport(), Qt.MouseButton.RightButton, pos=pos)
+    qtbot.waitUntil(lambda: editor.node_menu is not None and editor.node_menu.isVisible())
+    menu = editor.node_menu
     move_up = next(action for action in menu.actions() if action.text() == "Move up")
     menu.close()
     move_up.trigger()
