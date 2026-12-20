@@ -8,6 +8,7 @@ from qfluentwidgets import (
     CommandBar,
     LineEdit,
     SimpleCardWidget,
+    RadioButton,
     SwitchButton,
     TextEdit,
     TransparentDropDownPushButton,
@@ -55,7 +56,7 @@ def test_script_and_node_editors_use_fluent_controls(qtbot, tmp_path, monkeypatc
     assert isinstance(editor.notes, TextEdit)
     assert isinstance(editor.icon, ComboBox)
     assert isinstance(editor.color, ComboBox)
-    assert isinstance(editor.automatic, SwitchButton)
+    assert isinstance(editor.automatic_choices.checkedButton(), RadioButton)
     assert len(editor.canvas.cards) == 2
 
     parent = QWidget()

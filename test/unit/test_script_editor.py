@@ -103,6 +103,7 @@ def test_working_directory_picker_updates_draft(qtbot, tmp_path, monkeypatch):
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(tmp_path))
+    editor.directory_choices.button(1).setChecked(True)
     editor.choose_directory.click()
     assert session.script.working_directory == str(tmp_path)
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: "")

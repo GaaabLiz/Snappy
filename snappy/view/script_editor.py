@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QDialog,
     QFileDialog,
     QHBoxLayout,
@@ -16,7 +17,6 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import (
     Action,
     CaptionLabel,
-    CheckBox,
     ComboBox,
     DropDownPushButton,
     FluentIcon,
@@ -30,7 +30,6 @@ from qfluentwidgets import (
     SingleDirectionScrollArea,
     StrongBodyLabel,
     SubtitleLabel,
-    SwitchButton,
     TextEdit,
     VerticalSeparator,
     qconfig,
@@ -62,7 +61,7 @@ from snappy.view.script_appearance import SCRIPT_COLORS, SCRIPT_ICONS
 from snappy.view.script_canvas import ScriptCanvas
 from snappy.view.script_card import ScriptCardIdentity, ScriptIconTile
 from snappy.view.script_node_editor import ScriptNodeEditor
-from snappy.view.script_trigger_wizard import ScriptTriggerWizard
+from snappy.view.script_trigger_wizard import ScriptTriggerWizard, TriggerChoiceCard
 
 
 class ScriptNodeCard(SimpleCardWidget):
@@ -191,8 +190,9 @@ class ScriptEditor(QDialog):
         self.description.textChanged.connect(self._fields_changed)
         self.notes.textChanged.connect(self._fields_changed)
         self.working_directory.textChanged.connect(self._fields_changed)
-        self.stop_on_error.toggled.connect(self._fields_changed)
-        self.automatic.checkedChanged.connect(self._automatic_toggled)
+        self.directory_choices.idToggled.connect(self._directory_toggled)
+        self.error_choices.idToggled.connect(self._execution_toggled)
+        self.automatic_choices.idToggled.connect(self._execution_toggled)
         self.icon.currentIndexChanged.connect(self._fields_changed)
         self.color.currentIndexChanged.connect(self._fields_changed)
         qconfig.themeChanged.connect(self._theme_changed)
@@ -251,31 +251,40 @@ class ScriptEditor(QDialog):
         self._field(self.appearance_section, tr("Preview"), preview)
 
         self.execution_section = ScriptInspectorSection(host, tr("Execution"), FluentIcon.PLAY)
-        self.working_directory = LineEdit(self.execution_section.body)
+        self.directory_choices = self._execution_choices(
+            tr("Working directory"),
+            (FluentIcon.HISTORY, tr("Automatic folder")),
+            (FluentIcon.FOLDER, tr("Choose a folder manually")),
+            bool(script.working_directory),
+        )
+        self.directory_fields = QWidget(self.execution_section.body)
+        directory_layout = QVBoxLayout(self.directory_fields)
+        directory_layout.setContentsMargins(0, 0, 0, 0)
+        directory_layout.setSpacing(6)
+        self.working_directory = LineEdit(self.directory_fields)
         self.working_directory.setText(script.working_directory)
-        self.working_directory.setPlaceholderText(tr("Automatic working directory"))
-        self._field(self.execution_section, tr("Working directory"), self.working_directory)
+        self.working_directory.setAccessibleName(tr("Working directory"))
+        directory_layout.addWidget(self.working_directory)
         self.choose_directory = PushButton(
-            tr("Choose folder"), self.execution_section.body, FluentIcon.FOLDER
+            tr("Choose folder"), self.directory_fields, FluentIcon.FOLDER
         )
         self.choose_directory.clicked.connect(self._choose_working_directory)
-        execution = self.execution_section.fields
-        execution.addWidget(self.choose_directory)
-        help_text = CaptionLabel(
-            tr("If left blank, Snappy creates a separate working folder for each run."),
-            self.execution_section.body,
+        directory_layout.addWidget(self.choose_directory)
+        self.directory_fields.setVisible(bool(script.working_directory))
+        self.execution_section.fields.addWidget(self.directory_fields)
+
+        self.error_choices = self._execution_choices(
+            tr("Error handling"),
+            (FluentIcon.PLAY, tr("Continue with the remaining actions")),
+            (FluentIcon.CANCEL, tr("Stop after the first error")),
+            script.stop_on_error,
         )
-        help_text.setWordWrap(True)
-        execution.addWidget(help_text)
-        self.stop_on_error = CheckBox(tr("Stop after the first error"), self.execution_section.body)
-        self.stop_on_error.setChecked(script.stop_on_error)
-        self.stop_on_error.setToolTip(tr("Skip later actions when one action fails."))
-        execution.addWidget(self.stop_on_error)
-        self.automatic = SwitchButton(self.execution_section.body)
-        self.automatic.setChecked(script.automatic_enabled)
-        self.automatic.setToolTip(tr("Allow automatic triggers to start this script."))
-        self._update_automatic_label(script.automatic_enabled)
-        self._field(self.execution_section, tr("Automatic starts"), self.automatic)
+        self.automatic_choices = self._execution_choices(
+            tr("Automatic starts"),
+            (FluentIcon.CLOSE, tr("Disable automatic starts")),
+            (FluentIcon.PLAY, tr("Enable automatic starts")),
+            script.automatic_enabled,
+        )
 
         self.notes_section = ScriptInspectorSection(host, tr("Notes"), FluentIcon.EDIT)
         self.notes = TextEdit(self.notes_section.body)
@@ -292,6 +301,34 @@ class ScriptEditor(QDialog):
         layout.addStretch(1)
         scroll.setWidget(host)
         return scroll
+
+    def _execution_choices(self, title, off, on, enabled):
+        body = self.execution_section.body
+        choices = QWidget(body)
+        layout = QVBoxLayout(choices)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        group = QButtonGroup(choices)
+        for value, (icon, label) in enumerate((off, on)):
+            card = TriggerChoiceCard(icon, label, "", choices)
+            card.title.setWordWrap(True)
+            card.description.hide()
+            card.setMinimumHeight(48)
+            group.addButton(card.radio, value)
+            card.radio.toggled.connect(card.set_selected)
+            layout.addWidget(card)
+        group.button(int(enabled)).setChecked(True)
+        self._field(self.execution_section, title, choices)
+        return group
+
+    def _directory_toggled(self, value, checked):
+        if checked:
+            self.directory_fields.setVisible(bool(value))
+            self._fields_changed()
+
+    def _execution_toggled(self, _value, checked):
+        if checked:
+            self._fields_changed()
 
     @staticmethod
     def _field(section, title, field):
@@ -374,20 +411,15 @@ class ScriptEditor(QDialog):
             name=self.name.text().strip(),
             description=self.description.toPlainText(),
             notes=self.notes.toPlainText(),
-            working_directory=self.working_directory.text().strip(),
-            stop_on_error=self.stop_on_error.isChecked(),
-            automatic_enabled=self.automatic.isChecked(),
+            working_directory=(
+                self.working_directory.text().strip() if self.directory_choices.checkedId() else ""
+            ),
+            stop_on_error=bool(self.error_choices.checkedId()),
+            automatic_enabled=bool(self.automatic_choices.checkedId()),
             icon=self.icon.currentData(),
             color=self.color.currentData(),
         )
         self._title()
-
-    def _automatic_toggled(self, checked):
-        self._update_automatic_label(checked)
-        self._fields_changed()
-
-    def _update_automatic_label(self, checked):
-        self.automatic.label.setText(tr("On") if checked else tr("Off"))
 
     def _title(self):
         title = tr("Create script") if self.session.is_new else tr("Edit script")
@@ -615,7 +647,7 @@ class ScriptEditor(QDialog):
         )
         if dialog.exec() and dialog.result_trigger is not None:
             self.session.put_node(dialog.result_trigger)
-            self.automatic.setChecked(dialog.automatic_enabled)
+            self.automatic_choices.button(int(dialog.automatic_enabled)).setChecked(True)
             self.session.update(automatic_enabled=dialog.automatic_enabled)
             self._refresh(dialog.result_trigger.id)
 
@@ -639,7 +671,7 @@ class ScriptEditor(QDialog):
             )
             if dialog.exec() and dialog.result_trigger is not None:
                 self.session.put_node(dialog.result_trigger)
-                self.automatic.setChecked(dialog.automatic_enabled)
+                self.automatic_choices.button(int(dialog.automatic_enabled)).setChecked(True)
                 self.session.update(automatic_enabled=dialog.automatic_enabled)
                 self._refresh(node.id)
             return
