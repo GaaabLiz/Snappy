@@ -639,7 +639,10 @@ class ScriptWorkspaceController(QObject):
             manager.open()
             return
         manager = RepositoryManagerController(
-            self.view, self.store.repositories_dir, self._submit, self._track_repository_job
+            self.view, self.store.repositories_dir, self._submit, self._track_repository_job,
+            action_catalogues=(
+                self.store.environment.action_catalogues if self.store.environment else ()
+            ),
         )
         self._repository_manager = manager
         manager.view.destroyed.connect(lambda *_: setattr(self, "_repository_manager", None))

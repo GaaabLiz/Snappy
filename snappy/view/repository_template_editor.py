@@ -23,8 +23,8 @@ class RepositoryTemplateEditor(ScriptEditor):
 
     save_requested = Signal(object)
 
-    def __init__(self, parent, session):
-        super().__init__(parent, session, shareable=True)
+    def __init__(self, parent, session, *, action_catalogues=()):
+        super().__init__(parent, session, shareable=True, action_catalogues=action_catalogues)
         self._saving = False
         self._closing_request = False
         self._close_after_save = False

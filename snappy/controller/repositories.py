@@ -56,11 +56,12 @@ class RepositoryManagerController(QObject):
     ``track`` informs the workspace so application close waits for Git work.
     """
 
-    def __init__(self, parent, root: Path, submit, track):
+    def __init__(self, parent, root: Path, submit, track, *, action_catalogues=()):
         super().__init__(parent)
         self.root = root
         self.submit = submit
         self.track = track
+        self.action_catalogues = action_catalogues
         self.view = RepositoryManagerWindow(parent)
         self.view.destroyed.connect(self.deleteLater)
         self.view.create_requested.connect(lambda: self._add(False))
@@ -391,7 +392,9 @@ class RepositoryManagerController(QObject):
             now = datetime.now(timezone.utc)
             script = definitions.Script(uuid4().hex, "", getpass.getuser(), now, now, ())
         session = ScriptEditingSession(RepositoryTemplateDraft(details.snapshot), script)
-        editor = RepositoryTemplateEditor(details, session)
+        editor = RepositoryTemplateEditor(
+            details, session, action_catalogues=self.action_catalogues
+        )
 
         def publish(changes):
             if self.view.busy:

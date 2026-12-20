@@ -7,7 +7,7 @@ from pathlib import Path
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.domain import script_definitions as d
-from snappy.model.script_management.validation import _target
+from snappy.model.script_management.validation import validate_file_target
 
 
 @contextmanager
@@ -25,7 +25,7 @@ def resolve_file_target(
     directory targets never require catalogue access. Publication must happen
     inside this context, so a provider can retain its lock through the edit.
     """
-    _target(target)
+    validate_file_target(target)
     if target.location is d.FileLocation.LOCAL:
         candidate = Path(target.path)
         if not candidate.is_absolute():
