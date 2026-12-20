@@ -251,7 +251,7 @@ class ScriptEditor(QDialog):
         self._field(self.details_section, tr("Description"), self.description)
 
         self.appearance_section = ScriptInspectorSection(
-            host, tr("Appearance"), FluentIcon.PALETTE, expanded=True
+            host, tr("Appearance"), FluentIcon.PALETTE
         )
         self.icon = ComboBox(self.appearance_section.body)
         self.color = ComboBox(self.appearance_section.body)

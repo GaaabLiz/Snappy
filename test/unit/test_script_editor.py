@@ -195,6 +195,9 @@ def test_empty_canvas_and_script_appearance(qtbot, tmp_path, monkeypatch):
     assert editor.header_name.isHidden()
     assert not editor.canvas.cards
     assert not editor.save_button.isEnabled()
+    assert not editor.details_section.body.isHidden()
+    assert editor.appearance_section.body.isHidden()
+    assert editor.execution_section.body.isHidden()
     assert editor.notes_section.body.isHidden()
     editor.notes_section.toggle.click()
     assert not editor.notes_section.body.isHidden()
