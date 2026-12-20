@@ -1,6 +1,7 @@
 """Edit one trigger or action without publishing the enclosing script."""
 
 import json
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -48,12 +49,28 @@ class ScriptNodeEditor(FormDialog):
     )
 
     def __init__(
-        self, parent: QWidget, commands=(), node: d.Node | None = None, *, catalogues=None
+        self,
+        parent: QWidget,
+        commands=(),
+        node: d.Node | None = None,
+        *,
+        catalogues=None,
+        allowed_types: Iterable[type[d.Node]] | None = None,
     ):
         super().__init__(tr("Configure node"), parent, translate=tr)
         self.yesButton.setText(tr("OK"))
         self.node = node
         self.catalogues = dict(catalogues or {})
+        requested_types = set(allowed_types) if allowed_types is not None else None
+        self.available_types = tuple(
+            (label, cls)
+            for label, cls in self.TYPES
+            if requested_types is None or cls in requested_types
+        )
+        if not self.available_types:
+            raise ValueError("At least one node type must be available")
+        self.page_indexes = {d.ManualTrigger: 0}
+        self.file_fields = {}
         self.widget.setMinimumWidth(520)
         # The longest node forms must remain readable in a small editor window.
         scroll = SingleDirectionScrollArea(self)
@@ -69,17 +86,23 @@ class ScriptNodeEditor(FormDialog):
         self.viewLayout.insertWidget(self.viewLayout.count() - 1, scroll)
         common = QFormLayout()
         self.kind = ComboBox(self)
-        for label, cls in self.TYPES:
+        for label, cls in self.available_types:
             self.kind.addItem(tr(label), userData=cls)
         self.name = LineEdit(self)
         self.description = LineEdit(self)
         common.addRow(tr("Type"), self.kind)
+        kind_label = common.labelForField(self.kind)
+        if len(self.available_types) == 1:
+            self.kind.hide()
+            if kind_label is not None:
+                kind_label.hide()
         common.addRow(tr("Name"), self.name)
         common.addRow(tr("Description"), self.description)
         layout.addLayout(common)
         self.pages = QStackedWidget(self)
         layout.addWidget(self.pages)
         self.pages.addWidget(QWidget(self))
+        self.page_indexes[d.ManualTrigger] = 0
         auto, form = self._page()
         self.event_type = self._enum(form, "Event", d.EventType)
         self.catalogue = self._identity(form, "Catalogue ID (empty means all)", "catalogue")
@@ -87,14 +110,13 @@ class ScriptNodeEditor(FormDialog):
             form, "Snapshot IDs (comma separated)", "snapshot", multiple=True
         )
         self.tags = self._line(form, "Tags (comma separated)")
-        self.pages.addWidget(auto)
+        self.page_indexes[d.AutomaticTrigger] = self.pages.addWidget(auto)
         command, form = self._page()
         self.command = ComboBox(self)
         for item in commands:
             self.command.addItem(item.name, userData=item.id)
         form.addRow(tr("Command"), self.command)
-        self.pages.addWidget(command)
-        self.file_fields = []
+        self.page_indexes[d.RunCommand] = self.pages.addWidget(command)
         for cls in (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson):
             page, form = self._page()
             target = self._target_form(form)
@@ -110,17 +132,22 @@ class ScriptNodeEditor(FormDialog):
                 fields["first_only"] = CheckBox(tr("Replace first match only"), page)
                 fields["first_only"].setChecked(True)
                 form.addRow(fields["first_only"])
-            self.file_fields.append((target, fields))
-            self.pages.addWidget(page)
+            self.file_fields[cls] = (target, fields)
+            self.page_indexes[cls] = self.pages.addWidget(page)
         backup, form = self._page()
         self.backup_source = self._enum(form, "Snapshot source", d.TargetSource)
         self.backup_type = self._enum(form, "Backup type", d.BackupType)
         self.backup_catalogue = self._identity(form, "Catalogue ID", "catalogue")
         self.backup_snapshot = self._identity(form, "Snapshot ID", "snapshot")
-        self.pages.addWidget(backup)
-        self.kind.currentIndexChanged.connect(self.pages.setCurrentIndex)
+        self.page_indexes[d.CreateBackup] = self.pages.addWidget(backup)
+        self.kind.currentIndexChanged.connect(self._show_kind_page)
         if node is not None:
             self._load(node)
+        else:
+            self._show_kind_page()
+
+    def _show_kind_page(self):
+        self.pages.setCurrentIndex(self.page_indexes[self.kind.currentData()])
 
     def _page(self):
         page = QWidget(self)
@@ -223,7 +250,7 @@ class ScriptNodeEditor(FormDialog):
         elif isinstance(node, d.RunCommand):
             self._select(self.command, node.command_id)
         elif isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
-            target, fields = self.file_fields[self.kind.currentIndex() - 3]
+            target, fields = self.file_fields[type(node)]
             if node.target:
                 for key, widget in target.items():
                     value = getattr(node.target, key)
@@ -283,7 +310,7 @@ class ScriptNodeEditor(FormDialog):
                 catalogue_id=self.backup_catalogue.text().strip(),
                 snapshot_id=self.backup_snapshot.text().strip(),
             )
-        target_fields, fields = self.file_fields[self.kind.currentIndex() - 3]
+        target_fields, fields = self.file_fields[cls]
         target = d.FileTarget(
             **{
                 key: widget.currentData() if isinstance(widget, ComboBox) else widget.text().strip()
