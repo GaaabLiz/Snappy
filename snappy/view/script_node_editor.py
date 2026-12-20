@@ -78,7 +78,8 @@ class ScriptNodeForm(QWidget):
         scroll.setWidgetResizable(True)
         scroll.enableTransparentBackground()
         scroll.setMinimumHeight(200)
-        scroll.setMaximumHeight(max(300, parent.height() - 180))
+        scroll.setMaximumHeight(max(420, parent.height() - 180))
+        self.scroll = scroll
         page = QWidget(scroll)
         page.setObjectName("scriptNodeFields")
         page.setStyleSheet("QWidget#scriptNodeFields { background: transparent; }")

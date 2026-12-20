@@ -174,6 +174,32 @@ _translations: dict[str, dict[str, str]] = {
     "Replace text with regex": {"it": "Sostituisci testo con espressione regolare"},
     "Set INI value": {"it": "Imposta valore INI"},
     "Set JSON value": {"it": "Imposta valore JSON"},
+    "Choose an action type": {"it": "Scegli il tipo di azione"},
+    "The wizard guides setup before adding the action to the sequence.": {
+        "it": "La procedura guidata configura l’azione prima di aggiungerla alla sequenza."
+    },
+    "Runs a reusable command.": {"it": "Esegue un comando riutilizzabile."},
+    "Finds and replaces text in a file.": {"it": "Trova e sostituisce del testo in un file."},
+    "Finds and replaces a regular expression.": {
+        "it": "Trova e sostituisce un’espressione regolare."
+    },
+    "Sets a key in an INI file.": {"it": "Imposta una chiave in un file INI."},
+    "Sets a key in a JSON file.": {"it": "Imposta una chiave in un file JSON."},
+    "Creates a snapshot backup.": {"it": "Crea una copia di backup di uno snapshot."},
+    "Set the name, file, and values. The fields depend on the selected action.": {
+        "it": "Imposta nome, file e valori. I campi dipendono dall’azione selezionata."
+    },
+    "Review the action": {"it": "Controlla il riepilogo dell’azione"},
+    "The action enters the sequence only after you confirm this step.": {
+        "it": "L’azione entra nella sequenza solo dopo aver confermato questo passaggio."
+    },
+    "Configuration is valid": {"it": "Configurazione valida"},
+    "After confirmation, the action is added to the end of the sequence.": {
+        "it": "Dopo la conferma, l’azione viene aggiunta in fondo alla sequenza."
+    },
+    "Choose an action type before continuing.": {
+        "it": "Scegli un tipo di azione prima di continuare."
+    },
     "Event": {"it": "Evento"},
     "Catalogue ID (empty means all)": {"it": "ID catalogo (vuoto per tutti)"},
     "Snapshot IDs (comma separated)": {"it": "ID snapshot (separati da virgola)"},
