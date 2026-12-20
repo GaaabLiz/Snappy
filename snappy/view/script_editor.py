@@ -363,7 +363,13 @@ class ScriptEditor(QDialog):
         identity = QVBoxLayout()
         identity.setSpacing(2)
         self.header_title = SubtitleLabel(header)
-        identity.addWidget(self.header_title)
+        heading = QHBoxLayout()
+        heading.setSpacing(8)
+        heading.addWidget(self.header_title)
+        self.save_status = CaptionLabel(header)
+        heading.addWidget(self.save_status, 0, Qt.AlignmentFlag.AlignVCenter)
+        heading.addStretch(1)
+        identity.addLayout(heading)
         self.header_name = CaptionLabel(header)
         self.header_name.setTextFormat(Qt.TextFormat.PlainText)
         self.header_name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -438,11 +444,25 @@ class ScriptEditor(QDialog):
         self.header_title.setText(title)
         self._set_preview_text(self.header_name, script.name)
         self.header_name.setVisible(not self.session.is_new and bool(script.name))
-        self.cancel_button.setText(tr("Cancel") if self.session.dirty else tr("Close"))
+        dirty = self._has_unsaved_changes()
+        self.cancel_button.setText(tr("Cancel") if dirty else tr("Close"))
+        self.save_status.setText(tr("Unsaved changes") if dirty else tr("Saved"))
+        color = AppColor.SCRIPT_AMBER if dirty else AppColor.SCRIPT_GREEN
+        background = AppColor.SCRIPT_AMBER_TILE if dirty else AppColor.SCRIPT_GREEN_TILE
+        self.save_status.setStyleSheet(
+            f"color: {color.css()}; background: {background.css()}; "
+            "border-radius: 8px; padding: 3px 8px;"
+        )
         self.preview.set_script(script)
-        self.setWindowTitle(title + (" *" if self.session.dirty else ""))
+        self.setWindowTitle(title + (" *" if dirty else ""))
         self.save_button.setText(tr("Create script") if self.session.is_new else tr("Save script"))
-        self.save_button.setEnabled(bool(script.name.strip()))
+        self.save_button.setEnabled(bool(script.name.strip()) and not self._needs_working_directory())
+
+    def _needs_working_directory(self):
+        return self.directory_choices.checkedId() == 1 and not self.working_directory.text().strip()
+
+    def _has_unsaved_changes(self):
+        return self.session.dirty or self._needs_working_directory()
 
     @staticmethod
     def _set_preview_text(label, text):
@@ -810,7 +830,7 @@ class ScriptEditor(QDialog):
         return True
 
     def closeEvent(self, event):
-        if self.session.dirty:
+        if self._has_unsaved_changes():
             choice = choose_three(
                 self,
                 tr("Unsaved changes"),
@@ -821,9 +841,16 @@ class ScriptEditor(QDialog):
             if choice == 0:
                 event.ignore()
                 return
-            if choice == 1 and not self.save():
-                event.ignore()
-                return
+            if choice == 1:
+                if self._needs_working_directory():
+                    self.execution_section.set_expanded(True)
+                    self.working_directory.setFocus()
+                    show_message(self, tr("Save script"), tr("Choose a working directory."))
+                    event.ignore()
+                    return
+                if not self.save():
+                    event.ignore()
+                    return
         event.accept()
         self.done(QDialog.DialogCode.Rejected)
 
