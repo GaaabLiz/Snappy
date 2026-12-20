@@ -1,15 +1,15 @@
-"""Create and edit scripts in the approved two-tab Fluent workspace."""
+"""Create and edit scripts in a Fluent flow workspace."""
 
 from datetime import datetime, timezone
 
-from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtGui import QPainter, QPen
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QHBoxLayout,
     QSizePolicy,
-    QStackedWidget,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -17,23 +17,24 @@ from qfluentwidgets import (
     Action,
     CaptionLabel,
     CheckBox,
+    ComboBox,
     DropDownPushButton,
     FluentIcon,
+    HorizontalSeparator,
     IconWidget,
-    InfoBadge,
     LineEdit,
     PrimaryPushButton,
     PushButton,
     RoundMenu,
-    SegmentedWidget,
     SimpleCardWidget,
     SingleDirectionScrollArea,
     StrongBodyLabel,
-    SubtitleLabel,
     SwitchButton,
     TextEdit,
     TransparentToolButton,
+    qconfig,
 )
+from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
@@ -56,6 +57,9 @@ from snappy.view.script_action_wizard import (
     action_icon,
     action_summary,
 )
+from snappy.view.script_appearance import SCRIPT_COLORS, SCRIPT_ICONS, script_appearance
+from snappy.view.script_canvas import ScriptCanvas
+from snappy.view.script_card import ScriptIconTile
 from snappy.view.script_node_editor import ScriptNodeEditor
 from snappy.view.script_trigger_wizard import ScriptTriggerWizard
 
@@ -63,11 +67,11 @@ from snappy.view.script_trigger_wizard import ScriptTriggerWizard
 class ScriptNodeCard(SimpleCardWidget):
     """Clickable script node card with a Fluent accent outline when selected."""
 
-    def __init__(self, parent: QWidget):
-        super().__init__(parent)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
+    def __init__(self, accent: AppColor):
+        super().__init__()
+        self.accent = accent
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
         self.setMinimumHeight(72)
-        self.setMaximumHeight(96)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setBorderRadius(6)
         self._selected = False
@@ -78,16 +82,52 @@ class ScriptNodeCard(SimpleCardWidget):
 
     def paintEvent(self, event):
         super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(self.accent.color(), 3)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        painter.drawLine(3, 10, 3, self.height() - 10)
         if self._selected:
-            painter = QPainter(self)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(AppColor.ACCENT.color(), 2))
+            painter.setPen(QPen(self.accent.color(), 2))
             painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 6, 6)
 
 
+class ScriptInspectorSection(SimpleCardWidget):
+    """Collapsible sidebar group with Fluent fields and a keyboard-accessible header."""
+
+    def __init__(self, parent, title, icon, *, expanded=False):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 8, 10, 10)
+        layout.setSpacing(6)
+        row = QHBoxLayout()
+        label = StrongBodyLabel(title, self)
+        glyph = IconWidget(icon, self)
+        glyph.setFixedSize(18, 18)
+        row.addWidget(glyph)
+        row.addWidget(label, 1)
+        self.toggle = ExpandButton(self)
+        self.toggle.setAccessibleName(title)
+        self.toggle.setToolTip(title)
+        row.addWidget(self.toggle)
+        layout.addLayout(row)
+        self.body = QWidget(self)
+        self.fields = QVBoxLayout(self.body)
+        self.fields.setContentsMargins(2, 4, 2, 0)
+        self.fields.setSpacing(10)
+        layout.addWidget(self.body)
+        self.toggle.clicked.connect(lambda: self.set_expanded(self.body.isHidden()))
+        self.set_expanded(expanded)
+
+    def set_expanded(self, expanded: bool):
+        self.body.setVisible(expanded)
+        self.toggle.setExpand(expanded)
+
+
 class ScriptEditor(QDialog):
-    """Edit one script through Information and Nodes pages in a private draft."""
+    """Edit one script on a canvas with a resizable inspector and private draft."""
 
     saved = Signal()
 
@@ -101,40 +141,22 @@ class ScriptEditor(QDialog):
         self.setMinimumSize(980, 650)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 20, 24, 18)
-        layout.setSpacing(12)
-
-        self.title_label = SubtitleLabel(self)
-        layout.addWidget(self.title_label)
-        self.subtitle = CaptionLabel(
-            tr("Configure starts, then define what the script does in order."), self
-        )
-        self.subtitle.setWordWrap(True)
-        layout.addWidget(self.subtitle)
-
-        self.tabs = SegmentedWidget(self)
-        self.pages = QStackedWidget(self)
-        layout.addWidget(self.tabs)
-        layout.addWidget(self.pages, 1)
-        self._build_information_page()
-        self._build_nodes_page()
-        self.pages.addWidget(self.information_page)
-        self.tabs.addItem("information", tr("Information"))
-        self.pages.addWidget(self.nodes_page)
-        self.tabs.addItem("nodes", tr("Nodes"))
-        self.tabs.currentItemChanged.connect(self._select_page)
-        self.tabs.setCurrentItem("information")
-
-        footer = QHBoxLayout()
-        footer.setSpacing(10)
-        footer.addStretch(1)
-        self.cancel_button = PushButton(tr("Cancel"), self)
-        self.save_button = PrimaryPushButton(self)
-        footer.addWidget(self.cancel_button)
-        footer.addWidget(self.save_button)
-        layout.addLayout(footer)
-        self.cancel_button.clicked.connect(self.close)
-        self.save_button.clicked.connect(self.save)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setHandleWidth(5)
+        self.canvas = ScriptCanvas(self.splitter)
+        self.canvas.node_selected.connect(self._select_node)
+        self.canvas.nodes_reordered.connect(self._swap_nodes)
+        self.splitter.addWidget(self.canvas)
+        self.splitter.addWidget(self._build_inspector())
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 0)
+        self.splitter.setSizes([1040, 280])
+        layout.addWidget(self.splitter, 1)
+        layout.addWidget(HorizontalSeparator(self))
+        layout.addWidget(self._build_footer())
 
         self.name.textChanged.connect(self._fields_changed)
         self.description.textChanged.connect(self._fields_changed)
@@ -142,136 +164,137 @@ class ScriptEditor(QDialog):
         self.working_directory.textChanged.connect(self._fields_changed)
         self.stop_on_error.toggled.connect(self._fields_changed)
         self.automatic.checkedChanged.connect(self._automatic_toggled)
+        self.icon.currentIndexChanged.connect(self._fields_changed)
+        self.color.currentIndexChanged.connect(self._fields_changed)
+        qconfig.themeChanged.connect(self._theme_changed)
         self._refresh()
 
-    def _build_information_page(self):
-        self.information_page = QWidget(self.pages)
-        layout = QVBoxLayout(self.information_page)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+    def _build_inspector(self):
+        scroll = SingleDirectionScrollArea(self)
+        scroll.setMinimumWidth(272)
+        scroll.setWidgetResizable(True)
+        scroll.enableTransparentBackground()
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        host = QWidget(scroll)
+        host.setObjectName("scriptInspector")
+        host.setStyleSheet("QWidget#scriptInspector { background: transparent; }")
+        layout = QVBoxLayout(host)
+        layout.setContentsMargins(10, 12, 12, 12)
+        layout.setSpacing(10)
+        script = self.session.script
 
-        identity = SimpleCardWidget(self.information_page)
-        identity_layout = QHBoxLayout(identity)
-        identity_layout.setContentsMargins(14, 12, 14, 12)
-        identity_layout.setSpacing(12)
-        self.name = LineEdit(identity)
-        self.name.setText(self.session.script.name)
-        self.description = LineEdit(identity)
-        self.description.setText(self.session.script.description)
-        name_group = self._field_group(identity, tr("Script name"), self.name, required=True)
-        description_group = self._field_group(
-            identity, tr("Description (optional)"), self.description
+        self.details_section = ScriptInspectorSection(
+            host, tr("Details"), FluentIcon.INFO, expanded=True
         )
-        identity_layout.addWidget(name_group, 1)
-        identity_layout.addWidget(description_group, 2)
-        layout.addWidget(identity)
+        self.name = LineEdit(self.details_section.body)
+        self.name.setText(script.name)
+        self.name.setPlaceholderText(tr("Enter a script name"))
+        self.description = TextEdit(self.details_section.body)
+        self.description.setPlainText(script.description)
+        self.description.setFixedHeight(86)
+        self._field(self.details_section, tr("Script name") + " *", self.name)
+        self._field(self.details_section, tr("Description"), self.description)
 
-        notes_card = SimpleCardWidget(self.information_page)
-        notes_layout = QVBoxLayout(notes_card)
-        notes_layout.setContentsMargins(14, 12, 14, 12)
-        notes_layout.setSpacing(6)
-        notes_layout.addWidget(StrongBodyLabel(tr("Notes (optional)"), notes_card))
-        self.notes = TextEdit(notes_card)
-        self.notes.setPlainText(session_value(self.session.script.notes))
-        self.notes.setFixedHeight(68)
-        notes_layout.addWidget(self.notes)
-        layout.addWidget(notes_card)
+        self.appearance_section = ScriptInspectorSection(
+            host, tr("Appearance"), FluentIcon.PALETTE, expanded=True
+        )
+        self.icon = ComboBox(self.appearance_section.body)
+        self.color = ComboBox(self.appearance_section.body)
+        for value, (label, glyph) in SCRIPT_ICONS.items():
+            self.icon.addItem(tr(label), icon=glyph, userData=value)
+        for value, (label, _) in SCRIPT_COLORS.items():
+            self.color.addItem(tr(label), userData=value)
+        self.icon.setCurrentIndex(self.icon.findData(script.icon))
+        self.color.setCurrentIndex(self.color.findData(script.color))
+        self._update_color_swatches()
+        self._field(self.appearance_section, tr("Icon"), self.icon)
+        self._field(self.appearance_section, tr("Color"), self.color)
 
-        directory_card = SimpleCardWidget(self.information_page)
-        directory_layout = QVBoxLayout(directory_card)
-        directory_layout.setContentsMargins(14, 12, 14, 12)
-        directory_layout.setSpacing(6)
-        directory_layout.addWidget(StrongBodyLabel(tr("Working directory"), directory_card))
-        directory_row = QHBoxLayout()
-        directory_row.setContentsMargins(0, 0, 0, 0)
-        directory_row.setSpacing(8)
-        self.working_directory = LineEdit(directory_card)
-        self.working_directory.setText(self.session.script.working_directory)
+        preview = SimpleCardWidget(self.appearance_section.body)
+        preview_layout = QHBoxLayout(preview)
+        preview_layout.setContentsMargins(8, 8, 8, 8)
+        self.preview_icon = ScriptIconTile(*script_appearance(script), preview)
+        preview_layout.addWidget(self.preview_icon)
+        preview_text = QVBoxLayout()
+        self.preview_name = StrongBodyLabel(preview)
+        self.preview_description = CaptionLabel(preview)
+        for label in (self.preview_name, self.preview_description):
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            label.installEventFilter(self)
+            preview_text.addWidget(label)
+        preview_layout.addLayout(preview_text, 1)
+        self.appearance_section.fields.addWidget(preview)
+
+        self.execution_section = ScriptInspectorSection(host, tr("Execution"), FluentIcon.PLAY)
+        self.working_directory = LineEdit(self.execution_section.body)
+        self.working_directory.setText(script.working_directory)
         self.working_directory.setPlaceholderText(tr("Automatic working directory"))
-        directory_row.addWidget(self.working_directory, 1)
-        self.choose_directory = PushButton(tr("Choose folder"), directory_card, FluentIcon.FOLDER)
+        self._field(self.execution_section, tr("Working directory"), self.working_directory)
+        self.choose_directory = PushButton(
+            tr("Choose folder"), self.execution_section.body, FluentIcon.FOLDER
+        )
         self.choose_directory.clicked.connect(self._choose_working_directory)
-        directory_row.addWidget(self.choose_directory)
-        directory_layout.addLayout(directory_row)
+        execution = self.execution_section.fields
+        execution.addWidget(self.choose_directory)
         help_text = CaptionLabel(
             tr("If left blank, Snappy creates a separate working folder for each run."),
-            directory_card,
+            self.execution_section.body,
         )
         help_text.setWordWrap(True)
-        directory_layout.addWidget(help_text)
-        layout.addWidget(directory_card)
+        execution.addWidget(help_text)
+        self.stop_on_error = CheckBox(tr("Stop after the first error"), self.execution_section.body)
+        self.stop_on_error.setChecked(script.stop_on_error)
+        self.stop_on_error.setToolTip(tr("Skip later actions when one action fails."))
+        execution.addWidget(self.stop_on_error)
+        self.automatic = SwitchButton(self.execution_section.body)
+        self.automatic.setChecked(script.automatic_enabled)
+        self.automatic.setToolTip(tr("Allow automatic triggers to start this script."))
+        self._update_automatic_label(script.automatic_enabled)
+        self._field(self.execution_section, tr("Automatic starts"), self.automatic)
 
-        policies = QWidget(self.information_page)
-        policies_layout = QHBoxLayout(policies)
-        policies_layout.setContentsMargins(0, 0, 0, 0)
-        policies_layout.setSpacing(12)
-
-        stop_card = SimpleCardWidget(policies)
-        stop_layout = QHBoxLayout(stop_card)
-        stop_layout.setContentsMargins(14, 12, 14, 12)
-        stop_layout.setSpacing(12)
-        self.stop_on_error = CheckBox("", stop_card)
-        self.stop_on_error.setChecked(self.session.script.stop_on_error)
-        stop_layout.addWidget(self.stop_on_error, 0, Qt.AlignmentFlag.AlignVCenter)
-        stop_copy = self._text_group(
-            stop_card,
-            tr("Stop after the first error"),
-            tr("Skip later actions when one action fails."),
-        )
-        stop_layout.addWidget(stop_copy, 1)
-        policies_layout.addWidget(stop_card, 1)
-
-        automatic_card = SimpleCardWidget(policies)
-        automatic_layout = QHBoxLayout(automatic_card)
-        automatic_layout.setContentsMargins(14, 12, 14, 12)
-        automatic_layout.setSpacing(12)
-        automatic_copy = self._text_group(
-            automatic_card,
-            tr("Automatic starts"),
-            tr("Allow automatic triggers to start this script."),
-        )
-        automatic_layout.addWidget(automatic_copy, 1)
-        self.automatic = SwitchButton(automatic_card)
-        self.automatic.setChecked(self.session.script.automatic_enabled)
-        self._update_automatic_label(self.session.script.automatic_enabled)
-        automatic_layout.addWidget(self.automatic, 0, Qt.AlignmentFlag.AlignVCenter)
-        policies_layout.addWidget(automatic_card, 1)
-        layout.addWidget(policies)
+        self.notes_section = ScriptInspectorSection(host, tr("Notes"), FluentIcon.EDIT)
+        self.notes = TextEdit(self.notes_section.body)
+        self.notes.setPlainText(script.notes or "")
+        self.notes.setMinimumHeight(190)
+        self.notes_section.fields.addWidget(self.notes)
+        for section in (
+            self.details_section,
+            self.appearance_section,
+            self.execution_section,
+            self.notes_section,
+        ):
+            layout.addWidget(section)
         layout.addStretch(1)
+        scroll.setWidget(host)
+        return scroll
 
     @staticmethod
-    def _field_group(parent: QWidget, title: str, field: QWidget, *, required=False):
-        group = QWidget(parent)
-        layout = QVBoxLayout(group)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
-        label = StrongBodyLabel(title + (" *" if required else ""), group)
-        layout.addWidget(label)
-        layout.addWidget(field)
-        return group
+    def _field(section, title, field):
+        group = QVBoxLayout()
+        group.setSpacing(4)
+        label = StrongBodyLabel(title, section.body)
+        label.setBuddy(field)
+        group.addWidget(label)
+        group.addWidget(field)
+        section.fields.addLayout(group)
 
-    @staticmethod
-    def _text_group(parent: QWidget, title: str, description: str):
-        group = QWidget(parent)
-        layout = QVBoxLayout(group)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(3)
-        layout.addWidget(StrongBodyLabel(title, group))
-        label = CaptionLabel(description, group)
-        label.setWordWrap(True)
-        layout.addWidget(label)
-        return group
+    def _update_color_swatches(self):
+        for index, (_, color) in enumerate(SCRIPT_COLORS.values()):
+            pixmap = QPixmap(16, 16)
+            pixmap.fill(QColor(color.color()))
+            self.color.setItemIcon(index, QIcon(pixmap))
 
-    def _build_nodes_page(self):
-        self.nodes_page = QWidget(self.pages)
-        layout = QVBoxLayout(self.nodes_page)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+    def _theme_changed(self, *_):
+        self._update_color_swatches()
+        self._refresh()
 
-        toolbar = QHBoxLayout()
-        toolbar.setContentsMargins(0, 0, 0, 0)
+    def _build_footer(self):
+        footer = QWidget(self)
+        toolbar = QHBoxLayout(footer)
+        toolbar.setContentsMargins(14, 9, 14, 9)
         toolbar.setSpacing(8)
-        self.add_trigger = DropDownPushButton(tr("Add trigger"), self.nodes_page, FluentIcon.ADD)
+        self.add_trigger = DropDownPushButton(tr("Add trigger"), footer, FluentIcon.ADD)
         self.trigger_menu = RoundMenu(parent=self.add_trigger)
         self.manual_trigger_action = Action(FluentIcon.PLAY, tr("Manual"), self.trigger_menu)
         self.automatic_trigger_action = Action(
@@ -279,79 +302,29 @@ class ScriptEditor(QDialog):
         )
         self.trigger_menu.addActions([self.manual_trigger_action, self.automatic_trigger_action])
         self.add_trigger.setMenu(self.trigger_menu)
-        self.manual_trigger_action.triggered.connect(
-            lambda _checked=False: self._add_manual_trigger()
-        )
-        self.automatic_trigger_action.triggered.connect(
-            lambda _checked=False: self._add_automatic_trigger()
-        )
+        self.manual_trigger_action.triggered.connect(self._add_manual_trigger)
+        self.automatic_trigger_action.triggered.connect(self._add_automatic_trigger)
         toolbar.addWidget(self.add_trigger)
-
-        self.add_action = PushButton(tr("Add action"), self.nodes_page, FluentIcon.ADD)
+        self.add_action = PushButton(tr("Add action"), footer, FluentIcon.ADD)
         self.add_action.clicked.connect(self._add_action)
         toolbar.addWidget(self.add_action)
         toolbar.addStretch(1)
-        self.variables = PushButton(tr("Manage variables"), self.nodes_page, FluentIcon.TAG)
-        self.commands = PushButton(
-            tr("Manage commands"), self.nodes_page, FluentIcon.COMMAND_PROMPT
-        )
-        toolbar.addWidget(self.variables)
-        toolbar.addWidget(self.commands)
-        layout.addLayout(toolbar)
 
-        panels = QWidget(self.nodes_page)
-        panels_layout = QHBoxLayout(panels)
-        panels_layout.setContentsMargins(0, 0, 0, 0)
-        panels_layout.setSpacing(14)
-        (
-            self.trigger_panel,
-            self.trigger_count,
-            self.trigger_cards_layout,
-            self.trigger_cards_host,
-        ) = self._create_node_panel(tr("Triggers"), panels)
-        (
-            self.action_panel,
-            self.action_count,
-            self.action_cards_layout,
-            self.action_cards_host,
-        ) = self._create_node_panel(tr("Actions · execution sequence"), panels)
-        panels_layout.addWidget(self.trigger_panel, 1)
-        panels_layout.addWidget(self.action_panel, 1)
-        layout.addWidget(panels, 1)
-
-        self.nodes_note = CaptionLabel(self.nodes_page)
-        self.nodes_note.setWordWrap(True)
-        layout.addWidget(self.nodes_note)
+        self.variables = PushButton(tr("Manage variables"), footer, FluentIcon.TAG)
+        self.commands = PushButton(tr("Manage commands"), footer, FluentIcon.COMMAND_PROMPT)
         self.variables.clicked.connect(lambda: self._manage(DefinitionKind.VARIABLE))
         self.commands.clicked.connect(lambda: self._manage(DefinitionKind.COMMAND))
+        toolbar.addWidget(self.variables)
+        toolbar.addWidget(self.commands)
+        toolbar.addSpacing(8)
 
-    def _create_node_panel(self, title: str, parent: QWidget):
-        panel = SimpleCardWidget(parent)
-        panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        panel_layout = QVBoxLayout(panel)
-        panel_layout.setContentsMargins(14, 12, 14, 12)
-        panel_layout.setSpacing(10)
-
-        header = QHBoxLayout()
-        header.addWidget(StrongBodyLabel(title, panel), 1)
-        count = InfoBadge.info("0", panel)
-        header.addWidget(count, 0, Qt.AlignmentFlag.AlignVCenter)
-        panel_layout.addLayout(header)
-
-        scroll = SingleDirectionScrollArea(panel)
-        scroll.setWidgetResizable(True)
-        scroll.enableTransparentBackground()
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        host = QWidget(scroll)
-        host.setObjectName("scriptNodeCards")
-        host.setStyleSheet("QWidget#scriptNodeCards { background: transparent; }")
-        cards_layout = QVBoxLayout(host)
-        cards_layout.setContentsMargins(1, 1, 1, 1)
-        cards_layout.setSpacing(8)
-        cards_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        scroll.setWidget(host)
-        panel_layout.addWidget(scroll, 1)
-        return panel, count, cards_layout, host
+        self.cancel_button = PushButton(tr("Cancel"), footer)
+        self.save_button = PrimaryPushButton(footer)
+        toolbar.addWidget(self.cancel_button)
+        toolbar.addWidget(self.save_button)
+        self.cancel_button.clicked.connect(self.close)
+        self.save_button.clicked.connect(self.save)
+        return footer
 
     def _choose_working_directory(self):
         """Choose an existing working directory; cancelling leaves the draft unchanged."""
@@ -361,18 +334,16 @@ class ScriptEditor(QDialog):
         if path:
             self.working_directory.setText(path)
 
-    def _select_page(self, route_key: str):
-        page = self.information_page if route_key == "information" else self.nodes_page
-        self.pages.setCurrentWidget(page)
-
     def _fields_changed(self, *_):
         self.session.update(
             name=self.name.text().strip(),
-            description=self.description.text(),
+            description=self.description.toPlainText(),
             notes=self.notes.toPlainText(),
             working_directory=self.working_directory.text().strip(),
             stop_on_error=self.stop_on_error.isChecked(),
             automatic_enabled=self.automatic.isChecked(),
+            icon=self.icon.currentData(),
+            color=self.color.currentData(),
         )
         self._title()
 
@@ -385,9 +356,29 @@ class ScriptEditor(QDialog):
 
     def _title(self):
         title = tr("Create script") if self.session.is_new else tr("Edit script")
-        self.title_label.setText(title)
+        script = self.session.script
+        self._set_preview_text(self.preview_name, script.name or tr("New script"))
+        self._set_preview_text(self.preview_description, script.description or tr("No description"))
+        self.preview_icon.set_appearance(*script_appearance(script))
         self.setWindowTitle(title + (" *" if self.session.dirty else ""))
         self.save_button.setText(tr("Create script") if self.session.is_new else tr("Save script"))
+        self.save_button.setEnabled(bool(script.name.strip()))
+
+    @staticmethod
+    def _set_preview_text(label, text):
+        label.setToolTip(text)
+        summary = " ".join(text.split())
+        label.setText(
+            label.fontMetrics().elidedText(summary, Qt.TextElideMode.ElideRight, label.width())
+        )
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.Resize and watched in (
+            getattr(self, "preview_name", None),
+            getattr(self, "preview_description", None),
+        ):
+            self._set_preview_text(watched, watched.toolTip())
+        return super().eventFilter(watched, event)
 
     @property
     def selected_node_index(self) -> int:
@@ -412,69 +403,43 @@ class ScriptEditor(QDialog):
 
         triggers = tuple(node for node in nodes if isinstance(node, d.Trigger))
         actions = tuple(node for node in nodes if isinstance(node, d.Action))
-        self.trigger_count.setText(str(len(triggers)))
-        self.action_count.setText(str(len(actions)))
-        self._clear_cards(self.trigger_cards_layout)
-        self._clear_cards(self.action_cards_layout)
         commands = {command.id: command for command in self._commands()}
-
-        if not triggers:
-            self.trigger_cards_layout.addWidget(
-                CaptionLabel(
-                    tr("Add a manual or automatic trigger to start the script."),
-                    self.trigger_cards_host,
-                )
-            )
-        for node in triggers:
-            self.trigger_cards_layout.addWidget(
-                self._node_card(node, len(triggers), action_index=None, commands=commands)
-            )
-
-        if not actions:
-            self.action_cards_layout.addWidget(
-                CaptionLabel(
-                    tr("Add actions with the guided action wizard."), self.action_cards_host
-                )
-            )
-        for index, node in enumerate(actions):
-            self.action_cards_layout.addWidget(
-                self._node_card(node, len(actions), action_index=index, commands=commands)
-            )
-
-        self.nodes_note.setText(
-            tr(
-                "{count} triggers · {actions} actions · "
-                "Actions are added only after the wizard is complete.",
-                count=len(triggers),
-                actions=len(actions),
-            )
+        self.canvas.set_flow(
+            [
+                (node.id, self._node_card(node, index, len(triggers), commands))
+                for index, node in enumerate(triggers)
+            ],
+            [
+                (node.id, self._node_card(node, index, len(actions), commands))
+                for index, node in enumerate(actions)
+            ],
         )
         self.manual_trigger_action.setEnabled(
             not any(isinstance(node, d.ManualTrigger) for node in nodes)
         )
         self._title()
 
-    @staticmethod
-    def _clear_cards(layout):
-        while layout.count():
-            item = layout.takeAt(0)
-            if widget := item.widget():
-                widget.deleteLater()
-
-    def _node_card(self, node: d.Node, action_count: int, *, action_index, commands):
-        card = ScriptNodeCard(
-            self.trigger_cards_host if isinstance(node, d.Trigger) else self.action_cards_host
-        )
+    def _node_card(self, node: d.Node, index: int, count: int, commands):
+        trigger = isinstance(node, d.Trigger)
+        accent = AppColor.SCRIPT_PURPLE if trigger else AppColor.SCRIPT_TEAL
+        card = ScriptNodeCard(accent)
         card.set_selected(node.id == self._selected_node_id)
-        card.clicked.connect(lambda identity=node.id: self._select_node(identity))
         layout = QHBoxLayout(card)
         layout.setContentsMargins(12, 9, 10, 9)
         layout.setSpacing(10)
 
-        icon = self._node_icon(node)
-        glyph = IconWidget(icon, card)
-        glyph.setFixedSize(20, 20)
+        glyph = ScriptIconTile(self._node_icon(node), accent, card)
         layout.addWidget(glyph, 0, Qt.AlignmentFlag.AlignVCenter)
+        if not trigger:
+            number = StrongBodyLabel(str(index + 1), card)
+            number.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            number.setMinimumWidth(22)
+            number.setFixedHeight(24)
+            number.setStyleSheet(
+                f"color: {accent.css()}; background: {AppColor.SCRIPT_TEAL_TILE.css()}; "
+                "border-radius: 6px; padding: 0 4px;"
+            )
+            layout.addWidget(number, 0, Qt.AlignmentFlag.AlignVCenter)
 
         identity = QWidget(card)
         identity_layout = QVBoxLayout(identity)
@@ -482,35 +447,19 @@ class ScriptEditor(QDialog):
         identity_layout.setSpacing(3)
         name = StrongBodyLabel(node.name, identity)
         name.setTextFormat(Qt.TextFormat.PlainText)
+        name.setWordWrap(True)
+        name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        name.setToolTip(node.name)
         summary = self._node_summary(node, commands)
         detail = CaptionLabel(summary, identity)
         detail.setTextFormat(Qt.TextFormat.PlainText)
         detail.setWordWrap(True)
+        detail.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        detail.setToolTip(summary)
+        detail.setVisible(bool(summary))
         identity_layout.addWidget(name)
         identity_layout.addWidget(detail)
         layout.addWidget(identity, 1)
-
-        if isinstance(node, d.ManualTrigger):
-            layout.addWidget(InfoBadge.info(tr("Manual"), card), 0, Qt.AlignmentFlag.AlignVCenter)
-        elif isinstance(node, d.AutomaticTrigger):
-            layout.addWidget(
-                InfoBadge.info(tr("Automatic"), card), 0, Qt.AlignmentFlag.AlignVCenter
-            )
-        else:
-            layout.addWidget(
-                InfoBadge.info(str((action_index or 0) + 1), card),
-                0,
-                Qt.AlignmentFlag.AlignVCenter,
-            )
-
-        edit_button = TransparentToolButton(FluentIcon.EDIT, card)
-        edit_button.setFixedSize(30, 30)
-        edit_button.setAccessibleName(tr("Edit"))
-        edit_button.setToolTip(tr("Edit"))
-        edit_button.clicked.connect(
-            lambda _checked=False, identity=node.id: self._edit_node(identity)
-        )
-        layout.addWidget(edit_button)
 
         options_button = TransparentToolButton(FluentIcon.MORE, card)
         options_button.setFixedSize(30, 30)
@@ -522,30 +471,31 @@ class ScriptEditor(QDialog):
             lambda _checked=False, identity=node.id: self._edit_node(identity)
         )
         menu.addAction(edit_action)
-        if isinstance(node, d.Action):
-            move_up = Action(FluentIcon.UP, tr("Move up"), menu)
-            move_up.setEnabled(action_index > 0)
-            move_up.triggered.connect(
-                lambda _checked=False, identity=node.id: self._move_action(identity, -1)
+        for offset, label, icon in (
+            (-1, tr("Move up"), FluentIcon.UP),
+            (1, tr("Move down"), FluentIcon.DOWN),
+        ):
+            move = Action(icon, label, menu)
+            move.setEnabled(0 <= index + offset < count)
+            move.triggered.connect(
+                lambda _checked=False, identity=node.id, step=offset: self._move_node(
+                    identity, step
+                )
             )
-            menu.addAction(move_up)
-            move_down = Action(FluentIcon.DOWN, tr("Move down"), menu)
-            move_down.setEnabled(action_index + 1 < action_count)
-            move_down.triggered.connect(
-                lambda _checked=False, identity=node.id: self._move_action(identity, 1)
-            )
-            menu.addAction(move_down)
+            menu.addAction(move)
         menu.addSeparator()
         remove_action = Action(FluentIcon.DELETE, tr("Remove"), menu)
         remove_action.triggered.connect(
             lambda _checked=False, identity=node.id: self._remove_node(identity)
         )
         menu.addAction(remove_action)
-        options_button.clicked.connect(
-            lambda _checked=False, current_menu=menu, button=options_button: current_menu.exec(
-                button.mapToGlobal(QPoint(0, button.height()))
-            )
-        )
+
+        def show_options():
+            item = self.canvas.cards[node.id]
+            anchor = item.mapToScene(options_button.geometry().bottomLeft())
+            menu.exec(self.canvas.viewport().mapToGlobal(self.canvas.mapFromScene(anchor)))
+
+        options_button.clicked.connect(show_options)
         layout.addWidget(options_button)
         return card
 
@@ -583,7 +533,8 @@ class ScriptEditor(QDialog):
 
     def _select_node(self, node_id: str):
         self._selected_node_id = node_id
-        self._refresh(node_id)
+        for identity, item in self.canvas.cards.items():
+            item.widget().set_selected(identity == node_id)
 
     def _commands(self):
         resources = {
@@ -670,32 +621,34 @@ class ScriptEditor(QDialog):
         self._selected_node_id = None
         self._refresh()
 
-    def _move_action(self, node_id: str, offset: int):
+    def _move_node(self, node_id: str, offset: int):
+        nodes = self.session.script.nodes
+        source = next((node for node in nodes if node.id == node_id), None)
+        if source is None:
+            return
+        kind = d.Trigger if isinstance(source, d.Trigger) else d.Action
+        siblings = [node.id for node in nodes if isinstance(node, kind)]
+        target_index = siblings.index(node_id) + offset
+        if 0 <= target_index < len(siblings):
+            self._swap_nodes(node_id, siblings[target_index])
+
+    def _swap_nodes(self, source_id: str, target_id: str):
         nodes = list(self.session.script.nodes)
-        action_positions = [index for index, node in enumerate(nodes) if isinstance(node, d.Action)]
-        current_position = next(
-            (
-                position
-                for position, index in enumerate(action_positions)
-                if nodes[index].id == node_id
-            ),
-            None,
-        )
-        if current_position is None:
+        positions = {node.id: index for index, node in enumerate(nodes)}
+        if source_id not in positions or target_id not in positions or source_id == target_id:
             return
-        target_position = current_position + offset
-        if not 0 <= target_position < len(action_positions):
+        left, right = positions[source_id], positions[target_id]
+        if isinstance(nodes[left], d.Trigger) != isinstance(nodes[right], d.Trigger):
             return
-        left, right = action_positions[current_position], action_positions[target_position]
         nodes[left], nodes[right] = nodes[right], nodes[left]
         self.session.update(nodes=tuple(nodes))
-        self._refresh(node_id)
+        self._refresh(source_id)
 
     def _manage(self, kind):
         DefinitionManagerDialog(
             self, self.session.draft, kind, save_on_accept=False, shareable=self.shareable
         ).exec()
-        self._title()
+        self._refresh()
 
     def save(self) -> bool:
         """Save all draft changes, reporting errors without closing the editor."""
@@ -752,8 +705,3 @@ class ScriptEditor(QDialog):
 
     def reject(self):
         self.close()
-
-
-def session_value(value):
-    """Keep optional text controls initialized with a predictable string."""
-    return value or ""

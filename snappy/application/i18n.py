@@ -262,6 +262,28 @@ _translations: dict[str, dict[str, str]] = {
     "Preparing": {"it": "Preparazione"},
     "Scripts running": {"it": "Script in esecuzione"},
     "No scripts yet.": {"it": "Nessuno script configurato."},
+    "Starts": {"it": "Avvii"},
+    "Build your script": {"it": "Componi il tuo script"},
+    "Use Add trigger to choose how the script starts.": {
+        "it": "Usa Aggiungi trigger per scegliere come avviare lo script.",
+    },
+    "Use Add action to build its steps.": {
+        "it": "Usa Aggiungi azione per definire i passaggi.",
+    },
+    "Appearance": {"it": "Aspetto"},
+    "Execution": {"it": "Esecuzione"},
+    "Enter a script name": {"it": "Inserisci il nome dello script"},
+    "Icon": {"it": "Icona"},
+    "Color": {"it": "Colore"},
+    "No description": {"it": "Nessuna descrizione"},
+    "Teal": {"it": "Verde petrolio"},
+    "Blue": {"it": "Blu"},
+    "Purple": {"it": "Viola"},
+    "Amber": {"it": "Ambra"},
+    "Green": {"it": "Verde"},
+    "Rose": {"it": "Rosa"},
+    "Clock": {"it": "Orologio"},
+    "Play": {"it": "Avvio"},
     "Notes": {"it": "Note"},
     "Stop script executions before changing the catalogue.": {
         "it": "Interrompi gli script prima di cambiare catalogo."
