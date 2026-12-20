@@ -71,7 +71,7 @@ class RepositoryTemplateEditor(ScriptEditor):
         self._saving = False
         self._close_after_save = False
         self.setEnabled(True)
-        show_message(self, tr("Save script"), message)
+        show_message(self, tr("Could not save script"), message)
 
     def closeEvent(self, event):
         if self._saving:

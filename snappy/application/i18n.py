@@ -301,6 +301,397 @@ _translations: dict[str, dict[str, str]] = {
     "Plum": {"it": "Prugna"},
     "Brown": {"it": "Marrone"},
     "Preview": {"it": "Anteprima"},
+    "Could not save script": {
+        "it": "Impossibile salvare lo script",
+    },
+    "Could not import script": {
+        "it": "Impossibile importare lo script",
+    },
+    "Snappy could not confirm the save for “{name}”.": {
+        "it": "Snappy non ha potuto confermare il salvataggio di «{name}».",
+    },
+    (
+        "Add at least one trigger with Add trigger to choose how the script "
+        "starts."
+    ): {
+        "it": (
+            "Premi Aggiungi trigger e crea almeno un trigger per scegliere come "
+            "avviare lo script."
+        ),
+    },
+    (
+        "Add at least one action with Add action to choose what the script "
+        "does."
+    ): {
+        "it": (
+            "Premi Aggiungi azione e crea almeno un’azione per scegliere cosa deve "
+            "fare lo script."
+        ),
+    },
+    (
+        "Choose a working folder with Choose folder, or select Automatic "
+        "folder."
+    ): {
+        "it": (
+            "Usa Scegli cartella per indicare una cartella di lavoro oppure "
+            "seleziona Cartella automatica."
+        ),
+    },
+    (
+        "Action “{node}” refers to a missing command ({reference}). Edit the "
+        "action and select an available command."
+    ): {
+        "it": (
+            "L’azione «{node}» usa un comando mancante ({reference}). Modifica "
+            "l’azione e scegli un comando disponibile."
+        ),
+    },
+    (
+        "Command “{command}” uses the missing variable “{variable}”. Create it "
+        "in Manage variables or update the command."
+    ): {
+        "it": (
+            "Il comando «{command}» usa la variabile mancante «{variable}». Creala "
+            "in Gestione variabili oppure modifica il comando."
+        ),
+    },
+    (
+        "Variable “{variable}” has no value. Set its value in Manage "
+        "variables."
+    ): {
+        "it": (
+            "La variabile «{variable}» non ha un valore. Impostalo in Gestione "
+            "variabili."
+        ),
+    },
+    (
+        "Node “{node}” refers to a catalogue that is unavailable on this "
+        "computer ({reference}). Edit the node and choose a local catalogue."
+    ): {
+        "it": (
+            "Il nodo «{node}» usa un catalogo non disponibile su questo computer "
+            "({reference}). Modifica il nodo e scegli un catalogo locale."
+        ),
+    },
+    (
+        "Node “{node}” refers to a snapshot that is unavailable on this "
+        "computer ({reference}). Edit the node and choose an available "
+        "snapshot."
+    ): {
+        "it": (
+            "Il nodo «{node}» usa uno snapshot non disponibile su questo computer "
+            "({reference}). Modifica il nodo e scegli uno snapshot disponibile."
+        ),
+    },
+    (
+        "Command “{command}” has an invalid shell path. Open Manage commands "
+        "and select a configured shell."
+    ): {
+        "it": (
+            "Il percorso della shell del comando «{command}» non è valido. Apri "
+            "Gestione comandi e scegli una shell configurata."
+        ),
+    },
+    (
+        "The shell for command “{command}” is unavailable on this computer. "
+        "Open Manage commands and choose a local shell."
+    ): {
+        "it": (
+            "La shell del comando «{command}» non è disponibile su questo "
+            "computer. Apri Gestione comandi e scegli una shell locale."
+        ),
+    },
+    "Action “{node}” is incompatible with trigger “{trigger}”. {reason}": {
+        "it": (
+            "L’azione «{node}» è incompatibile con il trigger «{trigger}». "
+            "{reason}"
+        ),
+    },
+    (
+        "Choose a snapshot installation trigger or change the file location in "
+        "the action."
+    ): {
+        "it": (
+            "Scegli un trigger di installazione snapshot oppure cambia la "
+            "posizione del file nell’azione."
+        ),
+    },
+    "Use an automatic trigger or select a specific snapshot in the action.": {
+        "it": (
+            "Usa un trigger automatico oppure seleziona uno snapshot specifico "
+            "nell’azione."
+        ),
+    },
+    (
+        "Choose a trigger that provides an existing snapshot or select a "
+        "snapshot in the action."
+    ): {
+        "it": (
+            "Scegli un trigger che fornisce uno snapshot esistente oppure "
+            "seleziona uno snapshot nell’azione."
+        ),
+    },
+    (
+        "Set the trigger to the same catalogue as the action's selected "
+        "snapshot."
+    ): {
+        "it": (
+            "Configura il trigger per lo stesso catalogo dello snapshot "
+            "selezionato nell’azione."
+        ),
+    },
+    (
+        "Select each unresolved item and choose Resolve selected before "
+        "continuing."
+    ): {
+        "it": (
+            "Per ogni voce da sistemare, selezionala e premi Risolvi selezionato "
+            "prima di continuare."
+        ),
+    },
+    "Add or import this definition.": {
+        "it": "Aggiungi o importa questa definizione.",
+    },
+    "Choose how to resolve the conflicting definitions.": {
+        "it": "Scegli come risolvere il conflitto tra le definizioni.",
+    },
+    "Enter a value for this variable.": {
+        "it": "Inserisci un valore per questa variabile.",
+    },
+    (
+        "This definition or one of its dependencies changed elsewhere. Reopen "
+        "it to review the latest version before saving again."
+    ): {
+        "it": (
+            "La definizione o una sua dipendenza è stata modificata altrove. "
+            "Riaprila per controllare la versione aggiornata prima di salvare."
+        ),
+    },
+    (
+        "Snappy could not check the local shells or catalogues. Reopen the "
+        "Scripts page and try again."
+    ): {
+        "it": (
+            "Snappy non ha potuto verificare le shell o i cataloghi locali. Riapri "
+            "la pagina Script e riprova."
+        ),
+    },
+    (
+        "A saved definition is unavailable. Reopen the Scripts page and check "
+        "the affected script or dependency before trying again."
+    ): {
+        "it": (
+            "Una definizione salvata non è disponibile. Riapri la pagina Script e "
+            "controlla lo script o la dipendenza interessata prima di riprovare."
+        ),
+    },
+    (
+        "Another operation is using the script files. Wait for it to finish, "
+        "then try again."
+    ): {
+        "it": (
+            "Un’altra operazione sta usando i file degli script. Attendi che "
+            "finisca, poi riprova."
+        ),
+    },
+    (
+        "This file is not valid JSON. Select an intact Snappy export or "
+        "correct line {line}."
+    ): {
+        "it": (
+            "Il file JSON non è valido. Seleziona un’esportazione integra di "
+            "Snappy oppure correggi la riga {line}."
+        ),
+    },
+    (
+        "Snappy does not have permission to access a required file. Check the "
+        "file or folder permissions and try again."
+    ): {
+        "it": (
+            "Snappy non ha il permesso di accedere a un file necessario. Controlla "
+            "i permessi del file o della cartella e riprova."
+        ),
+    },
+    (
+        "A required file could not be found. Check the selected file or folder "
+        "and try again."
+    ): {
+        "it": (
+            "Manca un file necessario. Controlla il file o la cartella selezionati "
+            "e riprova."
+        ),
+    },
+    (
+        "Snappy could not confirm the save. Reopen the Scripts page to let it "
+        "recover the pending changes before retrying."
+    ): {
+        "it": (
+            "Snappy non ha potuto confermare il salvataggio. Riapri la pagina "
+            "Script per recuperare le modifiche in sospeso prima di riprovare."
+        ),
+    },
+    (
+        "Snappy could not read or write a required file. Check the location "
+        "and available space, then try again."
+    ): {
+        "it": (
+            "Snappy non ha potuto leggere o scrivere un file necessario. Controlla "
+            "la posizione e lo spazio disponibile, poi riprova."
+        ),
+    },
+    (
+        "The file contains missing or invalid fields. Select a fresh JSON "
+        "export from Snappy."
+    ): {
+        "it": (
+            "Il file contiene campi mancanti o non validi. Seleziona una nuova "
+            "esportazione JSON di Snappy."
+        ),
+    },
+    "This file uses a script format this version of Snappy cannot read.": {
+        "it": (
+            "Il file usa un formato script che questa versione di Snappy non "
+            "supporta."
+        ),
+    },
+    "Select a valid script or definition JSON exported by Snappy.": {
+        "it": (
+            "Seleziona un file JSON valido di uno script o di una definizione "
+            "esportati da Snappy."
+        ),
+    },
+    "Select a script or definition JSON exported by Snappy.": {
+        "it": (
+            "Seleziona il file JSON di uno script o di una definizione esportati "
+            "da Snappy."
+        ),
+    },
+    "Select a regular Snappy JSON file within the import size limit.": {
+        "it": (
+            "Seleziona un normale file JSON di Snappy che rientri nel limite di "
+            "importazione."
+        ),
+    },
+    "The selected file is too large to import.": {
+        "it": "Il file selezionato è troppo grande per essere importato.",
+    },
+    (
+        "The selected file changed while Snappy was reading it. Select it "
+        "again."
+    ): {
+        "it": (
+            "Il file selezionato è cambiato durante la lettura. Selezionalo di "
+            "nuovo."
+        ),
+    },
+    (
+        "The import file changed after review. Import it again to review the "
+        "latest contents."
+    ): {
+        "it": (
+            "Il file è cambiato dopo la verifica. Importalo di nuovo per "
+            "controllare i contenuti aggiornati."
+        ),
+    },
+    "Choose a writable folder and a valid filename for the export.": {
+        "it": "Per esportare, scegli una cartella scrivibile e un nome file valido.",
+    },
+    (
+        "The destination file changed after confirmation. Review the export "
+        "destination again."
+    ): {
+        "it": (
+            "Il file di destinazione è cambiato dopo la conferma. Controlla di "
+            "nuovo la destinazione."
+        ),
+    },
+    (
+        "A command used by this script is missing. Restore it or edit the "
+        "action before exporting."
+    ): {
+        "it": (
+            "Manca un comando usato dallo script. Ripristinalo oppure modifica "
+            "l’azione prima di esportare."
+        ),
+    },
+    (
+        "A variable used by a command is missing. Create it or remove it from "
+        "the command before exporting."
+    ): {
+        "it": (
+            "Manca una variabile usata da un comando. Creala oppure rimuovila dal "
+            "comando prima di esportare."
+        ),
+    },
+    (
+        "Snappy could not read this script file. Select an intact UTF-8 JSON "
+        "export."
+    ): {
+        "it": (
+            "Snappy non ha potuto leggere lo script. Seleziona un’esportazione "
+            "JSON integra in UTF-8."
+        ),
+    },
+    (
+        "A node in this file uses an action or trigger that this version of "
+        "Snappy does not support."
+    ): {
+        "it": (
+            "Un nodo del file usa un’azione o un trigger non supportati da questa "
+            "versione di Snappy."
+        ),
+    },
+    (
+        "The file has an invalid list of commands or variables. Export it "
+        "again from Snappy."
+    ): {
+        "it": (
+            "Il file contiene un elenco di comandi o variabili non valido. "
+            "Esportalo di nuovo da Snappy."
+        ),
+    },
+    (
+        "The file is missing required sharing information. Export it again "
+        "from Snappy."
+    ): {
+        "it": (
+            "Nel file mancano informazioni necessarie per la condivisione. "
+            "Esportalo di nuovo da Snappy."
+        ),
+    },
+    (
+        "This script could not be opened. Refresh the Scripts page and check "
+        "that it still exists."
+    ): {
+        "it": (
+            "Impossibile aprire lo script. Aggiorna la pagina Script e verifica "
+            "che sia ancora disponibile."
+        ),
+    },
+    (
+        "A command used by this script is unavailable. Check its actions and "
+        "Manage commands before running it again."
+    ): {
+        "it": (
+            "Un comando dello script non è disponibile. Controlla le azioni e "
+            "Gestione comandi prima di rieseguirlo."
+        ),
+    },
+    (
+        "A variable used by this script is unavailable. Check its commands and "
+        "Manage variables before running it again."
+    ): {
+        "it": (
+            "Una variabile dello script non è disponibile. Controlla i comandi e "
+            "Gestione variabili prima di rieseguirlo."
+        ),
+    },
+    "Enter a name and remove any invalid characters.": {
+        "it": "Inserisci un nome e rimuovi eventuali caratteri non validi.",
+    },
+    "Snappy could not complete the operation. Try again.": {
+        "it": "Snappy non ha potuto completare l’operazione. Riprova.",
+    },
     "Notes": {"it": "Note"},
     "Stop script executions before changing the catalogue.": {
         "it": "Interrompi gli script prima di cambiare catalogo."

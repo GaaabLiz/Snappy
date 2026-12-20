@@ -36,6 +36,7 @@ from snappy.model.script_management.repository_template_draft import RepositoryT
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import confirm
+from snappy.view.common.script_errors import describe_script_error
 from snappy.view.repository_manager import (
     RepositoryDetailsDialog,
     RepositoryInputDialog,
@@ -268,7 +269,12 @@ class RepositoryManagerController(QObject):
                 on_success(snapshot)
 
         def error(failure):
-            message = tr("Repository operation failed: {error}", error=str(failure))
+            message = tr(
+                "Repository operation failed: {error}",
+                error=describe_script_error(failure, resources=(
+                    change.definition for change in changes if change.definition is not None
+                )),
+            )
             details.show_error(message)
             if on_failure is not None:
                 on_failure(message)

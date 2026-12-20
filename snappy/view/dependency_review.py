@@ -217,7 +217,7 @@ class DependencyReviewDialog(FormDialog):
                     DependencyStatus.NEEDS_VALUE: tr("Enter a value for this variable."),
                 }[item.status]
                 details.append(f"• {kind} {name} — {next_step}")
-            message = tr("Select each unresolved item and choose Resolve before continuing.")
+            message = tr("Select each unresolved item and choose Resolve selected before continuing.")
             self.show_error(message + "\n" + "\n".join(details))
             return False
         self.show_error("")

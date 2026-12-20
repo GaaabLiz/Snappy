@@ -804,7 +804,7 @@ class ScriptEditor(QDialog):
         details = describe_script_error(
             error, resource=self.session.script, resources=self._draft_resources()
         )
-        message = tr("Snappy could not save “{name}”.", name=self.session.script.name)
+        message = tr("Snappy could not confirm the save for “{name}”.", name=self.session.script.name)
         show_message(self, tr("Could not save script"), f"{message}\n\n{details}")
 
     def _check_script_before_save(self):
