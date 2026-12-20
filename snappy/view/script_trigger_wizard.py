@@ -9,6 +9,7 @@ from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (
     QFormLayout,
     QGridLayout,
+    QSizePolicy,
     QHBoxLayout,
     QListWidgetItem,
     QStackedWidget,
@@ -47,6 +48,8 @@ class TriggerChoiceCard(SimpleCardWidget):
         super().__init__(parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMinimumHeight(70)
+        self.setMaximumHeight(92)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setBorderRadius(6)
         self._selected = False
 
@@ -529,7 +532,7 @@ class ScriptTriggerWizard(FormDialog):
             self.name_edit.setText(self.trigger.name)
             self.description_edit.setText(self.trigger.description)
         else:
-            self.name_edit.setText(self._event_label(self.selected_event))
+            self._select_event(self.selected_event)
         self.activation_check.setChecked(self.automatic_enabled)
         self._select_scope(self.scope)
         self._select_filter(self.filter_mode)
@@ -569,8 +572,9 @@ class ScriptTriggerWizard(FormDialog):
         for value, card in self.scope_cards.items():
             card.set_selected(value is scope)
         specific = scope is d.CatalogueScope.SELECTED
-        self.catalogue_panel.setVisible(specific and bool(self.catalogues))
-        self.no_catalogues.setVisible(specific and not self.catalogues)
+        has_catalogue_choice = self.catalogue_combo.count() > 0
+        self.catalogue_panel.setVisible(specific and has_catalogue_choice)
+        self.no_catalogues.setVisible(specific and not has_catalogue_choice)
         self._update_filter_availability()
         self._refresh_summary()
 
@@ -684,9 +688,7 @@ class ScriptTriggerWizard(FormDialog):
             self.step_labels[index].setText(("✓ " if complete else f"{index + 1}  ") + tr(key))
             color = AppColor.ACCENT.css() if index <= step else AppColor.MUTED_LABEL.css()
             self.step_labels[index].setStyleSheet(f"color: {color};")
-            line_color = (
-                AppColor.ACCENT.css() if index <= step else AppColor.CARD_BORDER.css()
-            )
+            line_color = AppColor.ACCENT.css() if index <= step else AppColor.CARD_BORDER.css()
             self.step_lines[index].setStyleSheet(f"background-color: {line_color};")
         self.show_error("")
 
