@@ -179,6 +179,8 @@ class DefinitionManagerDialog(FormDialog):
 
         # This dialog applies variable edits as they are made, so it only has
         # one neutral close action instead of Save/Cancel confirmation buttons.
+        self.buttonGroup.setFixedHeight(72)
+        self.buttonLayout.setContentsMargins(24, 18, 24, 18)
         self.yesButton.hide()
         self.cancelButton.hide()
         self.buttonLayout.addStretch(1)
