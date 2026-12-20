@@ -142,6 +142,9 @@ class ScriptCanvas(QGraphicsView):
         return widget
 
     def _add_widget(self, widget, x, y, width):
+        # A top-level widget embedded in a scene otherwise paints the native
+        # window palette behind the translucent Fluent card.
+        widget.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         widget.setFixedWidth(width)
         widget.adjustSize()
         item = self.scene().addWidget(widget)
