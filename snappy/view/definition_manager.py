@@ -44,13 +44,7 @@ from snappy.view.variable_info_dialog import VariableInfoDialog
 
 
 class DefinitionManagerDialog(FormDialog):
-    """Edit one resource list and save its draft only after confirmation.
-
-    The command manager keeps its list-and-actions layout. Profile variables
-    use a searchable card list; adding, editing, and removing them updates the
-    current draft immediately, and the sole close button saves or keeps those
-    changes according to the owner of the draft.
-    """
+    """Manage reusable definitions through a private draft."""
 
     export_requested = Signal(object)
     import_requested = Signal()
@@ -67,9 +61,11 @@ class DefinitionManagerDialog(FormDialog):
         if kind not in (DefinitionKind.VARIABLE, DefinitionKind.COMMAND):
             raise ValueError("Only variables and commands have definition editors")
         self._variable_card_mode = kind is DefinitionKind.VARIABLE and not shareable
-        title = tr("Manage variables") if self._variable_card_mode else tr("Manage definitions")
+        self._command_mode = kind is DefinitionKind.COMMAND
+        self._card_mode = self._variable_card_mode or self._command_mode
+        title = tr("Manage definitions")
         super().__init__(title, parent, translate=tr)
-        if self._variable_card_mode:
+        if self._card_mode:
             original_title = self.viewLayout.takeAt(0).widget()
             original_title.hide()
             original_title.deleteLater()
@@ -87,8 +83,8 @@ class DefinitionManagerDialog(FormDialog):
         self.save_on_accept = save_on_accept
         self.shareable = shareable
 
-        if self._variable_card_mode:
-            self._setup_variable_cards()
+        if self._card_mode:
+            self._setup_cards()
         else:
             self._setup_definition_list()
 
@@ -127,28 +123,38 @@ class DefinitionManagerDialog(FormDialog):
         self.import_button.clicked.connect(self.import_requested.emit)
         self._refresh()
 
-    def _setup_variable_cards(self):
-        """Create the shared variable manager shown from both script views."""
+    def _setup_cards(self):
+        """Build the searchable card view for profile definitions."""
         content = QWidget(self)
         content_layout = QVBoxLayout(content)
         content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(8)
-        self.count_badge = InfoBadge.info(tr("{count} variables", count=0), self)
+        self.count_badge = InfoBadge.info(self._count_text(0), self)
 
         controls = QWidget(content)
         controls_layout = QHBoxLayout(controls)
         controls_layout.setContentsMargins(0, 0, 0, 0)
         controls_layout.setSpacing(10)
         self.search = SearchLineEdit(controls)
-        self.search.setPlaceholderText(tr("Search variables by key or description"))
+        self.search.setPlaceholderText(
+            tr("Search commands by name, description or command")
+            if self._command_mode
+            else tr("Search variables by key or description")
+        )
         self.search.setClearButtonEnabled(True)
-        self.new_variable_button = PrimaryPushButton(tr("New variable"), controls, FluentIcon.ADD)
+        add_button = PrimaryPushButton(
+            tr("New command") if self._command_mode else tr("New variable"),
+            controls,
+            FluentIcon.ADD,
+        )
+        if not self._command_mode:
+            self.new_variable_button = add_button
         self.import_button = PushButton(tr("Import"), controls, FluentIcon.DOWNLOAD)
         self.import_button.setVisible(self.save_on_accept and not self.shareable)
-        self.new_variable_button.clicked.connect(self._add)
+        add_button.clicked.connect(self._add)
         self.import_button.clicked.connect(self.import_requested.emit)
         controls_layout.addWidget(self.search, 1)
-        controls_layout.addWidget(self.new_variable_button)
+        controls_layout.addWidget(add_button)
         controls_layout.addWidget(self.import_button)
         content_layout.addWidget(controls)
 
@@ -159,8 +165,8 @@ class DefinitionManagerDialog(FormDialog):
         self.cards_scroll.setMinimumHeight(350)
         self.cards_scroll.setMaximumHeight(450)
         self.cards_host = QWidget(self.cards_scroll)
-        self.cards_host.setObjectName("scriptVariableCards")
-        self.cards_host.setStyleSheet("QWidget#scriptVariableCards { background: transparent; }")
+        self.cards_host.setObjectName("scriptDefinitionCards")
+        self.cards_host.setStyleSheet("QWidget#scriptDefinitionCards { background: transparent; }")
         self.cards_layout = QVBoxLayout(self.cards_host)
         self.cards_layout.setContentsMargins(1, 1, 1, 1)
         self.cards_layout.setSpacing(8)
@@ -168,14 +174,20 @@ class DefinitionManagerDialog(FormDialog):
         self.cards_scroll.setWidget(self.cards_host)
         content_layout.addWidget(self.cards_scroll)
         page = PageLayoutWidget(
-            tr("Manage variables"),
-            tr("Variables shared across this Snappy profile's scripts."),
+            tr("Manage commands") if self._command_mode else tr("Manage variables"),
+            tr("Reusable shell commands available to scripts.")
+            if self._command_mode
+            else tr("Variables shared across this Snappy profile's scripts."),
             content,
             self,
             header_actions=self.count_badge,
         )
         self.viewLayout.insertWidget(0, page)
-        self.search.textChanged.connect(self._filter_variable_cards)
+        self.search.textChanged.connect(self._filter_cards)
+
+        if self._command_mode:
+            self._refresh()
+            return
 
         # This dialog applies variable edits as they are made, so it only has
         # one neutral close action instead of Save/Cancel confirmation buttons.
@@ -221,8 +233,8 @@ class DefinitionManagerDialog(FormDialog):
         return result
 
     def _refresh(self):
-        if self._variable_card_mode:
-            self._refresh_variable_cards()
+        if self._card_mode:
+            self._refresh_cards()
             return
         resources = self._resources()
         self.keys = sorted(
@@ -234,42 +246,93 @@ class DefinitionManagerDialog(FormDialog):
             self.list.addItem(item.key if isinstance(item, d.Variable) else item.name)
         self._selection(-1)
 
-    def _refresh_variable_cards(self):
-        """Update count and standalone cards from the current variable draft."""
+    def _refresh_cards(self):
+        """Update the total count and show the definitions matching the search."""
         resources = self._resources()
         self.keys = sorted(
-            (key for key in resources if key.kind is DefinitionKind.VARIABLE),
-            key=lambda key: key.identity,
+            (key for key in resources if key.kind is self.kind),
+            key=lambda key: self._resource_name(resources[key]).casefold(),
         )
-        self.count_badge.setText(tr("{count} variables", count=len(self.keys)))
+        self.count_badge.setText(self._count_text(len(self.keys)))
         while self.cards_layout.count():
             item = self.cards_layout.takeAt(0)
             if widget := item.widget():
+                widget.hide()
                 widget.deleteLater()
 
         query = self.search.text().strip().casefold()
-        visible_count = 0
         for key in self.keys:
-            variable = resources[key]
-            if not isinstance(variable, d.Variable):
+            resource = resources[key]
+            fields = (self._resource_name(resource), resource.description)
+            if isinstance(resource, d.Command):
+                fields += (resource.text, resource.shell, resource.executable)
+            if not any(query in field.casefold() for field in fields):
                 continue
-            if query and (
-                query not in variable.key.casefold()
-                and query not in variable.description.casefold()
-            ):
-                continue
-            self.cards_layout.addWidget(self._variable_card(key, variable))
-            visible_count += 1
-
-        if not visible_count:
-            message = (
-                tr("No variables defined yet.")
-                if not self.keys
-                else tr("No variables match your search.")
+            card = (
+                self._command_card(key, resource)
+                if isinstance(resource, d.Command)
+                else self._variable_card(key, resource)
             )
+            self.cards_layout.addWidget(card)
+
+        if not self.cards_layout.count():
+            if self._command_mode:
+                message = (
+                    tr("No commands match your search.")
+                    if self.keys
+                    else tr("No commands defined yet.")
+                )
+            else:
+                message = (
+                    tr("No variables match your search.")
+                    if self.keys
+                    else tr("No variables defined yet.")
+                )
             empty = CaptionLabel(message, self.cards_host)
             empty.setContentsMargins(12, 14, 12, 14)
             self.cards_layout.addWidget(empty)
+
+    def _count_text(self, count: int) -> str:
+        if self._command_mode:
+            return tr("1 command") if count == 1 else tr("{count} commands", count=count)
+        return tr("{count} variables", count=count)
+
+    @staticmethod
+    def _resource_name(resource):
+        return resource.key if isinstance(resource, d.Variable) else resource.name
+
+    def _command_card(self, key, command: d.Command) -> QWidget:
+        card = SimpleCardWidget(self.cards_host)
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        layout = QHBoxLayout(card)
+        layout.setContentsMargins(14, 8, 12, 8)
+        layout.setSpacing(14)
+
+        details = QVBoxLayout()
+        details.setSpacing(3)
+        title = StrongBodyLabel(command.name, card)
+        title.setTextFormat(Qt.TextFormat.PlainText)
+        title.setWordWrap(True)
+        details.addWidget(title)
+        if command.description:
+            description = CaptionLabel(command.description, card)
+            description.setTextFormat(Qt.TextFormat.PlainText)
+            description.setWordWrap(True)
+            details.addWidget(description)
+
+        preview_text = " ".join(command.text.split())
+        if len(preview_text) > 85:
+            preview_text = preview_text[:84] + "…"
+        preview = CaptionLabel(preview_text, card)
+        preview.setTextFormat(Qt.TextFormat.PlainText)
+        preview.setWordWrap(True)
+        details.addWidget(preview)
+        layout.addLayout(details, 1)
+        shell_badge = InfoBadge.info(command.shell, card)
+        shell_badge.setToolTip(command.executable)
+        layout.addWidget(shell_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._add_card_actions(layout, card, key)
+        return card
 
     def _variable_card(self, key, variable: d.Variable) -> QWidget:
         """Build one compact card with its value and direct edit actions."""
@@ -309,6 +372,10 @@ class DefinitionManagerDialog(FormDialog):
         type_badge = InfoBadge.info(type_name, card)
         layout.addWidget(type_badge, 0, Qt.AlignmentFlag.AlignVCenter)
 
+        self._add_card_actions(layout, card, key)
+        return card
+
+    def _add_card_actions(self, layout: QHBoxLayout, card: QWidget, key):
         edit_button = TransparentToolButton(FluentIcon.EDIT, card)
         edit_button.setFixedSize(32, 32)
         edit_button.setAccessibleName(tr("Edit"))
@@ -318,8 +385,9 @@ class DefinitionManagerDialog(FormDialog):
 
         options_button = TransparentToolButton(FluentIcon.MORE, card)
         options_button.setFixedSize(32, 32)
-        options_button.setAccessibleName(tr("Variable options"))
-        options_button.setToolTip(tr("Variable options"))
+        options_label = tr("Command options") if self._command_mode else tr("Variable options")
+        options_button.setAccessibleName(options_label)
+        options_button.setToolTip(options_label)
         options_menu = RoundMenu(parent=card)
         info_action = Action(FluentIcon.INFO, tr("Info"), options_menu)
         info_action.triggered.connect(lambda checked=False, identity=key: self._info_key(identity))
@@ -333,9 +401,11 @@ class DefinitionManagerDialog(FormDialog):
         remove_action.triggered.connect(
             lambda checked=False, identity=key: self._remove_key(identity)
         )
-        options_menu.addAction(info_action)
-        options_menu.addAction(export_action)
-        options_menu.addSeparator()
+        if not self._command_mode:
+            options_menu.addAction(info_action)
+        if not self._command_mode or (self.save_on_accept and not self.shareable):
+            options_menu.addAction(export_action)
+            options_menu.addSeparator()
         options_menu.addAction(remove_action)
         options_button.clicked.connect(
             lambda checked=False, menu=options_menu, button=options_button: menu.exec(
@@ -343,10 +413,9 @@ class DefinitionManagerDialog(FormDialog):
             )
         )
         layout.addWidget(options_button)
-        return card
 
-    def _filter_variable_cards(self, _text):
-        self._refresh_variable_cards()
+    def _filter_cards(self, _text):
+        self._refresh_cards()
 
     def _can_export(self, key):
         return (

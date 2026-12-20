@@ -27,19 +27,36 @@ def test_selection_and_cancelled_removal_are_isolated(qtbot, tmp_path):
     assert record.key in draft.removals
 
 
-@pytest.mark.parametrize("kind", [DefinitionKind.VARIABLE, DefinitionKind.COMMAND])
-def test_definition_actions_share_one_wide_row(qtbot, tmp_path, kind):
-    parent = QWidget()
-    qtbot.addWidget(parent)
-    dialog = DefinitionManagerDialog(parent, DefinitionDraft(DefinitionStore(tmp_path)), kind)
-    qtbot.addWidget(dialog)
+def test_definition_cards_share_header_and_search(qtbot, tmp_path):
+    from qfluentwidgets import SubtitleLabel
 
-    assert dialog.widget.minimumWidth() >= 530
-    assert dialog.widget.maximumWidth() == 600
-    assert all(
-        dialog.action_buttons_layout.indexOf(button) >= 0 for button in dialog.action_buttons
-    )
-    assert all(not button.isHidden() for button in dialog.action_buttons)
+    from snappy.view.common.page_layout import PageLayoutWidget
+
+    parent = QWidget()
+    parent.resize(1200, 800)
+    qtbot.addWidget(parent)
+    parent.show()
+    draft = DefinitionDraft(DefinitionStore(tmp_path))
+    draft.put(VAR)
+    draft.put(d.Command("cmd", "Prepare", "Ada", NOW, NOW, "echo hello", "sh", "/bin/sh"))
+    for kind, query in ((DefinitionKind.VARIABLE, "ROOT"), (DefinitionKind.COMMAND, "echo")):
+        dialog = DefinitionManagerDialog(parent, draft, kind)
+        qtbot.addWidget(dialog)
+        dialog.show()
+        page = dialog.findChild(PageLayoutWidget)
+        assert page is not None
+        assert dialog.findChildren(SubtitleLabel)
+        assert [title for title in dialog.findChildren(SubtitleLabel) if not title.isHidden()] == (
+            page.findChildren(SubtitleLabel)
+        )
+        assert dialog.cards_layout.count() == 1
+        card = dialog.cards_layout.itemAt(0).widget()
+        dialog.search.setText("unmatched")
+        assert card.isHidden()
+        assert dialog.cards_layout.count() == 1
+        dialog.search.setText(query)
+        assert isinstance(dialog.cards_layout.itemAt(0).widget(), type(card))
+        dialog.hide()
 
 
 def test_save_removes_selected_definition(qtbot, tmp_path):

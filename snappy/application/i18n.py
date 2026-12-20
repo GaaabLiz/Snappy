@@ -2146,6 +2146,17 @@ _translations: dict[str, dict[str, str]] = {
     "Exit code": {"it": "Codice di uscita"},
     "Internal script": {"it": "Script interno"},
     "Local file": {"it": "File locale"},
+    "Reusable shell commands available to scripts.": {
+        "it": "Comandi shell riutilizzabili negli script.",
+    },
+    "Search commands by name, description or command": {
+        "it": "Cerca per nome, descrizione o testo del comando",
+    },
+    "1 command": {"it": "1 comando"},
+    "{count} commands": {"it": "{count} comandi"},
+    "No commands match your search.": {"it": "Nessun comando corrisponde alla ricerca."},
+    "No commands defined yet.": {"it": "Nessun comando definito."},
+    "Command options": {"it": "Opzioni comando"},
     "Manage commands": {"it": "Gestione comandi"},
     "Manage local scripts, commands and triggers.": {
         "it": "Gestisci script locali, comandi e trigger."
