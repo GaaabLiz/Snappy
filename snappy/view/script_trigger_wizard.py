@@ -321,6 +321,7 @@ class ScriptTriggerWizard(FormDialog):
     def _build_event_page(self):
         self.event_page = self._page()
         grid_host = QWidget(self.event_page)
+        grid_host.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         grid = QGridLayout(grid_host)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(10)
@@ -339,6 +340,7 @@ class ScriptTriggerWizard(FormDialog):
     def _build_scope_page(self):
         self.scope_page = self._page()
         grid_host = QWidget(self.scope_page)
+        grid_host.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         grid = QGridLayout(grid_host)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(10)
@@ -389,6 +391,7 @@ class ScriptTriggerWizard(FormDialog):
     def _build_filter_page(self):
         self.filter_page = self._page()
         grid_host = QWidget(self.filter_page)
+        grid_host.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         grid = QGridLayout(grid_host)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(10)
