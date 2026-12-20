@@ -15,7 +15,11 @@ from snappy.domain import script_definitions as definitions
 from snappy.domain.script_definitions import Repository
 from snappy.model.script_management.definition_store import definition_key
 from snappy.model.script_management.dependencies import usages
-from snappy.model.script_management.repository_checkout import CreatedCheckout, RepositoryCheckout
+from snappy.model.script_management.repository_checkout import (
+    CreatedCheckout,
+    RemoteRepositoryNotInitializedError,
+    RepositoryCheckout,
+)
 from snappy.model.script_management.repository_edits import (
     RepositoryEdit,
     RepositoryEdits,
@@ -33,7 +37,7 @@ from snappy.view.common.dialogs import confirm
 from snappy.view.repository_manager import (
     RepositoryDetailsDialog,
     RepositoryInputDialog,
-    RepositoryManagerDialog,
+    RepositoryManagerWindow,
     RepositoryMetadataDialog,
     RepositoryRemoteDialog,
     RepositoryRemovalDialog,
@@ -54,7 +58,8 @@ class RepositoryManagerController(QObject):
         self.root = root
         self.submit = submit
         self.track = track
-        self.view = RepositoryManagerDialog(parent)
+        self.view = RepositoryManagerWindow(parent)
+        self.view.destroyed.connect(self.deleteLater)
         self.view.create_requested.connect(lambda: self._add(False))
         self.view.clone_requested.connect(lambda: self._add(True))
         self.view.refresh_requested.connect(self.refresh)
@@ -66,10 +71,11 @@ class RepositoryManagerController(QObject):
         self.view.remote_requested.connect(self.configure_remote)
 
     def open(self):
-        """Show the manager and load the initial validated checkout list."""
+        """Show the repository workspace and load its validated checkout list."""
         self.refresh()
-        self.view.exec()
-        self.view.deleteLater()
+        self.view.show()
+        self.view.raise_()
+        self.view.activateWindow()
 
     def _run(self, work, *, display=None, on_error=None, on_finish=None):
         if self.view.busy:
@@ -110,6 +116,10 @@ class RepositoryManagerController(QObject):
             self.view.show_error(
                 tr("Push completed, but the repository status could not be refreshed.")
             )
+        elif isinstance(error, RemoteRepositoryNotInitializedError):
+            self.view.show_error(
+                tr("The remote is not empty and has no Snappy repo.json file.")
+            )
         elif isinstance(error, GitUnavailableError):
             self.view.show_error(tr("Git is unavailable."))
         else:
@@ -131,13 +141,20 @@ class RepositoryManagerController(QObject):
 
         def work():
             service = RepositoryCheckout(self.root, resolve_git(configured_git))
-            if clone:
-                service.clone(remote)
-            else:
-                service.create(Repository(name, now, now, description), remote)
-            return service.list_checkouts()
+            checkout = (
+                service.clone(remote, name=name or None, description=description)
+                if clone or remote
+                else service.create(Repository(name, now, now, description))
+            )
+            return service.list_checkouts(), checkout.identity
 
-        self._run(work)
+        def display(result):
+            checkouts, identity = result
+            self.view.show_checkouts(checkouts)
+            self.view.select_checkout(identity)
+            self.operation("status", identity)
+
+        self._run(work, display=display)
 
     def details(self, identity):
         def work():

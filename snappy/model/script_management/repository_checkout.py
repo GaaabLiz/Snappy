@@ -12,7 +12,9 @@ import stat
 import subprocess
 import tempfile
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from pylizlib.core.os.filesystem.atomic import AtomicFile
@@ -29,6 +31,13 @@ from snappy.model.script_management.serialization import serialize_resource
 
 class RepositorySetupError(RuntimeError):
     """Git setup failed; error text deliberately excludes Git output and URLs."""
+
+
+class RemoteRepositoryNotInitializedError(RepositorySetupError):
+    """A non-empty remote has no Snappy repository metadata."""
+
+    def __init__(self):
+        super().__init__("Remote repository contains files but has no repo.json")
 
 
 class RepositoryPublishedError(RepositorySetupError):
@@ -63,6 +72,21 @@ class CheckoutList:
 
     ready: tuple[CreatedCheckout, ...]
     issues: tuple[CheckoutIssue, ...]
+
+
+def _repository_name(remote: str) -> str:
+    """Derive a usable display name from an HTTPS, SSH, or local Git remote."""
+    parsed = urlsplit(remote)
+    source = parsed.path if parsed.scheme else remote
+    if not parsed.scheme and ":" in source and "@" in source.split(":", 1)[0]:
+        source = source.split(":", 1)[1]
+    name = source.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+    if name.endswith(".git"):
+        name = name[:-4]
+    name = name.strip()
+    if not name:
+        raise RepositorySetupError("Could not determine the repository name from the remote")
+    return name
 
 
 class RepositoryCheckout:
@@ -205,13 +229,29 @@ class RepositoryCheckout:
 
         return self._publish(setup)
 
-    def clone(self, remote: str) -> CreatedCheckout:
-        """Clone the remote's default branch and publish only valid contents."""
-        if not remote.strip():
+    def clone(
+        self, remote: str, *, name: str | None = None, description: str = ""
+    ) -> CreatedCheckout:
+        """Clone a Snappy repository or initialize metadata in an empty remote."""
+        remote = remote.strip()
+        name = name.strip() if name else None
+        if not remote:
             raise ValueError("A remote is required")
 
         def setup(stage):
             self._git("clone", "--quiet", "--", remote, stage)
+            metadata_path = stage / "repo.json"
+            if metadata_path.exists() or metadata_path.is_symlink():
+                return
+            if any(item.name != ".git" for item in stage.iterdir()):
+                raise RemoteRepositoryNotInitializedError()
+            now = datetime.now(timezone.utc)
+            metadata = Repository(name or _repository_name(remote), now, now, description)
+            with metadata_path.open("xb") as output:
+                output.write(serialize_resource(metadata))
+                output.flush()
+                os.fsync(output.fileno())
+            sync_directory(stage)
 
         return self._publish(setup)
 

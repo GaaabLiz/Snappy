@@ -169,6 +169,7 @@ class ScriptWorkspaceController(QObject):
         self._refresh_version = 0
         self._pending_starts = {}
         self._repository_jobs = 0
+        self._repository_manager = None
         self.view.create_requested.connect(self.create)
         self.view.import_requested.connect(self.import_script)
         self.view.template_requested.connect(self.create_from_template)
@@ -615,11 +616,18 @@ class ScriptWorkspaceController(QObject):
         self._repository_jobs += change
 
     def manage_repositories(self):
+        manager = self._repository_manager
+        if manager is not None and isValid(manager.view) and manager.view.isVisible():
+            manager.open()
+            return
         manager = RepositoryManagerController(
             self.view, self.store.repositories_dir, self._submit, self._track_repository_job
         )
+        self._repository_manager = manager
+        manager.view.destroyed.connect(
+            lambda *_: setattr(self, "_repository_manager", None)
+        )
         manager.open()
-        manager.deleteLater()
 
     def manage(self, kind):
         self._submit(

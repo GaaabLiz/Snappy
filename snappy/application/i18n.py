@@ -125,6 +125,25 @@ _translations: dict[str, dict[str, str]] = {
     "Connect": {"it": "Collega"},
     "Enter a remote URL.": {"it": "Inserisci un URL remoto."},
     "Enter a repository name.": {"it": "Inserisci il nome del repository."},
+    "Manage and synchronize reusable script repositories.": {
+        "it": "Gestisci e sincronizza i repository di script condivisi."
+    },
+    "Create locally, or clone an empty remote and initialize repo.json.": {
+        "it": "Crea in locale oppure clona un repository remoto vuoto e inizializza repo.json."
+    },
+    "Connect to a remote script repository. Empty remotes are initialized with repo.json.": {
+        "it": "Collega un repository di script remoto. Nei repository vuoti viene creato repo.json."
+    },
+    "The remote is not empty and has no Snappy repo.json file.": {
+        "it": "Il repository remoto non è vuoto e non contiene repo.json di Snappy."
+    },
+    "Definitions": {"it": "Definizioni"},
+    "Remote": {"it": "Remoto"},
+    "Working tree": {"it": "Albero di lavoro"},
+    "Not inspected": {"it": "Non verificato"},
+    "{variables} variables · {commands} commands · {scripts} scripts": {
+        "it": "{variables} variabili · {commands} comandi · {scripts} script"
+    },
     "Some repositories are unavailable or busy.": {
         "it": "Alcuni repository non sono disponibili o sono occupati."
     },

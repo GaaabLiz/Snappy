@@ -1,11 +1,42 @@
-"""Fluent dialogs for inspecting and adding managed script repositories."""
+"""Fluent windows and dialogs for managed script repositories."""
 
-from pylizlib.qtfw.ui.forms import FormDialog
+from pylizlib.qtfw.ui.forms import FormDialog, ValidationMessage
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QListWidgetItem, QWidget
-from qfluentwidgets import BodyLabel, ComboBox, LineEdit, ListWidget, PushButton
+from PySide6.QtGui import QPalette
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHBoxLayout,
+    QListWidgetItem,
+    QSizePolicy,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+from qfluentwidgets import (
+    BodyLabel,
+    CaptionLabel,
+    ComboBox,
+    CommandBar,
+    FluentIcon,
+    LineEdit,
+    ListWidget,
+    PushButton,
+    TitleLabel,
+    qconfig,
+)
 
 from snappy.application.i18n import tr
+from snappy.application.palette import AppColor
+from snappy.view.common.table import SnappyTableWidget
+
+
+def _expand_repository_fields(dialog, *fields):
+    """Give repository forms enough room for names, descriptions, and remote URLs."""
+    dialog.widget.setMinimumWidth(820)
+    for field in fields:
+        field.setMinimumWidth(620)
+        field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
 
 
 class RepositoryInputDialog(FormDialog):
@@ -20,17 +51,34 @@ class RepositoryInputDialog(FormDialog):
         self.name = LineEdit(self)
         self.description = LineEdit(self)
         self.remote = LineEdit(self)
+        self.remote.setPlaceholderText("https://github.com/owner/repository.git")
+        self.remote.setClearButtonEnabled(True)
+        self.help = CaptionLabel(
+            tr(
+                "Connect to a remote script repository. Empty remotes are initialized with repo.json."
+                if clone
+                else "Create locally, or clone an empty remote and initialize repo.json."
+            ),
+            self,
+        )
+        self.help.setWordWrap(True)
+        form.addRow(self.help)
         if not clone:
             form.addRow(tr("Name"), self.name)
             form.addRow(tr("Description"), self.description)
         form.addRow(tr("Remote URL"), self.remote)
+        _expand_repository_fields(self, self.name, self.description, self.remote)
         self.yesButton.setText(tr("Connect") if clone else tr("Create"))
 
     def validate(self) -> bool:
         if self.clone and not self.remote.text().strip():
             self.show_error(tr("Enter a remote URL."))
             return False
-        if not self.clone and not self.name.text().strip():
+        if (
+            not self.clone
+            and not self.name.text().strip()
+            and not self.remote.text().strip()
+        ):
             self.show_error(tr("Enter a repository name."))
             return False
         self.show_error("")
@@ -60,6 +108,7 @@ class RepositoryCommitDialog(FormDialog):
         form.addRow(self.files)
         self.message = LineEdit(self)
         form.addRow(tr("Commit message"), self.message)
+        _expand_repository_fields(self, self.message)
 
     def selected_paths(self):
         return tuple(
@@ -88,6 +137,7 @@ class RepositoryRemoteDialog(FormDialog):
         form = self.form()
         form.addRow(BodyLabel(tr("This replaces the origin remote if one exists."), self))
         form.addRow(tr("Remote URL"), self.remote)
+        _expand_repository_fields(self, self.remote)
 
     def validate(self):
         if not self.remote.text().strip():
@@ -109,6 +159,7 @@ class RepositoryMetadataDialog(FormDialog):
         self.description.setText(metadata.description)
         form.addRow(tr("Name"), self.name)
         form.addRow(tr("Description"), self.description)
+        _expand_repository_fields(self, self.name, self.description)
 
     def validate(self):
         if not self.name.text().strip():
@@ -302,12 +353,18 @@ class RepositoryRemovalDialog(FormDialog):
         form.addRow(self.files)
 
 
-class RepositoryManagerDialog(FormDialog):
-    """Display ready repositories and forward user actions to the controller.
+class _RepositoryTableWidget(SnappyTableWidget):
+    """Repository table with a list-style row-selection convenience method."""
 
-    Filesystem and Git operations must remain outside this dialog and the GUI
-    thread. Busy state prevents closing while a request is still in progress.
-    """
+    def setCurrentRow(self, row: int):
+        if row < 0:
+            self.setCurrentCell(-1, -1)
+        elif row < self.rowCount():
+            self.setCurrentCell(row, 0)
+
+
+class RepositoryManagerWindow(QWidget):
+    """Standalone repository workspace with one command bar and a repository table."""
 
     create_requested = Signal()
     clone_requested = Signal()
@@ -320,28 +377,46 @@ class RepositoryManagerDialog(FormDialog):
     remote_requested = Signal(str)
 
     def __init__(self, parent: QWidget):
-        super().__init__(tr("Manage repositories"), parent, translate=tr)
-        self.widget.setMinimumWidth(660)
+        super().__init__(parent, Qt.WindowType.Window)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        self.setWindowTitle(tr("Manage repositories"))
+        self.setMinimumSize(960, 640)
+        self.resize(1240, 760)
+        self.setAutoFillBackground(True)
+        self._apply_background()
+        qconfig.themeChanged.connect(self._apply_background)
+
         self.busy = False
         self.entries = ()
         self.status_by_identity = {}
-        self.yesButton.setText(tr("Close"))
-        self.hideCancelButton()
-        form = self.form()
-        self.list = ListWidget(self)
-        self.list.setMinimumHeight(200)
-        form.addRow(self.list)
-        self.details = BodyLabel("", self)
-        self.details.setWordWrap(True)
-        self.details.setTextFormat(Qt.TextFormat.PlainText)
-        form.addRow(self.details)
-        add_row = QHBoxLayout()
-        self.create_button = PushButton(tr("Create"), self)
-        self.clone_button = PushButton(tr("Connect"), self)
-        self.refresh_button = PushButton(tr("Refresh"), self)
-        self.details_button = PushButton(tr("Details"), self)
-        self.disconnect_button = PushButton(tr("Disconnect"), self)
-        self.remove_button = PushButton(tr("Remove local copy"), self)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(30, 26, 30, 26)
+        layout.setSpacing(14)
+
+        title = TitleLabel(tr("Manage repositories"), self)
+        subtitle = CaptionLabel(
+            tr("Manage and synchronize reusable script repositories."), self
+        )
+        subtitle.setWordWrap(True)
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        self.command_bar = CommandBar(self)
+        self.command_bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.create_button = PushButton(tr("Create"), self, FluentIcon.ADD)
+        self.clone_button = PushButton(tr("Connect"), self, FluentIcon.LINK)
+        self.refresh_button = PushButton(tr("Refresh"), self, FluentIcon.SYNC)
+        self.details_button = PushButton(tr("Details"), self, FluentIcon.INFO)
+        self.disconnect_button = PushButton(tr("Disconnect"), self, FluentIcon.CLOSE)
+        self.remove_button = PushButton(tr("Remove local copy"), self, FluentIcon.DELETE)
+        self.inspect = PushButton(tr("Inspect status"), self, FluentIcon.SEARCH)
+        self.fetch = PushButton(tr("Fetch"), self, FluentIcon.DOWNLOAD)
+        self.pull = PushButton(tr("Pull"), self, FluentIcon.DOWN)
+        self.push = PushButton(tr("Push"), self, FluentIcon.UP)
+        self.commit_button = PushButton(tr("Commit"), self, FluentIcon.SAVE)
+        self.remote_button = PushButton(tr("Set remote"), self, FluentIcon.LINK)
+
         for button in (
             self.create_button,
             self.clone_button,
@@ -349,16 +424,21 @@ class RepositoryManagerDialog(FormDialog):
             self.details_button,
             self.disconnect_button,
             self.remove_button,
+            self.inspect,
+            self.fetch,
+            self.pull,
+            self.push,
+            self.commit_button,
+            self.remote_button,
         ):
-            add_row.addWidget(button)
-        form.addRow(add_row)
-        operations = QHBoxLayout()
-        self.inspect = PushButton(tr("Inspect status"), self)
-        self.fetch = PushButton(tr("Fetch"), self)
-        self.pull = PushButton(tr("Pull"), self)
-        self.push = PushButton(tr("Push"), self)
-        self.commit_button = PushButton(tr("Commit"), self)
-        self.remote_button = PushButton(tr("Set remote"), self)
+            button.setFixedHeight(34)
+
+        for button in (self.create_button, self.clone_button, self.refresh_button):
+            self.command_bar.addWidget(button)
+        self.command_bar.addSeparator()
+        for button in (self.details_button, self.disconnect_button, self.remove_button):
+            self.command_bar.addWidget(button)
+        self.command_bar.addSeparator()
         for button in (
             self.inspect,
             self.fetch,
@@ -367,8 +447,47 @@ class RepositoryManagerDialog(FormDialog):
             self.commit_button,
             self.remote_button,
         ):
-            operations.addWidget(button)
-        form.addRow(operations)
+            self.command_bar.addWidget(button)
+        self.command_bar.setMinimumWidth(self.command_bar.suitableWidth())
+        layout.addWidget(self.command_bar)
+
+        self.empty_state = CaptionLabel(tr("No repositories available."), self)
+        self.empty_state.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_state.setWordWrap(True)
+        self.empty_state.setMinimumHeight(140)
+        layout.addWidget(self.empty_state)
+
+        self.table = _RepositoryTableWidget(
+            self, column_weights=(0.18, 0.25, 0.22, 0.13, 0.11, 0.11)
+        )
+        self.table.setColumnCount(6)
+        self.table.setHorizontalHeaderLabels(
+            [
+                tr("Repository"),
+                tr("Description"),
+                tr("Definitions"),
+                tr("Branch"),
+                tr("Remote"),
+                tr("Working tree"),
+            ]
+        )
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.table.setWordWrap(False)
+        self.table.itemSelectionChanged.connect(self._selection)
+        self.table.itemDoubleClicked.connect(lambda *_: self._details())
+        self.list = self.table
+        layout.addWidget(self.table, 1)
+
+        self.details = BodyLabel("", self)
+        self.details.setWordWrap(True)
+        self.details.setTextFormat(Qt.TextFormat.PlainText)
+        layout.addWidget(self.details)
+        self.error = ValidationMessage(self)
+        layout.addWidget(self.error)
+
         self.create_button.clicked.connect(self.create_requested.emit)
         self.clone_button.clicked.connect(self.clone_requested.emit)
         self.refresh_button.clicked.connect(self.refresh_requested.emit)
@@ -379,50 +498,108 @@ class RepositoryManagerDialog(FormDialog):
         self.commit_button.clicked.connect(self._commit)
         self.remote_button.clicked.connect(self._remote)
         self.details_button.clicked.connect(self._details)
-        self.list.itemDoubleClicked.connect(lambda *_: self._details())
         self.disconnect_button.clicked.connect(self._disconnect)
         self.remove_button.clicked.connect(self._remove)
-        self.list.currentRowChanged.connect(self._selection)
-        self._selection(-1)
+        self._selection()
+        self.resize(max(1240, self.command_bar.suitableWidth() + 64), 760)
+
+    def _apply_background(self):
+        palette = self.palette()
+        palette.setColor(QPalette.ColorRole.Window, AppColor.DOCUMENT_BACKGROUND.color())
+        self.setPalette(palette)
 
     def set_busy(self, busy: bool):
         self.busy = busy
-        for button in (self.create_button, self.clone_button, self.refresh_button, self.yesButton):
+        for button in (self.create_button, self.clone_button, self.refresh_button):
             button.setEnabled(not busy)
-        self.list.setEnabled(not busy)
-        self._selection(self.list.currentRow())
+        self.table.setEnabled(not busy)
+        self._selection()
+
+    def show_error(self, message: str):
+        self.error.show_message(message)
 
     def show_checkouts(self, result):
-        """Replace the displayed snapshot and keep the selected local ID."""
+        """Replace the table rows while retaining the selected local identity."""
         selected = self._selected()
-        # Git state may have changed outside Snappy since the last inspection.
         self.status_by_identity.clear()
         self.entries = result.ready
-        self.list.clear()
-        for entry in self.entries:
-            item = QListWidgetItem(entry.content.metadata.name)
-            item.setData(Qt.ItemDataRole.UserRole, entry.identity)
-            self.list.addItem(item)
-            if entry.identity == selected:
-                self.list.setCurrentItem(item)
+        self._refresh_table(selected)
         if result.issues:
             self.show_error(tr("Some repositories are unavailable or busy."))
         else:
             self.show_error("")
-        self._selection(self.list.currentRow())
 
     def show_status(self, identity, status):
         """Display status without retaining or exposing a remote URL."""
         self.status_by_identity[identity] = status
-        self._selection(self.list.currentRow())
+        self._refresh_table(self._selected())
+
+    def select_checkout(self, identity: str):
+        for row, entry in enumerate(self.entries):
+            if entry.identity == identity:
+                self.table.setCurrentRow(row)
+                return
+
+    @staticmethod
+    def _cell(text: str, tooltip: str = "") -> QTableWidgetItem:
+        item = QTableWidgetItem(text)
+        item.setToolTip(tooltip or text)
+        return item
+
+    def _refresh_table(self, selected):
+        self.table.blockSignals(True)
+        try:
+            self.table.clearContents()
+            self.table.setRowCount(len(self.entries))
+            for row, entry in enumerate(self.entries):
+                content = entry.content
+                status = self.status_by_identity.get(entry.identity)
+                definitions = tr(
+                    "{variables} variables · {commands} commands · {scripts} scripts",
+                    variables=len(content.variables),
+                    commands=len(content.commands),
+                    scripts=len(content.scripts),
+                )
+                values = (
+                    content.metadata.name,
+                    content.metadata.description or "—",
+                    definitions,
+                    (status.branch or tr("Detached")) if status else tr("Not inspected"),
+                    (
+                        tr("Remote configured") if status.remote_configured else tr("No remote")
+                    )
+                    if status
+                    else tr("Not inspected"),
+                    (
+                        tr("Local changes") if status.modified else tr("No local changes")
+                    )
+                    if status
+                    else tr("Not inspected"),
+                )
+                for column, value in enumerate(values):
+                    tooltip = str(entry.path) if column == 0 else value
+                    item = self._cell(value, tooltip)
+                    if column == 0:
+                        item.setData(Qt.ItemDataRole.UserRole, entry.identity)
+                    self.table.setItem(row, column, item)
+                self.table.setRowHeight(row, 42)
+                if entry.identity == selected:
+                    self.table.setCurrentRow(row)
+            self.table.setVisible(bool(self.entries))
+            self.empty_state.setVisible(not self.entries)
+        finally:
+            self.table.blockSignals(False)
+        self._selection()
 
     def _selected(self):
-        item = self.list.currentItem()
+        row = self.table.currentRow()
+        item = self.table.item(row, 0) if row >= 0 else None
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
-    def _selection(self, _):
+    def _selection(self, *_):
         identity = self._selected()
         entry = next((item for item in self.entries if item.identity == identity), None)
+        available = not self.busy and entry is not None
         for button in (
             self.inspect,
             self.fetch,
@@ -433,13 +610,14 @@ class RepositoryManagerDialog(FormDialog):
             self.details_button,
             self.remote_button,
         ):
-            button.setEnabled(not self.busy and entry is not None)
+            button.setEnabled(available)
         if entry is None:
             self.commit_button.setEnabled(False)
             self.details.clear()
             return
         content = entry.content
-        text = f"{content.metadata.description}\n" + tr(
+        text = f"{content.metadata.description}\n" if content.metadata.description else ""
+        text += tr(
             "Variables: {variables} · Commands: {commands} · Scripts: {scripts}",
             variables=len(content.variables),
             commands=len(content.commands),
@@ -461,8 +639,7 @@ class RepositoryManagerDialog(FormDialog):
 
     def _details(self):
         identity = self._selected()
-        entry = next((item for item in self.entries if item.identity == identity), None)
-        if entry:
+        if identity:
             self.details_requested.emit(identity)
 
     def _remote(self):
@@ -499,10 +676,13 @@ class RepositoryManagerDialog(FormDialog):
 
     def reject(self):
         if not self.busy:
-            super().reject()
+            self.close()
 
     def closeEvent(self, event):
         if self.busy:
             event.ignore()
             return
         super().closeEvent(event)
+
+
+RepositoryManagerDialog = RepositoryManagerWindow
