@@ -2085,9 +2085,7 @@ _translations: dict[str, dict[str, str]] = {
     "Variables shared across this Snappy profile's scripts.": {
         "it": "Definizioni condivise tra gli script del profilo Snappy."
     },
-    "Search variables by key or description": {
-        "it": "Cerca variabile per chiave o descrizione"
-    },
+    "Search variables by key or description": {"it": "Cerca variabile per chiave o descrizione"},
     "{count} variables": {"it": "{count} variabili"},
     "Variable value is not set": {"it": "Valore non configurato"},
     "No variables match your search.": {"it": "Nessuna variabile corrisponde alla ricerca."},
@@ -2357,12 +2355,11 @@ _translations: dict[str, dict[str, str]] = {
     "Edit automatic trigger": {"it": "Modifica trigger automatico"},
     "Scope": {"it": "Ambito"},
     "Activation": {"it": "Attivazione"},
+    "Trigger filter step": {"it": "Filtro"},
     "Configure when and on which snapshots this script starts.": {
         "it": "Configura quando e su quali snapshot deve partire questo script."
     },
-    "Which event should start the script?": {
-        "it": "Quale evento deve avviare lo script?"
-    },
+    "Which event should start the script?": {"it": "Quale evento deve avviare lo script?"},
     "Choose an event. The trigger runs after the operation has completed successfully.": {
         "it": "Scegli un evento. Il trigger parte dopo il completamento corretto dell’operazione."
     },
@@ -2378,7 +2375,6 @@ _translations: dict[str, dict[str, str]] = {
     "Choose all catalogues or limit this trigger to one catalogue.": {
         "it": "Scegli tutti i cataloghi oppure limita il trigger a un catalogo specifico."
     },
-    "All catalogues": {"it": "Tutti i cataloghi"},
     "The trigger listens for events from every available catalogue.": {
         "it": "Il trigger ascolta gli eventi di ogni catalogo disponibile."
     },
@@ -2387,9 +2383,7 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Il trigger parte solo per il catalogo che selezioni."
     },
     "Choose a catalogue": {"it": "Scegli un catalogo"},
-    "Select a catalogue before continuing.": {
-        "it": "Seleziona un catalogo prima di continuare."
-    },
+    "Select a catalogue before continuing.": {"it": "Seleziona un catalogo prima di continuare."},
     "No catalogues are available.": {"it": "Nessun catalogo disponibile."},
     "Which snapshots should activate it?": {"it": "Quali snapshot devono attivarlo?"},
     "Add a filter only if the script should react to some snapshots.": {
@@ -2409,9 +2403,6 @@ _translations: dict[str, dict[str, str]] = {
     "Snapshots included": {"it": "Snapshot inclusi"},
     "Edit selection": {"it": "Modifica selezione"},
     "Search snapshots": {"it": "Cerca snapshot"},
-    "Select snapshots": {"it": "Seleziona snapshot"},
-    "{count} snapshots selected": {"it": "{count} snapshot selezionati"},
-    "Select at least one snapshot.": {"it": "Seleziona almeno uno snapshot."},
     "Enter at least one tag.": {"it": "Indica almeno un tag."},
     "Tags separated by commas": {"it": "Tag separati da virgole"},
     "Review and activate": {"it": "Controlla e attiva"},

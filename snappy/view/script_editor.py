@@ -1,7 +1,6 @@
 """Edit an ordered script and its related definitions in a private draft."""
 
 from datetime import datetime, timezone
-from uuid import uuid4
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
@@ -111,15 +110,11 @@ class ScriptEditor(QDialog):
         row = QHBoxLayout()
         self.add_trigger = DropDownPushButton(tr("Add trigger"), nodes, FluentIcon.ADD)
         self.trigger_menu = RoundMenu(parent=self.add_trigger)
-        self.manual_trigger_action = Action(
-            FluentIcon.PLAY, tr("Manual"), self.trigger_menu
-        )
+        self.manual_trigger_action = Action(FluentIcon.PLAY, tr("Manual"), self.trigger_menu)
         self.automatic_trigger_action = Action(
             FluentIcon.HISTORY, tr("Automatic"), self.trigger_menu
         )
-        self.trigger_menu.addActions(
-            [self.manual_trigger_action, self.automatic_trigger_action]
-        )
+        self.trigger_menu.addActions([self.manual_trigger_action, self.automatic_trigger_action])
         self.add_trigger.setMenu(self.trigger_menu)
         self.manual_trigger_action.triggered.connect(
             lambda _checked=False: self._add_manual_trigger()
@@ -250,6 +245,7 @@ class ScriptEditor(QDialog):
         )
         if dialog.exec() and dialog.result_trigger is not None:
             self.session.put_node(dialog.result_trigger)
+            self.automatic.setChecked(dialog.automatic_enabled)
             self.session.update(automatic_enabled=dialog.automatic_enabled)
             self._refresh(len(self.session.script.nodes) - 1)
 
@@ -287,6 +283,7 @@ class ScriptEditor(QDialog):
             )
             if dialog.exec() and dialog.result_trigger is not None:
                 self.session.put_node(dialog.result_trigger)
+                self.automatic.setChecked(dialog.automatic_enabled)
                 self.session.update(automatic_enabled=dialog.automatic_enabled)
                 self._refresh(row)
             return

@@ -684,9 +684,10 @@ class ScriptTriggerWizard(FormDialog):
             self.step_labels[index].setText(("✓ " if complete else f"{index + 1}  ") + tr(key))
             color = AppColor.ACCENT.css() if index <= step else AppColor.MUTED_LABEL.css()
             self.step_labels[index].setStyleSheet(f"color: {color};")
-            self.step_lines[index].setStyleSheet(
-                f"background-color: {AppColor.ACCENT.css() if index <= step else AppColor.CARD_BORDER.css()};"
+            line_color = (
+                AppColor.ACCENT.css() if index <= step else AppColor.CARD_BORDER.css()
             )
+            self.step_lines[index].setStyleSheet(f"background-color: {line_color};")
         self.show_error("")
 
     def _back(self):
