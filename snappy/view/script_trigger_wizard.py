@@ -771,5 +771,6 @@ class ScriptTriggerWizard(FormDialog):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.page_stack.addWidget(page)
         return page
