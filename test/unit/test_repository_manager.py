@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
 from snappy.domain.script_definitions import Repository
@@ -70,10 +71,21 @@ def test_repository_columns_and_conflict_banner(qtbot, tmp_path, monkeypatch):
     assert window.table.item(0, 8).text() == "3"
     assert window.table.item(0, 10).text() == "4"
     assert window.table.isColumnHidden(1)
-    window._set_column_visible("remote_variables", False)
+    window.show()
+    actions = {action.data(): action for action in window.columns_menu.actions()}
+    assert list(actions) == [key for key, _ in window.COLUMNS]
+    qtbot.mouseClick(window.columns_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(window.columns_menu.isVisible)
+    assert actions["remote_variables"].isChecked()
+    actions["remote_variables"].trigger()
+    window.columns_menu.close()
+    assert window.table.isColumnHidden(6)
+    actions["repository"].trigger()
+    assert window.table.isColumnHidden(0)
     reopened = RepositoryManagerDialog(parent)
     qtbot.addWidget(reopened)
     assert reopened.table.isColumnHidden(6)
+    assert reopened.table.isColumnHidden(0)
     window.select_checkout(entry.identity)
     window.show_conflict(entry.identity, "Example")
     assert not window.conflict_banner.isHidden()

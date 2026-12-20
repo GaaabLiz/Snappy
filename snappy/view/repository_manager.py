@@ -16,13 +16,14 @@ from qfluentwidgets import (
     Action,
     BodyLabel,
     CaptionLabel,
+    CheckableMenu,
     ComboBox,
     CommandBar,
     FluentIcon,
     LineEdit,
     ListWidget,
+    MenuIndicatorType,
     PushButton,
-    RoundMenu,
     TitleLabel,
     TransparentDropDownPushButton,
     isDarkTheme,
@@ -318,7 +319,10 @@ class _RepositoryTableWidget(SnappyTableWidget):
         if row < 0:
             self.setCurrentCell(-1, -1)
         elif row < self.rowCount():
-            self.setCurrentCell(row, 0)
+            column = next(
+                index for index in range(self.columnCount()) if not self.isColumnHidden(index)
+            )
+            self.setCurrentCell(row, column)
 
 
 class RepositoryManagerWindow(QWidget):
@@ -414,7 +418,9 @@ class RepositoryManagerWindow(QWidget):
             tr("View columns"), self, FluentIcon.VIEW
         )
         self.columns_button.setFixedHeight(34)
-        self.columns_menu = RoundMenu(parent=self.columns_button)
+        self.columns_menu = CheckableMenu(
+            parent=self.columns_button, indicatorType=MenuIndicatorType.CHECK
+        )
         self.columns_button.setMenu(self.columns_menu)
         self.command_bar.addWidget(self.columns_button)
         self.command_bar.setMinimumWidth(self.command_bar.suitableWidth())
@@ -446,7 +452,7 @@ class RepositoryManagerWindow(QWidget):
         )
         self.table.setColumnCount(len(self.COLUMNS))
         self.table.setHorizontalHeaderLabels([tr(label) for _, label in self.COLUMNS])
-        self.columns_menu.aboutToShow.connect(self._refresh_columns_menu)
+        self._populate_columns_menu()
         self._apply_column_visibility()
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -490,12 +496,10 @@ class RepositoryManagerWindow(QWidget):
                 f"border: 1px solid {border}; border-radius: 6px; }}"
             )
 
-    def _refresh_columns_menu(self):
-        self.columns_menu.clear()
-        for column, (key, label) in enumerate(self.COLUMNS):
+    def _populate_columns_menu(self):
+        for key, label in self.COLUMNS:
             action = Action(tr(label), self.columns_menu, checkable=True)
-            action.setEnabled(key != "repository")
-            action.setChecked(not self.table.isColumnHidden(column))
+            action.setData(key)
             action.triggered.connect(
                 lambda checked, key=key: self._set_column_visible(key, checked)
             )
@@ -503,14 +507,20 @@ class RepositoryManagerWindow(QWidget):
 
     def _apply_column_visibility(self):
         hidden = set(app_settings.get(AppSettings.repository_hidden_columns) or [])
-        for column, (key, _) in enumerate(self.COLUMNS):
-            self.table.setColumnHidden(column, key != "repository" and key in hidden)
+        visible = {key for key, _ in self.COLUMNS} - hidden
+        if not visible:
+            visible.add("repository")
+        for column, action in enumerate(self.columns_menu.actions()):
+            shown = action.data() in visible
+            self.table.setColumnHidden(column, not shown)
+            action.setChecked(shown)
+            action.setEnabled(not shown or len(visible) > 1)
 
     def _set_column_visible(self, key: str, visible: bool):
         hidden = set(app_settings.get(AppSettings.repository_hidden_columns) or [])
         if visible:
             hidden.discard(key)
-        elif key != "repository":
+        else:
             hidden.add(key)
         app_settings.set(AppSettings.repository_hidden_columns, sorted(hidden))
         self._apply_column_visibility()
