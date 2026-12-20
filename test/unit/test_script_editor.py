@@ -50,6 +50,11 @@ def test_save_keeps_editor_open_and_refreshes_base(qtbot, tmp_path):
     assert editor.save()
     assert editor.isVisible()
     assert editor.windowModality() == Qt.WindowModality.ApplicationModal
+    assert editor.header_title.text() == "Edit script"
+    assert editor.header_name.toolTip() == session.script.name
+    assert editor.cancel_button.text() == "Close"
+    header = editor.header_title.parentWidget()
+    assert header.geometry().bottom() < editor.splitter.geometry().top()
     assert not session.dirty
     editor.name.setText("Changed")
     assert session.dirty and editor.windowTitle().endswith("*")
@@ -168,6 +173,8 @@ def test_empty_canvas_and_script_appearance(qtbot, tmp_path, monkeypatch):
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
     editor.show()
+    assert editor.header_title.text() == "Create script"
+    assert editor.header_name.isHidden()
     assert not editor.canvas.cards
     assert not editor.save_button.isEnabled()
     assert editor.notes_section.body.isHidden()

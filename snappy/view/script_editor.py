@@ -29,8 +29,10 @@ from qfluentwidgets import (
     SimpleCardWidget,
     SingleDirectionScrollArea,
     StrongBodyLabel,
+    SubtitleLabel,
     SwitchButton,
     TextEdit,
+    VerticalSeparator,
     qconfig,
 )
 from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
@@ -164,9 +166,9 @@ class ScriptEditor(QDialog):
         self.splitter.setStretchFactor(0, 1)
         self.splitter.setStretchFactor(1, 0)
         self.splitter.setSizes([1040, 280])
-        layout.addWidget(self.splitter, 1)
+        layout.addWidget(self._build_header())
         layout.addWidget(HorizontalSeparator(self))
-        layout.addWidget(self._build_footer())
+        layout.addWidget(self.splitter, 1)
 
         self.name.textChanged.connect(self._fields_changed)
         self.description.textChanged.connect(self._fields_changed)
@@ -299,13 +301,23 @@ class ScriptEditor(QDialog):
         self._update_color_swatches()
         self._refresh()
 
-    def _build_footer(self):
-        footer = QWidget(self)
-        toolbar = QHBoxLayout(footer)
-        footer.setMinimumHeight(68)
+    def _build_header(self):
+        header = QWidget(self)
+        toolbar = QHBoxLayout(header)
+        header.setMinimumHeight(72)
         toolbar.setContentsMargins(16, 15, 16, 15)
         toolbar.setSpacing(8)
-        self.add_trigger = DropDownPushButton(tr("Add trigger"), footer, FluentIcon.ADD)
+        identity = QVBoxLayout()
+        identity.setSpacing(2)
+        self.header_title = SubtitleLabel(header)
+        identity.addWidget(self.header_title)
+        self.header_name = CaptionLabel(header)
+        self.header_name.setTextFormat(Qt.TextFormat.PlainText)
+        self.header_name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        identity.addWidget(self.header_name)
+        toolbar.addLayout(identity, 1)
+
+        self.add_trigger = DropDownPushButton(tr("Add trigger"), header, FluentIcon.ADD)
         self.trigger_menu = RoundMenu(parent=self.add_trigger)
         self.manual_trigger_action = Action(FluentIcon.PLAY, tr("Manual"), self.trigger_menu)
         self.automatic_trigger_action = Action(
@@ -316,26 +328,26 @@ class ScriptEditor(QDialog):
         self.manual_trigger_action.triggered.connect(self._add_manual_trigger)
         self.automatic_trigger_action.triggered.connect(self._add_automatic_trigger)
         toolbar.addWidget(self.add_trigger)
-        self.add_action = PushButton(tr("Add action"), footer, FluentIcon.ADD)
+        self.add_action = PushButton(tr("Add action"), header, FluentIcon.ADD)
         self.add_action.clicked.connect(self._add_action)
         toolbar.addWidget(self.add_action)
-        toolbar.addStretch(1)
+        toolbar.addWidget(VerticalSeparator(header))
 
-        self.variables = PushButton(tr("Manage variables"), footer, FluentIcon.TAG)
-        self.commands = PushButton(tr("Manage commands"), footer, FluentIcon.COMMAND_PROMPT)
+        self.variables = PushButton(tr("Manage variables"), header, FluentIcon.TAG)
+        self.commands = PushButton(tr("Manage commands"), header, FluentIcon.COMMAND_PROMPT)
         self.variables.clicked.connect(lambda: self._manage(DefinitionKind.VARIABLE))
         self.commands.clicked.connect(lambda: self._manage(DefinitionKind.COMMAND))
         toolbar.addWidget(self.variables)
         toolbar.addWidget(self.commands)
-        toolbar.addSpacing(8)
+        toolbar.addWidget(VerticalSeparator(header))
 
-        self.cancel_button = PushButton(tr("Cancel"), footer)
-        self.save_button = PrimaryPushButton(footer)
+        self.cancel_button = PushButton(tr("Cancel"), header)
+        self.save_button = PrimaryPushButton(header)
         toolbar.addWidget(self.cancel_button)
         toolbar.addWidget(self.save_button)
         self.cancel_button.clicked.connect(self.close)
         self.save_button.clicked.connect(self.save)
-        return footer
+        return header
 
     def _choose_working_directory(self):
         """Choose an existing working directory; cancelling leaves the draft unchanged."""
@@ -368,6 +380,10 @@ class ScriptEditor(QDialog):
     def _title(self):
         title = tr("Create script") if self.session.is_new else tr("Edit script")
         script = self.session.script
+        self.header_title.setText(title)
+        self._set_preview_text(self.header_name, script.name)
+        self.header_name.setVisible(not self.session.is_new and bool(script.name))
+        self.cancel_button.setText(tr("Cancel") if self.session.dirty else tr("Close"))
         self._set_preview_text(self.preview_name, script.name or tr("New script"))
         self._set_preview_text(self.preview_description, script.description or tr("No description"))
         self.preview_icon.set_appearance(*script_appearance(script))
@@ -387,6 +403,7 @@ class ScriptEditor(QDialog):
         if event.type() == QEvent.Type.Resize and watched in (
             getattr(self, "preview_name", None),
             getattr(self, "preview_description", None),
+            getattr(self, "header_name", None),
         ):
             self._set_preview_text(watched, watched.toolTip())
         return super().eventFilter(watched, event)
