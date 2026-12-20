@@ -1,0 +1,141 @@
+"""Turn script validation and persistence failures into actionable messages."""
+
+from json import JSONDecodeError
+
+from pylizlib.core.os.filesystem.locking import FileLockBusyError
+
+from snappy.application.i18n import tr
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_store import (
+    DefinitionUnavailableError,
+    DefinitionValidationError,
+    LocalEnvironmentRequired,
+    RevisionConflict,
+    SnapshotConflict,
+)
+from snappy.model.script_management.repository_edits import RepositoryEditConflict
+from snappy.model.script_management.validation import ScriptTemplateValidationError
+
+
+_REASONS = {
+    "Installation associations require an installation trigger": (
+        "Choose a snapshot installation trigger or change the file location in the action."
+    ),
+    "Event snapshot requires an automatic trigger": (
+        "Use an automatic trigger or select a specific snapshot in the action."
+    ),
+    "Event does not guarantee a live snapshot": (
+        "Choose a trigger that provides an existing snapshot or select a snapshot in the action."
+    ),
+    "Configured snapshot requires the matching catalogue filter": (
+        "Set the trigger to the same catalogue as the action's selected snapshot."
+    ),
+}
+
+_FILE_ERRORS = {
+    "Unsupported schema version": "This file uses a script format this version of Snappy cannot read.",
+    "Unknown resource type or fields": "Select a valid script or definition JSON exported by Snappy.",
+    "The file does not contain a shareable definition": "Select a script or definition JSON exported by Snappy.",
+    "Invalid exchange file size or type": "Select a regular Snappy JSON file within the import size limit.",
+    "Exchange file is too large": "The selected file is too large to import.",
+    "Exchange file changed while reading": "The selected file changed while Snappy was reading it. Select it again.",
+    "Exchange file changed after preview": "The import file changed after review. Import it again to review the latest contents.",
+    "Invalid export destination": "Choose a writable folder and a valid filename for the export.",
+    "Export destination changed after confirmation": "The destination file changed after confirmation. Review the export destination again.",
+    "A required command definition is missing": "A command used by this script is missing. Restore it or edit the action before exporting.",
+    "A required variable definition is missing": "A variable used by a command is missing. Create it or remove it from the command before exporting.",
+    "Invalid name": "Enter a name and remove any invalid characters.",
+}
+
+
+def describe_script_error(error, *, resource=None, resources=()):
+    """Describe all reported problems using display names where available."""
+    if isinstance(error, (DefinitionValidationError, ScriptTemplateValidationError)):
+        by_id = {
+            (type(item), item.key if isinstance(item, d.Variable) else item.id): item
+            for item in resources
+        }
+        if isinstance(error, DefinitionValidationError):
+            for cls in (d.Script, d.Command, d.Variable):
+                if error.key.kind.value == cls.__name__.lower() + "s":
+                    resource = by_id.get((cls, error.key.identity), resource)
+                    break
+        nodes = {node.id: node.name for node in resource.nodes} if isinstance(resource, d.Script) else {}
+        lines = [_describe_problem(problem, nodes, by_id) for problem in error.problems]
+        return "\n".join(f"• {line}" for line in dict.fromkeys(lines))
+    if isinstance(error, (RevisionConflict, SnapshotConflict, RepositoryEditConflict)):
+        return tr("This definition or one of its dependencies changed elsewhere. Reopen it to review the latest version before saving again.")
+    if isinstance(error, LocalEnvironmentRequired):
+        return tr("Snappy could not check the local shells or catalogues. Reopen the Scripts page and try again.")
+    if isinstance(error, DefinitionUnavailableError):
+        return tr("A saved definition is unavailable. Reopen the Scripts page and check the affected script or dependency before trying again.")
+    if isinstance(error, FileLockBusyError):
+        return tr("Another operation is using the script files. Wait for it to finish, then try again.")
+    if isinstance(error, JSONDecodeError):
+        return tr("This file is not valid JSON. Select an intact Snappy export or correct line {line}.", line=error.lineno)
+    if isinstance(error, PermissionError):
+        return tr("Snappy does not have permission to access a required file. Check the file or folder permissions and try again.")
+    if isinstance(error, FileNotFoundError):
+        return tr("A required file could not be found. Check the selected file or folder and try again.")
+    if isinstance(error, OSError):
+        return tr("Snappy could not read or write a required file. Check the location and available space, then try again.")
+    message = str(error)
+    return tr(_FILE_ERRORS[message]) if message in _FILE_ERRORS else tr(message)
+
+
+def _describe_problem(problem, nodes, resources):
+    detail = problem.detail
+    node = nodes.get(problem.node_id, problem.node_id)
+    trigger = nodes.get(problem.trigger_id, problem.trigger_id)
+    command = resources.get((d.Command, problem.resource))
+    command_name = command.name if command else problem.resource
+
+    match problem.code:
+        case "missing_trigger":
+            return tr("Add at least one trigger with Add trigger to choose how the script starts.")
+        case "missing_action":
+            return tr("Add at least one action with Add action to choose what the script does.")
+        case "working_directory":
+            return tr("Choose a working folder with Choose folder, or select Automatic folder.")
+        case "missing_command":
+            return tr(
+                "Action “{node}” refers to a missing command ({reference}). Edit the action and select an available command.",
+                node=node, reference=detail,
+            )
+        case "missing_variable":
+            return tr(
+                "Command “{command}” uses the missing variable “{variable}”. Create it in Manage variables or update the command.",
+                command=command_name, variable=detail,
+            )
+        case "missing_value":
+            return tr(
+                "Variable “{variable}” has no value. Set its value in Manage variables.",
+                variable=problem.resource,
+            )
+        case "missing_catalogue":
+            return tr(
+                "Node “{node}” refers to a catalogue that is unavailable on this computer ({reference}). Edit the node and choose a local catalogue.",
+                node=node, reference=detail,
+            )
+        case "missing_snapshot":
+            return tr(
+                "Node “{node}” refers to a snapshot that is unavailable on this computer ({reference}). Edit the node and choose an available snapshot.",
+                node=node, reference=detail,
+            )
+        case "shell_path":
+            return tr(
+                "Command “{command}” has an invalid shell path. Open Manage commands and select a configured shell.",
+                command=command_name,
+            )
+        case "shell_unavailable":
+            return tr(
+                "The shell for command “{command}” is unavailable on this computer. Open Manage commands and choose a local shell.",
+                command=command_name,
+            )
+        case "incompatible_trigger":
+            return tr(
+                "Action “{node}” is incompatible with trigger “{trigger}”. {reason}",
+                node=node, trigger=trigger, reason=tr(_REASONS.get(detail, detail)),
+            )
+        case _:
+            return tr(detail)

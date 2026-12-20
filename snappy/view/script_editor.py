@@ -45,16 +45,19 @@ from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import AutomationChoiceRequired
 from snappy.model.script_management.definition_store import (
     DefinitionKind,
+    DefinitionValidationError,
     RevisionConflict,
     SnapshotConflict,
 )
 from snappy.model.script_management.dependencies import DependencyStatus, analyze_dependencies
 from snappy.model.script_management.script_editing import ScriptEditingSession
+from snappy.model.script_management.validation import find_local_problems
 from snappy.view.common.dialogs import (
     apply_fluent_dialog_theme,
     choose_three,
     show_message,
 )
+from snappy.view.common.script_errors import describe_script_error
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_action_wizard import (
     ScriptActionWizard,
@@ -797,12 +800,33 @@ class ScriptEditor(QDialog):
         ).exec()
         self._refresh()
 
+    def _show_save_error(self, error):
+        details = describe_script_error(
+            error, resource=self.session.script, resources=self._draft_resources()
+        )
+        message = tr("Snappy could not save “{name}”.", name=self.session.script.name)
+        show_message(self, tr("Could not save script"), f"{message}\n\n{details}")
+
+    def _check_script_before_save(self):
+        resources = self._draft_resources()
+        environment = self.session.draft.store.environment
+        problems = find_local_problems(
+            self.session.script,
+            commands=tuple(item for item in resources if isinstance(item, d.Command)),
+            variables=tuple(item for item in resources if isinstance(item, d.Variable)),
+            available_shells=environment.shell_profiles if environment is not None else None,
+            available_catalogues=environment.catalogues if environment is not None else None,
+        )
+        if problems:
+            raise DefinitionValidationError(self.session.key, problems)
+
     def save(self) -> bool:
         """Save all draft changes, reporting errors without closing the editor."""
         if not self.session.dirty:
             return True
-        self.session.update(modified_at=datetime.now(timezone.utc))
         try:
+            self._check_script_before_save()
+            self.session.update(modified_at=datetime.now(timezone.utc))
             self.session.save()
         except AutomationChoiceRequired as error:
             choice = choose_three(
@@ -823,10 +847,10 @@ class ScriptEditor(QDialog):
                 RevisionConflict,
                 SnapshotConflict,
             ) as failure:
-                show_message(self, tr("Save script"), str(failure))
+                self._show_save_error(failure)
                 return False
         except (ValueError, OSError, RuntimeError, RevisionConflict, SnapshotConflict) as error:
-            show_message(self, tr("Save script"), str(error))
+            self._show_save_error(error)
             return False
         self._title()
         self.saved.emit()

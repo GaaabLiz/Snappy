@@ -13,6 +13,7 @@ from qfluentwidgets import (
     FluentStyleSheet,
     LineEdit,
     MessageBox,
+    PlainTextEdit,
     PushButton,
     SpinBox,
 )
@@ -26,6 +27,17 @@ def apply_fluent_dialog_theme(dialog: QDialog) -> None:
 
 
 def show_message(parent, title, message):
+    if len(message) > 500 or message.count("\n") > 5:
+        dialog = FormDialog(title, parent, translate=tr)
+        dialog.yesButton.setText(tr("OK"))
+        dialog.hideCancelButton()
+        text = PlainTextEdit(dialog)
+        text.setReadOnly(True)
+        text.setPlainText(message)
+        text.setMinimumHeight(190)
+        dialog.form().addRow(text)
+        dialog.exec()
+        return
     box = MessageBox(title, message, parent)
     box.contentLabel.setTextFormat(Qt.TextFormat.PlainText)
     box.yesButton.setText(tr("OK"))

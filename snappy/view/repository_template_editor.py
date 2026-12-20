@@ -41,7 +41,7 @@ class RepositoryTemplateEditor(ScriptEditor):
                 raise TypeError("Repository template drafts are required")
             changes = self.session.draft.proposed_edits(self.session.script)
         except (ValueError, TypeError) as error:
-            show_message(self, tr("Save script"), str(error))
+            self._show_save_error(error)
             return False
         self._saving = True
         self._close_after_save = self._closing_request
