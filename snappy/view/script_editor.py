@@ -380,7 +380,7 @@ class ScriptEditor(QDialog):
         canvas = AppColor.DOCUMENT_BACKGROUND.css()
         edge_color = AppColor.SCRIPT_INSPECTOR_BORDER.color()
         edge_color.setAlphaF(0.38)
-        edge = f"rgba({edge_color.red()}, {edge_color.green()}, {edge_color.blue()}, {edge_color.alpha()})"
+        edge = f"rgba{edge_color.getRgb()}"
         panel = AppColor.CARD_SURFACE.css()
         accent = AppColor.ACCENT.css()
         self.splitter.setStyleSheet(
