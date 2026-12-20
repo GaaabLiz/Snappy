@@ -292,7 +292,8 @@ class ScriptEditor(QDialog):
     def _build_footer(self):
         footer = QWidget(self)
         toolbar = QHBoxLayout(footer)
-        toolbar.setContentsMargins(14, 9, 14, 9)
+        footer.setMinimumHeight(68)
+        toolbar.setContentsMargins(16, 15, 16, 15)
         toolbar.setSpacing(8)
         self.add_trigger = DropDownPushButton(tr("Add trigger"), footer, FluentIcon.ADD)
         self.trigger_menu = RoundMenu(parent=self.add_trigger)
