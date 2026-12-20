@@ -210,7 +210,7 @@ class CommandEditor(FormDialog):
         scroll = SingleDirectionScrollArea(self)
         scroll.setWidgetResizable(True)
         page = QWidget(scroll)
-        body = QVBoxLayout(page)
+        body = self.fields_layout = QVBoxLayout(page)
         body.setContentsMargins(0, 0, 12, 0)
         body.setSpacing(12)
         scroll.setWidget(page)

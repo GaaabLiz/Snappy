@@ -5,6 +5,7 @@ import getpass
 from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
 
+from pylizlib.qtfw.ui.forms import field
 from PySide6.QtWidgets import QWidget
 from qfluentwidgets import LineEdit
 
@@ -66,10 +67,10 @@ class CommandDefinitionEditor(CommandEditor):
         if unknown_shell:
             # Never silently reinterpret an unknown imported shell family.
             self.shell.setCurrentIndex(-1)
-        self.description = LineEdit(self.widget)
+        self.description = LineEdit(self.name.parentWidget())
         if command:
             self.description.setText(command.description)
-        self.form().addRow(tr("Description"), self.description)
+        field(self.fields_layout, tr("Description"), self.description)
 
     def _create_variable(self):
         if self.add_variable_draft is None:
