@@ -28,6 +28,7 @@ from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.validation import validate_structure
 from snappy.view.common.dialogs import choose_item, show_message
+from snappy.view.common.script_errors import describe_script_error
 
 
 class ScriptNodeForm(QWidget):
@@ -338,7 +339,7 @@ class ScriptNodeForm(QWidget):
             now = datetime.now(timezone.utc)
             validate_structure(d.Script("preview", "Preview", "", now, now, (node,)))
         except (ValueError, TypeError) as error:
-            self.show_error(str(error))
+            self.show_error(describe_script_error(error))
             return False
         self.show_error("")
         return True

@@ -39,6 +39,7 @@ from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.validation import validate_structure
+from snappy.view.common.script_errors import describe_script_error
 
 
 class TriggerChoiceCard(SimpleCardWidget):
@@ -738,7 +739,7 @@ class ScriptTriggerWizard(FormDialog):
             preview = d.Script("trigger-preview", "Trigger preview", "", now, now, (trigger,))
             validate_structure(preview)
         except (ValueError, TypeError) as error:
-            self.show_error(str(error))
+            self.show_error(describe_script_error(error))
             return
         self.result_trigger = trigger
         self.automatic_enabled = self.activation_check.isChecked()

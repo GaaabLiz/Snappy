@@ -7,6 +7,7 @@ from qfluentwidgets import BodyLabel, CheckBox, SingleDirectionScrollArea
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.exchange_preparation import VariableSharing, prepare_exchange
+from snappy.view.common.script_errors import describe_script_error
 
 
 class ExchangeOptionsDialog(FormDialog):
@@ -75,7 +76,7 @@ class ExchangeOptionsDialog(FormDialog):
                 include_dependencies=self.include_dependencies.isChecked(),
             )
         except (ValueError, TypeError) as error:
-            self.show_error(str(error))
+            self.show_error(describe_script_error(error))
             return
         self.show_error("")
         keys = {item.key for item in exchange.variables}
@@ -127,7 +128,7 @@ class ExchangeOptionsDialog(FormDialog):
         try:
             self.exchange()
         except (TypeError, ValueError) as error:
-            self.show_error(str(error))
+            self.show_error(describe_script_error(error))
             return False
         self.show_error("")
         return True

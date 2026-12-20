@@ -56,6 +56,7 @@ from snappy.view.common.dialogs import (
     confirm,
     show_message,
 )
+from snappy.view.common.script_errors import describe_script_error
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.exchange_options import ExchangeOptionsDialog
@@ -221,7 +222,7 @@ class ScriptWorkspaceController(QObject):
 
     def _error(self, error):
         if isValid(self.view):
-            show_message(self.view, tr("Scripts"), str(error))
+            show_message(self.view, tr("Scripts"), describe_script_error(error))
 
     def refresh(self):
         """Refresh published definitions and history outside the GUI thread."""
@@ -405,7 +406,13 @@ class ScriptWorkspaceController(QObject):
                 return
             self._show_editor(ImportedScriptSession(draft, dialog.resource, preview))
 
-        self._submit(read, review)
+        self._submit(
+            read,
+            review,
+            on_error=lambda error: show_message(
+                self.view, tr("Could not import script"), describe_script_error(error)
+            ),
+        )
 
     def export_script(self, script_id):
         """Review a script and write its selected sharing data as JSON."""
@@ -668,7 +675,7 @@ class ScriptWorkspaceController(QObject):
             self._submit(
                 lambda: preview_exchange(Path(filename)),
                 review_file,
-                on_error=lambda error: manager.show_error(str(error)),
+                on_error=lambda error: manager.show_error(describe_script_error(error)),
             )
             return
         root = self.store.repositories_dir
@@ -712,13 +719,13 @@ class ScriptWorkspaceController(QObject):
                 )
 
             self._submit(
-                edits.inspect, choose_definition, on_error=lambda e: manager.show_error(str(e))
+                edits.inspect, choose_definition, on_error=lambda e: manager.show_error(describe_script_error(e))
             )
 
         self._submit(
             lambda: RepositoryCheckout(root, Path("git")).list_checkouts(),
             choose_repository,
-            on_error=lambda e: manager.show_error(str(e)),
+            on_error=lambda e: manager.show_error(describe_script_error(e)),
         )
 
     def _review_imported_definition(self, manager, exchange, check, origin=""):

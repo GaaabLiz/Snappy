@@ -38,6 +38,7 @@ from snappy.model.script_management.definition_store import (
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import choose_three
 from snappy.view.common.page_layout import PageLayoutWidget
+from snappy.view.common.script_errors import describe_script_error
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
 from snappy.view.variable_info_dialog import VariableInfoDialog
@@ -540,10 +541,10 @@ class DefinitionManagerDialog(FormDialog):
                 RevisionConflict,
                 SnapshotConflict,
             ) as failure:
-                self.show_error(str(failure))
+                self.show_error(describe_script_error(failure, resources=self._resources().values()))
                 return False
         except (ValueError, OSError, RuntimeError, RevisionConflict, SnapshotConflict) as failure:
-            self.show_error(str(failure))
+            self.show_error(describe_script_error(failure, resources=self._resources().values()))
             return False
         self.show_error("")
         return True
