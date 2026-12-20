@@ -11,7 +11,7 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.script_workspace import ScriptWorkspaceController
 from snappy.domain import script_definitions as d
-from snappy.model.script_management.definition_store import DefinitionStore, LocalEnvironment
+from snappy.model.script_management.definition_store import ActionCatalogueOption, ActionSnapshotOption, DefinitionStore, LocalEnvironment
 from snappy.model.script_management.event_bridge import CatalogueEventBridge, catalogue_identity
 from snappy.model.script_management.event_delivery import EventDelivery
 from snappy.model.script_management.execution_history import ExecutionHistory
@@ -84,9 +84,24 @@ class ScriptRuntime(QObject):
         """Refresh the profile's available shells and currently known snapshot IDs."""
         self.catalogue = catalogue
         profiles = frozenset((item.family.value, item.executable) for item in shells)
+        snapshots = tuple(snapshots)
+        identity = catalogue_identity(catalogue)
         identifiers = frozenset(snapshot.id for snapshot in snapshots)
+        options = tuple(
+            ActionSnapshotOption(
+                snapshot.id,
+                snapshot.name,
+                tuple(
+                    (association.folder_id, str(association.original_path))
+                    for association in snapshot.directories
+                ),
+            )
+            for snapshot in snapshots
+        )
         self.store.environment = LocalEnvironment(
-            profiles, {catalogue_identity(catalogue): identifiers}
+            profiles,
+            {identity: identifiers},
+            (ActionCatalogueOption(identity, str(catalogue.path_catalogue), options),),
         )
         if hasattr(self, "service"):
             self.service.protected = self._protected_paths()

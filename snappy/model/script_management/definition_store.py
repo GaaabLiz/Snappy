@@ -80,6 +80,20 @@ class UnavailableDefinition:
 
 
 @dataclass(frozen=True)
+class ActionSnapshotOption:
+    id: str
+    name: str
+    folders: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class ActionCatalogueOption:
+    id: str
+    name: str
+    snapshots: tuple[ActionSnapshotOption, ...] = ()
+
+
+@dataclass(frozen=True)
 class LocalEnvironment:
     """Locally available shell profiles and snapshots at the time of saving.
 
@@ -90,6 +104,7 @@ class LocalEnvironment:
 
     shell_profiles: frozenset[tuple[str, str]]
     catalogues: Mapping[str, frozenset[str]]
+    action_catalogues: tuple[ActionCatalogueOption, ...] = ()
 
     def __post_init__(self) -> None:
         # Do not let a caller mutate the environment while it is being checked.
