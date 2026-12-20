@@ -123,3 +123,24 @@ def test_command_picker_can_create_and_select_from_the_script_draft(
         wizard.reject()
         assert wizard.result_action is None
         assert definition_key(CMD) not in session.draft.changes
+
+
+def test_backup_has_dedicated_source_and_type_choices(qtbot, tmp_path):
+    _, session = make_session(tmp_path)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    wizard = ScriptActionWizard(parent, session.draft)
+    qtbot.addWidget(wizard)
+    wizard.type_cards[d.CreateBackup].radio.setChecked(True)
+    wizard.forward_button.click()
+    wizard.name.setText("Archive local folders")
+    wizard.forward_button.click()
+    assert wizard.pages.currentWidget() is wizard.configure_page
+    wizard.backup_source.group.button(1).setChecked(True)
+    wizard.backup_type.group.button(1).setChecked(True)
+    assert wizard.backup_references.isHidden()
+    wizard.forward_button.click()
+    assert "Snapshot from the trigger" in wizard.review_details.text()
+    wizard.forward_button.click()
+    assert wizard.result_action.source is d.TargetSource.EVENT
+    assert wizard.result_action.backup_type is d.BackupType.LOCAL_FOLDERS

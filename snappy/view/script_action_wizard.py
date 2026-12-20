@@ -18,17 +18,17 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
+    CheckBox,
     FluentIcon,
     InfoBadge,
-    CheckBox,
     LineEdit,
     PrimaryPushButton,
     PushButton,
     SimpleCardWidget,
+    SingleDirectionScrollArea,
     StrongBodyLabel,
     SubtitleLabel,
     TextEdit,
-    SingleDirectionScrollArea,
 )
 
 from snappy.application.i18n import tr

@@ -224,10 +224,10 @@ class ActionFileTarget(ActionSection):
             folders = snapshot.folders if snapshot else ()
         else:
             folders = tuple(
-                folder
+                (identity, f"{path} · {snapshot.name}")
                 for catalogue in self.references.catalogues.values()
                 for snapshot in catalogue.snapshots
-                for folder in snapshot.folders
+                for identity, path in snapshot.folders
             )
         self.folder.set_options(folders)
 
