@@ -40,11 +40,11 @@ def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_pa
     monkeypatch.setattr(repositories, "RepositoryInputDialog", Input)
     manager._add(False)
     qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
-    assert manager.view.list.count() == 1
-    assert manager.view.list.item(0).text() == "Shared"
+    assert manager.view.table.rowCount() == 1
+    assert manager.view.table.item(0, 0).text() == "Shared"
     identity = manager.view.entries[0].identity
     manager.view.list.setCurrentRow(0)
-    manager.operation("status", identity)
+    manager.refresh()
     qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
     assert "Branch:" in manager.view.details.text()
     assert "No remote" in manager.view.details.text()
@@ -53,9 +53,13 @@ def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_pa
     checkout_path = manager.view.entries[0].path
     git("-C", checkout_path, "config", "user.name", "Test")
     git("-C", checkout_path, "config", "user.email", "test@example.invalid")
-    manager.commit(identity, ("repo.json",), "Initial metadata")
+    remote = tmp_path / "remote.git"
+    git("init", "--quiet", "--bare", remote)
+    git("-C", checkout_path, "remote", "add", "origin", remote)
+    manager.synchronize(identity)
     qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
     assert "No local changes" in manager.view.details.text()
+    assert not manager.view.error.text()
 
     started, release = Event(), Event()
 
@@ -65,7 +69,7 @@ def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_pa
         return resolve_git(configured)
 
     monkeypatch.setattr(repositories, "resolve_git", delayed_git)
-    manager.operation("fetch", identity)
+    manager.synchronize(identity)
     try:
         qtbot.waitUntil(started.is_set)
         assert workspace.has_active_work()
@@ -74,11 +78,11 @@ def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_pa
         release.set()
     qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
     assert not workspace.has_active_work()
-    assert manager.view.list.count() == 1
+    assert manager.view.table.rowCount() == 1
     monkeypatch.setattr(repositories, "confirm", lambda *args: True)
     manager.disconnect_repository(identity)
     qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
-    assert manager.view.list.count() == 0
+    assert manager.view.table.rowCount() == 0
     assert (checkout_path / "repo.json").exists()
     workspace.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
@@ -120,7 +124,7 @@ def test_manager_confirms_reviewed_removal_before_deleting(qtbot, tmp_path, monk
     qtbot.waitUntil(lambda: not manager.view.busy, timeout=5000)
     assert previews[0].identity == checkout.identity
     assert [entry.path for entry in previews[0].files] == ["repo.json"]
-    assert manager.view.list.count() == 0
+    assert manager.view.table.rowCount() == 0
     workspace.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
 

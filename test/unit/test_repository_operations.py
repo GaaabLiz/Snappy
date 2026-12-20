@@ -418,3 +418,71 @@ def test_first_push_sets_up_tracking_branch(tmp_path):
     )
     assert upstream.startswith("origin/")
     operations.push()
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_synchronize_diverged_definitions_without_overwriting_local_changes(tmp_path, conflict):
+    import subprocess
+    from dataclasses import replace
+
+    from snappy.model.script_management.repository_edits import repository_resource_path
+    from snappy.model.script_management.repository_operations import RepositoryConflictError
+    from snappy.model.script_management.serialization import serialize_resource
+    from test.unit.test_script_definitions import VAR
+
+    remote = tmp_path / "remote.git"
+    git("init", "--bare", "--initial-branch=main", remote)
+    root = tmp_path / "managed"
+    root.mkdir()
+    git_path = resolve_git()
+    service = RepositoryCheckout(root, git_path)
+    local = service.create(REPO)
+    first = RepositoryOperations(root, local.identity, git_path)
+    git("-C", local.path, "branch", "-m", "main")
+    git("-C", local.path, "config", "user.name", "Test")
+    git("-C", local.path, "config", "user.email", "test@example.invalid")
+    first.configure_remote(str(remote))
+    assert first.synchronize().remote_counts == (0, 0, 0)
+
+    peer = service.clone(str(remote))
+    second = RepositoryOperations(root, peer.identity, git_path)
+    git("-C", peer.path, "config", "user.name", "Test")
+    git("-C", peer.path, "config", "user.email", "test@example.invalid")
+
+    def write_variable(checkout, variable):
+        path = checkout.path / repository_resource_path("variables", variable.key)
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(serialize_resource(variable))
+        return path
+
+    local_path = write_variable(local, VAR)
+    peer_variable = replace(VAR, key=VAR.key if conflict else "OTHER", value="peer")
+    write_variable(peer, peer_variable)
+    assert second.synchronize().remote_counts == (1, 0, 0)
+    status = first.overview()
+    assert status.remote_counts == (1, 0, 0)
+    assert status.ahead_behind == (0, 1)
+    assert status.modified
+
+    if conflict:
+
+        def head():
+            return subprocess.check_output(
+                [str(git_path), "-C", str(local.path), "rev-parse", "HEAD"]
+            )
+
+        original = head()
+        before = local_path.read_bytes()
+        with pytest.raises(RepositoryConflictError):
+            first.synchronize()
+        assert head() == original
+        assert local_path.read_bytes() == before
+        assert not (local.path / ".git" / "MERGE_HEAD").exists()
+        assert first.overview().modified
+    else:
+        status = first.synchronize()
+        assert status.ahead_behind == (0, 0)
+        assert status.remote_counts == (2, 0, 0)
+        assert set(status.content.variables) == {VAR, peer_variable}
+        assert not status.modified
+        assert second.synchronize().content == status.content
