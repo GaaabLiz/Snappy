@@ -259,7 +259,7 @@ class ScriptEditor(QDialog):
         self.directory_choices = self._execution_choices(
             tr("Working directory"),
             (FluentIcon.HISTORY, tr("Automatic folder")),
-            (FluentIcon.FOLDER, tr("Choose a folder manually")),
+            (FluentIcon.FOLDER, tr("Manual folder")),
             bool(script.working_directory),
         )
         self.directory_fields = QWidget(self.execution_section.body)
@@ -280,14 +280,14 @@ class ScriptEditor(QDialog):
 
         self.error_choices = self._execution_choices(
             tr("Error handling"),
-            (FluentIcon.PLAY, tr("Continue with the remaining actions")),
+            (FluentIcon.PLAY, tr("Continue after an error")),
             (FluentIcon.CANCEL, tr("Stop after the first error")),
             script.stop_on_error,
         )
         self.automatic_choices = self._execution_choices(
             tr("Automatic starts"),
-            (FluentIcon.CLOSE, tr("Disable automatic starts")),
-            (FluentIcon.PLAY, tr("Enable automatic starts")),
+            (FluentIcon.CLOSE, tr("Disabled")),
+            (FluentIcon.PLAY, tr("Enabled")),
             script.automatic_enabled,
         )
 
@@ -318,7 +318,7 @@ class ScriptEditor(QDialog):
             card = TriggerChoiceCard(icon, label, "", choices)
             card.title.setWordWrap(True)
             card.description.hide()
-            card.setMinimumHeight(48)
+            card.setMinimumHeight(60)
             group.addButton(card.radio, value)
             card.radio.toggled.connect(card.set_selected)
             layout.addWidget(card)
