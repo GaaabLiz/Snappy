@@ -51,7 +51,24 @@ def test_scripts_share_one_card_list_and_keep_card_actions(qtbot):
     assert page.cards["mixed"].manual_badge is not None
     assert page.cards["mixed"].automatic_badge is not None
     assert page.cards["mixed"].enable_switch.isChecked()
-    assert page.cards["manual"].detail_grid.rowCount() >= 2
+    card = page.cards["manual"]
+    card.expand_button.setChecked(True)
+    rows = {
+        card.detail_grid.itemAtPosition(row, 0).widget().text(): card.detail_grid.itemAtPosition(
+            row, 1
+        )
+        .widget()
+        .text()
+        for row in range(card.detail_grid.rowCount())
+        if card.detail_grid.itemAtPosition(row, 0) is not None
+    }
+    assert not card.details.isHidden()
+    assert rows["Triggers"] == "Play · Manual"
+    assert rows["Actions"] == "1. Run command — Build"
+    assert rows["Automatic starts"] == "Disabled"
+    assert rows["Working directory"] == "Automatic working directory"
+    assert rows["Author"] == "Ada"
+    assert "Last execution" in rows
 
     requested = []
     page.play_requested.connect(requested.append)

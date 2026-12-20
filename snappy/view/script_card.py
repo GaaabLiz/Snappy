@@ -35,6 +35,7 @@ from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.domain import script_definitions as d
 from snappy.view.common.formatting import format_long_datetime
+from snappy.view.script_action_wizard import action_summary, action_type_label
 from snappy.view.script_appearance import script_appearance
 
 _ICON_BACKGROUNDS = {
@@ -240,41 +241,74 @@ class ScriptCard(SimpleCardWidget):
         return any(isinstance(node, d.AutomaticTrigger) for node in self.script.nodes)
 
     def _definition_details(self) -> list[tuple[str, str]]:
-        fields: list[tuple[str, str]] = []
-        if self.script.description.strip():
-            fields.append((tr("Description"), self.script.description.strip()))
-        if self.script.notes.strip():
-            fields.append((tr("Notes"), self.script.notes.strip()))
-        for node in self.script.nodes:
-            if isinstance(node, d.ManualTrigger):
-                kind = tr("Manual")
-            elif isinstance(node, d.AutomaticTrigger):
-                kind = tr("Automatic")
-            elif isinstance(node, d.RunCommand):
-                kind = tr("Run command")
-            elif isinstance(node, d.CreateBackup):
-                kind = tr("Backup")
-            elif isinstance(node, d.ReplaceText):
-                kind = tr("Replace text")
-            elif isinstance(node, d.ReplaceRegex):
-                kind = tr("Replace text with regex")
-            elif isinstance(node, d.SetIni):
-                kind = tr("Set INI value")
-            elif isinstance(node, d.SetJson):
-                kind = tr("Set JSON value")
-            else:
-                kind = tr("Action")
-            name = node.name.strip() or kind
-            summary = f"{name} · {kind}" if name != kind else kind
-            if isinstance(node, d.RunCommand):
-                command_name = self.commands.get(node.command_id, node.command_id)
-                summary += f" — {command_name}"
-            if node.description.strip():
-                summary += f" — {node.description.strip()}"
-            fields.append((kind, summary))
-        if self.script.working_directory:
-            fields.append((tr("Working directory"), self.script.working_directory))
+        script = self.script
+        triggers = []
+        actions = []
+        for node in script.nodes:
+            if isinstance(node, d.Trigger):
+                triggers.append(self._trigger_detail(node))
+            elif isinstance(node, d.Action):
+                kind = action_type_label(node)
+                summary = kind if node.name == kind else f"{node.name} · {kind}"
+                if isinstance(node, d.RunCommand):
+                    summary += f" — {self.commands.get(node.command_id, node.command_id)}"
+                    detail = node.description.strip()
+                else:
+                    detail = action_summary(node)
+                if detail:
+                    summary += f" — {detail}"
+                actions.append(f"{len(actions) + 1}. {summary}")
+
+        fields = [
+            (tr("Triggers"), "\n".join(triggers) or tr("No triggers configured")),
+            (tr("Actions"), "\n".join(actions) or tr("No actions configured")),
+            (
+                tr("Automatic starts"),
+                tr("Enabled")
+                if script.automatic_enabled and self._has_automatic_start()
+                else tr("Disabled"),
+            ),
+            (
+                tr("On action failure"),
+                tr("Stop after the first error")
+                if script.stop_on_error
+                else tr("Continue with the remaining actions"),
+            ),
+            (
+                tr("Working directory"),
+                script.working_directory or tr("Automatic working directory"),
+            ),
+            (tr("Author"), script.author or "—"),
+            (tr("Creation date"), format_long_datetime(script.created_at.astimezone().isoformat())),
+            (
+                tr("Modification date"),
+                format_long_datetime(script.modified_at.astimezone().isoformat()),
+            ),
+        ]
+        if script.notes.strip():
+            fields.append((tr("Notes"), script.notes.strip()))
         return fields
+
+    @staticmethod
+    def _trigger_detail(node: d.Trigger) -> str:
+        if isinstance(node, d.AutomaticTrigger):
+            fields = [
+                tr(_TRIGGER_LABELS[node.event]),
+                tr("All catalogues")
+                if node.catalogue_scope is d.CatalogueScope.ALL
+                else node.catalogue_id,
+            ]
+            if node.snapshot_ids:
+                fields.append(tr("{count} snapshots selected", count=len(node.snapshot_ids)))
+            elif node.snapshot_tags:
+                fields.append(tr("Tags: {tags}", tags=", ".join(node.snapshot_tags)))
+        else:
+            fields = [tr("Manual")]
+        if node.name not in fields:
+            fields.insert(0, node.name)
+        if node.description.strip():
+            fields.append(node.description.strip())
+        return " · ".join(fields)
 
     def _add_details(self, fields: Sequence[tuple[str, str]]) -> None:
         for label, value in fields:

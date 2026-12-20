@@ -1214,6 +1214,10 @@ _translations: dict[str, dict[str, str]] = {
     "Manage the tags available for your snapshots": {
         "it": "Gestisci i tag disponibili per i tuoi snapshot"
     },
+    "No triggers configured": {"it": "Nessun trigger configurato"},
+    "No actions configured": {"it": "Nessuna azione configurata"},
+    "On action failure": {"it": "In caso di errore"},
+    "Continue with the remaining actions": {"it": "Continua con le azioni successive"},
     "Author": {"it": "Autore"},
     "Creation date": {"it": "Data creazione"},
     "Modification date": {"it": "Data modifica"},
