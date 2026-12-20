@@ -258,16 +258,17 @@ class ScriptTriggerWizard(FormDialog):
         self._name_tracks_event = trigger is None
 
         self._build_stepper()
+        self.viewLayout.insertSpacing(2, 12)
         self.general_help = CaptionLabel(
             tr("Configure when and on which snapshots this script starts."), self
         )
         self.general_help.setWordWrap(True)
-        self.viewLayout.insertWidget(2, self.general_help)
+        self.viewLayout.insertWidget(3, self.general_help)
         self.step_heading = SubtitleLabel(self)
-        self.viewLayout.insertWidget(3, self.step_heading)
+        self.viewLayout.insertWidget(4, self.step_heading)
         self.step_help = CaptionLabel(self)
         self.step_help.setWordWrap(True)
-        self.viewLayout.insertWidget(4, self.step_help)
+        self.viewLayout.insertWidget(5, self.step_help)
 
         self.pages = SingleDirectionScrollArea(self)
         self.pages.setWidgetResizable(True)
@@ -283,7 +284,7 @@ class ScriptTriggerWizard(FormDialog):
         self.page_stack = QStackedWidget(self.page_host)
         self.page_layout.addWidget(self.page_stack)
         self.pages.setWidget(self.page_host)
-        self.viewLayout.insertWidget(5, self.pages, 1)
+        self.viewLayout.insertWidget(6, self.pages, 1)
 
         self._build_event_page()
         self._build_scope_page()

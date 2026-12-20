@@ -1,8 +1,11 @@
 """Guide the user through selecting, configuring, and reviewing an action."""
 
 import json
+from dataclasses import replace
+from datetime import datetime, timezone
+from uuid import uuid4
 
-from pylizlib.qtfw.ui.forms import FormDialog
+from pylizlib.qtfw.ui.forms import FormDialog, field
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QGridLayout,
@@ -17,16 +20,29 @@ from qfluentwidgets import (
     CaptionLabel,
     FluentIcon,
     InfoBadge,
+    CheckBox,
+    LineEdit,
     PrimaryPushButton,
     PushButton,
     SimpleCardWidget,
     StrongBodyLabel,
     SubtitleLabel,
+    TextEdit,
+    SingleDirectionScrollArea,
 )
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
-from snappy.view.script_node_editor import ScriptNodeForm
+from snappy.model.script_management.definition_store import DefinitionKind
+from snappy.model.script_management.validation import validate_file_target, validate_structure
+from snappy.view.common.script_errors import describe_script_error
+from snappy.view.definition_manager import DefinitionManagerDialog
+from snappy.view.script_action_fields import (
+    ActionChoices,
+    ActionFileTarget,
+    ActionSection,
+    SnapshotReferences,
+)
 from snappy.view.script_trigger_wizard import TriggerChoiceCard
 
 ACTION_CHOICES = (
@@ -92,16 +108,20 @@ def _compact(value: str) -> str:
 class ScriptActionWizard(FormDialog):
     """Add an action only after its type, configuration, and review are complete."""
 
-    def __init__(self, parent: QWidget, commands=(), *, catalogues=None):
+    def __init__(self, parent: QWidget, draft, *, catalogues=(), shareable=False):
         super().__init__(tr("Add action"), parent, translate=tr)
         self.widget.setMinimumWidth(820)
         self.widget.setMinimumHeight(680)
-        self.commands = tuple(commands)
-        self.catalogues = dict(catalogues or {})
+        self.draft = draft
+        self.catalogues = tuple(catalogues)
+        self.shareable = shareable
+        self.initial_changes = dict(draft.changes)
+        self.initial_removals = dict(draft.removals)
+        self.command_id = None
         self.step = 0
         self.action_type: type[d.Action] | None = None
-        self.action_form: ScriptNodeForm | None = None
         self.configured_type: type[d.Action] | None = None
+        self.action_id = uuid4().hex
         self.result_action: d.Action | None = None
 
         self.stepper = QWidget(self)
@@ -110,7 +130,7 @@ class ScriptActionWizard(FormDialog):
         stepper_layout.setSpacing(10)
         self.step_labels = []
         self.step_lines = []
-        for key in ("Type", "Configure", "Review"):
+        for _ in range(5):
             column = QWidget(self.stepper)
             column_layout = QVBoxLayout(column)
             column_layout.setContentsMargins(0, 0, 0, 0)
@@ -121,13 +141,33 @@ class ScriptActionWizard(FormDialog):
             column_layout.addWidget(label)
             column_layout.addWidget(line)
             stepper_layout.addWidget(column, 1)
-            self.step_labels.append((key, label))
+            self.step_labels.append((column, label))
             self.step_lines.append(line)
         self.viewLayout.insertWidget(1, self.stepper)
+        self.viewLayout.insertSpacing(2, 12)
 
         self.pages = QStackedWidget(self)
         self._build_type_page()
-        self._build_configure_page()
+        self.details_page, details = self._scroll_page(tr("Action details"))
+        section = ActionSection(tr("Details"), self.details_page)
+        self.name = LineEdit(section)
+        self.name.setMinimumHeight(38)
+        self.description = TextEdit(section)
+        self.description.setMinimumHeight(90)
+        field(section.fields, tr("Name"), self.name)
+        field(section.fields, tr("Description"), self.description)
+        details.addWidget(section)
+        self.command_section = ActionSection(tr("Commands"), self.details_page)
+        self.command_button = PushButton(tr("Select command"), self.command_section)
+        self.command_button.clicked.connect(self._select_command)
+        self.command_name = BodyLabel(self.command_section)
+        self.command_name.setTextFormat(Qt.TextFormat.PlainText)
+        self.command_name.setWordWrap(True)
+        self.command_section.fields.addWidget(self.command_name)
+        self.command_section.fields.addWidget(self.command_button)
+        details.addWidget(self.command_section)
+        self.target_page, self.target_layout = self._scroll_page(tr("Choose the target file"))
+        self.configure_page, self.configure_layout = self._scroll_page(tr("Configure the action"))
         self._build_review_page()
         self.viewLayout.insertWidget(self.viewLayout.count() - 1, self.pages, 1)
 
@@ -175,23 +215,24 @@ class ScriptActionWizard(FormDialog):
         layout.addWidget(host)
         layout.addStretch(1)
         self.pages.addWidget(page)
+        self.type_page = page
 
-    def _build_configure_page(self):
-        page = QWidget(self.pages)
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
-        layout.addWidget(SubtitleLabel(tr("Configure the action"), page))
-        intro = CaptionLabel(
-            tr("Set the name, file, and values. The fields depend on the selected action."), page
-        )
-        intro.setWordWrap(True)
-        layout.addWidget(intro)
-        self.configure_host = QWidget(page)
-        self.configure_layout = QVBoxLayout(self.configure_host)
-        self.configure_layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.configure_host, 1)
+    def _scroll_page(self, heading):
+        page = SingleDirectionScrollArea(self.pages)
+        page.setWidgetResizable(True)
+        page.enableTransparentBackground()
+        page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        host = QWidget(page)
+        host.setObjectName("actionWizardPage")
+        host.setStyleSheet("QWidget#actionWizardPage { background: transparent; }")
+        layout = QVBoxLayout(host)
+        layout.setContentsMargins(2, 0, 14, 2)
+        layout.setSpacing(12)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(SubtitleLabel(heading, host))
+        page.setWidget(host)
         self.pages.addWidget(page)
+        return page, layout
 
     def _build_review_page(self):
         page = QWidget(self.pages)
@@ -215,6 +256,7 @@ class ScriptActionWizard(FormDialog):
         self.review_type = CaptionLabel(self.review_panel)
         review_layout.addWidget(self.review_type)
         self.review_details = BodyLabel(self.review_panel)
+        self.review_details.setTextFormat(Qt.TextFormat.PlainText)
         self.review_details.setWordWrap(True)
         review_layout.addWidget(self.review_details)
         layout.addWidget(self.review_panel)
@@ -225,54 +267,183 @@ class ScriptActionWizard(FormDialog):
         layout.addWidget(note)
         layout.addStretch(1)
         self.pages.addWidget(page)
+        self.review_page = page
 
     def _select_type(self, node_type: type[d.Action]):
         self.action_type = node_type
         for value, card in self.type_cards.items():
             card.set_selected(value is node_type)
-        self.forward_button.setEnabled(True)
+        self._show_step(self.step)
 
-    def _ensure_action_form(self):
-        if self.action_type is None:
-            return False
-        if self.action_type is self.configured_type and self.action_form is not None:
-            return True
-        if self.action_form is not None:
-            self.configure_layout.removeWidget(self.action_form)
-            self.action_form.deleteLater()
-        self.action_form = ScriptNodeForm(
-            self.configure_host,
-            self.commands,
-            catalogues=self.catalogues,
-            allowed_types=(self.action_type,),
+    def _commands(self):
+        resources = {key: record.definition for key, record in self.draft.base.definitions.items()}
+        resources.update(self.draft.changes)
+        for key in self.draft.removals:
+            resources.pop(key, None)
+        return {item.id: item for item in resources.values() if isinstance(item, d.Command)}
+
+    def _select_command(self):
+        dialog = DefinitionManagerDialog(
+            self, self.draft, DefinitionKind.COMMAND, save_on_accept=False,
+            shareable=self.shareable, select_command=True, command_id=self.command_id,
         )
-        self.configure_layout.addWidget(self.action_form, 1)
+        if dialog.exec():
+            self.command_id = dialog.selected_command_id
+            self._update_command()
+
+    def _update_command(self):
+        command = self._commands().get(self.command_id)
+        self.command_name.setText(command.name if command else tr("No command selected"))
+
+    @property
+    def _steps(self):
+        steps = [("Type", self.type_page), ("Details", self.details_page)]
+        if self.action_type is not d.RunCommand:
+            if self.action_type is not d.CreateBackup:
+                steps.append(("Target file", self.target_page))
+            steps.append(("Configure", self.configure_page))
+        steps.append(("Review", self.review_page))
+        return steps
+
+    def _prepare_configuration(self):
+        if self.configured_type is self.action_type:
+            return
+        if self.configured_type is d.RunCommand:
+            self._restore_draft()
+            self.command_id = None
         self.configured_type = self.action_type
-        return True
+        self.command_section.setVisible(self.action_type is d.RunCommand)
+        self._update_command()
+        for layout in (self.target_layout, self.configure_layout):
+            while layout.count() > 1:
+                widget = layout.takeAt(1).widget()
+                widget.hide()
+                widget.deleteLater()
+        if self.action_type is d.RunCommand:
+            return
+        if self.action_type is d.CreateBackup:
+            self._build_backup_options()
+            return
+        self.target = ActionFileTarget(self.catalogues, self.target_page.widget())
+        self.target_layout.addWidget(self.target)
+        settings = ActionSection(tr("Action settings"), self.configure_page.widget())
+        self.configure_layout.addWidget(settings)
+        fields = {
+            d.ReplaceText: (("find", "Find"), ("replacement", "Replace with")),
+            d.ReplaceRegex: (("pattern", "Pattern"), ("replacement", "Replace with")),
+            d.SetIni: (("section", "Section"), ("key", "Key"), ("value", "Value")),
+            d.SetJson: (("key", "Key"), ("value", "JSON value")),
+        }[self.action_type]
+        self.values = {}
+        for key, label in fields:
+            widget = TextEdit(settings) if self.action_type is d.SetJson and key == "value" else LineEdit(settings)
+            widget.setMinimumHeight(90 if isinstance(widget, TextEdit) else 36)
+            field(settings.fields, tr(label), widget)
+            self.values[key] = widget
+        if self.action_type is d.ReplaceRegex:
+            self.first_only = CheckBox(tr("Replace first match only"), settings)
+            self.first_only.setChecked(True)
+            settings.fields.addWidget(self.first_only)
+
+    def _build_backup_options(self):
+        target = ActionSection(tr("Snapshot source"), self.configure_page.widget())
+        self.backup_source = ActionChoices(
+            (
+                (d.TargetSource.CONFIGURED, FluentIcon.LIBRARY, "Specific snapshot"),
+                (d.TargetSource.EVENT, FluentIcon.HISTORY, "Snapshot from the trigger"),
+            ), target,
+        )
+        target.fields.addWidget(self.backup_source)
+        references = self.backup_references = SnapshotReferences(self.catalogues, target)
+        target.fields.addWidget(references)
+        self.backup_source.changed.connect(
+            lambda: references.setVisible(self.backup_source.value is d.TargetSource.CONFIGURED)
+        )
+        self.configure_layout.addWidget(target)
+        backup = ActionSection(tr("Backup type"), self.configure_page.widget())
+        self.backup_type = ActionChoices(
+            (
+                (d.BackupType.SNAPSHOT, FluentIcon.SAVE, "Stored snapshot"),
+                (d.BackupType.LOCAL_FOLDERS, FluentIcon.FOLDER, "Local folders"),
+            ), backup,
+        )
+        backup.fields.addWidget(self.backup_type)
+        self.configure_layout.addWidget(backup)
+
+    def _make_action(self):
+        cls = self.action_type
+        common = dict(
+            id=self.action_id, name=self.name.text().strip(),
+            description=self.description.toPlainText().strip(),
+        )
+        if cls is d.RunCommand:
+            return cls(**common, command_id=self.command_id)
+        if cls is d.CreateBackup:
+            configured = self.backup_source.value is d.TargetSource.CONFIGURED
+            references = self.backup_references
+            if configured:
+                references.require_selection()
+            return cls(
+                **common, source=self.backup_source.value, backup_type=self.backup_type.value,
+                catalogue_id=references.catalogue.value if configured else "",
+                snapshot_id=references.snapshot.value if configured else "",
+            )
+        values = {
+            key: widget.toPlainText() if isinstance(widget, TextEdit) else widget.text()
+            for key, widget in self.values.items()
+        }
+        if cls is d.ReplaceRegex:
+            values["first_only"] = self.first_only.isChecked()
+        if cls is d.SetJson:
+            values["value"] = json.loads(values["value"])
+        return cls(**common, target=self.target.value(), **values)
 
     def _forward(self):
-        if self.step == 0:
-            if not self._ensure_action_form():
-                self.show_error(tr("Choose an action type before continuing."))
-                return
-            self.show_error("")
-            self._show_step(1)
+        steps = self._steps
+        page = steps[self.step][1]
+        if page is self.review_page:
+            self._finish()
             return
-        if self.action_form is None or not self.action_form.validate():
+        try:
+            if page is self.type_page:
+                if self.action_type is None:
+                    raise ValueError(tr("Choose an action type before continuing."))
+                self._prepare_configuration()
+            elif page is self.details_page:
+                if not self.name.text().strip():
+                    raise ValueError(tr("Enter a node name."))
+                if self.action_type is d.RunCommand and self.command_id not in self._commands():
+                    raise ValueError(tr("Select a command."))
+            elif page is self.target_page:
+                validate_file_target(self.target.value())
+            if steps[self.step + 1][1] is self.review_page:
+                node = self._make_action()
+                now = datetime.now(timezone.utc)
+                validate_structure(d.Script("preview", "Preview", "", now, now, (node,)))
+                self._show_review(node)
+                self._reviewed_action = node
+        except (ValueError, TypeError) as error:
+            self.show_error(describe_script_error(error))
             return
-        node = self.action_form.get_node()
-        if self.step == 1:
-            self._show_review(node)
-            self._show_step(2)
-            return
-        self.result_action = node
+        self._show_step(self.step + 1)
+
+    def _finish(self):
+        self.result_action = self._reviewed_action
         super().accept()
 
     def _show_review(self, node: d.Action):
-        command_lookup = {item.id: item for item in self.commands}
         self.review_title.setText(node.name)
         self.review_type.setText(action_type_label(node))
-        self.review_details.setText(action_summary(node, command_lookup))
+        summary = action_summary(replace(node, description=""), self._commands())
+        self.review_details.setText("\n".join(filter(None, (node.description, summary))))
+
+    def _restore_draft(self):
+        self.draft.changes = dict(self.initial_changes)
+        self.draft.removals = dict(self.initial_removals)
+
+    def reject(self):
+        self._restore_draft()
+        super().reject()
 
     def _back(self):
         if self.step > 0:
@@ -280,15 +451,20 @@ class ScriptActionWizard(FormDialog):
 
     def _show_step(self, step: int):
         self.step = step
-        self.pages.setCurrentIndex(step)
-        for index, (key, label) in enumerate(self.step_labels):
-            label.setText(("✓ " if index < step else f"{index + 1}  ") + tr(key))
+        steps = self._steps
+        self.pages.setCurrentWidget(steps[step][1])
+        for index, (column, label) in enumerate(self.step_labels):
+            column.setVisible(index < len(steps))
+            if index < len(steps):
+                key = steps[index][0]
+                label.setText(("✓ " if index < step else f"{index + 1}  ") + tr(key))
             self.step_lines[index].setStyleSheet(
                 "background: #50F3D5;" if index == step else "background: palette(mid);"
             )
         self.back_button.setEnabled(step > 0)
         self.forward_button.setText(
-            tr("Add action") if step == 2 else tr("Review") if step == 1 else tr("Continue")
+            tr("Add action") if step == len(steps) - 1
+            else tr("Review") if step == len(steps) - 2 else tr("Continue")
         )
         self.forward_button.setEnabled(step != 0 or self.action_type is not None)
         self.show_error("")

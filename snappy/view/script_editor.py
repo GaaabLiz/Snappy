@@ -180,12 +180,15 @@ class ScriptEditor(QDialog):
 
     saved = Signal()
 
-    def __init__(self, parent: QWidget, session: ScriptEditingSession, *, shareable=False):
+    def __init__(
+        self, parent: QWidget, session: ScriptEditingSession, *, shareable=False, action_catalogues=()
+    ):
         super().__init__(parent)
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
         apply_fluent_dialog_theme(self)
         self.session = session
         self.shareable = shareable
+        self.action_catalogues = action_catalogues
         self._selected_node_id: str | None = None
         self.node_menu: RoundMenu | None = None
         self.resize(1320, 760)
@@ -771,7 +774,14 @@ class ScriptEditor(QDialog):
 
     def _add_action(self):
         """Open the approved type, configure, and review action wizard."""
-        dialog = ScriptActionWizard(self, self._commands(), catalogues=self._catalogues())
+        environment = self.session.draft.store.environment
+        dialog = ScriptActionWizard(
+            self, self.session.draft,
+            catalogues=self.action_catalogues or (
+                environment.action_catalogues if environment else ()
+            ),
+            shareable=self.shareable,
+        )
         if dialog.exec() and dialog.result_action is not None:
             self.session.put_node(dialog.result_action)
             self._refresh(dialog.result_action.id)
