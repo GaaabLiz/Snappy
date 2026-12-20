@@ -50,6 +50,7 @@ from snappy.model.script_management.serialization import deserialize_resource
 from snappy.model.script_management.template_copy import copy_template
 from snappy.model.script_management.template_session import TemplateScriptSession
 from snappy.view.common.dialogs import (
+    apply_fluent_dialog_theme,
     choose_detailed_item,
     choose_item,
     confirm,
@@ -907,6 +908,7 @@ class ScriptWorkspaceController(QObject):
             return
         script = deserialize_resource(entry.script)
         dialog = QDialog(self.view)
+        apply_fluent_dialog_theme(dialog)
         dialog.setWindowTitle(tr("Execution details"))
         dialog.resize(700, 500)
         layout = QVBoxLayout(dialog)

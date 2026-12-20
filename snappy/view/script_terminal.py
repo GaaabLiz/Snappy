@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QVBoxLayout
 from qfluentwidgets import PlainTextEdit, PushButton
 
 from snappy.application.i18n import tr
+from snappy.view.common.dialogs import apply_fluent_dialog_theme
 from snappy.view.common.script_font import script_text_font
 
 _TERMINAL_CONTROL = (
@@ -61,6 +62,7 @@ class _TerminalScreen(PlainTextEdit):
 class ScriptTerminal(QDialog):
     def __init__(self, session, parent, *, keep_running=False, on_stop=None):
         super().__init__(parent)
+        apply_fluent_dialog_theme(self)
         self.session = session
         self.keep_running = keep_running
         self.on_stop = on_stop

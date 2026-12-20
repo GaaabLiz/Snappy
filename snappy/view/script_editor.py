@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
 )
 from qfluentwidgets import (
     CheckBox,
-    FluentStyleSheet,
     LineEdit,
     ListWidget,
     PrimaryPushButton,
@@ -32,7 +31,11 @@ from snappy.model.script_management.definition_store import (
     SnapshotConflict,
 )
 from snappy.model.script_management.script_editing import ScriptEditingSession
-from snappy.view.common.dialogs import choose_three, show_message
+from snappy.view.common.dialogs import (
+    apply_fluent_dialog_theme,
+    choose_three,
+    show_message,
+)
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_node_editor import ScriptNodeEditor
 
@@ -54,7 +57,7 @@ class ScriptEditor(QDialog):
 
     def __init__(self, parent: QWidget, session: ScriptEditingSession, *, shareable=False):
         super().__init__(parent)
-        FluentStyleSheet.DIALOG.apply(self)
+        apply_fluent_dialog_theme(self)
         self.session = session
         self.shareable = shareable
         self.resize(760, 580)

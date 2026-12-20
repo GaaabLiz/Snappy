@@ -18,6 +18,7 @@ from shiboken6 import isValid
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
+from snappy.view.common.dialogs import apply_fluent_dialog_theme
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.script_card import ScriptCard
 
@@ -212,6 +213,7 @@ class ScriptWorkspace(SnappyQFrame):
 
     def _create_history_dialog(self) -> None:
         dialog = QDialog(self.window())
+        apply_fluent_dialog_theme(dialog)
         dialog.setWindowTitle(tr("Execution history"))
         dialog.resize(760, 500)
         layout = QVBoxLayout(dialog)

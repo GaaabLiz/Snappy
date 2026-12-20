@@ -6,9 +6,23 @@ this matters when closing an unsaved draft or changing automatic starts.
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import Qt
-from qfluentwidgets import BodyLabel, ComboBox, LineEdit, MessageBox, PushButton, SpinBox
+from PySide6.QtWidgets import QDialog
+from qfluentwidgets import (
+    BodyLabel,
+    ComboBox,
+    FluentStyleSheet,
+    LineEdit,
+    MessageBox,
+    PushButton,
+    SpinBox,
+)
 
 from snappy.application.i18n import tr
+
+
+def apply_fluent_dialog_theme(dialog: QDialog) -> None:
+    """Apply the active Fluent dialog style and follow later theme changes."""
+    FluentStyleSheet.DIALOG.apply(dialog)
 
 
 def show_message(parent, title, message):
