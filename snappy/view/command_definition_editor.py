@@ -15,6 +15,7 @@ from snappy.domain.scripts import Command as ExistingCommand
 from snappy.domain.scripts import Shell
 from snappy.domain.scripts import Variable as ExistingVariable
 from snappy.model.script_management.validation import validate_structure
+from snappy.view.common.script_errors import describe_script_error
 from snappy.view.scripts_commands import CommandEditor, shell_profiles
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
 
@@ -82,7 +83,7 @@ class CommandDefinitionEditor(CommandEditor):
                 variable = dialog.get_variable()
                 self.add_variable_draft(variable)
             except ValueError as error:
-                dialog.show_error(str(error))
+                dialog.show_error(describe_script_error(error))
                 continue
             self.variables.add_created(variable.key)
             return
@@ -128,7 +129,7 @@ class CommandDefinitionEditor(CommandEditor):
                 codecs.getincrementaldecoder(self.output_encoding.text().strip())
             self.get_definition()
         except (ValueError, LookupError) as error:
-            self.show_error(str(error))
+            self.show_error(describe_script_error(error))
             return False
         self.show_error("")
         return True

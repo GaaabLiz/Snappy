@@ -27,6 +27,7 @@ from snappy.domain.script_definitions import (
     validate_variable,
 )
 from snappy.model.script_management.variable_editing import compatible_history, update_variable
+from snappy.view.common.script_errors import describe_script_error
 
 
 class VariableDefinitionEditor(FormDialog):
@@ -204,7 +205,7 @@ class VariableDefinitionEditor(FormDialog):
         try:
             self.get_variable()
         except ValueError as error:
-            self.show_error(str(error))
+            self.show_error(describe_script_error(error))
             return False
         self.show_error("")
         return True
