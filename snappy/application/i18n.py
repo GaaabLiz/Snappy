@@ -2081,7 +2081,19 @@ _translations: dict[str, dict[str, str]] = {
     "Manage local scripts, commands and triggers.": {
         "it": "Gestisci script locali, comandi e trigger."
     },
-    "Manage variables": {"it": "Gestione variabili"},
+    "Manage variables": {"it": "Gestisci variabili"},
+    "Variables shared across this Snappy profile's scripts.": {
+        "it": "Definizioni condivise tra gli script del profilo Snappy."
+    },
+    "Search variables by key or description": {
+        "it": "Cerca variabile per chiave o descrizione"
+    },
+    "{count} variables": {"it": "{count} variabili"},
+    "Variable value is not set": {"it": "Valore non configurato"},
+    "No variables match your search.": {"it": "Nessuna variabile corrisponde alla ricerca."},
+    "No variables defined yet.": {"it": "Non hai ancora definito variabili."},
+    "Variable options": {"it": "Opzioni variabile"},
+    "More variable actions": {"it": "Altre azioni sulle variabili"},
     "Manually": {"it": "Manualmente"},
     "Move down": {"it": "Sposta giù"},
     "Move up": {"it": "Sposta su"},
