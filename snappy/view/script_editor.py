@@ -68,13 +68,13 @@ from snappy.view.script_action_wizard import (
     action_summary,
 )
 from snappy.view.script_appearance import SCRIPT_COLORS, SCRIPT_ICONS
-from snappy.view.script_canvas import ScriptCanvas
+from snappy.view.script_canvas import CanvasCard, ScriptCanvas
 from snappy.view.script_card import ScriptCardIdentity, ScriptIconTile
 from snappy.view.script_node_editor import ScriptNodeEditor
 from snappy.view.script_trigger_wizard import ScriptTriggerWizard, TriggerChoiceCard
 
 
-class ScriptNodeCard(SimpleCardWidget):
+class ScriptNodeCard(CanvasCard):
     """Clickable script node card with a Fluent accent outline when selected."""
 
     def __init__(self, accent: AppColor, *, trigger: bool):

@@ -12,10 +12,18 @@ from PySide6.QtWidgets import (
     QGraphicsView,
     QVBoxLayout,
 )
-from qfluentwidgets import CaptionLabel, FluentIcon, IconWidget, SimpleCardWidget, SubtitleLabel
+from qfluentwidgets import CaptionLabel, FluentIcon, IconWidget, SimpleCardWidget, SubtitleLabel, isDarkTheme
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
+
+
+class CanvasCard(SimpleCardWidget):
+    """Keep the Fluent card surface opaque over the canvas grid."""
+
+    def _normalBackgroundColor(self):
+        surface = AppColor.CARD_SURFACE.color()
+        return surface.lighter(122) if isDarkTheme() else surface
 
 
 class ScriptCanvas(QGraphicsView):
@@ -112,7 +120,7 @@ class ScriptCanvas(QGraphicsView):
             self._center_flow()
 
     def _placeholder(self):
-        widget = SimpleCardWidget()
+        widget = CanvasCard()
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(24, 22, 24, 22)
         layout.setSpacing(12)
@@ -235,7 +243,6 @@ class ScriptCanvas(QGraphicsView):
             if self._dragging:
                 item = self.cards[identity]
                 item.setZValue(2)
-                item.setOpacity(0.72)
                 item.setPos(item_pos + self.mapToScene(pos) - self.mapToScene(origin))
                 self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
@@ -261,7 +268,6 @@ class ScriptCanvas(QGraphicsView):
             moved, self._dragging = self._dragging, False
             item.setPos(origin)
             item.setZValue(1)
-            item.setOpacity(1)
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             if moved:
                 point = self.mapToScene(event.position().toPoint())
