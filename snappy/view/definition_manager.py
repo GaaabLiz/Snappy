@@ -67,6 +67,7 @@ class DefinitionManagerDialog(FormDialog):
         title = tr("Manage variables") if self._variable_card_mode else tr("Manage definitions")
         super().__init__(title, parent, translate=tr)
         if self._variable_card_mode:
+            self.viewLayout.setSpacing(6)
             self.widget.setMinimumWidth(940)
             self.widget.setMaximumWidth(1000)
         elif save_on_accept and not shareable:
@@ -134,17 +135,6 @@ class DefinitionManagerDialog(FormDialog):
         )
         self.subtitle.setWordWrap(True)
         header_layout.addWidget(self.subtitle, 1)
-        self.import_menu_button = TransparentToolButton(FluentIcon.MORE, header)
-        self.import_menu_button.setFixedSize(32, 32)
-        self.import_menu_button.setAccessibleName(tr("More variable actions"))
-        self.import_menu_button.setToolTip(tr("More variable actions"))
-        self.import_menu = RoundMenu(parent=self)
-        self.import_action = Action(FluentIcon.DOWNLOAD, tr("Import"), self.import_menu)
-        self.import_action.triggered.connect(self.import_requested.emit)
-        self.import_menu.addAction(self.import_action)
-        self.import_menu_button.clicked.connect(self._show_import_menu)
-        self.import_menu_button.setVisible(self.save_on_accept and not self.shareable)
-        header_layout.addWidget(self.import_menu_button)
         self.count_badge = InfoBadge.info(tr("{count} variables", count=0), header)
         header_layout.addWidget(self.count_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         form.addRow(header)
@@ -157,9 +147,13 @@ class DefinitionManagerDialog(FormDialog):
         self.search.setPlaceholderText(tr("Search variables by key or description"))
         self.search.setClearButtonEnabled(True)
         self.new_variable_button = PrimaryPushButton(tr("New variable"), controls, FluentIcon.ADD)
+        self.import_button = PushButton(tr("Import"), controls, FluentIcon.DOWNLOAD)
+        self.import_button.setVisible(self.save_on_accept and not self.shareable)
         self.new_variable_button.clicked.connect(self._add)
+        self.import_button.clicked.connect(self.import_requested.emit)
         controls_layout.addWidget(self.search, 1)
         controls_layout.addWidget(self.new_variable_button)
+        controls_layout.addWidget(self.import_button)
         form.addRow(controls)
 
         self.cards_scroll = SingleDirectionScrollArea(self)
@@ -189,11 +183,6 @@ class DefinitionManagerDialog(FormDialog):
         self.buttonLayout.addWidget(self.close_button)
         self.close_button.setFocus()
         self._refresh()
-
-    def _show_import_menu(self):
-        self.import_menu.exec(
-            self.import_menu_button.mapToGlobal(QPoint(0, self.import_menu_button.height()))
-        )
 
     def _close_variable_manager(self):
         if self.validate():
