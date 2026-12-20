@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from pylizlib.qtfw.ui.forms import FormDialog
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (
     QFormLayout,
@@ -116,7 +116,9 @@ class SnapshotSelectionDialog(FormDialog):
             self.snapshots.addItem(item)
         if not snapshot_ids:
             self.snapshots.setEnabled(False)
-            self.form().addRow(CaptionLabel(tr("No snapshots are available in this catalogue."), self))
+            self.form().addRow(
+                CaptionLabel(tr("No snapshots are available in this catalogue."), self)
+            )
         self.form().addRow(self.search)
         self.form().addRow(self.snapshots)
         self.search.textChanged.connect(self._filter)
@@ -144,14 +146,54 @@ class ScriptTriggerWizard(FormDialog):
     """
 
     EVENTS = (
-        (d.EventType.SNAPSHOT_INSTALLED, FluentIcon.DOWNLOAD, "Snapshot installed", "Snapshot installed."),
-        (d.EventType.SNAPSHOT_CREATED, FluentIcon.ADD, "Snapshot created", "A new snapshot is created."),
-        (d.EventType.SNAPSHOT_EDITED, FluentIcon.EDIT, "Snapshot modified", "A snapshot is modified."),
-        (d.EventType.SNAPSHOT_DELETED, FluentIcon.DELETE, "Snapshot deleted", "A snapshot is removed."),
-        (d.EventType.SNAPSHOT_DUPLICATED, FluentIcon.COPY, "Snapshot duplicated", "A snapshot is duplicated."),
-        (d.EventType.LOCAL_FOLDERS_UPDATED, FluentIcon.SYNC, "Local folders updated", "Associated folders change."),
-        (d.EventType.BACKUP_CREATED, FluentIcon.SAVE, "Manual backup created", "A manual backup is created."),
-        (d.EventType.BACKUP_DELETED, FluentIcon.REMOVE, "Manual backup deleted", "A manual backup is removed."),
+        (
+            d.EventType.SNAPSHOT_INSTALLED,
+            FluentIcon.DOWNLOAD,
+            "Snapshot installed",
+            "Snapshot installed.",
+        ),
+        (
+            d.EventType.SNAPSHOT_CREATED,
+            FluentIcon.ADD,
+            "Snapshot created",
+            "A new snapshot is created.",
+        ),
+        (
+            d.EventType.SNAPSHOT_EDITED,
+            FluentIcon.EDIT,
+            "Snapshot modified",
+            "A snapshot is modified.",
+        ),
+        (
+            d.EventType.SNAPSHOT_DELETED,
+            FluentIcon.DELETE,
+            "Snapshot deleted",
+            "A snapshot is removed.",
+        ),
+        (
+            d.EventType.SNAPSHOT_DUPLICATED,
+            FluentIcon.COPY,
+            "Snapshot duplicated",
+            "A snapshot is duplicated.",
+        ),
+        (
+            d.EventType.LOCAL_FOLDERS_UPDATED,
+            FluentIcon.SYNC,
+            "Local folders updated",
+            "Associated folders change.",
+        ),
+        (
+            d.EventType.BACKUP_CREATED,
+            FluentIcon.SAVE,
+            "Manual backup created",
+            "A manual backup is created.",
+        ),
+        (
+            d.EventType.BACKUP_DELETED,
+            FluentIcon.REMOVE,
+            "Manual backup deleted",
+            "A manual backup is removed.",
+        ),
     )
 
     STEP_TITLES = ("Event", "Scope", "Trigger filter step", "Activation")
@@ -190,8 +232,10 @@ class ScriptTriggerWizard(FormDialog):
         self.selected_event = trigger.event if trigger else d.EventType.SNAPSHOT_CREATED
         self.scope = trigger.catalogue_scope if trigger else d.CatalogueScope.ALL
         self.filter_mode = (
-            "snapshots" if trigger and trigger.snapshot_ids
-            else "tags" if trigger and trigger.snapshot_tags
+            "snapshots"
+            if trigger and trigger.snapshot_ids
+            else "tags"
+            if trigger and trigger.snapshot_tags
             else "any"
         )
         self.snapshot_ids = tuple(trigger.snapshot_ids) if trigger else ()
@@ -199,10 +243,11 @@ class ScriptTriggerWizard(FormDialog):
         self.result_trigger: d.AutomaticTrigger | None = None
         self.automatic_enabled = automatic_enabled
         self._name_tracks_event = trigger is None
-        self._event_name = self._event_label(self.selected_event)
 
         self._build_stepper()
-        self.general_help = CaptionLabel(tr("Configure when and on which snapshots this script starts."), self)
+        self.general_help = CaptionLabel(
+            tr("Configure when and on which snapshots this script starts."), self
+        )
         self.general_help.setWordWrap(True)
         self.viewLayout.insertWidget(2, self.general_help)
         self.step_heading = SubtitleLabel(self)
@@ -351,7 +396,12 @@ class ScriptTriggerWizard(FormDialog):
                     "Selected snapshots",
                     "Choose one or more snapshots.",
                 ),
-                ("tags", FluentIcon.TAG, "Snapshots with tags", "At least one matching tag starts the script."),
+                (
+                    "tags",
+                    FluentIcon.TAG,
+                    "Snapshots with tags",
+                    "At least one matching tag starts the script.",
+                ),
             )
         ):
             card = TriggerChoiceCard(icon, tr(title), tr(description), grid_host)
@@ -387,7 +437,9 @@ class ScriptTriggerWizard(FormDialog):
         self.tags_edit = LineEdit(self.tags_panel)
         self.tags_edit.setPlaceholderText(tr("Tags separated by commas"))
         tags_layout.addWidget(self.tags_edit)
-        tags_layout.addWidget(CaptionLabel(tr("At least one matching tag starts the script."), self.tags_panel))
+        tags_layout.addWidget(
+            CaptionLabel(tr("At least one matching tag starts the script."), self.tags_panel)
+        )
         self.filter_page.layout().addWidget(self.tags_panel)
         self.tags_edit.textChanged.connect(self._refresh_summary)
 
@@ -428,7 +480,9 @@ class ScriptTriggerWizard(FormDialog):
             )
         )
         activation_layout.addWidget(activation_text, 1)
-        activation.clicked.connect(lambda: self.activation_check.setChecked(not self.activation_check.isChecked()))
+        activation.clicked.connect(
+            lambda: self.activation_check.setChecked(not self.activation_check.isChecked())
+        )
         self.activation_page.layout().addWidget(activation)
         self.activation_check.toggled.connect(self._refresh_summary)
 
@@ -454,6 +508,7 @@ class ScriptTriggerWizard(FormDialog):
         self.activation_page.layout().addWidget(self.summary_panel)
 
         self.name_edit.textChanged.connect(self._refresh_summary)
+        self.name_edit.textEdited.connect(self._custom_name)
         self.description_edit.textChanged.connect(self._refresh_summary)
 
     def _load_trigger(self):
@@ -463,8 +518,10 @@ class ScriptTriggerWizard(FormDialog):
             if self.scope is d.CatalogueScope.SELECTED:
                 self._select_combo(self.catalogue_combo, self.trigger.catalogue_id)
             self.filter_mode = (
-                "snapshots" if self.trigger.snapshot_ids
-                else "tags" if self.trigger.snapshot_tags
+                "snapshots"
+                if self.trigger.snapshot_ids
+                else "tags"
+                if self.trigger.snapshot_tags
                 else "any"
             )
             self.snapshot_ids = tuple(self.trigger.snapshot_ids)
@@ -488,10 +545,17 @@ class ScriptTriggerWizard(FormDialog):
 
     @classmethod
     def _event_label(cls, event):
-        return tr(next((title for value, _, title, _ in cls.EVENTS if value is event), "Automatic start"))
+        return tr(
+            next((title for value, _, title, _ in cls.EVENTS if value is event), "Automatic start")
+        )
+
+    def _custom_name(self, _text):
+        self._name_tracks_event = False
 
     def _select_event(self, event):
-        if self.selected_event is event and any(card.radio.isChecked() for card in self.event_cards.values()):
+        if self.selected_event is event and any(
+            card.radio.isChecked() for card in self.event_cards.values()
+        ):
             return
         self.selected_event = event
         for value, card in self.event_cards.items():
@@ -524,7 +588,9 @@ class ScriptTriggerWizard(FormDialog):
         if card is not None:
             card.set_choice_enabled(
                 can_select_snapshots,
-                "" if can_select_snapshots else tr("Selected snapshots need one specific catalogue."),
+                ""
+                if can_select_snapshots
+                else tr("Selected snapshots need one specific catalogue."),
             )
         if self.scope is d.CatalogueScope.ALL and self.filter_mode == "snapshots":
             self.filter_cards["snapshots"].setEnabled(False)
@@ -545,7 +611,11 @@ class ScriptTriggerWizard(FormDialog):
                 card.set_selected(False)
         self.snapshot_panel.setVisible(mode == "snapshots")
         self.tags_panel.setVisible(mode == "tags")
-        self.tags_edit.setText(", ".join(self.snapshot_tags) if mode == "tags" and not self.tags_edit.text() else self.tags_edit.text())
+        self.tags_edit.setText(
+            ", ".join(self.snapshot_tags)
+            if mode == "tags" and not self.tags_edit.text()
+            else self.tags_edit.text()
+        )
         self._refresh_snapshot_count()
         self._refresh_summary()
 
@@ -586,11 +656,13 @@ class ScriptTriggerWizard(FormDialog):
             filter_text = tr("Any snapshot")
         self.summary_values["Snapshot filter"].setText(filter_text)
         self.summary_values["Status"].setText(
-            tr("Active when saved") if self.activation_check.isChecked() else tr("Inactive")
+            tr("Enabled") if self.activation_check.isChecked() else tr("Disabled")
         )
 
     def _parsed_tags(self):
-        return tuple(dict.fromkeys(item.strip() for item in self.tags_edit.text().split(",") if item.strip()))
+        return tuple(
+            dict.fromkeys(item.strip() for item in self.tags_edit.text().split(",") if item.strip())
+        )
 
     def _show_step(self, step: int):
         self.step = step
@@ -601,15 +673,15 @@ class ScriptTriggerWizard(FormDialog):
         self.step_help.setText(tr(self.PAGE_DESCRIPTIONS[step]))
         self.back_button.setEnabled(step > 0)
         self.forward_button.setText(
-            tr("Save trigger") if step == 3 and self.trigger is not None
-            else tr("Add trigger") if step == 3
+            tr("Save trigger")
+            if step == 3 and self.trigger is not None
+            else tr("Add trigger")
+            if step == 3
             else tr("Next")
         )
         for index, key in enumerate(self.STEP_TITLES):
             complete = index < step
-            self.step_labels[index].setText(
-                ("✓ " if complete else f"{index + 1}  ") + tr(key)
-            )
+            self.step_labels[index].setText(("✓ " if complete else f"{index + 1}  ") + tr(key))
             color = AppColor.ACCENT.css() if index <= step else AppColor.MUTED_LABEL.css()
             self.step_labels[index].setStyleSheet(f"color: {color};")
             self.step_lines[index].setStyleSheet(
