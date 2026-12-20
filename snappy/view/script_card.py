@@ -48,6 +48,10 @@ _ICON_BACKGROUNDS = {
     AppColor.SCRIPT_GREEN: AppColor.SCRIPT_GREEN_TILE,
     AppColor.SCRIPT_CYAN: AppColor.SCRIPT_CYAN_TILE,
     AppColor.SCRIPT_ROSE: AppColor.SCRIPT_ROSE_TILE,
+    AppColor.SCRIPT_ORANGE: AppColor.SCRIPT_ORANGE_TILE,
+    AppColor.SCRIPT_LIME: AppColor.SCRIPT_LIME_TILE,
+    AppColor.SCRIPT_PLUM: AppColor.SCRIPT_PLUM_TILE,
+    AppColor.SCRIPT_BROWN: AppColor.SCRIPT_BROWN_TILE,
     AppColor.SCRIPT_NEUTRAL: AppColor.SCRIPT_NEUTRAL_TILE,
 }
 
@@ -94,6 +98,35 @@ class ScriptIconTile(QWidget):
         )
 
 
+class ScriptCardIdentity(QWidget):
+    """The shared icon, name and description of a script and its preview."""
+
+    def __init__(self, script: d.Script, parent: QWidget):
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(9)
+        self.tile = ScriptIconTile(*script_appearance(script), self)
+        row.addWidget(self.tile)
+        identity = QVBoxLayout()
+        identity.setSpacing(1)
+        self.title = StrongBodyLabel(self)
+        self.subtitle = CaptionLabel(self)
+        for label in (self.title, self.subtitle):
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setWordWrap(True)
+            identity.addWidget(label)
+        row.addLayout(identity, 1)
+        self.set_script(script)
+
+    def set_script(self, script: d.Script):
+        self.tile.set_appearance(*script_appearance(script))
+        self.title.setText(script.name or tr("New script"))
+        self.subtitle.setText(script.description.strip())
+        self.subtitle.setVisible(bool(script.description.strip()))
+
+
 class ScriptCard(SimpleCardWidget):
     """Show a script's start modes, actions, and controls on one Fluent card."""
 
@@ -131,24 +164,10 @@ class ScriptCard(SimpleCardWidget):
         row = QHBoxLayout()
         row.setContentsMargins(12, 0, 12, 0)
         row.setSpacing(9)
-        icon, color = script_appearance(self.script)
-        row.addWidget(ScriptIconTile(icon, color, self))
-
-        identity = QVBoxLayout()
-        identity.setContentsMargins(0, 0, 0, 0)
-        identity.setSpacing(1)
-        self.title = StrongBodyLabel(script.name, self)
-        self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.title.setTextFormat(Qt.TextFormat.PlainText)
-        self.title.setWordWrap(True)
-        identity.addWidget(self.title)
-        subtitle = script.description.strip()
-        self.subtitle = CaptionLabel(subtitle, self)
-        self.subtitle.setTextFormat(Qt.TextFormat.PlainText)
-        self.subtitle.setWordWrap(True)
-        self.subtitle.setVisible(bool(subtitle))
-        identity.addWidget(self.subtitle)
-        row.addLayout(identity, 1)
+        identity = ScriptCardIdentity(script, self)
+        self.title = identity.title
+        self.subtitle = identity.subtitle
+        row.addWidget(identity, 1)
 
         self.manual_badge: InfoBadge | None = None
         self.automatic_badge: InfoBadge | None = None

@@ -311,6 +311,14 @@ class ScriptColor(StrEnum):
     AMBER = "amber"
     GREEN = "green"
     ROSE = "rose"
+    RED = "red"
+    INDIGO = "indigo"
+    CYAN = "cyan"
+    SLATE = "slate"
+    ORANGE = "orange"
+    LIME = "lime"
+    PLUM = "plum"
+    BROWN = "brown"
 
 
 @dataclass(frozen=True)
@@ -334,7 +342,7 @@ class Script:
     stop_on_error: bool = True
     automatic_enabled: bool = False
     provenance: Provenance | None = None
-    icon: ScriptIcon = ScriptIcon.AUTOMATIC
+    icon: ScriptIcon | str = ScriptIcon.AUTOMATIC
     color: ScriptColor = ScriptColor.AUTOMATIC
 
 

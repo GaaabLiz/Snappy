@@ -144,7 +144,10 @@ def validate_structure(resource):
             resource.provenance.revision,
         ):
             _text(value, "provenance", required=True)
-    if not isinstance(resource.icon, d.ScriptIcon) or not isinstance(resource.color, d.ScriptColor):
+    valid_icon = isinstance(resource.icon, d.ScriptIcon) or (
+        isinstance(resource.icon, str) and re.fullmatch(r"fluent:[A-Z][A-Z0-9_]{0,63}", resource.icon)
+    )
+    if not valid_icon or not isinstance(resource.color, d.ScriptColor):
         raise ValueError("Invalid script appearance")
     _unique([node.id for node in resource.nodes], "node IDs")
     if sum(type(node) is d.ManualTrigger for node in resource.nodes) > 1:

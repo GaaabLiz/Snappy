@@ -58,9 +58,9 @@ from snappy.view.script_action_wizard import (
     action_icon,
     action_summary,
 )
-from snappy.view.script_appearance import SCRIPT_COLORS, SCRIPT_ICONS, script_appearance
+from snappy.view.script_appearance import SCRIPT_COLORS, SCRIPT_ICONS
 from snappy.view.script_canvas import ScriptCanvas
-from snappy.view.script_card import ScriptIconTile
+from snappy.view.script_card import ScriptCardIdentity, ScriptIconTile
 from snappy.view.script_node_editor import ScriptNodeEditor
 from snappy.view.script_trigger_wizard import ScriptTriggerWizard
 
@@ -233,7 +233,10 @@ class ScriptEditor(QDialog):
             self.icon.addItem(tr(label), icon=glyph, userData=value)
         for value, (label, _) in SCRIPT_COLORS.items():
             self.color.addItem(tr(label), userData=value)
+        if self.icon.findData(script.icon) < 0:
+            self.icon.addItem(str(script.icon), userData=script.icon)
         self.icon.setCurrentIndex(self.icon.findData(script.icon))
+        self.icon.setMaxVisibleItems(12)
         self.color.setCurrentIndex(self.color.findData(script.color))
         self._update_color_swatches()
         self._field(self.appearance_section, tr("Icon"), self.icon)
@@ -241,19 +244,11 @@ class ScriptEditor(QDialog):
 
         preview = SimpleCardWidget(self.appearance_section.body)
         preview_layout = QHBoxLayout(preview)
-        preview_layout.setContentsMargins(8, 8, 8, 8)
-        self.preview_icon = ScriptIconTile(*script_appearance(script), preview)
-        preview_layout.addWidget(self.preview_icon)
-        preview_text = QVBoxLayout()
-        self.preview_name = StrongBodyLabel(preview)
-        self.preview_description = CaptionLabel(preview)
-        for label in (self.preview_name, self.preview_description):
-            label.setTextFormat(Qt.TextFormat.PlainText)
-            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-            label.installEventFilter(self)
-            preview_text.addWidget(label)
-        preview_layout.addLayout(preview_text, 1)
-        self.appearance_section.fields.addWidget(preview)
+        preview_layout.setContentsMargins(10, 8, 10, 8)
+        self.preview = ScriptCardIdentity(script, preview)
+        self.preview_name = self.preview.title
+        preview_layout.addWidget(self.preview)
+        self._field(self.appearance_section, tr("Preview"), preview)
 
         self.execution_section = ScriptInspectorSection(host, tr("Execution"), FluentIcon.PLAY)
         self.working_directory = LineEdit(self.execution_section.body)
@@ -401,9 +396,7 @@ class ScriptEditor(QDialog):
         self._set_preview_text(self.header_name, script.name)
         self.header_name.setVisible(not self.session.is_new and bool(script.name))
         self.cancel_button.setText(tr("Cancel") if self.session.dirty else tr("Close"))
-        self._set_preview_text(self.preview_name, script.name or tr("New script"))
-        self._set_preview_text(self.preview_description, script.description or tr("No description"))
-        self.preview_icon.set_appearance(*script_appearance(script))
+        self.preview.set_script(script)
         self.setWindowTitle(title + (" *" if self.session.dirty else ""))
         self.save_button.setText(tr("Create script") if self.session.is_new else tr("Save script"))
         self.save_button.setEnabled(bool(script.name.strip()))
@@ -417,11 +410,7 @@ class ScriptEditor(QDialog):
         )
 
     def eventFilter(self, watched, event):
-        if event.type() == QEvent.Type.Resize and watched in (
-            getattr(self, "preview_name", None),
-            getattr(self, "preview_description", None),
-            getattr(self, "header_name", None),
-        ):
+        if event.type() == QEvent.Type.Resize and watched is getattr(self, "header_name", None):
             self._set_preview_text(watched, watched.toolTip())
         return super().eventFilter(watched, event)
 

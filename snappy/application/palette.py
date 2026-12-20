@@ -34,6 +34,10 @@ class AppColor(Enum):
     SCRIPT_GREEN = ("#27672c", "#9acb85")
     SCRIPT_CYAN = ("#17677c", "#86d9ec")
     SCRIPT_ROSE = ("#923871", "#eaa4d2")
+    SCRIPT_ORANGE = ("#904019", "#ffae85")
+    SCRIPT_LIME = ("#53660b", "#b9d778")
+    SCRIPT_PLUM = ("#813c91", "#e4a6f1")
+    SCRIPT_BROWN = ("#704b3a", "#deb6a3")
     SCRIPT_NEUTRAL = ("#525b70", "#c0c9df")
 
     SCRIPT_PURPLE_TILE = ("#eee4fc", "#342c46")
@@ -45,6 +49,10 @@ class AppColor(Enum):
     SCRIPT_GREEN_TILE = ("#e5f2df", "#2f3c29")
     SCRIPT_CYAN_TILE = ("#dff3fa", "#263b44")
     SCRIPT_ROSE_TILE = ("#fae7f2", "#452f40")
+    SCRIPT_ORANGE_TILE = ("#ffecdf", "#482f24")
+    SCRIPT_LIME_TILE = ("#eef4d8", "#353d25")
+    SCRIPT_PLUM_TILE = ("#f5e6f9", "#432d48")
+    SCRIPT_BROWN_TILE = ("#f4e9e3", "#41332e")
     SCRIPT_NEUTRAL_TILE = ("#e9edf4", "#343946")
 
     def css(self) -> str:

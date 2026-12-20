@@ -17,6 +17,17 @@ SCRIPT_ICONS = {
     d.ScriptIcon.CLOCK: ("Clock", FluentIcon.HISTORY),
 }
 
+# Keep the original identifiers for their matching icons so existing scripts
+# still select the same entry in the expanded catalogue.
+_known_icons = {glyph for _, glyph in SCRIPT_ICONS.values()}
+SCRIPT_ICONS.update(
+    {
+        f"fluent:{icon.name}": (icon.name.replace("_", " ").title(), icon)
+        for icon in sorted(FluentIcon, key=lambda member: member.name)
+        if icon not in _known_icons
+    }
+)
+
 SCRIPT_COLORS = {
     d.ScriptColor.AUTOMATIC: ("Automatic", AppColor.SCRIPT_NEUTRAL),
     d.ScriptColor.TEAL: ("Teal", AppColor.SCRIPT_TEAL),
@@ -25,6 +36,14 @@ SCRIPT_COLORS = {
     d.ScriptColor.AMBER: ("Amber", AppColor.SCRIPT_AMBER),
     d.ScriptColor.GREEN: ("Green", AppColor.SCRIPT_GREEN),
     d.ScriptColor.ROSE: ("Rose", AppColor.SCRIPT_ROSE),
+    d.ScriptColor.RED: ("Red", AppColor.SCRIPT_RED),
+    d.ScriptColor.INDIGO: ("Indigo", AppColor.SCRIPT_INDIGO),
+    d.ScriptColor.CYAN: ("Cyan", AppColor.SCRIPT_CYAN),
+    d.ScriptColor.SLATE: ("Slate", AppColor.SCRIPT_NEUTRAL),
+    d.ScriptColor.ORANGE: ("Orange", AppColor.SCRIPT_ORANGE),
+    d.ScriptColor.LIME: ("Lime", AppColor.SCRIPT_LIME),
+    d.ScriptColor.PLUM: ("Plum", AppColor.SCRIPT_PLUM),
+    d.ScriptColor.BROWN: ("Brown", AppColor.SCRIPT_BROWN),
 }
 
 _TRIGGER_COLORS = {
@@ -41,7 +60,7 @@ _TRIGGER_COLORS = {
 
 def script_appearance(script: d.Script) -> tuple[FluentIcon, AppColor]:
     icon, color = _automatic_appearance(script)
-    if script.icon is not d.ScriptIcon.AUTOMATIC:
+    if script.icon != d.ScriptIcon.AUTOMATIC and script.icon in SCRIPT_ICONS:
         icon = SCRIPT_ICONS[script.icon][1]
     if script.color is not d.ScriptColor.AUTOMATIC:
         color = SCRIPT_COLORS[script.color][1]
