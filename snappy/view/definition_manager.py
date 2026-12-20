@@ -4,7 +4,7 @@ from html import escape
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     CaptionLabel,
@@ -13,6 +13,7 @@ from qfluentwidgets import (
     ListWidget,
     PrimaryPushButton,
     PushButton,
+    RadioButton,
     RoundMenu,
     SearchLineEdit,
     SimpleCardWidget,
@@ -58,9 +59,16 @@ class DefinitionManagerDialog(FormDialog):
         *,
         save_on_accept: bool = True,
         shareable: bool = False,
+        select_command: bool = False,
+        command_id: str | None = None,
     ):
         if kind not in (DefinitionKind.VARIABLE, DefinitionKind.COMMAND):
             raise ValueError("Only variables and commands have definition editors")
+        if select_command and (kind is not DefinitionKind.COMMAND or save_on_accept):
+            raise ValueError("Command selection must use an unpublished command draft")
+        self.select_command = select_command
+        self.selected_command_id = command_id if select_command else None
+        self._command_choices = QButtonGroup(self) if select_command else None
         self._variable_card_mode = kind is DefinitionKind.VARIABLE and not shareable
         self._command_mode = kind is DefinitionKind.COMMAND
         self._card_mode = self._variable_card_mode or self._command_mode
@@ -175,6 +183,7 @@ class DefinitionManagerDialog(FormDialog):
         self.cards_scroll.setWidget(self.cards_host)
         content_layout.addWidget(self.cards_scroll)
         page = PageLayoutWidget(
+            tr("Select command") if self.select_command else
             tr("Manage commands") if self._command_mode else tr("Manage variables"),
             tr("Reusable shell commands available to scripts.")
             if self._command_mode
@@ -187,6 +196,8 @@ class DefinitionManagerDialog(FormDialog):
         self.search.textChanged.connect(self._filter_cards)
 
         if self._command_mode:
+            if self.select_command:
+                self.yesButton.setText(tr("Select command"))
             self._refresh()
             return
 
@@ -255,6 +266,13 @@ class DefinitionManagerDialog(FormDialog):
             key=lambda key: self._resource_name(resources[key]).casefold(),
         )
         self.count_badge.setText(self._count_text(len(self.keys)))
+        if self.select_command:
+            available_ids = {resources[key].id for key in self.keys}
+            if self.selected_command_id not in available_ids:
+                self.selected_command_id = None
+            self.yesButton.setEnabled(self.selected_command_id is not None)
+            for button in self._command_choices.buttons():
+                self._command_choices.removeButton(button)
         while self.cards_layout.count():
             item = self.cards_layout.takeAt(0)
             if widget := item.widget():
@@ -332,8 +350,22 @@ class DefinitionManagerDialog(FormDialog):
         shell_badge = InfoBadge.info(command.shell, card)
         shell_badge.setToolTip(command.executable)
         layout.addWidget(shell_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        if self.select_command:
+            selector = RadioButton(card)
+            selector.setAccessibleName(command.name)
+            self._command_choices.addButton(selector)
+            selector.setChecked(self.selected_command_id == command.id)
+            selector.toggled.connect(
+                lambda checked: self._select_command(command.id) if checked else None
+            )
+            card.clicked.connect(lambda: selector.setChecked(True))
+            layout.addWidget(selector, 0, Qt.AlignmentFlag.AlignVCenter)
         self._add_card_actions(layout, card, key)
         return card
+
+    def _select_command(self, command_id):
+        self.selected_command_id = command_id
+        self.yesButton.setEnabled(True)
 
     def _variable_card(self, key, variable: d.Variable) -> QWidget:
         """Build one compact card with its value and direct edit actions."""
@@ -517,6 +549,8 @@ class DefinitionManagerDialog(FormDialog):
             self._remove_key(self.keys[row])
 
     def validate(self) -> bool:
+        if self.select_command:
+            return self.selected_command_id is not None
         if not self.save_on_accept:
             return True
         if not self.draft.changes and not self.draft.removals:
