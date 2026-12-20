@@ -68,12 +68,12 @@ class DefinitionManagerDialog(FormDialog):
             raise ValueError("Command selection must use an unpublished command draft")
         self.select_command = select_command
         self.selected_command_id = command_id if select_command else None
-        self._command_choices = QButtonGroup(self) if select_command else None
         self._variable_card_mode = kind is DefinitionKind.VARIABLE and not shareable
         self._command_mode = kind is DefinitionKind.COMMAND
         self._card_mode = self._variable_card_mode or self._command_mode
         title = tr("Manage definitions")
         super().__init__(title, parent, translate=tr)
+        self._command_choices = QButtonGroup(self) if select_command else None
         if self._card_mode:
             original_title = self.viewLayout.takeAt(0).widget()
             original_title.hide()
@@ -183,8 +183,11 @@ class DefinitionManagerDialog(FormDialog):
         self.cards_scroll.setWidget(self.cards_host)
         content_layout.addWidget(self.cards_scroll)
         page = PageLayoutWidget(
-            tr("Select command") if self.select_command else
-            tr("Manage commands") if self._command_mode else tr("Manage variables"),
+            tr("Select command")
+            if self.select_command
+            else tr("Manage commands")
+            if self._command_mode
+            else tr("Manage variables"),
             tr("Reusable shell commands available to scripts.")
             if self._command_mode
             else tr("Variables shared across this Snappy profile's scripts."),

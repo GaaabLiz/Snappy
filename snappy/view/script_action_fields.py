@@ -2,7 +2,14 @@
 
 from pylizlib.qtfw.ui.forms import FormDialog, field
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QButtonGroup, QFileDialog, QHBoxLayout, QListWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QFileDialog,
+    QHBoxLayout,
+    QListWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 from qfluentwidgets import (
     FluentIcon,
     LineEdit,
@@ -57,27 +64,34 @@ class ActionChoices(QWidget):
         return self.values[self.group.checkedId()]
 
 
-class ActionReference(PushButton):
+class ActionReference(QWidget):
     """Pick a named catalogue, snapshot or folder while retaining its stable key."""
 
     changed = Signal()
 
     def __init__(self, prompt, parent):
-        super().__init__(prompt, parent)
+        super().__init__(parent)
+        self.button = PushButton(prompt, self)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.button)
         self.prompt = prompt
         self.options = {}
         self.value = ""
-        self.clicked.connect(self._choose)
+        self.button.clicked.connect(self._choose)
+
+    @property
+    def label(self):
+        return self.options.get(self.value, self.prompt)
 
     def set_options(self, options):
         self.options = dict(options)
         if self.value not in self.options:
             self.value = ""
-        self.setEnabled(bool(self.options))
-        self.setText(self.options.get(self.value, self.prompt))
-        self.setToolTip(
-            self.options.get(self.value, "")
-            if self.options else tr("No available items.")
+        self.button.setEnabled(bool(self.options))
+        self.button.setText(self.options.get(self.value, self.prompt))
+        self.button.setToolTip(
+            self.options.get(self.value, "") if self.options else tr("No available items.")
         )
 
     def _choose(self):
@@ -115,8 +129,8 @@ class ActionReference(PushButton):
         form.addRow(entries)
         if dialog.exec() and (item := entries.currentItem()) is not None:
             self.value = item.data(Qt.ItemDataRole.UserRole)
-            self.setText(item.text())
-            self.setToolTip(item.text())
+            self.button.setText(item.text())
+            self.button.setToolTip(item.text())
             self.changed.emit()
 
 
@@ -161,7 +175,8 @@ class ActionFileTarget(ActionSection):
                 (d.FileLocation.LOCAL, FluentIcon.DOCUMENT, "Local file"),
                 (d.FileLocation.WORKING_DIRECTORY, FluentIcon.FOLDER, "Working directory"),
                 (d.FileLocation.SNAPSHOT_FOLDER, FluentIcon.LIBRARY, "Snapshot folder"),
-            ), self,
+            ),
+            self,
         )
         field(self.fields, tr("Location"), self.location)
         self.associations = QWidget(self)
@@ -170,9 +185,14 @@ class ActionFileTarget(ActionSection):
         self.source = ActionChoices(
             (
                 (d.AssociationSource.CONFIGURED_SNAPSHOT, FluentIcon.LIBRARY, "Specific snapshot"),
-                (d.AssociationSource.EVENT_SNAPSHOT, FluentIcon.HISTORY, "Snapshot from the trigger"),
+                (
+                    d.AssociationSource.EVENT_SNAPSHOT,
+                    FluentIcon.HISTORY,
+                    "Snapshot from the trigger",
+                ),
                 (d.AssociationSource.INSTALLATION, FluentIcon.DOWNLOAD, "Installed snapshot"),
-            ), self.associations,
+            ),
+            self.associations,
         )
         field(layout, tr("Association source"), self.source)
         self.references = SnapshotReferences(catalogues, self.associations)
@@ -228,7 +248,9 @@ class ActionFileTarget(ActionSection):
         if not self.folder.value:
             raise ValueError(tr("Choose the snapshot folder that contains the file."))
         return d.FileTarget(
-            location, path, source,
+            location,
+            path,
+            source,
             catalogue_id=self.references.catalogue.value if configured else "",
             snapshot_id=self.references.snapshot.value if configured else "",
             folder_id=self.folder.value,

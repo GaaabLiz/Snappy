@@ -85,7 +85,6 @@ def validate_file_target(target):
     ):
         raise ValueError("Expected an absolute local path")
 
-
 def validate_structure(resource):
     """Reject invalid definitions, independently of missing dependencies."""
     if type(resource) is d.Variable:

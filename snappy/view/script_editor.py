@@ -181,7 +181,12 @@ class ScriptEditor(QDialog):
     saved = Signal()
 
     def __init__(
-        self, parent: QWidget, session: ScriptEditingSession, *, shareable=False, action_catalogues=()
+        self,
+        parent: QWidget,
+        session: ScriptEditingSession,
+        *,
+        shareable=False,
+        action_catalogues=(),
     ):
         super().__init__(parent)
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
@@ -776,10 +781,10 @@ class ScriptEditor(QDialog):
         """Open the approved type, configure, and review action wizard."""
         environment = self.session.draft.store.environment
         dialog = ScriptActionWizard(
-            self, self.session.draft,
-            catalogues=self.action_catalogues or (
-                environment.action_catalogues if environment else ()
-            ),
+            self,
+            self.session.draft,
+            catalogues=self.action_catalogues
+            or (environment.action_catalogues if environment else ()),
             shareable=self.shareable,
         )
         if dialog.exec() and dialog.result_action is not None:

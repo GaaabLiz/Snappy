@@ -111,7 +111,7 @@ class ScriptActionWizard(FormDialog):
     def __init__(self, parent: QWidget, draft, *, catalogues=(), shareable=False):
         super().__init__(tr("Add action"), parent, translate=tr)
         self.widget.setMinimumWidth(820)
-        self.widget.setMinimumHeight(680)
+        self.widget.setMinimumHeight(min(680, max(580, parent.height() - 24)))
         self.draft = draft
         self.catalogues = tuple(catalogues)
         self.shareable = shareable
@@ -279,8 +279,13 @@ class ScriptActionWizard(FormDialog):
 
     def _select_command(self):
         dialog = DefinitionManagerDialog(
-            self, self.draft, DefinitionKind.COMMAND, save_on_accept=False,
-            shareable=self.shareable, select_command=True, command_id=self.command_id,
+            self,
+            self.draft,
+            DefinitionKind.COMMAND,
+            save_on_accept=False,
+            shareable=self.shareable,
+            select_command=True,
+            command_id=self.command_id,
         )
         if dialog.exec():
             self.command_id = dialog.selected_command_id
@@ -331,7 +336,11 @@ class ScriptActionWizard(FormDialog):
         }[self.action_type]
         self.values = {}
         for key, label in fields:
-            widget = TextEdit(settings) if self.action_type is d.SetJson and key == "value" else LineEdit(settings)
+            widget = (
+                TextEdit(settings)
+                if self.action_type is d.SetJson and key == "value"
+                else LineEdit(settings)
+            )
             widget.setMinimumHeight(90 if isinstance(widget, TextEdit) else 36)
             field(settings.fields, tr(label), widget)
             self.values[key] = widget
@@ -346,7 +355,8 @@ class ScriptActionWizard(FormDialog):
             (
                 (d.TargetSource.CONFIGURED, FluentIcon.LIBRARY, "Specific snapshot"),
                 (d.TargetSource.EVENT, FluentIcon.HISTORY, "Snapshot from the trigger"),
-            ), target,
+            ),
+            target,
         )
         target.fields.addWidget(self.backup_source)
         references = self.backup_references = SnapshotReferences(self.catalogues, target)
@@ -360,7 +370,8 @@ class ScriptActionWizard(FormDialog):
             (
                 (d.BackupType.SNAPSHOT, FluentIcon.SAVE, "Stored snapshot"),
                 (d.BackupType.LOCAL_FOLDERS, FluentIcon.FOLDER, "Local folders"),
-            ), backup,
+            ),
+            backup,
         )
         backup.fields.addWidget(self.backup_type)
         self.configure_layout.addWidget(backup)
@@ -368,7 +379,8 @@ class ScriptActionWizard(FormDialog):
     def _make_action(self):
         cls = self.action_type
         common = dict(
-            id=self.action_id, name=self.name.text().strip(),
+            id=self.action_id,
+            name=self.name.text().strip(),
             description=self.description.toPlainText().strip(),
         )
         if cls is d.RunCommand:
@@ -379,7 +391,9 @@ class ScriptActionWizard(FormDialog):
             if configured:
                 references.require_selection()
             return cls(
-                **common, source=self.backup_source.value, backup_type=self.backup_type.value,
+                **common,
+                source=self.backup_source.value,
+                backup_type=self.backup_type.value,
                 catalogue_id=references.catalogue.value if configured else "",
                 snapshot_id=references.snapshot.value if configured else "",
             )
@@ -390,8 +404,10 @@ class ScriptActionWizard(FormDialog):
         if cls is d.ReplaceRegex:
             values["first_only"] = self.first_only.isChecked()
         if cls is d.SetJson:
+
             def invalid_constant(_):
                 raise ValueError(tr("Invalid JSON value"))
+
             values["value"] = json.loads(values["value"], parse_constant=invalid_constant)
         return cls(**common, target=self.target.value(), **values)
 
@@ -436,16 +452,19 @@ class ScriptActionWizard(FormDialog):
             labels = [tr(node.backup_type.value.replace("_", " ").capitalize())]
             if node.source is d.TargetSource.CONFIGURED:
                 refs = self.backup_references
-                labels.extend((refs.catalogue.text(), refs.snapshot.text()))
+                labels.extend((refs.catalogue.label, refs.snapshot.label))
             else:
                 labels.append(tr("Snapshot from the trigger"))
             summary = " · ".join(labels)
         elif isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
             target = self.target
             if node.target.location is d.FileLocation.SNAPSHOT_FOLDER:
-                labels = [target.folder.text()]
+                labels = [target.folder.label]
                 if node.target.association_source is d.AssociationSource.CONFIGURED_SNAPSHOT:
-                    labels[:0] = [target.references.catalogue.text(), target.references.snapshot.text()]
+                    labels[:0] = [
+                        target.references.catalogue.label,
+                        target.references.snapshot.label,
+                    ]
                 summary = " · ".join((*labels, summary))
         self.review_details.setText("\n".join(filter(None, (node.description, summary))))
 
@@ -475,8 +494,11 @@ class ScriptActionWizard(FormDialog):
             )
         self.back_button.setEnabled(step > 0)
         self.forward_button.setText(
-            tr("Add action") if step == len(steps) - 1
-            else tr("Review") if step == len(steps) - 2 else tr("Continue")
+            tr("Add action")
+            if step == len(steps) - 1
+            else tr("Review")
+            if step == len(steps) - 2
+            else tr("Continue")
         )
         self.forward_button.setEnabled(step != 0 or self.action_type is not None)
         self.show_error("")
