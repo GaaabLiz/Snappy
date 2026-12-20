@@ -145,7 +145,8 @@ def validate_structure(resource):
         ):
             _text(value, "provenance", required=True)
     valid_icon = isinstance(resource.icon, d.ScriptIcon) or (
-        isinstance(resource.icon, str) and re.fullmatch(r"fluent:[A-Z][A-Z0-9_]{0,63}", resource.icon)
+        isinstance(resource.icon, str)
+        and re.fullmatch(r"fluent:[A-Z][A-Z0-9_]{0,63}", resource.icon)
     )
     if not valid_icon or not isinstance(resource.color, d.ScriptColor):
         raise ValueError("Invalid script appearance")

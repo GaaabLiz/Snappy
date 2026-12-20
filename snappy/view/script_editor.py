@@ -150,7 +150,8 @@ class ScriptInspectorSection(SimpleCardWidget):
         self.setStyleSheet(
             f"QWidget#scriptInspectorSection {{ border: 1px solid {border}; border-radius: 8px; }}"
             f"QWidget#scriptInspectorHeader {{ background: {header}; "
-            f"border-bottom: {bottom}; border-top-left-radius: 7px; border-top-right-radius: 7px; }}"
+            f"border-bottom: {bottom}; "
+            "border-top-left-radius: 7px; border-top-right-radius: 7px; }"
         )
 
 
@@ -456,7 +457,9 @@ class ScriptEditor(QDialog):
         self.preview.set_script(script)
         self.setWindowTitle(title + (" *" if dirty else ""))
         self.save_button.setText(tr("Create script") if self.session.is_new else tr("Save script"))
-        self.save_button.setEnabled(bool(script.name.strip()) and not self._needs_working_directory())
+        self.save_button.setEnabled(
+            bool(script.name.strip()) and not self._needs_working_directory()
+        )
 
     def _needs_working_directory(self):
         return self.directory_choices.checkedId() == 1 and not self.working_directory.text().strip()

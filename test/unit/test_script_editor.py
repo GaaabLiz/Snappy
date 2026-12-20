@@ -53,11 +53,13 @@ def test_save_keeps_editor_open_and_refreshes_base(qtbot, tmp_path):
     assert editor.header_title.text() == "Edit script"
     assert editor.header_name.toolTip() == session.script.name
     assert editor.cancel_button.text() == "Close"
+    assert editor.save_status.text() == "Saved"
     header = editor.header_title.parentWidget()
     assert header.geometry().bottom() < editor.splitter.geometry().top()
     assert not session.dirty
     editor.name.setText("Changed")
     assert session.dirty and editor.windowTitle().endswith("*")
+    assert editor.save_status.text() == "Unsaved changes"
     assert editor.save()
     assert store.snapshot().definitions[session.key].definition.name == "Changed"
     assert editor.isVisible()
@@ -103,12 +105,21 @@ def test_working_directory_picker_updates_draft(qtbot, tmp_path, monkeypatch):
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(tmp_path))
+    assert editor.directory_fields.isHidden()
     editor.directory_choices.button(1).setChecked(True)
+    assert not editor.directory_fields.isHidden()
+    assert not editor.save_button.isEnabled()
     editor.choose_directory.click()
     assert session.script.working_directory == str(tmp_path)
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: "")
     editor.choose_directory.click()
     assert session.script.working_directory == str(tmp_path)
+    editor.directory_choices.button(0).setChecked(True)
+    assert editor.directory_fields.isHidden()
+    assert session.script.working_directory == ""
+    editor.error_choices.button(0).setChecked(True)
+    editor.automatic_choices.button(1).setChecked(True)
+    assert not session.script.stop_on_error and session.script.automatic_enabled
     monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     editor.close()
 
@@ -184,12 +195,13 @@ def test_empty_canvas_and_script_appearance(qtbot, tmp_path, monkeypatch):
     editor.name.setText("Deployment")
     editor.description.setPlainText("First line\nSecond line")
     editor.notes.setPlainText("Run after review")
-    editor.icon.setCurrentIndex(editor.icon.findData(d.ScriptIcon.TERMINAL))
+    assert editor.icon.count() > 100
+    editor.icon.setCurrentIndex(editor.icon.findData("fluent:EDIT"))
     editor.color.setCurrentIndex(editor.color.findData(d.ScriptColor.PURPLE))
     assert editor.save_button.isEnabled()
     assert editor.preview_name.text() == "Deployment"
     restored = deserialize_resource(serialize_resource(session.script))
-    assert restored.icon is d.ScriptIcon.TERMINAL
+    assert restored.icon == "fluent:EDIT"
     assert restored.color is d.ScriptColor.PURPLE
     assert restored.description == "First line\nSecond line"
     assert restored.notes == "Run after review"
@@ -227,4 +239,40 @@ def test_canvas_zoom_and_pan(qtbot, tmp_path, monkeypatch):
     qtbot.mouseMove(viewport, pos=target)
     qtbot.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=target)
     assert canvas.mapToScene(origin) != before
+    editor.close()
+
+
+def test_editor_options_show_dependencies_from_its_draft(qtbot, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from qfluentwidgets import TreeWidget
+
+    from test.unit.test_script_definitions import CMD, VAR
+
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    _, session = make_session(tmp_path)
+    session.draft.put(replace(CMD, variables=(VAR.key, "MISSING")))
+    session.draft.put(VAR)
+    session.put_node(d.RunCommand("one", "First", command_id=CMD.id))
+    session.put_node(d.RunCommand("two", "Second", command_id=CMD.id))
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+
+    def verify(dialog):
+        tree = dialog.findChild(TreeWidget)
+        variables, commands = (tree.topLevelItem(index) for index in range(2))
+        assert variables.text(0) == "Variables"
+        assert {variables.child(index).text(0) for index in range(2)} == {VAR.key, "MISSING"}
+        assert variables.child(1).text(1) == "Missing"
+        assert commands.text(0) == "Commands"
+        assert commands.childCount() == 1
+        assert commands.child(0).text(0) == CMD.name
+        return 0
+
+    monkeypatch.setattr(script_editor.FormDialog, "exec", verify)
+    action = next(
+        action for action in editor.options_menu.actions()
+        if action.text() == "View used commands and variables"
+    )
+    action.trigger()
     editor.close()

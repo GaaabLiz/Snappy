@@ -19,7 +19,9 @@ SCRIPT_ICONS = {
 
 # Keep the original identifiers for their matching icons so existing scripts
 # still select the same entry in the expanded catalogue.
-_known_icons = {glyph for _, glyph in SCRIPT_ICONS.values()}
+_known_icons = {
+    glyph for key, (_, glyph) in SCRIPT_ICONS.items() if key is not d.ScriptIcon.AUTOMATIC
+}
 SCRIPT_ICONS.update(
     {
         f"fluent:{icon.name}": (icon.name.replace("_", " ").title(), icon)
