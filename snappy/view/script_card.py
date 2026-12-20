@@ -141,10 +141,11 @@ class ScriptCard(SimpleCardWidget):
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setWordWrap(True)
         identity.addWidget(self.title)
-        subtitle = script.description.strip() or self._subtitle()
+        subtitle = script.description.strip()
         self.subtitle = CaptionLabel(subtitle, self)
         self.subtitle.setTextFormat(Qt.TextFormat.PlainText)
         self.subtitle.setWordWrap(True)
+        self.subtitle.setVisible(bool(subtitle))
         identity.addWidget(self.subtitle)
         row.addLayout(identity, 1)
 
@@ -237,27 +238,6 @@ class ScriptCard(SimpleCardWidget):
 
     def _has_automatic_start(self) -> bool:
         return any(isinstance(node, d.AutomaticTrigger) for node in self.script.nodes)
-
-    def _subtitle(self) -> str:
-        automatic = next(
-            (node for node in self.script.nodes if isinstance(node, d.AutomaticTrigger)), None
-        )
-        if automatic is not None:
-            return tr(_TRIGGER_LABELS[automatic.event])
-        action = next((node for node in self.script.nodes if isinstance(node, d.Action)), None)
-        if isinstance(action, d.CreateBackup):
-            return tr("Create snapshot backup")
-        if isinstance(action, d.ReplaceText):
-            return tr("Replace text in a file")
-        if isinstance(action, d.ReplaceRegex):
-            return tr("Replace text with regex")
-        if isinstance(action, d.SetIni):
-            return tr("Set INI value")
-        if isinstance(action, d.SetJson):
-            return tr("Set JSON value")
-        if isinstance(action, d.RunCommand):
-            return tr("Custom CLI script")
-        return tr("Script")
 
     def _definition_details(self) -> list[tuple[str, str]]:
         fields: list[tuple[str, str]] = []

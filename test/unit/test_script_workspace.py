@@ -2,9 +2,11 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
-from qfluentwidgets import RoundMenu
+from qfluentwidgets import FluentIcon, RoundMenu
 
+from snappy.application.palette import AppColor
 from snappy.domain import script_definitions as d
+from snappy.view.script_card import ScriptIconTile
 from snappy.view.script_workspace import ScriptWorkspace
 
 
@@ -17,6 +19,9 @@ def test_scripts_share_one_card_list_and_keep_card_actions(qtbot):
         now,
         now,
         (d.ManualTrigger("play", "Play"), d.RunCommand("run", "Run command", command_id="cmd")),
+        description="Build the release",
+        icon=d.ScriptIcon.CLOCK,
+        color=d.ScriptColor.AMBER,
     )
     mixed = d.Script(
         "mixed",
@@ -35,8 +40,12 @@ def test_scripts_share_one_card_list_and_keep_card_actions(qtbot):
     assert page.window_subtitle == "Manage local scripts, commands and triggers."
     assert list(page.cards) == ["manual", "mixed"]
     assert page.card_layout.count() == 3  # Empty state plus both cards.
-    assert page.cards["manual"].subtitle.text() == "Custom CLI script"
-    assert page.cards["mixed"].subtitle.text() == "Snapshot installed"
+    assert page.cards["manual"].title.text() == "Manual"
+    assert page.cards["manual"].subtitle.text() == "Build the release"
+    assert page.cards["mixed"].subtitle.isHidden()
+    tile = page.cards["manual"].findChild(ScriptIconTile)
+    assert tile.icon is FluentIcon.HISTORY
+    assert tile.color is AppColor.SCRIPT_AMBER
     assert page.cards["manual"].play_button.isHidden() is False
     assert page.cards["manual"].enable_switch is None
     assert page.cards["mixed"].manual_badge is not None
@@ -138,6 +147,9 @@ def test_refresh_skips_deleted_card_controls(qtbot):
         now,
         now,
         (d.ManualTrigger("play", "Play"), d.RunCommand("run", "Run command", command_id="cmd")),
+        description="Build the release",
+        icon=d.ScriptIcon.CLOCK,
+        color=d.ScriptColor.AMBER,
     )
     page = ScriptWorkspace()
     qtbot.addWidget(page)
