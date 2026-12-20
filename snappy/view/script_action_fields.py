@@ -2,7 +2,7 @@
 
 from pylizlib.qtfw.ui.forms import FormDialog, field
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QButtonGroup, QFileDialog, QListWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QFileDialog, QHBoxLayout, QListWidgetItem, QVBoxLayout, QWidget
 from qfluentwidgets import (
     FluentIcon,
     LineEdit,
@@ -36,8 +36,6 @@ class ActionChoices(QWidget):
 
     def __init__(self, options, parent):
         super().__init__(parent)
-        from PySide6.QtWidgets import QHBoxLayout
-
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.group = QButtonGroup(self)
@@ -77,10 +75,13 @@ class ActionReference(PushButton):
             self.value = ""
         self.setEnabled(bool(self.options))
         self.setText(self.options.get(self.value, self.prompt))
-        self.setToolTip(self.options.get(self.value, ""))
+        self.setToolTip(
+            self.options.get(self.value, "")
+            if self.options else tr("No available items.")
+        )
 
     def _choose(self):
-        dialog = FormDialog(self.prompt, self, translate=tr)
+        dialog = FormDialog(self.prompt, self.window(), translate=tr)
         dialog.yesButton.setText(tr("Select"))
         dialog.yesButton.setEnabled(False)
         search = SearchLineEdit(dialog)

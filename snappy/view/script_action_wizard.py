@@ -235,17 +235,14 @@ class ScriptActionWizard(FormDialog):
         return page, layout
 
     def _build_review_page(self):
-        page = QWidget(self.pages)
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
-        layout.addWidget(SubtitleLabel(tr("Review the action"), page))
+        page, layout = self._scroll_page(tr("Review the action"))
+        host = page.widget()
         intro = CaptionLabel(
-            tr("The action enters the sequence only after you confirm this step."), page
+            tr("The action enters the sequence only after you confirm this step."), host
         )
         intro.setWordWrap(True)
         layout.addWidget(intro)
-        self.review_panel = SimpleCardWidget(page)
+        self.review_panel = SimpleCardWidget(host)
         review_layout = QVBoxLayout(self.review_panel)
         review_layout.setContentsMargins(14, 14, 14, 14)
         review_layout.setSpacing(8)
@@ -261,12 +258,10 @@ class ScriptActionWizard(FormDialog):
         review_layout.addWidget(self.review_details)
         layout.addWidget(self.review_panel)
         note = CaptionLabel(
-            tr("After confirmation, the action is added to the end of the sequence."), page
+            tr("After confirmation, the action is added to the end of the sequence."), host
         )
         note.setWordWrap(True)
         layout.addWidget(note)
-        layout.addStretch(1)
-        self.pages.addWidget(page)
         self.review_page = page
 
     def _select_type(self, node_type: type[d.Action]):
@@ -395,7 +390,9 @@ class ScriptActionWizard(FormDialog):
         if cls is d.ReplaceRegex:
             values["first_only"] = self.first_only.isChecked()
         if cls is d.SetJson:
-            values["value"] = json.loads(values["value"])
+            def invalid_constant(_):
+                raise ValueError(tr("Invalid JSON value"))
+            values["value"] = json.loads(values["value"], parse_constant=invalid_constant)
         return cls(**common, target=self.target.value(), **values)
 
     def _forward(self):
@@ -435,6 +432,21 @@ class ScriptActionWizard(FormDialog):
         self.review_title.setText(node.name)
         self.review_type.setText(action_type_label(node))
         summary = action_summary(replace(node, description=""), self._commands())
+        if isinstance(node, d.CreateBackup):
+            labels = [tr(node.backup_type.value.replace("_", " ").capitalize())]
+            if node.source is d.TargetSource.CONFIGURED:
+                refs = self.backup_references
+                labels.extend((refs.catalogue.text(), refs.snapshot.text()))
+            else:
+                labels.append(tr("Snapshot from the trigger"))
+            summary = " · ".join(labels)
+        elif isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
+            target = self.target
+            if node.target.location is d.FileLocation.SNAPSHOT_FOLDER:
+                labels = [target.folder.text()]
+                if node.target.association_source is d.AssociationSource.CONFIGURED_SNAPSHOT:
+                    labels[:0] = [target.references.catalogue.text(), target.references.snapshot.text()]
+                summary = " · ".join((*labels, summary))
         self.review_details.setText("\n".join(filter(None, (node.description, summary))))
 
     def _restore_draft(self):

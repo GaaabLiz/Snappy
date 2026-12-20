@@ -761,6 +761,15 @@ _translations: dict[str, dict[str, str]] = {
     "You can enable automatic starts later in the script's execution settings.": {
         "it": "Puoi abilitare gli avvii automatici più tardi nelle impostazioni di esecuzione dello script.",
     },
+    "Select command": {"it": "Seleziona comando"},
+    "No command selected": {"it": "Nessun comando selezionato"},
+    "Action details": {"it": "Dettagli azione"},
+    "Choose the target file": {"it": "Scegli il file di destinazione"},
+    "Action settings": {"it": "Impostazioni dell’azione"},
+    "Installed snapshot": {"it": "Snapshot installato"},
+    "Full file path": {"it": "Percorso completo del file"},
+    "Path relative to the selected folder": {"it": "Percorso relativo alla cartella selezionata"},
+    "Choose file": {"it": "Scegli file"},
     "Notes": {"it": "Note"},
     "Stop script executions before changing the catalogue.": {
         "it": "Interrompi gli script prima di cambiare catalogo."
