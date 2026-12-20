@@ -35,6 +35,7 @@ from snappy.model.script_management.definition_store import (
 )
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import choose_three
+from snappy.view.common.page_layout import PageLayoutWidget
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
 from snappy.view.variable_info_dialog import VariableInfoDialog
@@ -67,7 +68,7 @@ class DefinitionManagerDialog(FormDialog):
         title = tr("Manage variables") if self._variable_card_mode else tr("Manage definitions")
         super().__init__(title, parent, translate=tr)
         if self._variable_card_mode:
-            self.viewLayout.setSpacing(6)
+            self.viewLayout.takeAt(0).widget().deleteLater()
             self.widget.setMinimumWidth(940)
             self.widget.setMaximumWidth(1000)
         elif save_on_accept and not shareable:
@@ -124,22 +125,13 @@ class DefinitionManagerDialog(FormDialog):
 
     def _setup_variable_cards(self):
         """Create the shared variable manager shown from both script views."""
-        form = self.form()
-        header = QWidget(self)
-        header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(0, 0, 0, 0)
-        header_layout.setSpacing(8)
+        content = QWidget(self)
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(8)
+        self.count_badge = InfoBadge.info(tr("{count} variables", count=0), self)
 
-        self.subtitle = CaptionLabel(
-            tr("Variables shared across this Snappy profile's scripts."), header
-        )
-        self.subtitle.setWordWrap(True)
-        header_layout.addWidget(self.subtitle, 1)
-        self.count_badge = InfoBadge.info(tr("{count} variables", count=0), header)
-        header_layout.addWidget(self.count_badge, 0, Qt.AlignmentFlag.AlignVCenter)
-        form.addRow(header)
-
-        controls = QWidget(self)
+        controls = QWidget(content)
         controls_layout = QHBoxLayout(controls)
         controls_layout.setContentsMargins(0, 0, 0, 0)
         controls_layout.setSpacing(10)
@@ -154,7 +146,7 @@ class DefinitionManagerDialog(FormDialog):
         controls_layout.addWidget(self.search, 1)
         controls_layout.addWidget(self.new_variable_button)
         controls_layout.addWidget(self.import_button)
-        form.addRow(controls)
+        content_layout.addWidget(controls)
 
         self.cards_scroll = SingleDirectionScrollArea(self)
         self.cards_scroll.setWidgetResizable(True)
@@ -170,7 +162,15 @@ class DefinitionManagerDialog(FormDialog):
         self.cards_layout.setSpacing(8)
         self.cards_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.cards_scroll.setWidget(self.cards_host)
-        form.addRow(self.cards_scroll)
+        content_layout.addWidget(self.cards_scroll)
+        page = PageLayoutWidget(
+            tr("Manage variables"),
+            tr("Variables shared across this Snappy profile's scripts."),
+            content,
+            self,
+            header_actions=self.count_badge,
+        )
+        self.viewLayout.insertWidget(0, page)
         self.search.textChanged.connect(self._filter_variable_cards)
 
         # This dialog applies variable edits as they are made, so it only has
