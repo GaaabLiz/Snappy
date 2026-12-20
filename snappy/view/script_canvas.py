@@ -67,36 +67,27 @@ class ScriptCanvas(QGraphicsView):
             self._add_widget(self._placeholder(), 0, -94, 390)
             self._initial_center = QPointF()
         else:
-            start = SimpleCardWidget()
-            start.setBorderRadius(20)
-            header = QVBoxLayout(start)
-            header.setContentsMargins(12, 8, 12, 8)
-            title = SubtitleLabel(tr("Starts"), start)
-            title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            header.addWidget(title)
-            root = self._add_widget(start, 0, 0, 124)
-            root_end = root.sceneBoundingRect().bottom()
-
             trigger_bottoms = []
-            action_top = root_end + 72
+            action_top = 0
             for index, (identity, card) in enumerate(triggers):
                 x = (index - (len(triggers) - 1) / 2) * 332
-                item = self._add_node(identity, card, x, root_end + 54, 300, "trigger")
-                self._connect(QPointF(0, root_end), QPointF(x, item.y()))
+                item = self._add_node(identity, card, x, 0, 300, "trigger")
                 trigger_bottoms.append(QPointF(x, item.sceneBoundingRect().bottom()))
             if trigger_bottoms:
                 action_top = max(point.y() for point in trigger_bottoms) + 60
 
-            previous = QPointF(0, root_end)
+            previous = None
             for index, (identity, card) in enumerate(actions):
                 item = self._add_node(identity, card, 0, action_top, 406, "action")
                 destination = QPointF(0, item.y())
-                if index == 0 and trigger_bottoms:
+                if index == 0 and len(trigger_bottoms) == 1:
+                    self._connect(trigger_bottoms[0], destination)
+                elif index == 0 and trigger_bottoms:
                     junction = QPointF(0, destination.y() - 24)
                     for origin in trigger_bottoms:
                         self._connect(origin, junction, arrow=False)
                     self._connect(junction, destination)
-                else:
+                elif previous is not None:
                     self._connect(previous, destination)
                 previous = QPointF(0, item.sceneBoundingRect().bottom())
                 action_top = previous.y() + 46
