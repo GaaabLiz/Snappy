@@ -263,7 +263,10 @@ class DefinitionManagerDialog(FormDialog):
             variable = resources[key]
             if not isinstance(variable, d.Variable):
                 continue
-            if query and query not in variable.key.casefold() and query not in variable.description.casefold():
+            if query and (
+                query not in variable.key.casefold()
+                and query not in variable.description.casefold()
+            ):
                 continue
             self.cards_layout.addWidget(self._variable_card(key, variable))
             visible_count += 1
