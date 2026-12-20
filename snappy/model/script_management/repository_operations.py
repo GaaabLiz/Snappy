@@ -14,7 +14,7 @@ import subprocess
 import tarfile
 import tempfile
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from pylizlib.core.os.filesystem.atomic import AtomicFile
@@ -34,6 +34,10 @@ _ID = re.compile(r"[0-9a-f]{32}\Z")
 
 class RepositoryOperationError(RuntimeError):
     """Git failed or timed out without exposing its potentially sensitive output."""
+
+
+class RepositoryConflictError(RepositoryOperationError):
+    """The repository needs manual integration before synchronization."""
 
 
 class RepositoryPushUncertainError(RepositoryOperationError):
@@ -62,6 +66,9 @@ class CheckoutStatus:
     branch: str
     remote_configured: bool
     files: tuple[ChangedFile, ...]
+    remote_counts: tuple[int, int, int] | None = None
+    ahead_behind: tuple[int, int] | None = None
+    remote_unavailable: bool = False
 
 
 @dataclass(frozen=True)
@@ -148,7 +155,9 @@ class RepositoryOperations:
             if self._check() != identity:
                 raise ValueError("Checkout changed during operation")
 
-    def _git(self, *args, capture=False, env=None, output=None, input_data=None):
+    def _git(
+        self, *args, capture=False, env=None, output=None, input_data=None, merge_preview=False
+    ):
         try:
             result = subprocess.run(
                 [str(self.git), "-C", str(self.path), *args],
@@ -164,6 +173,8 @@ class RepositoryOperations:
             )
         except (OSError, subprocess.SubprocessError):
             raise RepositoryOperationError("Git could not complete the operation") from None
+        if merge_preview and result.returncode == 1:
+            raise RepositoryConflictError("The local and remote changes conflict")
         if result.returncode:
             raise RepositoryOperationError("Git could not complete the operation")
         return result.stdout if capture else b""
@@ -217,16 +228,22 @@ class RepositoryOperations:
             raise RepositoryOperationError("Git could not inspect the branch")
         return identity
 
-    def _require_clean_checkout(self) -> None:
+    def _require_no_integration(self) -> None:
         for marker in (
             "MERGE_HEAD",
             "CHERRY_PICK_HEAD",
             "REVERT_HEAD",
             "rebase-merge",
             "rebase-apply",
+            "sequencer",
         ):
             if (self.path / ".git" / marker).exists():
-                raise RepositoryOperationError("A Git integration is already in progress")
+                raise RepositoryConflictError("A Git integration is already in progress")
+        if self._git("ls-files", "--unmerged", "-z", capture=True):
+            raise RepositoryConflictError("The index contains unresolved conflicts")
+
+    def _require_clean_checkout(self) -> None:
+        self._require_no_integration()
         changes = self._git(
             "status",
             "--porcelain=v1",
@@ -265,7 +282,7 @@ class RepositoryOperations:
             self._git("merge", "--ff-only", "--no-overwrite-ignore", incoming)
             return self._status_unlocked()
 
-    def _validate_commit_tree(self, paths: tuple[str, ...], has_head: bool) -> None:
+    def _validate_commit_tree(self, paths: tuple[str, ...], has_head: bool) -> str:
         """Validate the tree Git would commit, without changing the real index."""
         with tempfile.TemporaryDirectory(prefix=".preview-", dir=self.root) as temporary:
             preview = Path(temporary)
@@ -280,8 +297,9 @@ class RepositoryOperations:
             if not re.fullmatch(r"[0-9a-f]{40,64}", tree):
                 raise RepositoryOperationError("Git could not inspect the proposed commit")
             self._validate_git_tree(tree, preview)
+            return tree
 
-    def _validate_git_tree(self, tree: str, preview: Path) -> None:
+    def _validate_git_tree(self, tree: str, preview: Path) -> RepositoryContent:
         """Validate the exact tracked Git objects before publication."""
         entries = self._git("ls-tree", "-r", "-z", tree, capture=True).split(b"\0")
         entries = [item for item in entries if item]
@@ -373,7 +391,7 @@ class RepositoryOperations:
                     raise ValueError("Archive does not match the proposed commit")
         if expected:
             raise ValueError("Archive does not match the proposed commit")
-        read_repository(contents)
+        return read_repository(contents)
 
     def commit(self, paths: tuple[str, ...], message: str) -> None:
         """Commit selected definition files without consuming other staged changes.
@@ -382,6 +400,11 @@ class RepositoryOperations:
         never silently replaced. If Git cannot create the commit, only newly
         staged selections are restored to their original unstaged state.
         """
+        with self._locked():
+            self._commit_unlocked(paths, message)
+
+    @staticmethod
+    def _validate_commit_selection(paths: tuple[str, ...], message: str) -> None:
         if not message.strip() or "\0" in message:
             raise ValueError("A commit message is required")
         if not paths or len(set(paths)) != len(paths):
@@ -397,43 +420,223 @@ class RepositoryOperations:
             )
             if not valid or "\0" in path:
                 raise ValueError("Selected file is outside the repository definitions")
-        with self._locked():
-            read_repository(self.path)
 
-            def changed(*args):
-                return set(self._git(*args, "-z", capture=True).split(b"\0"))
+    def _commit_unlocked(self, paths: tuple[str, ...], message: str) -> None:
+        self._validate_commit_selection(paths, message)
+        read_repository(self.path)
 
-            staged = changed("diff", "--cached", "--no-renames", "--name-only")
-            unstaged = changed("diff", "--no-renames", "--name-only")
-            untracked = changed("ls-files", "--others", "--exclude-standard")
-            if any(os.fsencode(path) in staged & (unstaged | untracked) for path in paths):
-                raise ValueError("A selected file is only partially staged")
-            newly_staged = tuple(path for path in paths if os.fsencode(path) not in staged)
-            try:
-                self._git("rev-parse", "--verify", "HEAD")
-                has_head = True
-            except RepositoryOperationError:
-                has_head = False
-            self._validate_commit_tree(paths, has_head)
+        def changed(*args):
+            return set(self._git(*args, "-z", capture=True).split(b"\0"))
+
+        staged = changed("diff", "--cached", "--no-renames", "--name-only")
+        unstaged = changed("diff", "--no-renames", "--name-only")
+        untracked = changed("ls-files", "--others", "--exclude-standard")
+        if any(os.fsencode(path) in staged & (unstaged | untracked) for path in paths):
+            raise ValueError("A selected file is only partially staged")
+        newly_staged = tuple(path for path in paths if os.fsencode(path) not in staged)
+        try:
+            self._git("rev-parse", "--verify", "HEAD")
+            has_head = True
+        except RepositoryOperationError:
+            has_head = False
+        self._validate_commit_tree(paths, has_head)
+        if newly_staged:
+            self._git("--literal-pathspecs", "add", "-A", "--", *newly_staged)
+        try:
+            self._git("--literal-pathspecs", "commit", "--only", "-m", message, "--", *paths)
+        except RepositoryOperationError:
             if newly_staged:
-                self._git("--literal-pathspecs", "add", "-A", "--", *newly_staged)
-            try:
-                self._git("--literal-pathspecs", "commit", "--only", "-m", message, "--", *paths)
-            except RepositoryOperationError:
-                if newly_staged:
-                    if has_head:
-                        self._git("--literal-pathspecs", "reset", "-q", "HEAD", "--", *newly_staged)
-                    else:
-                        self._git(
-                            "--literal-pathspecs",
-                            "rm",
-                            "--cached",
-                            "-q",
-                            "--ignore-unmatch",
-                            "--",
-                            *newly_staged,
-                        )
+                if has_head:
+                    self._git("--literal-pathspecs", "reset", "-q", "HEAD", "--", *newly_staged)
+                else:
+                    self._git(
+                        "--literal-pathspecs",
+                        "rm",
+                        "--cached",
+                        "-q",
+                        "--ignore-unmatch",
+                        "--",
+                        *newly_staged,
+                    )
+            raise
+
+    def _fetch_sync_target(self, branch: str) -> tuple[str, str, str | None]:
+        ref = f"refs/heads/{branch}"
+        configured = (
+            self._git(
+                "for-each-ref",
+                "--format=%(upstream:remotename)%09%(upstream:remoteref)",
+                ref,
+                capture=True,
+            )
+            .decode(errors="replace")
+            .rstrip("\n")
+            .split("\t")
+        )
+        tracked = len(configured) == 2 and all(configured)
+        if tracked:
+            remote, destination = configured
+            if remote == "." or not destination.startswith("refs/heads/"):
+                raise RepositoryOperationError("The upstream is not a remote branch")
+        else:
+            if b"origin" not in self._git("remote", capture=True).splitlines():
+                raise RepositoryOperationError("No origin or upstream is configured")
+            remote, destination = "origin", ref
+        branches = self._git("ls-remote", "--refs", "--", remote, destination, capture=True)
+        if not branches.strip():
+            if tracked:
+                raise RepositoryOperationError("The tracked remote branch no longer exists")
+            default = self._git("ls-remote", "--symref", "--", remote, "HEAD", capture=True)
+            match = re.search(rb"^ref: (refs/heads/[^\t\n]+)\tHEAD$", default, re.MULTILINE)
+            if match is None:
+                if self._git("ls-remote", "--heads", "--", remote, capture=True).strip():
+                    raise RepositoryOperationError("The remote has no default branch")
+                return remote, destination, None
+            destination = os.fsdecode(match.group(1))
+        # FETCH_HEAD identifies exactly what was fetched, including with custom refspecs.
+        self._git("fetch", "--no-tags", "--", remote, destination)
+        return remote, destination, self._commit_id("FETCH_HEAD^{commit}")
+
+    def _head_commit(self) -> str | None:
+        try:
+            return self._commit_id("HEAD^{commit}")
+        except RepositoryOperationError:
+            branch = self._git("symbolic-ref", "HEAD", capture=True).decode().strip()
+            if self._git("for-each-ref", "--format=%(objectname)", branch, capture=True).strip():
                 raise
+            return None
+
+    def _summarize_remote(self, status, incoming: str | None) -> CheckoutStatus:
+        if incoming is None:
+            return replace(status, remote_counts=(0, 0, 0))
+        with tempfile.TemporaryDirectory(prefix=".preview-", dir=self.root) as temporary:
+            content = self._validate_git_tree(incoming, Path(temporary))
+        head = self._head_commit()
+        revisions = f"{head}...{incoming}" if head else incoming
+        if head:
+            counts = self._git(
+                "rev-list", "--left-right", "--count", revisions, capture=True
+            ).split()
+            ahead_behind = tuple(map(int, counts))
+        else:
+            ahead_behind = (0, int(self._git("rev-list", "--count", revisions, capture=True)))
+        return replace(
+            status,
+            remote_counts=(len(content.variables), len(content.commands), len(content.scripts)),
+            ahead_behind=ahead_behind,
+        )
+
+    def overview(self) -> CheckoutStatus:
+        """Read local status and the fetched upstream without changing checked-out files."""
+        with self._locked():
+            self._require_no_integration()
+            status = self._status_unlocked()
+            if not status.remote_configured or not status.branch:
+                return status
+            try:
+                _, _, incoming = self._fetch_sync_target(status.branch)
+                return self._summarize_remote(status, incoming)
+            except (RepositoryOperationError, ValueError):
+                return replace(status, remote_unavailable=True)
+
+    def synchronize(self) -> CheckoutStatus:
+        """Preflight integration, then commit, integrate and publish with Git."""
+        message = "chore: synchronize Snappy repository"
+        with self._locked():
+            self._require_no_integration()
+            status = self._status_unlocked()
+            if not status.branch:
+                raise RepositoryOperationError("Cannot synchronize a detached checkout")
+            original = self._head_commit()
+            remote, destination, incoming = self._fetch_sync_target(status.branch)
+            if incoming and original is None:
+                raise RepositoryConflictError("The remote was initialized independently")
+            paths = tuple(item.path for item in status.files)
+            candidate = original
+            if paths:
+                if any(item.partially_staged for item in status.files):
+                    raise RepositoryOperationError("A selected file is only partially staged")
+                self._validate_commit_selection(paths, message)
+                tree = self._validate_commit_tree(paths, original is not None)
+                if incoming and incoming != original:
+                    candidate = (
+                        self._git("commit-tree", tree, "-p", original, "-m", message, capture=True)
+                        .decode("ascii")
+                        .strip()
+                    )
+            merged_tree = None
+            if incoming and incoming != original:
+                history = self._git(
+                    "rev-list", "--left-right", "--count", f"{candidate}...{incoming}", capture=True
+                ).split()
+                ahead, behind = map(int, history)
+                if ahead and behind:
+                    merged_tree = (
+                        self._git(
+                            "merge-tree",
+                            "--write-tree",
+                            candidate,
+                            incoming,
+                            capture=True,
+                            merge_preview=True,
+                        )
+                        .splitlines()[0]
+                        .decode("ascii")
+                    )
+                if behind:
+                    with tempfile.TemporaryDirectory(prefix=".preview-", dir=self.root) as tmp:
+                        try:
+                            self._validate_git_tree(merged_tree or incoming, Path(tmp))
+                        except ValueError as error:
+                            raise RepositoryConflictError(str(error)) from error
+            else:
+                ahead, behind = 0, 0
+            if self._head_commit() != original:
+                raise RepositoryOperationError("The branch changed during validation")
+            if status.files != self._status_unlocked().files:
+                raise RepositoryOperationError("The checkout changed during validation")
+            self._require_no_integration()
+            if paths:
+                if self._validate_commit_tree(paths, original is not None) != tree:
+                    raise RepositoryOperationError("The checkout changed during validation")
+                self._commit_unlocked(paths, message)
+            self._require_clean_checkout()
+            if behind:
+                head = self._commit_id("HEAD^{commit}")
+                if paths and self._commit_id("HEAD^{tree}") != tree:
+                    raise RepositoryOperationError("The committed files changed during validation")
+                target = incoming
+                if merged_tree is not None:
+                    target = (
+                        self._git(
+                            "commit-tree",
+                            merged_tree,
+                            "-p",
+                            head,
+                            "-p",
+                            incoming,
+                            "-m",
+                            "Merge remote Snappy definitions",
+                            capture=True,
+                        )
+                        .decode("ascii")
+                        .strip()
+                    )
+                self._git("merge", "--ff-only", "--no-overwrite-ignore", target)
+            current = self._commit_id("HEAD^{commit}")
+            if current != incoming:
+                try:
+                    self._git("push", "--set-upstream", "--", remote, f"HEAD:{destination}")
+                except RepositoryOperationError:
+                    raise RepositoryPushUncertainError(
+                        "Push not confirmed; inspect the remote before retrying"
+                    ) from None
+            try:
+                return self._summarize_remote(self._status_unlocked(), current)
+            except (RepositoryOperationError, ValueError, OSError):
+                raise RepositoryPushStatusError(
+                    "Synchronization completed; status refresh failed"
+                ) from None
 
     def _removal_preview_unlocked(self) -> RemovalPreview:
         directory_identity = self._check()
