@@ -438,8 +438,6 @@ class ScriptEditor(QDialog):
         layout.setContentsMargins(12, 8, 12, 8)
         layout.setSpacing(10)
 
-        glyph = ScriptIconTile(self._node_icon(node), accent, card)
-        layout.addWidget(glyph, 0, Qt.AlignmentFlag.AlignVCenter)
         if not trigger:
             number = StrongBodyLabel(str(index + 1), card)
             number.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -450,6 +448,9 @@ class ScriptEditor(QDialog):
                 "border-radius: 6px; padding: 0 4px;"
             )
             layout.addWidget(number, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        glyph = ScriptIconTile(self._node_icon(node), accent, card)
+        layout.addWidget(glyph, 0, Qt.AlignmentFlag.AlignVCenter)
 
         identity = QWidget(card)
         identity_layout = QVBoxLayout(identity)
