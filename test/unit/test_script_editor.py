@@ -47,7 +47,7 @@ def test_save_keeps_editor_open_and_refreshes_base(qtbot, tmp_path):
     qtbot.addWidget(editor)
     editor.show()
     card = editor.canvas.cards["play"].widget()
-    assert any(label.text() == "Play" for label in card.findChildren(StrongBodyLabel))
+    assert any(label.text() == "Manual start" for label in card.findChildren(StrongBodyLabel))
     assert editor.canvas.cards["play"].y() == 0
     assert editor.canvas.cards["edit"].y() > editor.canvas.cards["play"].y()
     assert card.findChild(CaptionLabel, "nodeKindBadge").text() == "Trigger"
@@ -330,4 +330,20 @@ def test_save_names_all_missing_and_incompatible_dependencies(qtbot, tmp_path, m
         fragment in errors[0]
         for fragment in ("Upload package", "Imported build", "PROJECT_DIR", "shell")
     )
+    editor.close()
+
+
+def test_add_manual_trigger_has_fixed_details(qtbot, tmp_path, monkeypatch):
+    _, session = make_session(tmp_path)
+    session.remove_node("play")
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    editor.manual_trigger_action.trigger()
+    editor._add_manual_trigger()
+    triggers = [node for node in session.script.nodes if isinstance(node, d.ManualTrigger)]
+    assert len(triggers) == 1
+    assert triggers[0].name == "Manual start"
+    assert triggers[0].description == "Start it from the Scripts page."
+    assert not editor.manual_trigger_action.isEnabled()
     editor.close()

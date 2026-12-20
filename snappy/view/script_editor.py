@@ -1,6 +1,7 @@
 """Create and edit scripts in a Fluent flow workspace."""
 
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import QEvent, QRectF, Qt, Signal
@@ -586,11 +587,12 @@ class ScriptEditor(QDialog):
         identity_layout = QVBoxLayout(identity)
         identity_layout.setContentsMargins(0, 0, 0, 0)
         identity_layout.setSpacing(3)
-        name = StrongBodyLabel(node.name, identity)
+        display_name = tr("Manual start") if isinstance(node, d.ManualTrigger) else node.name
+        name = StrongBodyLabel(display_name, identity)
         name.setTextFormat(Qt.TextFormat.PlainText)
         name.setWordWrap(True)
         name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        name.setToolTip(node.name)
+        name.setToolTip(display_name)
         summary = self._node_summary(node, commands)
         detail = CaptionLabel(summary, identity)
         detail.setTextFormat(Qt.TextFormat.PlainText)
@@ -636,7 +638,8 @@ class ScriptEditor(QDialog):
         edit_action.triggered.connect(
             lambda _checked=False, identity=node.id: self._edit_node(identity)
         )
-        menu.addAction(edit_action)
+        if not isinstance(node, d.ManualTrigger):
+            menu.addAction(edit_action)
         for offset, label, icon in (
             (-1, tr("Move up"), FluentIcon.UP),
             (1, tr("Move down"), FluentIcon.DOWN),
@@ -670,10 +673,10 @@ class ScriptEditor(QDialog):
 
     @staticmethod
     def _node_summary(node: d.Node, commands: dict[str, d.Command]) -> str:
-        if node.description.strip():
-            return node.description.strip()
         if isinstance(node, d.ManualTrigger):
             return tr("Start it from the Scripts page.")
+        if node.description.strip():
+            return node.description.strip()
         if isinstance(node, d.AutomaticTrigger):
             parts = [ScriptTriggerWizard._event_label(node.event)]
             parts.append(
@@ -746,19 +749,14 @@ class ScriptEditor(QDialog):
         return environment.catalogues if environment is not None else {}
 
     def _add_manual_trigger(self):
-        """Collect the required metadata for the script's one manual start."""
+        """Add the script's single manual start directly to the draft."""
         if any(isinstance(node, d.ManualTrigger) for node in self.session.script.nodes):
             return
-        dialog = ScriptNodeEditor(
-            self,
-            node=None,
-            catalogues=self._catalogues(),
-            allowed_types=(d.ManualTrigger,),
+        node = d.ManualTrigger(
+            uuid4().hex, tr("Manual start"), tr("Start it from the Scripts page.")
         )
-        if dialog.exec():
-            node = dialog.get_node()
-            self.session.put_node(node)
-            self._refresh(node.id)
+        self.session.put_node(node)
+        self._refresh(node.id)
 
     def _add_automatic_trigger(self):
         """Open the four-step event, catalogue, filter, and activation wizard."""
@@ -782,7 +780,7 @@ class ScriptEditor(QDialog):
 
     def _edit_node(self, node_id: str):
         node = next((item for item in self.session.script.nodes if item.id == node_id), None)
-        if node is None:
+        if node is None or isinstance(node, d.ManualTrigger):
             return
         if isinstance(node, d.AutomaticTrigger):
             dialog = ScriptTriggerWizard(
