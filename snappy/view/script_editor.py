@@ -1,6 +1,7 @@
 """Edit an ordered script and its related definitions in a private draft."""
 
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
@@ -13,11 +14,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from qfluentwidgets import (
+    Action,
     CheckBox,
+    DropDownPushButton,
+    FluentIcon,
     LineEdit,
     ListWidget,
     PrimaryPushButton,
     PushButton,
+    RoundMenu,
     SegmentedWidget,
     TextEdit,
 )
@@ -38,6 +43,7 @@ from snappy.view.common.dialogs import (
 )
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_node_editor import ScriptNodeEditor
+from snappy.view.script_trigger_wizard import ScriptTriggerWizard
 
 
 class ScriptEditor(QDialog):
@@ -49,7 +55,8 @@ class ScriptEditor(QDialog):
 
     saved = Signal()
 
-    add_node: PushButton
+    add_trigger: DropDownPushButton
+    add_action: PushButton
     edit_node: PushButton
     remove_node: PushButton
     move_up: PushButton
@@ -60,7 +67,7 @@ class ScriptEditor(QDialog):
         apply_fluent_dialog_theme(self)
         self.session = session
         self.shareable = shareable
-        self.resize(760, 580)
+        self.resize(980, 700)
         layout = QVBoxLayout(self)
         self.tabs = SegmentedWidget(self)
         self.pages = QStackedWidget(self)
@@ -102,8 +109,30 @@ class ScriptEditor(QDialog):
         self.node_list = ListWidget(nodes)
         node_layout.addWidget(self.node_list)
         row = QHBoxLayout()
+        self.add_trigger = DropDownPushButton(tr("Add trigger"), nodes, FluentIcon.ADD)
+        self.trigger_menu = RoundMenu(parent=self.add_trigger)
+        self.manual_trigger_action = Action(
+            FluentIcon.PLAY, tr("Manual"), self.trigger_menu
+        )
+        self.automatic_trigger_action = Action(
+            FluentIcon.HISTORY, tr("Automatic"), self.trigger_menu
+        )
+        self.trigger_menu.addActions(
+            [self.manual_trigger_action, self.automatic_trigger_action]
+        )
+        self.add_trigger.setMenu(self.trigger_menu)
+        self.manual_trigger_action.triggered.connect(
+            lambda _checked=False: self._add_manual_trigger()
+        )
+        self.automatic_trigger_action.triggered.connect(
+            lambda _checked=False: self._add_automatic_trigger()
+        )
+        row.addWidget(self.add_trigger)
+
+        self.add_action = PushButton(tr("Add action"), nodes, FluentIcon.ADD)
+        self.add_action.clicked.connect(self._add_action)
+        row.addWidget(self.add_action)
         for attr, label, callback in (
-            ("add_node", "Add", self._add),
             ("edit_node", "Edit", self._edit),
             ("remove_node", "Remove", self._remove),
             ("move_up", "Move up", lambda: self._move(-1)),
@@ -177,6 +206,9 @@ class ScriptEditor(QDialog):
 
     def _selection(self, row):
         selected = 0 <= row < len(self.session.script.nodes)
+        self.manual_trigger_action.setEnabled(
+            not any(isinstance(node, d.ManualTrigger) for node in self.session.script.nodes)
+        )
         self.edit_node.setEnabled(selected)
         self.remove_node.setEnabled(selected)
         self.move_up.setEnabled(selected and row > 0)
@@ -195,8 +227,48 @@ class ScriptEditor(QDialog):
         environment = self.session.draft.store.environment
         return environment.catalogues if environment is not None else {}
 
-    def _add(self):
-        dialog = ScriptNodeEditor(self, self._commands(), catalogues=self._catalogues())
+    def _add_manual_trigger(self):
+        """Collect the required metadata for the script's one manual start."""
+        if any(isinstance(node, d.ManualTrigger) for node in self.session.script.nodes):
+            return
+        dialog = ScriptNodeEditor(
+            self,
+            node=None,
+            catalogues=self._catalogues(),
+            allowed_types=(d.ManualTrigger,),
+        )
+        if dialog.exec():
+            self.session.put_node(dialog.get_node())
+            self._refresh(len(self.session.script.nodes) - 1)
+
+    def _add_automatic_trigger(self):
+        """Open the event, catalogue, filter, and activation wizard."""
+        dialog = ScriptTriggerWizard(
+            self,
+            self._catalogues(),
+            automatic_enabled=self.session.script.automatic_enabled,
+        )
+        if dialog.exec() and dialog.result_trigger is not None:
+            self.session.put_node(dialog.result_trigger)
+            self.session.update(automatic_enabled=dialog.automatic_enabled)
+            self._refresh(len(self.session.script.nodes) - 1)
+
+    def _add_action(self):
+        """Configure an ordered action without offering trigger types here."""
+        action_types = (
+            d.RunCommand,
+            d.ReplaceText,
+            d.ReplaceRegex,
+            d.SetIni,
+            d.SetJson,
+            d.CreateBackup,
+        )
+        dialog = ScriptNodeEditor(
+            self,
+            self._commands(),
+            catalogues=self._catalogues(),
+            allowed_types=action_types,
+        )
         if dialog.exec():
             self.session.put_node(dialog.get_node())
             self._refresh(len(self.session.script.nodes) - 1)
@@ -205,8 +277,25 @@ class ScriptEditor(QDialog):
         row = self.node_list.currentRow()
         if row < 0:
             return
+        node = self.session.script.nodes[row]
+        if isinstance(node, d.AutomaticTrigger):
+            dialog = ScriptTriggerWizard(
+                self,
+                self._catalogues(),
+                node,
+                automatic_enabled=self.session.script.automatic_enabled,
+            )
+            if dialog.exec() and dialog.result_trigger is not None:
+                self.session.put_node(dialog.result_trigger)
+                self.session.update(automatic_enabled=dialog.automatic_enabled)
+                self._refresh(row)
+            return
         dialog = ScriptNodeEditor(
-            self, self._commands(), self.session.script.nodes[row], catalogues=self._catalogues()
+            self,
+            self._commands(),
+            node,
+            catalogues=self._catalogues(),
+            allowed_types=(type(node),),
         )
         if dialog.exec():
             self.session.put_node(dialog.get_node())
