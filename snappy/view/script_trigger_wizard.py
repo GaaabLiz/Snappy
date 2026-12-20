@@ -244,6 +244,12 @@ class ScriptTriggerWizard(FormDialog):
         )
         self.snapshot_ids = tuple(trigger.snapshot_ids) if trigger else ()
         self.snapshot_tags = tuple(trigger.snapshot_tags) if trigger else ()
+        # Older definitions can combine ID and tag filters. The wizard presents
+        # one filter choice at a time, so preserve both until the user picks a
+        # different filter while editing that existing trigger.
+        self._preserve_combined_filters = bool(
+            trigger and trigger.snapshot_ids and trigger.snapshot_tags
+        )
         self.result_trigger: d.AutomaticTrigger | None = None
         self.automatic_enabled = automatic_enabled
         self._name_tracks_event = trigger is None
@@ -622,6 +628,8 @@ class ScriptTriggerWizard(FormDialog):
         return tuple(sorted(available, key=str.casefold))
 
     def _select_filter(self, mode):
+        if mode != self.filter_mode:
+            self._preserve_combined_filters = False
         self.filter_mode = mode
         for value, card in self.filter_cards.items():
             if value != "snapshots" or self.scope is d.CatalogueScope.SELECTED:
@@ -668,6 +676,8 @@ class ScriptTriggerWizard(FormDialog):
         )
         if self.filter_mode == "snapshots":
             filter_text = tr("{count} snapshots selected", count=len(self.snapshot_ids))
+            if self._preserve_combined_filters:
+                filter_text += tr(" · tags: {tags}", tags=", ".join(self.snapshot_tags))
         elif self.filter_mode == "tags":
             tags = self._parsed_tags()
             filter_text = ", ".join(tags) if tags else tr("Snapshots with tags")
@@ -763,6 +773,12 @@ class ScriptTriggerWizard(FormDialog):
             if self.scope is d.CatalogueScope.SELECTED
             else ""
         )
+        if self._preserve_combined_filters:
+            snapshot_tags = self.snapshot_tags
+        elif self.filter_mode == "tags":
+            snapshot_tags = self._parsed_tags()
+        else:
+            snapshot_tags = ()
         return d.AutomaticTrigger(
             id=self.trigger.id if self.trigger else uuid4().hex,
             name=self.name_edit.text().strip(),
@@ -771,7 +787,7 @@ class ScriptTriggerWizard(FormDialog):
             catalogue_scope=self.scope,
             catalogue_id=catalogue_id,
             snapshot_ids=self.snapshot_ids if self.filter_mode == "snapshots" else (),
-            snapshot_tags=self._parsed_tags() if self.filter_mode == "tags" else (),
+            snapshot_tags=snapshot_tags,
         )
 
     def _page(self):

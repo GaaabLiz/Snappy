@@ -1894,6 +1894,7 @@ _translations: dict[str, dict[str, str]] = {
     "Select snapshots": {"it": "Seleziona snapshot"},
     "Select tags": {"it": "Seleziona tag"},
     "{count} snapshots selected": {"it": "Snapshot selezionati ({count})"},
+    " · tags: {tags}": {"it": " · tag: {tags}"},
     "Select at least one snapshot.": {"it": "Seleziona almeno uno snapshot."},
     "Select at least one tag.": {"it": "Seleziona almeno un tag."},
     "Include the target snapshot in the snapshot filter.": {
