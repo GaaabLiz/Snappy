@@ -2397,6 +2397,9 @@ _translations: dict[str, dict[str, str]] = {
     "Selected snapshots need one specific catalogue.": {
         "it": "Gli snapshot selezionati richiedono un catalogo specifico."
     },
+    "For duplicate events, IDs match the source and tags match the new snapshot.": {
+        "it": "Negli eventi di duplicazione, gli ID filtrano lo snapshot sorgente e i tag quello creato."
+    },
     "No snapshots are available in this catalogue.": {
         "it": "Non ci sono snapshot disponibili in questo catalogo."
     },

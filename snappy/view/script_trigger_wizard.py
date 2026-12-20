@@ -74,6 +74,7 @@ class TriggerChoiceCard(SimpleCardWidget):
         layout.addWidget(text, 1)
 
         self.radio = RadioButton(self)
+        self.radio.setAccessibleName(f"{title}. {description}")
         self.radio.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         layout.addWidget(self.radio, 0, Qt.AlignmentFlag.AlignVCenter)
         self.clicked.connect(lambda: self.radio.setChecked(True))
@@ -602,12 +603,14 @@ class ScriptTriggerWizard(FormDialog):
         )
         card = self.filter_cards.get("snapshots")
         if card is not None:
-            card.set_choice_enabled(
-                can_select_snapshots,
-                ""
-                if can_select_snapshots
-                else tr("Selected snapshots need one specific catalogue."),
-            )
+            if can_select_snapshots:
+                explanation = tr("Choose one or more snapshots.")
+            elif self.scope is d.CatalogueScope.ALL:
+                explanation = tr("Selected snapshots need one specific catalogue.")
+            else:
+                explanation = tr("No snapshots are available in this catalogue.")
+            card.description.setText(explanation)
+            card.set_choice_enabled(can_select_snapshots, explanation)
         if self.scope is d.CatalogueScope.ALL and self.filter_mode == "snapshots":
             self.filter_cards["snapshots"].setEnabled(False)
 
@@ -686,7 +689,12 @@ class ScriptTriggerWizard(FormDialog):
             (self.event_page, self.scope_page, self.filter_page, self.activation_page)[step]
         )
         self.step_heading.setText(tr(self.PAGE_HEADINGS[step]))
-        self.step_help.setText(tr(self.PAGE_DESCRIPTIONS[step]))
+        step_description = self.PAGE_DESCRIPTIONS[step]
+        if step == 2 and self.selected_event is d.EventType.SNAPSHOT_DUPLICATED:
+            step_description = (
+                "For duplicate events, IDs match the source and tags match the new snapshot."
+            )
+        self.step_help.setText(tr(step_description))
         self.back_button.setEnabled(step > 0)
         self.forward_button.setText(
             tr("Save trigger")
