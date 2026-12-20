@@ -51,7 +51,10 @@ from snappy.model.script_management.definition_store import (
 )
 from snappy.model.script_management.dependencies import DependencyStatus, analyze_dependencies
 from snappy.model.script_management.script_editing import ScriptEditingSession
-from snappy.model.script_management.validation import find_local_problems
+from snappy.model.script_management.validation import (
+    ScriptTemplateValidationError,
+    find_local_problems,
+)
 from snappy.view.common.dialogs import (
     apply_fluent_dialog_theme,
     choose_three,
@@ -682,9 +685,7 @@ class ScriptEditor(QDialog):
                     if isinstance(dependency.local, d.Command)
                     else dependency.identity
                 )
-                status = (
-                    tr("Missing") if dependency.status is DependencyStatus.MISSING else ""
-                )
+                status = tr("Missing") if dependency.status is DependencyStatus.MISSING else ""
                 item = QTreeWidgetItem([name, status])
                 item.setToolTip(0, dependency.identity)
                 group.addChild(item)
@@ -804,7 +805,11 @@ class ScriptEditor(QDialog):
         details = describe_script_error(
             error, resource=self.session.script, resources=self._draft_resources()
         )
-        message = tr("Snappy could not confirm the save for “{name}”.", name=self.session.script.name)
+        name = self.session.script.name
+        if isinstance(error, (DefinitionValidationError, ScriptTemplateValidationError)):
+            message = tr("Fix these problems before saving “{name}”.", name=name)
+        else:
+            message = tr("Snappy could not confirm the save for “{name}”.", name=name)
         show_message(self, tr("Could not save script"), f"{message}\n\n{details}")
 
     def _check_script_before_save(self):

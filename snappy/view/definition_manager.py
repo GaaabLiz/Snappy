@@ -541,7 +541,9 @@ class DefinitionManagerDialog(FormDialog):
                 RevisionConflict,
                 SnapshotConflict,
             ) as failure:
-                self.show_error(describe_script_error(failure, resources=self._resources().values()))
+                self.show_error(
+                    describe_script_error(failure, resources=self._resources().values())
+                )
                 return False
         except (ValueError, OSError, RuntimeError, RevisionConflict, SnapshotConflict) as failure:
             self.show_error(describe_script_error(failure, resources=self._resources().values()))

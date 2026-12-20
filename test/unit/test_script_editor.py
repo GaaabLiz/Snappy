@@ -271,7 +271,8 @@ def test_editor_options_show_dependencies_from_its_draft(qtbot, tmp_path, monkey
 
     monkeypatch.setattr(script_editor.FormDialog, "exec", verify)
     action = next(
-        action for action in editor.options_menu.actions()
+        action
+        for action in editor.options_menu.actions()
         if action.text() == "View used commands and variables"
     )
     action.trigger()
@@ -284,7 +285,9 @@ def test_save_reports_both_missing_node_types(qtbot, tmp_path, monkeypatch):
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
     errors = []
-    monkeypatch.setattr(script_editor, "show_message", lambda _parent, title, text: errors.append((title, text)))
+    monkeypatch.setattr(
+        script_editor, "show_message", lambda _parent, title, text: errors.append((title, text))
+    )
     monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     assert not editor.save()
     assert errors[0][0] == "Could not save script"
@@ -309,7 +312,9 @@ def test_save_names_all_missing_and_incompatible_dependencies(qtbot, tmp_path, m
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
     errors = []
-    monkeypatch.setattr(script_editor, "show_message", lambda _parent, _title, text: errors.append(text))
+    monkeypatch.setattr(
+        script_editor, "show_message", lambda _parent, _title, text: errors.append(text)
+    )
     monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     assert not editor.save()
     assert all(

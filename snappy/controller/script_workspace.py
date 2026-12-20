@@ -330,7 +330,17 @@ class ScriptWorkspaceController(QObject):
         def choose_repository(listing):
             entries = listing.ready
             if not entries:
-                show_message(self.view, tr("From repository"), tr("No repositories available."))
+                message = (
+                    tr(
+                        "The connected repositories are unavailable or busy. "
+                        "Check Manage repositories and try again."
+                    )
+                    if listing.issues
+                    else tr(
+                        "Connect a repository in Manage repositories before importing a script."
+                    )
+                )
+                show_message(self.view, tr("From repository"), message)
                 return
             labels = [f"{item.content.metadata.name} — {item.identity}" for item in entries]
             selected = choose_item(self.view, tr("Select repository"), labels)
@@ -632,9 +642,7 @@ class ScriptWorkspaceController(QObject):
             self.view, self.store.repositories_dir, self._submit, self._track_repository_job
         )
         self._repository_manager = manager
-        manager.view.destroyed.connect(
-            lambda *_: setattr(self, "_repository_manager", None)
-        )
+        manager.view.destroyed.connect(lambda *_: setattr(self, "_repository_manager", None))
         manager.open()
 
     def manage(self, kind):
@@ -719,7 +727,9 @@ class ScriptWorkspaceController(QObject):
                 )
 
             self._submit(
-                edits.inspect, choose_definition, on_error=lambda e: manager.show_error(describe_script_error(e))
+                edits.inspect,
+                choose_definition,
+                on_error=lambda e: manager.show_error(describe_script_error(e)),
             )
 
         self._submit(

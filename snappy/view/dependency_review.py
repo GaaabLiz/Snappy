@@ -213,11 +213,15 @@ class DependencyReviewDialog(FormDialog):
                 name = item.incoming.name if isinstance(item.incoming, d.Command) else item.identity
                 next_step = {
                     DependencyStatus.MISSING: tr("Add or import this definition."),
-                    DependencyStatus.CONFLICT: tr("Choose how to resolve the conflicting definitions."),
+                    DependencyStatus.CONFLICT: tr(
+                        "Choose how to resolve the conflicting definitions."
+                    ),
                     DependencyStatus.NEEDS_VALUE: tr("Enter a value for this variable."),
                 }[item.status]
                 details.append(f"• {kind} {name} — {next_step}")
-            message = tr("Select each unresolved item and choose Resolve selected before continuing.")
+            message = tr(
+                "Select each unresolved item and choose Resolve selected before continuing."
+            )
             self.show_error(message + "\n" + "\n".join(details))
             return False
         self.show_error("")

@@ -271,9 +271,12 @@ class RepositoryManagerController(QObject):
         def error(failure):
             message = tr(
                 "Repository operation failed: {error}",
-                error=describe_script_error(failure, resources=(
-                    change.definition for change in changes if change.definition is not None
-                )),
+                error=describe_script_error(
+                    failure,
+                    resources=(
+                        change.definition for change in changes if change.definition is not None
+                    ),
+                ),
             )
             details.show_error(message)
             if on_failure is not None:

@@ -692,6 +692,57 @@ _translations: dict[str, dict[str, str]] = {
     "Snappy could not complete the operation. Try again.": {
         "it": "Snappy non ha potuto completare l’operazione. Riprova.",
     },
+    "Fix these problems before saving “{name}”.": {
+        "it": "Correggi questi problemi prima di salvare «{name}».",
+    },
+    "Enter a name for the trigger or action.": {
+        "it": "Inserisci un nome per il trigger o l’azione.",
+    },
+    "Correct the regular expression in the action and try again.": {
+        "it": "Correggi l’espressione regolare nell’azione e riprova.",
+    },
+    "Enter a path relative to the selected folder.": {
+        "it": "Inserisci un percorso relativo alla cartella selezionata.",
+    },
+    "Choose a local file or enter its full path.": {
+        "it": "Scegli un file locale o inserisci il suo percorso completo.",
+    },
+    "Choose a catalogue for this trigger.": {
+        "it": "Scegli un catalogo per questo trigger.",
+    },
+    "Choose a specific catalogue before choosing snapshots.": {
+        "it": "Scegli un catalogo specifico prima di selezionare gli snapshot.",
+    },
+    "Choose both a catalogue and a snapshot for the action.": {
+        "it": "Scegli sia un catalogo sia uno snapshot per l’azione.",
+    },
+    "Choose the file this action should change.": {
+        "it": "Scegli il file che l’azione deve modificare.",
+    },
+    "Choose the snapshot folder that contains the file.": {
+        "it": "Scegli la cartella dello snapshot che contiene il file.",
+    },
+    "Enter a command timeout of at least one second.": {
+        "it": "Inserisci un timeout del comando di almeno un secondo.",
+    },
+    "Choose a supported encoding for the command output.": {
+        "it": "Scegli una codifica supportata per l’output del comando.",
+    },
+    "Use letters, numbers and underscores for the variable name. Start with a letter or underscore.": {
+        "it": "Usa lettere, numeri e trattini bassi per il nome della variabile. Inizia con una lettera o un trattino basso.",
+    },
+    "Keep one manual trigger and remove the duplicate.": {
+        "it": "Mantieni un solo trigger manuale e rimuovi il duplicato.",
+    },
+    "The connected repositories are unavailable or busy. Check Manage repositories and try again.": {
+        "it": (
+            "I repository collegati sono occupati o non disponibili. "
+            "Controlla Gestione repository e riprova."
+        ),
+    },
+    "Connect a repository in Manage repositories before importing a script.": {
+        "it": "Collega un repository in Gestione repository prima di importare uno script.",
+    },
     "Notes": {"it": "Note"},
     "Stop script executions before changing the catalogue.": {
         "it": "Interrompi gli script prima di cambiare catalogo."
