@@ -3,8 +3,8 @@
 from datetime import datetime, timezone
 
 from pylizlib.qtfw.ui.forms import FormDialog
-from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import QEvent, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
@@ -111,17 +111,15 @@ class ScriptNodeCard(SimpleCardWidget):
             painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), radius, radius)
 
 
-class ScriptInspectorSection(SimpleCardWidget):
+class ScriptInspectorSection(QWidget):
     """Collapsible sidebar group with Fluent fields and a keyboard-accessible header."""
 
     def __init__(self, parent, title, icon, *, expanded=False):
         super().__init__(parent)
-        self.setObjectName("scriptInspectorSection")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(1, 1, 1, 1)
         layout.setSpacing(0)
         self.header = QWidget(self)
-        self.header.setObjectName("scriptInspectorHeader")
         row = QHBoxLayout(self.header)
         row.setContentsMargins(12, 9, 10, 9)
         label = StrongBodyLabel(title, self.header)
@@ -140,25 +138,40 @@ class ScriptInspectorSection(SimpleCardWidget):
         self.fields.setSpacing(12)
         layout.addWidget(self.body)
         self.toggle.clicked.connect(lambda: self.set_expanded(self.body.isHidden()))
-        qconfig.themeChanged.connect(self._apply_style)
+        qconfig.themeChanged.connect(self._theme_changed)
         self.set_expanded(expanded)
 
     def set_expanded(self, expanded: bool):
         self.body.setVisible(expanded)
         self.toggle.setExpand(expanded)
-        self._apply_style()
+        self.update()
 
-    def _apply_style(self, *_):
-        expanded = not self.body.isHidden()
-        border = AppColor.SCRIPT_INSPECTOR_BORDER.css()
-        header = AppColor.SCRIPT_INSPECTOR_HEADER.css() if expanded else "transparent"
-        bottom = f"1px solid {border}" if expanded else "none"
-        self.setStyleSheet(
-            f"QWidget#scriptInspectorSection {{ border: 1px solid {border}; border-radius: 8px; }}"
-            f"QWidget#scriptInspectorHeader {{ background: {header}; "
-            f"border-bottom: {bottom}; "
-            "border-top-left-radius: 7px; border-top-right-radius: 7px; }"
-        )
+    def _theme_changed(self, *_):
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bounds = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        outline = QPainterPath()
+        outline.addRoundedRect(bounds, 7, 7)
+        border = AppColor.SCRIPT_INSPECTOR_BORDER.color()
+        # Paint both fills inside the same outline so the header meets the border.
+        painter.fillPath(outline, AppColor.SCRIPT_INSPECTOR_HEADER.color())
+        if not self.body.isHidden():
+            divider = self.body.y()
+            painter.save()
+            painter.setClipPath(outline)
+            painter.fillRect(
+                QRectF(0, divider, self.width(), self.height() - divider),
+                AppColor.CARD_SURFACE.color(),
+            )
+            painter.setPen(QPen(border, 1))
+            painter.drawLine(1, divider, self.width() - 1, divider)
+            painter.restore()
+        painter.setPen(QPen(border, 1))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(outline)
 
 
 class ScriptEditor(QDialog):

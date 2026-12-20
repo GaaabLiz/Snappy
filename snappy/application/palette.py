@@ -23,7 +23,7 @@ class AppColor(Enum):
     STOP = ("#e5484d", "#e5484d")
 
     SCRIPT_INSPECTOR_HEADER = ("#eef1f7", "#303039")
-    SCRIPT_INSPECTOR_BORDER = ("#c8cedb", "#50505b")
+    SCRIPT_INSPECTOR_BORDER = ("#d0d0d5", "#4b4b50")
 
     SCRIPT_PURPLE = ("#6337a9", "#bea3ff")
     SCRIPT_BLUE = ("#235b91", "#8cbde8")
