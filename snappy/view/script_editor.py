@@ -206,7 +206,7 @@ class ScriptEditor(QDialog):
         self.splitter.addWidget(self._build_inspector())
         self.splitter.setStretchFactor(0, 1)
         self.splitter.setStretchFactor(1, 0)
-        self.splitter.setSizes([1040, 280])
+        self.splitter.setSizes([970, 350])
         self._style_splitter()
         layout.addWidget(self._build_header())
         layout.addWidget(HorizontalSeparator(self))
@@ -379,13 +379,15 @@ class ScriptEditor(QDialog):
 
     def _style_splitter(self):
         canvas = AppColor.DOCUMENT_BACKGROUND.css()
-        edge = AppColor.SCRIPT_INSPECTOR_BORDER.css()
+        edge_color = AppColor.SCRIPT_INSPECTOR_BORDER.color()
+        edge_color.setAlphaF(0.38)
+        edge = f"rgba({edge_color.red()}, {edge_color.green()}, {edge_color.blue()}, {edge_color.alpha()})"
         panel = AppColor.CARD_SURFACE.css()
         accent = AppColor.ACCENT.css()
         self.splitter.setStyleSheet(
             "QSplitter#scriptEditorSplitter::handle:horizontal {"
             "background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
-            f"stop:0 {canvas}, stop:0.78 {edge}, stop:0.94 {edge}, stop:1 {panel});"
+            f"stop:0 {canvas}, stop:0.68 {canvas}, stop:0.9 {edge}, stop:1 {panel});"
             "}"
             "QSplitter#scriptEditorSplitter::handle:horizontal:hover {"
             "background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
