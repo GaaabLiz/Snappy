@@ -66,7 +66,7 @@ class DefinitionManagerDialog(FormDialog):
         title = tr("Manage variables") if self._variable_card_mode else tr("Manage definitions")
         super().__init__(title, parent, translate=tr)
         if self._variable_card_mode:
-            self.widget.setMinimumWidth(820)
+            self.widget.setMinimumWidth(940)
             self.widget.setMaximumWidth(1000)
         elif save_on_accept and not shareable:
             self.widget.setMaximumWidth(600)
@@ -167,7 +167,7 @@ class DefinitionManagerDialog(FormDialog):
         self.cards_scroll.setWidgetResizable(True)
         self.cards_scroll.enableTransparentBackground()
         self.cards_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.cards_scroll.setMinimumHeight(300)
+        self.cards_scroll.setMinimumHeight(350)
         self.cards_scroll.setMaximumHeight(450)
         self.cards_host = QWidget(self.cards_scroll)
         self.cards_host.setObjectName("scriptVariableCards")
@@ -176,7 +176,7 @@ class DefinitionManagerDialog(FormDialog):
         )
         self.cards_layout = QVBoxLayout(self.cards_host)
         self.cards_layout.setContentsMargins(1, 1, 1, 1)
-        self.cards_layout.setSpacing(10)
+        self.cards_layout.setSpacing(8)
         self.cards_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.cards_scroll.setWidget(self.cards_host)
         form.addRow(self.cards_scroll)
@@ -283,7 +283,7 @@ class DefinitionManagerDialog(FormDialog):
         """Build one compact card with its value and direct edit actions."""
         card = SimpleCardWidget(self.cards_host)
         card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        card.setMinimumHeight(88)
+        card.setMinimumHeight(76)
         layout = QHBoxLayout(card)
         layout.setContentsMargins(14, 10, 12, 10)
         layout.setSpacing(14)
