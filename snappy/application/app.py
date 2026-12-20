@@ -321,6 +321,13 @@ class AppSettings(QConfig):
         DEFAULT_SETTING_CATALOGUE_HIDDEN_COLUMNS,
         TextListValidator(),
     )
+    repository_hidden_columns = QtFwQConfigItem(
+        True,
+        SETTING_GROUP_APP,
+        "hidden_repository_columns",
+        ["description", "working_tree"],
+        TextListValidator(),
+    )
     catalogue_column_order = QtFwQConfigItem(
         True, SETTING_GROUP_APP, "catalogue_column_order", [], TextListValidator()
     )

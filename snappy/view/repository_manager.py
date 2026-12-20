@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from qfluentwidgets import (
+    Action,
     BodyLabel,
     CaptionLabel,
     ComboBox,
@@ -21,11 +22,14 @@ from qfluentwidgets import (
     LineEdit,
     ListWidget,
     PushButton,
+    RoundMenu,
     TitleLabel,
+    TransparentDropDownPushButton,
     isDarkTheme,
     qconfig,
 )
 
+from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.view.common.table import SnappyTableWidget
@@ -320,6 +324,20 @@ class _RepositoryTableWidget(SnappyTableWidget):
 class RepositoryManagerWindow(QWidget):
     """Standalone repository workspace with one command bar and a repository table."""
 
+    COLUMNS = (
+        ("repository", "Repository"),
+        ("description", "Description"),
+        ("branch", "Branch"),
+        ("remote", "Remote"),
+        ("working_tree", "Working tree"),
+        ("local_variables", "Local variables"),
+        ("remote_variables", "Remote variables"),
+        ("local_commands", "Local commands"),
+        ("remote_commands", "Remote commands"),
+        ("local_scripts", "Local scripts"),
+        ("remote_scripts", "Remote scripts"),
+    )
+
     create_requested = Signal()
     clone_requested = Signal()
     refresh_requested = Signal()
@@ -391,6 +409,14 @@ class RepositoryManagerWindow(QWidget):
             self.remote_button,
         ):
             self.command_bar.addWidget(button)
+        self.command_bar.addSeparator()
+        self.columns_button = TransparentDropDownPushButton(
+            tr("View columns"), self, FluentIcon.VIEW
+        )
+        self.columns_button.setFixedHeight(34)
+        self.columns_menu = RoundMenu(parent=self.columns_button)
+        self.columns_button.setMenu(self.columns_menu)
+        self.command_bar.addWidget(self.columns_button)
         self.command_bar.setMinimumWidth(self.command_bar.suitableWidth())
         layout.addWidget(self.command_bar)
 
@@ -418,22 +444,10 @@ class RepositoryManagerWindow(QWidget):
             self,
             column_weights=(0.15, 0.14, 0.08, 0.13, 0.09, 0.068, 0.068, 0.068, 0.068, 0.068, 0.072),
         )
-        self.table.setColumnCount(11)
-        self.table.setHorizontalHeaderLabels(
-            [
-                tr("Repository"),
-                tr("Description"),
-                tr("Branch"),
-                tr("Remote"),
-                tr("Working tree"),
-                tr("Local variables"),
-                tr("Remote variables"),
-                tr("Local commands"),
-                tr("Remote commands"),
-                tr("Local scripts"),
-                tr("Remote scripts"),
-            ]
-        )
+        self.table.setColumnCount(len(self.COLUMNS))
+        self.table.setHorizontalHeaderLabels([tr(label) for _, label in self.COLUMNS])
+        self.columns_menu.aboutToShow.connect(self._refresh_columns_menu)
+        self._apply_column_visibility()
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -475,6 +489,31 @@ class RepositoryManagerWindow(QWidget):
                 f"QLabel#repositoryConflicts {{ background: {background}; "
                 f"border: 1px solid {border}; border-radius: 6px; }}"
             )
+
+    def _refresh_columns_menu(self):
+        self.columns_menu.clear()
+        for column, (key, label) in enumerate(self.COLUMNS):
+            action = Action(tr(label), self.columns_menu, checkable=True)
+            action.setEnabled(key != "repository")
+            action.setChecked(not self.table.isColumnHidden(column))
+            action.triggered.connect(
+                lambda checked, key=key: self._set_column_visible(key, checked)
+            )
+            self.columns_menu.addAction(action)
+
+    def _apply_column_visibility(self):
+        hidden = set(app_settings.get(AppSettings.repository_hidden_columns) or [])
+        for column, (key, _) in enumerate(self.COLUMNS):
+            self.table.setColumnHidden(column, key != "repository" and key in hidden)
+
+    def _set_column_visible(self, key: str, visible: bool):
+        hidden = set(app_settings.get(AppSettings.repository_hidden_columns) or [])
+        if visible:
+            hidden.discard(key)
+        elif key != "repository":
+            hidden.add(key)
+        app_settings.set(AppSettings.repository_hidden_columns, sorted(hidden))
+        self._apply_column_visibility()
 
     def set_busy(self, busy: bool):
         self.busy = busy
