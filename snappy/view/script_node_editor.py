@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from pylizlib.qtfw.ui.forms import FormDialog
+from pylizlib.qtfw.ui.forms import FormDialog, ValidationMessage
 from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
@@ -30,11 +30,11 @@ from snappy.model.script_management.validation import validate_structure
 from snappy.view.common.dialogs import choose_item, show_message
 
 
-class ScriptNodeEditor(FormDialog):
-    """Configure a single node while preserving its ID when it is edited.
+class ScriptNodeForm(QWidget):
+    """Configure one script node inside a dialog or a multi-step wizard.
 
-    The dialog returns a definition only; validation and publication of the
-    complete script remain the responsibility of the enclosing editor.
+    The form returns a definition only; validation and publication of the
+    complete script remain the responsibility of its enclosing editor.
     """
 
     TYPES = (
@@ -57,8 +57,7 @@ class ScriptNodeEditor(FormDialog):
         catalogues=None,
         allowed_types: Iterable[type[d.Node]] | None = None,
     ):
-        super().__init__(tr("Configure node"), parent, translate=tr)
-        self.yesButton.setText(tr("OK"))
+        super().__init__(parent)
         self.node = node
         self.catalogues = dict(catalogues or {})
         requested_types = set(allowed_types) if allowed_types is not None else None
@@ -71,19 +70,23 @@ class ScriptNodeEditor(FormDialog):
             raise ValueError("At least one node type must be available")
         self.page_indexes = {d.ManualTrigger: 0}
         self.file_fields = {}
-        self.widget.setMinimumWidth(520)
+        self.root_layout = QVBoxLayout(self)
+        self.root_layout.setContentsMargins(0, 0, 0, 0)
+        self.root_layout.setSpacing(10)
         # The longest node forms must remain readable in a small editor window.
         scroll = SingleDirectionScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.enableTransparentBackground()
         scroll.setMinimumHeight(200)
-        scroll.setMaximumHeight(max(220, parent.height() - 180))
+        scroll.setMaximumHeight(max(300, parent.height() - 180))
         page = QWidget(scroll)
         page.setObjectName("scriptNodeFields")
         page.setStyleSheet("QWidget#scriptNodeFields { background: transparent; }")
         layout = QVBoxLayout(page)
         scroll.setWidget(page)
-        self.viewLayout.insertWidget(self.viewLayout.count() - 1, scroll)
+        self.root_layout.addWidget(scroll, 1)
+        self.error = ValidationMessage(self)
+        self.root_layout.addWidget(self.error)
         common = QFormLayout()
         self.kind = ComboBox(self)
         for label, cls in self.available_types:
@@ -338,3 +341,38 @@ class ScriptNodeEditor(FormDialog):
             return False
         self.show_error("")
         return True
+
+    def show_error(self, message: str):
+        """Show a validation message without leaving the current wizard page."""
+        self.error.show_message(message)
+
+
+class ScriptNodeEditor(FormDialog):
+    """Dialog wrapper for editing one existing trigger or action."""
+
+    def __init__(
+        self,
+        parent: QWidget,
+        commands=(),
+        node: d.Node | None = None,
+        *,
+        catalogues=None,
+        allowed_types: Iterable[type[d.Node]] | None = None,
+    ):
+        super().__init__(tr("Configure node"), parent, translate=tr)
+        self.yesButton.setText(tr("OK"))
+        self.widget.setMinimumWidth(520)
+        self.node_form = ScriptNodeForm(
+            self,
+            commands,
+            node,
+            catalogues=catalogues,
+            allowed_types=allowed_types,
+        )
+        self.viewLayout.insertWidget(self.viewLayout.count() - 1, self.node_form)
+
+    def get_node(self) -> d.Node:
+        return self.node_form.get_node()
+
+    def validate(self) -> bool:
+        return self.node_form.validate()
