@@ -325,6 +325,7 @@ class ScriptTriggerWizard(FormDialog):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(9)
+        grid.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.event_cards = {}
         for index, (event, icon, title, description) in enumerate(self.EVENTS):
             card = TriggerChoiceCard(icon, tr(title), tr(description), grid_host)
@@ -342,6 +343,7 @@ class ScriptTriggerWizard(FormDialog):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(10)
+        grid.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.scope_cards = {}
         for index, (scope, icon, title, description) in enumerate(
             (
@@ -368,6 +370,8 @@ class ScriptTriggerWizard(FormDialog):
         self.scope_page.layout().addWidget(grid_host)
 
         self.catalogue_panel = SimpleCardWidget(self.scope_page)
+        self.catalogue_panel.setMaximumHeight(100)
+        self.catalogue_panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         panel_layout = QVBoxLayout(self.catalogue_panel)
         panel_layout.setContentsMargins(14, 12, 14, 12)
         panel_layout.setSpacing(8)
@@ -389,6 +393,7 @@ class ScriptTriggerWizard(FormDialog):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
+        grid.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.filter_cards = {}
         for index, (value, icon, title, description) in enumerate(
             (
@@ -416,6 +421,8 @@ class ScriptTriggerWizard(FormDialog):
         self.filter_page.layout().addWidget(grid_host)
 
         self.snapshot_panel = SimpleCardWidget(self.filter_page)
+        self.snapshot_panel.setMaximumHeight(92)
+        self.snapshot_panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         snapshot_layout = QHBoxLayout(self.snapshot_panel)
         snapshot_layout.setContentsMargins(14, 10, 14, 10)
         snapshot_layout.setSpacing(12)
@@ -433,6 +440,8 @@ class ScriptTriggerWizard(FormDialog):
         self.filter_page.layout().addWidget(self.snapshot_panel)
 
         self.tags_panel = SimpleCardWidget(self.filter_page)
+        self.tags_panel.setMaximumHeight(130)
+        self.tags_panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         tags_layout = QVBoxLayout(self.tags_panel)
         tags_layout.setContentsMargins(14, 12, 14, 12)
         tags_layout.setSpacing(7)
