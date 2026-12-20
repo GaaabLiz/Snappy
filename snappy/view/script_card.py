@@ -35,6 +35,7 @@ from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.domain import script_definitions as d
 from snappy.view.common.formatting import format_long_datetime
+from snappy.view.script_appearance import script_appearance
 
 _ICON_BACKGROUNDS = {
     AppColor.SCRIPT_PURPLE: AppColor.SCRIPT_PURPLE_TILE,
@@ -47,17 +48,6 @@ _ICON_BACKGROUNDS = {
     AppColor.SCRIPT_CYAN: AppColor.SCRIPT_CYAN_TILE,
     AppColor.SCRIPT_ROSE: AppColor.SCRIPT_ROSE_TILE,
     AppColor.SCRIPT_NEUTRAL: AppColor.SCRIPT_NEUTRAL_TILE,
-}
-
-_TRIGGER_COLORS = {
-    d.EventType.SNAPSHOT_INSTALLED: AppColor.SCRIPT_BLUE,
-    d.EventType.SNAPSHOT_CREATED: AppColor.SCRIPT_TEAL,
-    d.EventType.SNAPSHOT_EDITED: AppColor.SCRIPT_AMBER,
-    d.EventType.SNAPSHOT_DELETED: AppColor.SCRIPT_RED,
-    d.EventType.SNAPSHOT_DUPLICATED: AppColor.SCRIPT_INDIGO,
-    d.EventType.LOCAL_FOLDERS_UPDATED: AppColor.SCRIPT_GREEN,
-    d.EventType.BACKUP_CREATED: AppColor.SCRIPT_CYAN,
-    d.EventType.BACKUP_DELETED: AppColor.SCRIPT_ROSE,
 }
 
 _TRIGGER_LABELS = {
@@ -88,6 +78,10 @@ class ScriptIconTile(QWidget):
         self.glyph.setFixedSize(18, 18)
         layout.addWidget(self.glyph, alignment=Qt.AlignmentFlag.AlignCenter)
         qconfig.themeChanged.connect(self._apply_theme)
+        self._apply_theme()
+
+    def set_appearance(self, icon: FluentIcon, color: AppColor) -> None:
+        self.icon, self.color = icon, color
         self._apply_theme()
 
     def _apply_theme(self) -> None:
@@ -136,7 +130,7 @@ class ScriptCard(SimpleCardWidget):
         row = QHBoxLayout()
         row.setContentsMargins(12, 0, 12, 0)
         row.setSpacing(9)
-        icon, color = self._script_appearance()
+        icon, color = script_appearance(self.script)
         row.addWidget(ScriptIconTile(icon, color, self))
 
         identity = QVBoxLayout()
@@ -237,31 +231,6 @@ class ScriptCard(SimpleCardWidget):
         layout.addSpacing(10)
         self._show_details(False)
         self.set_execution_state((), ())
-
-    def _script_appearance(self) -> tuple[FluentIcon, AppColor]:
-        automatic = next(
-            (node for node in self.script.nodes if isinstance(node, d.AutomaticTrigger)), None
-        )
-        color = (
-            _TRIGGER_COLORS.get(automatic.event, AppColor.SCRIPT_NEUTRAL)
-            if automatic is not None
-            else AppColor.SCRIPT_NEUTRAL
-        )
-        actions = tuple(node for node in self.script.nodes if isinstance(node, d.Action))
-        first = actions[0] if actions else None
-        if isinstance(first, d.CreateBackup):
-            return FluentIcon.ZIP_FOLDER, color
-        if isinstance(first, d.ReplaceRegex):
-            return FluentIcon.FILTER, color
-        if isinstance(first, d.ReplaceText):
-            return FluentIcon.FONT, color
-        if isinstance(first, d.SetIni):
-            return FluentIcon.SETTING, color
-        if isinstance(first, d.SetJson):
-            return FluentIcon.CODE, color
-        if isinstance(first, d.RunCommand):
-            return FluentIcon.COMMAND_PROMPT, AppColor.SCRIPT_PURPLE
-        return FluentIcon.EDIT, color
 
     def _has_manual_start(self) -> bool:
         return any(isinstance(node, d.ManualTrigger) for node in self.script.nodes)

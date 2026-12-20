@@ -76,6 +76,11 @@ def _encode(value):
         result = {field.name: _encode(getattr(value, field.name)) for field in fields(value)}
         if isinstance(value, d.Variable) and value.value is None:
             result.pop("value")
+        if isinstance(value, d.Script):
+            if value.icon is d.ScriptIcon.AUTOMATIC:
+                result.pop("icon")
+            if value.color is d.ScriptColor.AUTOMATIC:
+                result.pop("color")
         return result
     if isinstance(value, tuple):
         return [_encode(item) for item in value]
@@ -139,6 +144,8 @@ def _decode(value, annotation):
             raise ValueError("Expected object")
         names = {field.name for field in fields(annotation)}
         optional = {"value"} if annotation is d.Variable else set()
+        if annotation is d.Script:
+            optional = {"icon", "color"}
         if set(value) - names or names - set(value) - optional:
             raise ValueError(f"Invalid fields for {annotation.__name__}")
         if annotation is d.Variable and "value" in value and value["value"] is None:

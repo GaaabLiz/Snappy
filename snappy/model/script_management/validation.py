@@ -144,6 +144,8 @@ def validate_structure(resource):
             resource.provenance.revision,
         ):
             _text(value, "provenance", required=True)
+    if not isinstance(resource.icon, d.ScriptIcon) or not isinstance(resource.color, d.ScriptColor):
+        raise ValueError("Invalid script appearance")
     _unique([node.id for node in resource.nodes], "node IDs")
     if sum(type(node) is d.ManualTrigger for node in resource.nodes) > 1:
         raise ValueError("Only one manual trigger is allowed")

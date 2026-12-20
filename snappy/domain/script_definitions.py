@@ -291,6 +291,28 @@ class RunCommand(Action):
     command_id: str = ""
 
 
+class ScriptIcon(StrEnum):
+    AUTOMATIC = "automatic"
+    SCRIPT = "script"
+    PLAY = "play"
+    BACKUP = "backup"
+    TERMINAL = "terminal"
+    FILE = "file"
+    FOLDER = "folder"
+    SETTINGS = "settings"
+    CLOCK = "clock"
+
+
+class ScriptColor(StrEnum):
+    AUTOMATIC = "automatic"
+    TEAL = "teal"
+    BLUE = "blue"
+    PURPLE = "purple"
+    AMBER = "amber"
+    GREEN = "green"
+    ROSE = "rose"
+
+
 @dataclass(frozen=True)
 class Script:
     """A persistent script definition with triggers and ordered action nodes.
@@ -312,6 +334,8 @@ class Script:
     stop_on_error: bool = True
     automatic_enabled: bool = False
     provenance: Provenance | None = None
+    icon: ScriptIcon = ScriptIcon.AUTOMATIC
+    color: ScriptColor = ScriptColor.AUTOMATIC
 
 
 @dataclass(frozen=True)
