@@ -283,5 +283,6 @@ cython_debug/
 #.idea/
 Output
 .vscode/
-temp
+/temp/*
+!/temp/screenshot/
 .build/
