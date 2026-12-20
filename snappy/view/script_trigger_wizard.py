@@ -221,6 +221,11 @@ class ScriptTriggerWizard(FormDialog):
         self.page_host.setStyleSheet("QWidget#triggerWizardPageHost { background: transparent; }")
         self.page_layout = QVBoxLayout(self.page_host)
         self.page_layout.setContentsMargins(1, 1, 1, 1)
+        self.page_stack = QWidget(self.page_host)
+        self.page_stack_layout = QVBoxLayout(self.page_stack)
+        self.page_stack_layout.setContentsMargins(0, 0, 0, 0)
+        self.page_stack_layout.setSpacing(0)
+        self.page_layout.addWidget(self.page_stack)
         self.pages.setWidget(self.page_host)
         self.viewLayout.insertWidget(5, self.pages, 1)
 
@@ -268,7 +273,8 @@ class ScriptTriggerWizard(FormDialog):
         self.viewLayout.insertWidget(1, self.stepper)
 
     def _build_event_page(self):
-        grid_host = QWidget(self.page_host)
+        self.event_page = self._page()
+        grid_host = QWidget(self.event_page)
         grid = QGridLayout(grid_host)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(10)
@@ -281,10 +287,11 @@ class ScriptTriggerWizard(FormDialog):
             )
             self.event_cards[event] = card
             grid.addWidget(card, index // 2, index % 2)
-        self.page_layout.addWidget(grid_host)
+        self.event_page.layout().addWidget(grid_host)
 
     def _build_scope_page(self):
-        grid_host = QWidget(self.page_host)
+        self.scope_page = self._page()
+        grid_host = QWidget(self.scope_page)
         grid = QGridLayout(grid_host)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(10)
@@ -312,9 +319,9 @@ class ScriptTriggerWizard(FormDialog):
             )
             self.scope_cards[scope] = card
             grid.addWidget(card, 0, index)
-        self.page_layout.addWidget(grid_host)
+        self.scope_page.layout().addWidget(grid_host)
 
-        self.catalogue_panel = SimpleCardWidget(self.page_host)
+        self.catalogue_panel = SimpleCardWidget(self.scope_page)
         panel_layout = QVBoxLayout(self.catalogue_panel)
         panel_layout.setContentsMargins(14, 12, 14, 12)
         panel_layout.setSpacing(8)
@@ -323,14 +330,15 @@ class ScriptTriggerWizard(FormDialog):
         for identity in sorted(self.catalogues, key=str.casefold):
             self.catalogue_combo.addItem(identity, userData=identity)
         panel_layout.addWidget(self.catalogue_combo)
-        self.page_layout.addWidget(self.catalogue_panel)
-        self.no_catalogues = CaptionLabel(tr("No catalogues are available."), self.page_host)
+        self.scope_page.layout().addWidget(self.catalogue_panel)
+        self.no_catalogues = CaptionLabel(tr("No catalogues are available."), self.scope_page)
         self.no_catalogues.setVisible(not self.catalogues)
-        self.page_layout.addWidget(self.no_catalogues)
+        self.scope_page.layout().addWidget(self.no_catalogues)
         self.catalogue_combo.currentIndexChanged.connect(self._catalogue_changed)
 
     def _build_filter_page(self):
-        grid_host = QWidget(self.page_host)
+        self.filter_page = self._page()
+        grid_host = QWidget(self.filter_page)
         grid = QGridLayout(grid_host)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(10)
@@ -354,9 +362,9 @@ class ScriptTriggerWizard(FormDialog):
             )
             self.filter_cards[value] = card
             grid.addWidget(card, 0, index)
-        self.page_layout.addWidget(grid_host)
+        self.filter_page.layout().addWidget(grid_host)
 
-        self.snapshot_panel = SimpleCardWidget(self.page_host)
+        self.snapshot_panel = SimpleCardWidget(self.filter_page)
         snapshot_layout = QHBoxLayout(self.snapshot_panel)
         snapshot_layout.setContentsMargins(14, 10, 14, 10)
         snapshot_layout.setSpacing(12)
@@ -371,9 +379,9 @@ class ScriptTriggerWizard(FormDialog):
         self.edit_snapshots = PushButton(tr("Edit selection"), self.snapshot_panel)
         self.edit_snapshots.clicked.connect(self._edit_snapshot_selection)
         snapshot_layout.addWidget(self.edit_snapshots)
-        self.page_layout.addWidget(self.snapshot_panel)
+        self.filter_page.layout().addWidget(self.snapshot_panel)
 
-        self.tags_panel = SimpleCardWidget(self.page_host)
+        self.tags_panel = SimpleCardWidget(self.filter_page)
         tags_layout = QVBoxLayout(self.tags_panel)
         tags_layout.setContentsMargins(14, 12, 14, 12)
         tags_layout.setSpacing(7)
@@ -382,11 +390,12 @@ class ScriptTriggerWizard(FormDialog):
         self.tags_edit.setPlaceholderText(tr("Tags separated by commas"))
         tags_layout.addWidget(self.tags_edit)
         tags_layout.addWidget(CaptionLabel(tr("At least one matching tag starts the script."), self.tags_panel))
-        self.page_layout.addWidget(self.tags_panel)
+        self.filter_page.layout().addWidget(self.tags_panel)
         self.tags_edit.textChanged.connect(self._refresh_summary)
 
     def _build_activation_page(self):
-        self.trigger_details = SimpleCardWidget(self.page_host)
+        self.activation_page = self._page()
+        self.trigger_details = SimpleCardWidget(self.activation_page)
         details_layout = QVBoxLayout(self.trigger_details)
         details_layout.setContentsMargins(14, 12, 14, 12)
         details_layout.setSpacing(8)
@@ -398,9 +407,9 @@ class ScriptTriggerWizard(FormDialog):
         details_form.addRow(tr("Trigger name"), self.name_edit)
         details_form.addRow(tr("Trigger description"), self.description_edit)
         details_layout.addLayout(details_form)
-        self.page_layout.addWidget(self.trigger_details)
+        self.activation_page.layout().addWidget(self.trigger_details)
 
-        activation = SimpleCardWidget(self.page_host)
+        activation = SimpleCardWidget(self.activation_page)
         activation_layout = QHBoxLayout(activation)
         activation_layout.setContentsMargins(14, 10, 14, 10)
         activation_layout.setSpacing(12)
@@ -422,10 +431,10 @@ class ScriptTriggerWizard(FormDialog):
         )
         activation_layout.addWidget(activation_text, 1)
         activation.clicked.connect(lambda: self.activation_check.setChecked(not self.activation_check.isChecked()))
-        self.page_layout.addWidget(activation)
+        self.activation_page.layout().addWidget(activation)
         self.activation_check.toggled.connect(self._refresh_summary)
 
-        self.summary_panel = SimpleCardWidget(self.page_host)
+        self.summary_panel = SimpleCardWidget(self.activation_page)
         summary_layout = QVBoxLayout(self.summary_panel)
         summary_layout.setContentsMargins(14, 12, 14, 12)
         summary_layout.setSpacing(8)
@@ -444,7 +453,7 @@ class ScriptTriggerWizard(FormDialog):
             summary_grid.addWidget(value, row, 1)
         summary_grid.setColumnStretch(1, 1)
         summary_layout.addLayout(summary_grid)
-        self.page_layout.addWidget(self.summary_panel)
+        self.activation_page.layout().addWidget(self.summary_panel)
 
         self.name_edit.textChanged.connect(self._refresh_summary)
         self.description_edit.textChanged.connect(self._refresh_summary)
@@ -587,13 +596,9 @@ class ScriptTriggerWizard(FormDialog):
 
     def _show_step(self, step: int):
         self.step = step
-        self.pages.takeWidget()
-        self.pages.setWidget(self.page_host)
-        self.page_layout.setCurrentIndex(step) if hasattr(self.page_layout, "setCurrentIndex") else None
-        # All step content is built once; hide the widgets for the other pages.
-        page_widgets = (self.event_page, self.scope_page, self.filter_page, self.activation_page)
-        for index, widget in enumerate(page_widgets):
-            widget.setVisible(index == step)
+        self.page_stack_layout.setCurrentWidget(
+            (self.event_page, self.scope_page, self.filter_page, self.activation_page)[step]
+        )
         self.step_heading.setText(tr(self.PAGE_HEADINGS[step]))
         self.step_help.setText(tr(self.PAGE_DESCRIPTIONS[step]))
         self.back_button.setEnabled(step > 0)
@@ -681,11 +686,5 @@ class ScriptTriggerWizard(FormDialog):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
-        self.page_layout.addWidget(page)
+        self.page_stack_layout.addWidget(page)
         return page
-
-    def _finish_pages(self):
-        self.event_page, self.scope_page, self.filter_page, self.activation_page = (
-            self.page_layout.itemAt(index).widget() for index in range(4)
-        )
-        self.page_host.setMinimumWidth(1)
