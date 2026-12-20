@@ -276,3 +276,44 @@ def test_editor_options_show_dependencies_from_its_draft(qtbot, tmp_path, monkey
     )
     action.trigger()
     editor.close()
+
+
+def test_save_reports_both_missing_node_types(qtbot, tmp_path, monkeypatch):
+    store, session = make_session(tmp_path)
+    session.update(name="New report", nodes=())
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+    errors = []
+    monkeypatch.setattr(script_editor, "show_message", lambda _parent, title, text: errors.append((title, text)))
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    assert not editor.save()
+    assert errors[0][0] == "Could not save script"
+    assert "New report" in errors[0][1]
+    assert "Add at least one trigger" in errors[0][1]
+    assert "Add at least one action" in errors[0][1]
+    assert not store.snapshot().definitions
+    editor.close()
+
+
+def test_save_names_all_missing_and_incompatible_dependencies(qtbot, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from snappy.model.script_management.definition_store import LocalEnvironment
+    from test.unit.test_script_definitions import CMD
+
+    _, session = make_session(tmp_path)
+    session.draft.store.environment = LocalEnvironment(frozenset(), {})
+    session.draft.put(replace(CMD, name="Imported build", variables=("PROJECT_DIR",)))
+    session.put_node(d.RunCommand("build", "Build package", command_id=CMD.id))
+    session.put_node(d.RunCommand("missing", "Upload package", command_id="missing"))
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+    errors = []
+    monkeypatch.setattr(script_editor, "show_message", lambda _parent, _title, text: errors.append(text))
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    assert not editor.save()
+    assert all(
+        fragment in errors[0]
+        for fragment in ("Upload package", "Imported build", "PROJECT_DIR", "shell")
+    )
+    editor.close()
