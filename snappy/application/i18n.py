@@ -58,6 +58,10 @@ _translations: dict[str, dict[str, str]] = {
     "Definition:": {"it": "Definizione:"},
     "Share definition": {"it": "Condividi definizione"},
     "Include dependencies": {"it": "Includi dipendenze"},
+    "You are about to export this variable. Choose which values to include.": {
+        "it": "Stai per esportare questa variabile. Scegli quali valori includere.",
+    },
+    "Include previous values": {"it": "Includi tutti i valori precedenti"},
     "Include current value": {"it": "Includi valore corrente"},
     "Could not start saving the repository.": {
         "it": "Impossibile avviare il salvataggio del repository."

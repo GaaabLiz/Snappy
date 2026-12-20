@@ -10,7 +10,7 @@ from snappy.model.script_management.exchange_preparation import VariableSharing,
 
 
 class ExchangeOptionsDialog(FormDialog):
-    """Review dependency inclusion and explicitly select each variable value.
+    """Review dependency inclusion and choose which variable values to export.
 
     All values start unselected. The dialog only prepares data; its caller
     chooses a destination and performs publication after confirmation.
@@ -20,9 +20,27 @@ class ExchangeOptionsDialog(FormDialog):
         super().__init__(tr("Share definition"), parent, translate=tr)
         self.resource, self.commands, self.variables = resource, tuple(commands), tuple(variables)
         self.yesButton.setText(tr("Continue"))
+        is_variable = isinstance(resource, d.Variable)
         self.include_dependencies = CheckBox(tr("Include dependencies"), self)
-        self.include_dependencies.setVisible(not isinstance(resource, d.Variable))
-        self.form().addRow(self.include_dependencies)
+        form = self.form()
+        self.include_dependencies.hide()
+        if is_variable:
+            description = BodyLabel(
+                tr("You are about to export this variable. Choose which values to include."),
+                self,
+            )
+            description.setWordWrap(True)
+            form.addRow(description)
+            self.include_current = CheckBox(tr("Include current value"), self)
+            self.include_current.setEnabled(resource.value is not None)
+            self.include_history = CheckBox(tr("Include previous values"), self)
+            self.include_history.setEnabled(bool(resource.history))
+            form.addRow(self.include_current)
+            form.addRow(self.include_history)
+            return
+
+        self.include_dependencies.show()
+        form.addRow(self.include_dependencies)
         # Histories can contain many entries; keep the confirmation buttons
         # reachable even when the parent window is small.
         self.values_scroll = SingleDirectionScrollArea(self)
@@ -35,7 +53,7 @@ class ExchangeOptionsDialog(FormDialog):
         self.values_widget.setStyleSheet("QWidget#exchangeValues { background: transparent; }")
         self.values_layout = QVBoxLayout(self.values_widget)
         self.values_scroll.setWidget(self.values_widget)
-        self.form().addRow(self.values_scroll)
+        form.addRow(self.values_scroll)
         self.checks = {}
         self.include_dependencies.toggled.connect(self._refresh_values)
         self._refresh_values()
@@ -61,11 +79,7 @@ class ExchangeOptionsDialog(FormDialog):
             return
         self.show_error("")
         keys = {item.key for item in exchange.variables}
-        if isinstance(self.resource, d.Variable):
-            keys.add(self.resource.key)
         variables = {item.key: item for item in self.variables}
-        if isinstance(self.resource, d.Variable):
-            variables[self.resource.key] = self.resource
         for key in sorted(keys):
             variable = variables[key]
             self.values_layout.addWidget(BodyLabel(key, self.values_widget))
@@ -86,13 +100,21 @@ class ExchangeOptionsDialog(FormDialog):
 
     def exchange(self):
         """Return the selected exchange; unselected values stay private."""
-        sharing = {
-            key: VariableSharing(
-                current.isChecked(),
-                tuple(index for index, checkbox in enumerate(history) if checkbox.isChecked()),
-            )
-            for key, (current, history) in self.checks.items()
-        }
+        if isinstance(self.resource, d.Variable):
+            history = ()
+            if self.include_history.isChecked():
+                history = tuple(range(len(self.resource.history)))
+            sharing = {
+                self.resource.key: VariableSharing(self.include_current.isChecked(), history)
+            }
+        else:
+            sharing = {
+                key: VariableSharing(
+                    current.isChecked(),
+                    tuple(index for index, checkbox in enumerate(history) if checkbox.isChecked()),
+                )
+                for key, (current, history) in self.checks.items()
+            }
         return prepare_exchange(
             self.resource,
             self.commands,
