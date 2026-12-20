@@ -53,7 +53,7 @@ def _key(value):
         raise ValueError("Invalid variable key")
 
 
-def _target(target):
+def validate_file_target(target):
     if not isinstance(target, d.FileTarget):
         raise ValueError("File target is required")
     _text(target.path, "file path", required=True)
@@ -180,7 +180,7 @@ def validate_structure(resource):
             if node.snapshot_ids and node.catalogue_scope is d.CatalogueScope.ALL:
                 raise ValueError("Snapshot IDs require a selected catalogue")
         elif isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
-            _target(node.target)
+            validate_file_target(node.target)
             if isinstance(node, d.ReplaceText):
                 _text(node.find, "search text", required=True)
                 _text(node.replacement, "replacement")
