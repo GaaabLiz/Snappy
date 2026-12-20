@@ -281,9 +281,9 @@ _translations: dict[str, dict[str, str]] = {
     "Affected scripts": {"it": "Script interessati"},
     "Disable automatic starts for: ": {"it": "Disattivare gli avvii automatici per: "},
     "Manage definitions": {"it": "Gestisci definizioni"},
-    "Info": {"it": "Informazioni"},
+    "Info": {"it": "Info"},
     "No previous values.": {"it": "Nessun valore precedente."},
-    "Script variable information": {"it": "Informazioni variabile dello script"},
+    "Script variable information": {"it": "Informazioni sulla variabile dello script"},
     "Used by: ": {"it": "Utilizzata da: "},
     "Author:": {"it": "Autore:"},
     "Choose the local command or create a copy of the imported command.": {

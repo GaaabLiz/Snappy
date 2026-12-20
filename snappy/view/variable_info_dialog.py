@@ -32,8 +32,8 @@ class VariableInfoDialog(FormDialog):
         )
         self._add_value(form, tr("Description"), variable.description or "—", wrap=True)
         self._add_value(form, tr("Author"), variable.author)
-        self._add_value(form, tr("Created"), self._timestamp(variable.created_at))
-        self._add_value(form, tr("Modified"), self._timestamp(variable.modified_at))
+        self._add_value(form, tr("Creation date"), self._timestamp(variable.created_at))
+        self._add_value(form, tr("Modification date"), self._timestamp(variable.modified_at))
 
         if variable.history:
             history = ListWidget(self)
