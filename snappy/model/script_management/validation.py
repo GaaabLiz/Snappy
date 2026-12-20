@@ -447,6 +447,14 @@ def validate_filenames(names):
         seen.add(key)
 
 
+class ScriptTemplateValidationError(ValueError):
+    """A shared template has one or more invalid script settings."""
+
+    def __init__(self, problems):
+        self.problems = tuple(problems)
+        super().__init__("; ".join(issue.detail for issue in self.problems))
+
+
 def validate_template(resource):
     """Reject incompatible script templates while allowing missing dependencies.
 
@@ -458,9 +466,9 @@ def validate_template(resource):
     if not isinstance(resource, d.Script):
         return
     required = {"missing_trigger", "missing_action", "working_directory", "incompatible_trigger"}
-    for issue in find_local_problems(resource):
-        if issue.code in required:
-            raise ValueError(issue.detail)
+    problems = tuple(issue for issue in find_local_problems(resource) if issue.code in required)
+    if problems:
+        raise ScriptTemplateValidationError(problems)
 
 
 def validate_event_context(context: d.EventContext) -> None:
