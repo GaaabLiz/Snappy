@@ -3,11 +3,11 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from pylizlib.qtfw.ui.forms import FormDialog
+from pylizlib.qtfw.ui.forms import FormDialog, field
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (
-    QFormLayout,
+    QButtonGroup,
     QGridLayout,
     QHBoxLayout,
     QListWidgetItem,
@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
-    CheckBox,
     ComboBox,
     FluentIcon,
     IconWidget,
@@ -33,6 +32,7 @@ from qfluentwidgets import (
     SingleDirectionScrollArea,
     StrongBodyLabel,
     SubtitleLabel,
+    TextEdit,
 )
 
 from snappy.application.i18n import tr
@@ -201,18 +201,20 @@ class ScriptTriggerWizard(FormDialog):
         ),
     )
 
-    STEP_TITLES = ("Event", "Scope", "Filter step", "Activation")
+    STEP_TITLES = ("Event", "Scope", "Filter step", "Details", "Summary")
     PAGE_HEADINGS = (
         "Which event should start the script?",
         "Where should it apply?",
         "Which snapshots should activate it?",
-        "Review and activate",
+        "Configure the trigger",
+        "Review the trigger",
     )
     PAGE_DESCRIPTIONS = (
         "Choose an event. The trigger runs after the operation has completed successfully.",
         "Choose all catalogues or limit this trigger to one catalogue.",
         "Add a filter only if the script should react to some snapshots.",
-        "Review the trigger settings before adding it to the script.",
+        "Name the trigger and choose whether automatic starts should be enabled.",
+        "Review all trigger settings before saving.",
     )
 
     def __init__(
@@ -286,7 +288,8 @@ class ScriptTriggerWizard(FormDialog):
         self._build_event_page()
         self._build_scope_page()
         self._build_filter_page()
-        self._build_activation_page()
+        self._build_details_page()
+        self._build_summary_page()
 
         self.yesButton.hide()
         self.cancelButton.hide()
@@ -466,50 +469,57 @@ class ScriptTriggerWizard(FormDialog):
         self.filter_page.layout().addWidget(self.tags_panel)
         self.tags_edit.textChanged.connect(self._refresh_summary)
 
-    def _build_activation_page(self):
-        self.activation_page = self._page()
-        self.trigger_details = SimpleCardWidget(self.activation_page)
-        details_layout = QVBoxLayout(self.trigger_details)
-        details_layout.setContentsMargins(14, 12, 14, 12)
-        details_layout.setSpacing(8)
-        details_form = QFormLayout()
-        details_form.setHorizontalSpacing(18)
-        details_form.setVerticalSpacing(8)
-        self.name_edit = LineEdit(self.trigger_details)
-        self.description_edit = LineEdit(self.trigger_details)
-        details_form.addRow(tr("Trigger name"), self.name_edit)
-        details_form.addRow(tr("Trigger description"), self.description_edit)
-        details_layout.addLayout(details_form)
-        self.activation_page.layout().addWidget(self.trigger_details)
+    def _build_details_page(self):
+        self.details_page = self._page()
+        details = SimpleCardWidget(self.details_page)
+        fields = QVBoxLayout(details)
+        fields.setContentsMargins(14, 12, 14, 12)
+        fields.setSpacing(8)
+        fields.addWidget(StrongBodyLabel(tr("Details"), details))
+        self.name_edit = LineEdit(details)
+        self.name_edit.setMinimumHeight(38)
+        self.description_edit = TextEdit(details)
+        self.description_edit.setMinimumHeight(90)
+        field(fields, tr("Trigger name"), self.name_edit)
+        field(fields, tr("Trigger description"), self.description_edit)
+        self.details_page.layout().addWidget(details)
 
-        activation = SimpleCardWidget(self.activation_page)
-        activation_layout = QHBoxLayout(activation)
-        activation_layout.setContentsMargins(14, 10, 14, 10)
-        activation_layout.setSpacing(12)
-        self.activation_check = CheckBox(activation)
-        activation_layout.addWidget(self.activation_check, 0, Qt.AlignmentFlag.AlignVCenter)
-        activation_text = QWidget(activation)
-        activation_text.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        activation_text_layout = QVBoxLayout(activation_text)
-        activation_text_layout.setContentsMargins(0, 0, 0, 0)
-        activation_text_layout.setSpacing(3)
-        activation_text_layout.addWidget(
-            StrongBodyLabel(tr("Activate this trigger immediately"), activation_text)
-        )
-        activation_text_layout.addWidget(
-            CaptionLabel(
-                tr("The script will be ready to start when the configured event occurs."),
-                activation_text,
-            )
-        )
-        activation_layout.addWidget(activation_text, 1)
-        activation.clicked.connect(
-            lambda: self.activation_check.setChecked(not self.activation_check.isChecked())
-        )
-        self.activation_page.layout().addWidget(activation)
-        self.activation_check.toggled.connect(self._refresh_summary)
+        activation = SimpleCardWidget(self.details_page)
+        layout = QVBoxLayout(activation)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.addWidget(StrongBodyLabel(tr("Activation"), activation))
+        choices = QHBoxLayout()
+        self.activation_choices = QButtonGroup(activation)
+        for enabled, icon, title, description in (
+            (
+                True,
+                FluentIcon.PLAY,
+                "Activate this trigger immediately",
+                "The script will be ready to start when the configured event occurs.",
+            ),
+            (
+                False,
+                FluentIcon.CLOSE,
+                "Leave automatic starts disabled",
+                "You can enable automatic starts later in the script's execution settings.",
+            ),
+        ):
+            card = TriggerChoiceCard(icon, tr(title), tr(description), activation)
+            card.title.setWordWrap(True)
+            self.activation_choices.addButton(card.radio, int(enabled))
+            card.radio.toggled.connect(card.set_selected)
+            choices.addWidget(card, 1)
+        layout.addLayout(choices)
+        self.details_page.layout().addWidget(activation)
+        self.activation_choices.idToggled.connect(self._refresh_summary)
 
-        self.summary_panel = SimpleCardWidget(self.activation_page)
+        self.name_edit.textChanged.connect(self._refresh_summary)
+        self.name_edit.textEdited.connect(self._custom_name)
+        self.description_edit.textChanged.connect(self._refresh_summary)
+
+    def _build_summary_page(self):
+        self.summary_page = self._page()
+        self.summary_panel = SimpleCardWidget(self.summary_page)
         summary_layout = QVBoxLayout(self.summary_panel)
         summary_layout.setContentsMargins(14, 12, 14, 12)
         summary_layout.setSpacing(8)
@@ -519,7 +529,15 @@ class ScriptTriggerWizard(FormDialog):
         summary_grid.setContentsMargins(0, 0, 0, 0)
         summary_grid.setHorizontalSpacing(22)
         summary_grid.setVerticalSpacing(7)
-        for row, label in enumerate(("Event", "Scope", "Snapshot filter", "Status")):
+        labels = (
+            "Trigger name",
+            "Trigger description",
+            "Event",
+            "Scope",
+            "Snapshot filter",
+            "Status",
+        )
+        for row, label in enumerate(labels):
             summary_grid.addWidget(CaptionLabel(tr(label), self.summary_panel), row, 0)
             value = BodyLabel(self.summary_panel)
             value.setTextFormat(Qt.TextFormat.PlainText)
@@ -528,11 +546,7 @@ class ScriptTriggerWizard(FormDialog):
             summary_grid.addWidget(value, row, 1)
         summary_grid.setColumnStretch(1, 1)
         summary_layout.addLayout(summary_grid)
-        self.activation_page.layout().addWidget(self.summary_panel)
-
-        self.name_edit.textChanged.connect(self._refresh_summary)
-        self.name_edit.textEdited.connect(self._custom_name)
-        self.description_edit.textChanged.connect(self._refresh_summary)
+        self.summary_page.layout().addWidget(self.summary_panel)
 
     def _load_trigger(self):
         if self.trigger is not None:
@@ -550,10 +564,10 @@ class ScriptTriggerWizard(FormDialog):
             self.snapshot_ids = tuple(self.trigger.snapshot_ids)
             self.snapshot_tags = tuple(self.trigger.snapshot_tags)
             self.name_edit.setText(self.trigger.name)
-            self.description_edit.setText(self.trigger.description)
+            self.description_edit.setPlainText(self.trigger.description)
         else:
             self._select_event(self.selected_event)
-        self.activation_check.setChecked(self.automatic_enabled)
+        self.activation_choices.button(int(self.automatic_enabled)).setChecked(True)
         self._select_scope(self.scope)
         self._select_filter(self.filter_mode)
         self._refresh_summary()
@@ -669,6 +683,10 @@ class ScriptTriggerWizard(FormDialog):
     def _refresh_summary(self, *_):
         if not hasattr(self, "summary_values"):
             return
+        self.summary_values["Trigger name"].setText(self.name_edit.text().strip())
+        self.summary_values["Trigger description"].setText(
+            self.description_edit.toPlainText().strip() or "—"
+        )
         self.summary_values["Event"].setText(self._event_label(self.selected_event))
         self.summary_values["Scope"].setText(
             tr("All catalogues")
@@ -676,7 +694,7 @@ class ScriptTriggerWizard(FormDialog):
             else str(self.catalogue_combo.currentData() or tr("Choose a catalogue"))
         )
         if self.filter_mode == "snapshots":
-            filter_text = tr("{count} snapshots selected", count=len(self.snapshot_ids))
+            filter_text = ", ".join(self.snapshot_ids) or tr("Select one or more snapshots.")
             if self._preserve_combined_filters:
                 filter_text += tr(" · tags: {tags}", tags=", ".join(self.snapshot_tags))
         elif self.filter_mode == "tags":
@@ -686,7 +704,7 @@ class ScriptTriggerWizard(FormDialog):
             filter_text = tr("Any snapshot")
         self.summary_values["Snapshot filter"].setText(filter_text)
         self.summary_values["Status"].setText(
-            tr("Enabled") if self.activation_check.isChecked() else tr("Disabled")
+            tr("Enabled") if self.activation_choices.checkedId() == 1 else tr("Disabled")
         )
 
     def _parsed_tags(self):
@@ -697,7 +715,13 @@ class ScriptTriggerWizard(FormDialog):
     def _show_step(self, step: int):
         self.step = step
         self.page_stack.setCurrentWidget(
-            (self.event_page, self.scope_page, self.filter_page, self.activation_page)[step]
+            (
+                self.event_page,
+                self.scope_page,
+                self.filter_page,
+                self.details_page,
+                self.summary_page,
+            )[step]
         )
         self.step_heading.setText(tr(self.PAGE_HEADINGS[step]))
         step_description = self.PAGE_DESCRIPTIONS[step]
@@ -709,9 +733,9 @@ class ScriptTriggerWizard(FormDialog):
         self.back_button.setEnabled(step > 0)
         self.forward_button.setText(
             tr("Save trigger")
-            if step == 3 and self.trigger is not None
+            if step == 4 and self.trigger is not None
             else tr("Add trigger")
-            if step == 3
+            if step == 4
             else tr("Next")
         )
         for index, key in enumerate(self.STEP_TITLES):
@@ -730,7 +754,7 @@ class ScriptTriggerWizard(FormDialog):
     def _forward(self):
         if not self._validate_step():
             return
-        if self.step < 3:
+        if self.step < 4:
             self._show_step(self.step + 1)
             return
         try:
@@ -742,7 +766,7 @@ class ScriptTriggerWizard(FormDialog):
             self.show_error(describe_script_error(error))
             return
         self.result_trigger = trigger
-        self.automatic_enabled = self.activation_check.isChecked()
+        self.automatic_enabled = self.activation_choices.checkedId() == 1
         super().accept()
 
     def _validate_step(self):
@@ -783,7 +807,7 @@ class ScriptTriggerWizard(FormDialog):
         return d.AutomaticTrigger(
             id=self.trigger.id if self.trigger else uuid4().hex,
             name=self.name_edit.text().strip(),
-            description=self.description_edit.text().strip(),
+            description=self.description_edit.toPlainText().strip(),
             event=self.selected_event,
             catalogue_scope=self.scope,
             catalogue_id=catalogue_id,

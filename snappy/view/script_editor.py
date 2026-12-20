@@ -251,9 +251,7 @@ class ScriptEditor(QDialog):
         self._field(self.details_section, tr("Script name") + " *", self.name)
         self._field(self.details_section, tr("Description"), self.description)
 
-        self.appearance_section = ScriptInspectorSection(
-            host, tr("Appearance"), FluentIcon.PALETTE
-        )
+        self.appearance_section = ScriptInspectorSection(host, tr("Appearance"), FluentIcon.PALETTE)
         self.icon = ComboBox(self.appearance_section.body)
         self.color = ComboBox(self.appearance_section.body)
         for value, (label, glyph) in SCRIPT_ICONS.items():
@@ -759,7 +757,7 @@ class ScriptEditor(QDialog):
         self._refresh(node.id)
 
     def _add_automatic_trigger(self):
-        """Open the four-step event, catalogue, filter, and activation wizard."""
+        """Open the automatic trigger wizard."""
         dialog = ScriptTriggerWizard(
             self,
             self._catalogues(),

@@ -347,3 +347,31 @@ def test_add_manual_trigger_has_fixed_details(qtbot, tmp_path, monkeypatch):
     assert triggers[0].description == "Start it from the Scripts page."
     assert not editor.manual_trigger_action.isEnabled()
     editor.close()
+
+
+def test_automatic_trigger_wizard_reviews_details_before_adding(qtbot):
+    from PySide6.QtWidgets import QWidget
+
+    from snappy.view.script_trigger_wizard import ScriptTriggerWizard
+
+    parent = QWidget()
+    parent.resize(1200, 800)
+    qtbot.addWidget(parent)
+    wizard = ScriptTriggerWizard(parent)
+    qtbot.addWidget(wizard)
+    for _ in range(3):
+        wizard.forward_button.click()
+    assert wizard.step == 3
+    assert wizard.page_stack.currentWidget() is wizard.details_page
+    wizard.name_edit.setText("Archive")
+    wizard.description_edit.setPlainText("First line\nSecond line")
+    wizard.activation_choices.button(0).setChecked(True)
+    wizard.forward_button.click()
+    assert wizard.step == 4
+    assert wizard.result_trigger is None
+    assert wizard.summary_values["Trigger name"].text() == "Archive"
+    assert wizard.summary_values["Trigger description"].text() == "First line\nSecond line"
+    assert wizard.summary_values["Status"].text() == "Disabled"
+    wizard.forward_button.click()
+    assert wizard.result_trigger.description == "First line\nSecond line"
+    assert not wizard.automatic_enabled

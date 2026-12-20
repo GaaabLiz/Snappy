@@ -743,6 +743,24 @@ _translations: dict[str, dict[str, str]] = {
     "Connect a repository in Manage repositories before importing a script.": {
         "it": "Collega un repository in Gestione repository prima di importare uno script.",
     },
+    "Configure the trigger": {
+        "it": "Configura il trigger",
+    },
+    "Review the trigger": {
+        "it": "Rivedi il trigger",
+    },
+    "Name the trigger and choose whether automatic starts should be enabled.": {
+        "it": "Dai un nome al trigger e scegli se abilitare gli avvii automatici.",
+    },
+    "Review all trigger settings before saving.": {
+        "it": "Controlla tutte le impostazioni del trigger prima di salvare.",
+    },
+    "Leave automatic starts disabled": {
+        "it": "Lascia disattivati gli avvii automatici",
+    },
+    "You can enable automatic starts later in the script's execution settings.": {
+        "it": "Puoi abilitare gli avvii automatici più tardi nelle impostazioni di esecuzione dello script.",
+    },
     "Notes": {"it": "Note"},
     "Stop script executions before changing the catalogue.": {
         "it": "Interrompi gli script prima di cambiare catalogo."

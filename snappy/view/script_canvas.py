@@ -12,7 +12,14 @@ from PySide6.QtWidgets import (
     QGraphicsView,
     QVBoxLayout,
 )
-from qfluentwidgets import CaptionLabel, FluentIcon, IconWidget, SimpleCardWidget, SubtitleLabel, isDarkTheme
+from qfluentwidgets import (
+    CaptionLabel,
+    FluentIcon,
+    IconWidget,
+    SimpleCardWidget,
+    SubtitleLabel,
+    isDarkTheme,
+)
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
