@@ -309,6 +309,8 @@ _translations: dict[str, dict[str, str]] = {
     "Use local": {"it": "Usa locale"},
     "Variable conflict": {"it": "Conflitto tra variabili"},
     "Choose a previous value": {"it": "Scegli un valore precedente"},
+    "Edit script variable": {"it": "Modifica variabile dello script"},
+    "New script variable": {"it": "Nuova variabile dello script"},
     "Created": {"it": "Creato"},
     "Enter a valid number.": {"it": "Inserisci un numero valido."},
     "Modified": {"it": "Modificato"},

@@ -6,10 +6,18 @@ from datetime import datetime, timezone
 from typing import cast
 
 from pylizlib.qtfw.ui.forms import FormDialog
+from pylizlib.qtfw.ui.selection import ReferenceDialog
 from PySide6.QtCore import QRegularExpression
 from PySide6.QtGui import QRegularExpressionValidator, QValidator
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QWidget
-from qfluentwidgets import BodyLabel, CheckBox, ComboBox, LineEdit, PushButton
+from qfluentwidgets import (
+    CheckBox,
+    ComboBox,
+    FluentIcon,
+    LineEdit,
+    PushButton,
+    TransparentToolButton,
+)
 
 from snappy.application.i18n import tr
 from snappy.domain.script_definitions import (
@@ -29,14 +37,20 @@ class VariableDefinitionEditor(FormDialog):
     """
 
     def __init__(self, parent: QWidget, variable: Variable | None = None, *, shareable=False):
-        super().__init__(tr("Script variable"), parent, translate=tr)
+        title = tr("Edit script variable") if variable is not None else tr("New script variable")
+        super().__init__(title, parent, translate=tr)
         self.original = variable
         self.shareable = shareable
+        self._previous_values = ()
         self.key = LineEdit(self)
         self.kind = ComboBox(self)
         self.value = LineEdit(self)
         self.description = LineEdit(self)
-        self.suggestions = ComboBox(self)
+        self.previous_value_button = TransparentToolButton(FluentIcon.HISTORY, self)
+        self.previous_value_button.setFixedSize(32, 32)
+        self.previous_value_button.setAccessibleName(tr("Choose a previous value"))
+        self.previous_value_button.setToolTip(tr("Choose a previous value"))
+        self.previous_value_button.hide()
         self.browse = PushButton(tr("File…"), self)
         self.browse_folder = PushButton(tr("Folder…"), self)
         for label, kind in (
@@ -49,6 +63,7 @@ class VariableDefinitionEditor(FormDialog):
         layout = QHBoxLayout(path_row)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.value)
+        layout.addWidget(self.previous_value_button)
         layout.addWidget(self.browse)
         layout.addWidget(self.browse_folder)
         form = self.form()
@@ -61,8 +76,6 @@ class VariableDefinitionEditor(FormDialog):
             self.include_value.toggled.connect(self._shared_value_toggled)
             form.addRow(self.include_value)
         form.addRow(tr("Value"), path_row)
-        form.addRow(tr("Previous values"), self.suggestions)
-        self.suggestions_label = form.labelForField(self.suggestions)
         form.addRow(tr("Description"), self.description)
         if variable:
             self.key.setText(variable.key)
@@ -71,11 +84,8 @@ class VariableDefinitionEditor(FormDialog):
             if variable.value is not None:
                 self.value.setText(str(variable.value))
             self.description.setText(variable.description)
-            form.addRow(tr("Author"), BodyLabel(variable.author, self))
-            form.addRow(tr("Created"), BodyLabel(variable.created_at.isoformat(), self))
-            form.addRow(tr("Modified"), BodyLabel(variable.modified_at.isoformat(), self))
         self.kind.currentIndexChanged.connect(self._refresh_suggestions)
-        self.suggestions.currentIndexChanged.connect(self._select_suggestion)
+        self.previous_value_button.clicked.connect(self._choose_previous_value)
         self.browse.clicked.connect(self._choose_path)
         self.browse_folder.clicked.connect(self._choose_folder)
         self._refresh_suggestions()
@@ -86,7 +96,7 @@ class VariableDefinitionEditor(FormDialog):
         self.value.setEnabled(included)
         self.browse.setEnabled(included)
         self.browse_folder.setEnabled(included)
-        self.suggestions.setEnabled(included and self.suggestions.count() > 1)
+        self.previous_value_button.setEnabled(included and bool(self._previous_values))
 
     def _refresh_suggestions(self):
         variable_type = self.kind.currentData()
@@ -104,29 +114,27 @@ class VariableDefinitionEditor(FormDialog):
             )
         else:
             self.value.setValidator(cast(QValidator, None))
-        self.suggestions.blockSignals(True)
-        self.suggestions.clear()
-        self.suggestions.addItem(tr("Choose a previous value"), userData=None)
-        if self.original:
-            for previous in compatible_history(self.original, self.kind.currentData()):
-                timestamp = previous.changed_at.astimezone().isoformat(timespec="seconds")
-                self.suggestions.addItem(
-                    f"{previous.value}  ·  {timestamp}",
-                    userData=previous.value,
-                )
-        self.suggestions.blockSignals(False)
-        has_suggestions = self.suggestions.count() > 1
-        self.suggestions.setVisible(has_suggestions)
-        if self.suggestions_label is not None:
-            self.suggestions_label.setVisible(has_suggestions)
-        self.suggestions.setEnabled(
-            has_suggestions and (self.include_value is None or self.include_value.isChecked())
+        self._previous_values = (
+            compatible_history(self.original, variable_type) if self.original else ()
+        )
+        self.previous_value_button.setVisible(bool(self._previous_values))
+        self.previous_value_button.setEnabled(
+            bool(self._previous_values)
+            and (self.include_value is None or self.include_value.isChecked())
         )
 
-    def _select_suggestion(self):
-        value = self.suggestions.currentData()
-        if value is not None:
-            self.value.setText(str(value))
+    def _choose_previous_value(self):
+        items = [
+            (
+                str(index),
+                f"{previous.value}  ·  "
+                f"{previous.changed_at.astimezone().isoformat(timespec='seconds')}",
+            )
+            for index, previous in enumerate(self._previous_values)
+        ]
+        dialog = ReferenceDialog(tr("Choose a previous value"), items, self, translate=tr)
+        if dialog.exec() and dialog.selected is not None:
+            self.value.setText(str(self._previous_values[int(dialog.selected)].value))
 
     def _choose_path(self):
         path, _ = QFileDialog.getSaveFileName(self, tr("Select a path"), self.value.text())
