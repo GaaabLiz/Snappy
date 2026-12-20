@@ -37,6 +37,7 @@ from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import choose_three
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
+from snappy.view.variable_info_dialog import VariableInfoDialog
 
 
 class DefinitionManagerDialog(FormDialog):
@@ -155,9 +156,7 @@ class DefinitionManagerDialog(FormDialog):
         self.search = SearchLineEdit(controls)
         self.search.setPlaceholderText(tr("Search variables by key or description"))
         self.search.setClearButtonEnabled(True)
-        self.new_variable_button = PrimaryPushButton(
-            tr("New variable"), controls, FluentIcon.ADD
-        )
+        self.new_variable_button = PrimaryPushButton(tr("New variable"), controls, FluentIcon.ADD)
         self.new_variable_button.clicked.connect(self._add)
         controls_layout.addWidget(self.search, 1)
         controls_layout.addWidget(self.new_variable_button)
@@ -171,9 +170,7 @@ class DefinitionManagerDialog(FormDialog):
         self.cards_scroll.setMaximumHeight(450)
         self.cards_host = QWidget(self.cards_scroll)
         self.cards_host.setObjectName("scriptVariableCards")
-        self.cards_host.setStyleSheet(
-            "QWidget#scriptVariableCards { background: transparent; }"
-        )
+        self.cards_host.setStyleSheet("QWidget#scriptVariableCards { background: transparent; }")
         self.cards_layout = QVBoxLayout(self.cards_host)
         self.cards_layout.setContentsMargins(1, 1, 1, 1)
         self.cards_layout.setSpacing(8)
@@ -195,9 +192,7 @@ class DefinitionManagerDialog(FormDialog):
 
     def _show_import_menu(self):
         self.import_menu.exec(
-            self.import_menu_button.mapToGlobal(
-                QPoint(0, self.import_menu_button.height())
-            )
+            self.import_menu_button.mapToGlobal(QPoint(0, self.import_menu_button.height()))
         )
 
     def _close_variable_manager(self):
@@ -272,8 +267,10 @@ class DefinitionManagerDialog(FormDialog):
             visible_count += 1
 
         if not visible_count:
-            message = tr("No variables defined yet.") if not self.keys else tr(
-                "No variables match your search."
+            message = (
+                tr("No variables defined yet.")
+                if not self.keys
+                else tr("No variables match your search.")
             )
             empty = CaptionLabel(message, self.cards_host)
             empty.setContentsMargins(12, 14, 12, 14)
@@ -310,11 +307,7 @@ class DefinitionManagerDialog(FormDialog):
             d.VariableType.PATH: tr("Path"),
         }[variable.type]
         type_badge = InfoBadge.info(type_name, value_group)
-        value = (
-            tr("Variable value is not set")
-            if variable.value is None
-            else str(variable.value)
-        )
+        value = tr("Variable value is not set") if variable.value is None else str(variable.value)
         value_label = BodyLabel(value, value_group)
         value_label.setTextFormat(Qt.TextFormat.PlainText)
         value_label.setWordWrap(False)
@@ -335,6 +328,8 @@ class DefinitionManagerDialog(FormDialog):
         options_button.setAccessibleName(tr("Variable options"))
         options_button.setToolTip(tr("Variable options"))
         options_menu = RoundMenu(parent=card)
+        info_action = Action(FluentIcon.INFO, tr("Info"), options_menu)
+        info_action.triggered.connect(lambda checked=False, identity=key: self._info_key(identity))
         export_action = Action(FluentIcon.IMAGE_EXPORT, tr("Export"), options_menu)
         export_action.setEnabled(self._can_export(key))
         export_action.setToolTip(tr("Save changes before exporting."))
@@ -345,6 +340,7 @@ class DefinitionManagerDialog(FormDialog):
         remove_action.triggered.connect(
             lambda checked=False, identity=key: self._remove_key(identity)
         )
+        options_menu.addAction(info_action)
         options_menu.addAction(export_action)
         options_menu.addSeparator()
         options_menu.addAction(remove_action)
@@ -370,6 +366,11 @@ class DefinitionManagerDialog(FormDialog):
         resource = self._resources().get(key)
         if resource is not None:
             self._edit_resource(resource)
+
+    def _info_key(self, key):
+        resource = self._resources().get(key)
+        if isinstance(resource, d.Variable):
+            VariableInfoDialog(self, resource).exec()
 
     def _export_key(self, key):
         if self._can_export(key):
