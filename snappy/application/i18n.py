@@ -2351,6 +2351,84 @@ _translations: dict[str, dict[str, str]] = {
     "Timeout (seconds)": {"it": "Timeout (secondi)"},
     "Trigger": {"it": "Trigger"},
     "Trigger list": {"it": "Elenco dei trigger"},
+    "Add trigger": {"it": "Aggiungi trigger"},
+    "Add action": {"it": "Aggiungi azione"},
+    "New automatic trigger": {"it": "Nuovo trigger automatico"},
+    "Edit automatic trigger": {"it": "Modifica trigger automatico"},
+    "Scope": {"it": "Ambito"},
+    "Activation": {"it": "Attivazione"},
+    "Configure when and on which snapshots this script starts.": {
+        "it": "Configura quando e su quali snapshot deve partire questo script."
+    },
+    "Which event should start the script?": {
+        "it": "Quale evento deve avviare lo script?"
+    },
+    "Choose an event. The trigger runs after the operation has completed successfully.": {
+        "it": "Scegli un evento. Il trigger parte dopo il completamento corretto dell’operazione."
+    },
+    "Snapshot installed.": {"it": "Dopo l’installazione di uno snapshot."},
+    "A new snapshot is created.": {"it": "Quando viene creato un nuovo snapshot."},
+    "A snapshot is modified.": {"it": "Dopo una modifica allo snapshot."},
+    "A snapshot is removed.": {"it": "Quando uno snapshot viene rimosso."},
+    "A snapshot is duplicated.": {"it": "Dopo la duplicazione di uno snapshot."},
+    "Associated folders change.": {"it": "Quando cambiano le cartelle associate."},
+    "A manual backup is created.": {"it": "Dopo la creazione di un backup manuale."},
+    "A manual backup is removed.": {"it": "Quando viene rimosso un backup manuale."},
+    "Where should it apply?": {"it": "Dove si applica?"},
+    "Choose all catalogues or limit this trigger to one catalogue.": {
+        "it": "Scegli tutti i cataloghi oppure limita il trigger a un catalogo specifico."
+    },
+    "All catalogues": {"it": "Tutti i cataloghi"},
+    "The trigger listens for events from every available catalogue.": {
+        "it": "Il trigger ascolta gli eventi di ogni catalogo disponibile."
+    },
+    "A specific catalogue": {"it": "Un catalogo specifico"},
+    "The trigger starts only for the catalogue you select.": {
+        "it": "Il trigger parte solo per il catalogo che selezioni."
+    },
+    "Choose a catalogue": {"it": "Scegli un catalogo"},
+    "Select a catalogue before continuing.": {
+        "it": "Seleziona un catalogo prima di continuare."
+    },
+    "No catalogues are available.": {"it": "Nessun catalogo disponibile."},
+    "Which snapshots should activate it?": {"it": "Quali snapshot devono attivarlo?"},
+    "Add a filter only if the script should react to some snapshots.": {
+        "it": "Aggiungi un filtro solo se lo script deve reagire ad alcuni snapshot."
+    },
+    "No additional filter.": {"it": "Nessun filtro aggiuntivo."},
+    "Choose one or more snapshots.": {"it": "Scegli uno o più snapshot."},
+    "At least one matching tag starts the script.": {
+        "it": "È sufficiente che corrisponda almeno un tag."
+    },
+    "Selected snapshots need one specific catalogue.": {
+        "it": "Gli snapshot selezionati richiedono un catalogo specifico."
+    },
+    "No snapshots are available in this catalogue.": {
+        "it": "Non ci sono snapshot disponibili in questo catalogo."
+    },
+    "Snapshots included": {"it": "Snapshot inclusi"},
+    "Edit selection": {"it": "Modifica selezione"},
+    "Search snapshots": {"it": "Cerca snapshot"},
+    "Select snapshots": {"it": "Seleziona snapshot"},
+    "{count} snapshots selected": {"it": "{count} snapshot selezionati"},
+    "Select at least one snapshot.": {"it": "Seleziona almeno uno snapshot."},
+    "Enter at least one tag.": {"it": "Indica almeno un tag."},
+    "Tags separated by commas": {"it": "Tag separati da virgole"},
+    "Review and activate": {"it": "Controlla e attiva"},
+    "Review the trigger settings before adding it to the script.": {
+        "it": "Verifica le impostazioni del trigger prima di aggiungerlo allo script."
+    },
+    "Activate this trigger immediately": {"it": "Attiva questo trigger subito"},
+    "The script will be ready to start when the configured event occurs.": {
+        "it": "Lo script sarà pronto a partire appena avviene l’evento configurato."
+    },
+    "Trigger summary": {"it": "Riepilogo trigger"},
+    "Trigger name": {"it": "Nome trigger"},
+    "Trigger description": {"it": "Descrizione trigger"},
+    "This trigger is inactive until automatic starts are enabled.": {
+        "it": "Questo trigger resta inattivo finché non abiliti gli avvii automatici."
+    },
+    "Save trigger": {"it": "Salva trigger"},
     "Unsupported script configuration version.": {
         "it": "Versione della configurazione degli script non supportata."
     },
