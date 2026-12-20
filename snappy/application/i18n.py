@@ -140,6 +140,9 @@ _translations: dict[str, dict[str, str]] = {
     "Definitions": {"it": "Definizioni"},
     "Remote": {"it": "Remoto"},
     "Working tree": {"it": "Albero di lavoro"},
+    "No repositories yet. Use Create or Connect above to add one.": {
+        "it": "Non ci sono ancora repository. Usa Crea o Collega qui sopra per aggiungerne uno."
+    },
     "Not inspected": {"it": "Non verificato"},
     "{variables} variables · {commands} commands · {scripts} scripts": {
         "it": "{variables} variabili · {commands} comandi · {scripts} script"

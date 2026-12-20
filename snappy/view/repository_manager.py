@@ -380,8 +380,8 @@ class RepositoryManagerWindow(QWidget):
         super().__init__(parent, Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self.setWindowTitle(tr("Manage repositories"))
-        self.setMinimumSize(960, 640)
-        self.resize(1240, 760)
+        self.setMinimumSize(960, 520)
+        self.resize(1240, 620)
         self.setAutoFillBackground(True)
         self._apply_background()
         qconfig.themeChanged.connect(self._apply_background)
@@ -391,19 +391,23 @@ class RepositoryManagerWindow(QWidget):
         self.status_by_identity = {}
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(30, 26, 30, 26)
-        layout.setSpacing(14)
+        layout.setContentsMargins(28, 22, 28, 22)
+        layout.setSpacing(8)
 
         title = TitleLabel(tr("Manage repositories"), self)
+        title.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         subtitle = CaptionLabel(
             tr("Manage and synchronize reusable script repositories."), self
         )
         subtitle.setWordWrap(True)
+        subtitle.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         layout.addWidget(title)
         layout.addWidget(subtitle)
 
         self.command_bar = CommandBar(self)
         self.command_bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.command_bar.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.command_bar.setFixedHeight(42)
         self.create_button = PushButton(tr("Create"), self, FluentIcon.ADD)
         self.clone_button = PushButton(tr("Connect"), self, FluentIcon.LINK)
         self.refresh_button = PushButton(tr("Refresh"), self, FluentIcon.SYNC)
@@ -451,11 +455,16 @@ class RepositoryManagerWindow(QWidget):
         self.command_bar.setMinimumWidth(self.command_bar.suitableWidth())
         layout.addWidget(self.command_bar)
 
-        self.empty_state = CaptionLabel(tr("No repositories available."), self)
+        self.empty_state = CaptionLabel(
+            tr("No repositories yet. Use Create or Connect above to add one."), self
+        )
         self.empty_state.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_state.setWordWrap(True)
         self.empty_state.setMinimumHeight(140)
-        layout.addWidget(self.empty_state)
+        self.empty_state.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
+        layout.addWidget(self.empty_state, 1)
 
         self.table = _RepositoryTableWidget(
             self, column_weights=(0.18, 0.25, 0.22, 0.13, 0.11, 0.11)
@@ -476,6 +485,8 @@ class RepositoryManagerWindow(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.table.setWordWrap(False)
+        self.table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.table.hide()
         self.table.itemSelectionChanged.connect(self._selection)
         self.table.itemDoubleClicked.connect(lambda *_: self._details())
         self.list = self.table
@@ -484,6 +495,7 @@ class RepositoryManagerWindow(QWidget):
         self.details = BodyLabel("", self)
         self.details.setWordWrap(True)
         self.details.setTextFormat(Qt.TextFormat.PlainText)
+        self.details.hide()
         layout.addWidget(self.details)
         self.error = ValidationMessage(self)
         layout.addWidget(self.error)
@@ -501,7 +513,7 @@ class RepositoryManagerWindow(QWidget):
         self.disconnect_button.clicked.connect(self._disconnect)
         self.remove_button.clicked.connect(self._remove)
         self._selection()
-        self.resize(max(1240, self.command_bar.suitableWidth() + 64), 760)
+        self.resize(max(1240, self.command_bar.suitableWidth() + 56), 620)
 
     def _apply_background(self):
         palette = self.palette()
@@ -614,6 +626,7 @@ class RepositoryManagerWindow(QWidget):
         if entry is None:
             self.commit_button.setEnabled(False)
             self.details.clear()
+            self.details.hide()
             return
         content = entry.content
         text = f"{content.metadata.description}\n" if content.metadata.description else ""
@@ -635,6 +648,7 @@ class RepositoryManagerWindow(QWidget):
                 tr("Remote configured") if status.remote_configured else tr("No remote")
             )
             text += " · " + (tr("Local changes") if status.modified else tr("No local changes"))
+        self.details.show()
         self.details.setText(text)
 
     def _details(self):
