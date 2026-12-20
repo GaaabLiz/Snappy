@@ -50,6 +50,7 @@ def test_save_keeps_editor_open_and_refreshes_base(qtbot, tmp_path):
     assert any(label.text() == "Play" for label in card.findChildren(StrongBodyLabel))
     assert editor.save()
     assert editor.isVisible()
+    assert editor.windowModality() == Qt.WindowModality.ApplicationModal
     assert not session.dirty
     editor.name.setText("Changed")
     assert session.dirty and editor.windowTitle().endswith("*")

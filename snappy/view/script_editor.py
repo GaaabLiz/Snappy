@@ -139,6 +139,7 @@ class ScriptEditor(QDialog):
 
     def __init__(self, parent: QWidget, session: ScriptEditingSession, *, shareable=False):
         super().__init__(parent)
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
         apply_fluent_dialog_theme(self)
         self.session = session
         self.shareable = shareable
