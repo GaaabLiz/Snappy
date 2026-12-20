@@ -1,11 +1,12 @@
 """Manage command or variable definitions through one private draft."""
 
+from html import escape
+
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
-    BodyLabel,
     CaptionLabel,
     FluentIcon,
     InfoBadge,
@@ -18,6 +19,7 @@ from qfluentwidgets import (
     SingleDirectionScrollArea,
     StrongBodyLabel,
     TransparentToolButton,
+    themeColor,
 )
 
 from snappy.application.i18n import tr
@@ -269,41 +271,39 @@ class DefinitionManagerDialog(FormDialog):
         """Build one compact card with its value and direct edit actions."""
         card = SimpleCardWidget(self.cards_host)
         card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        card.setMinimumHeight(76)
+        card.setMinimumHeight(62)
         layout = QHBoxLayout(card)
-        layout.setContentsMargins(14, 10, 12, 10)
+        layout.setContentsMargins(14, 6, 12, 6)
         layout.setSpacing(14)
 
         definition = QWidget(card)
         definition_layout = QVBoxLayout(definition)
         definition_layout.setContentsMargins(0, 0, 0, 0)
-        definition_layout.setSpacing(4)
-        key_label = StrongBodyLabel(variable.key, definition)
+        definition_layout.setSpacing(2)
+        value = tr("Variable value is not set") if variable.value is None else str(variable.value)
+        key_label = StrongBodyLabel("", definition)
+        key_label.setTextFormat(Qt.TextFormat.RichText)
+        key_label.setWordWrap(True)
+        key_label.setText(
+            f"{escape(variable.key)} → "
+            f'<span style="color: {themeColor().name()}; font-weight: normal">'
+            f"{escape(value)}</span>"
+        )
         description_label = CaptionLabel(variable.description, definition)
+        description_label.setTextFormat(Qt.TextFormat.PlainText)
         description_label.setWordWrap(True)
         description_label.setVisible(bool(variable.description))
         definition_layout.addWidget(key_label)
         definition_layout.addWidget(description_label)
         layout.addWidget(definition, 1)
 
-        value_group = QWidget(card)
-        value_layout = QHBoxLayout(value_group)
-        value_layout.setContentsMargins(0, 0, 0, 0)
-        value_layout.setSpacing(12)
         type_name = {
             d.VariableType.STRING: tr("String"),
             d.VariableType.NUMBER: tr("Number"),
             d.VariableType.PATH: tr("Path"),
         }[variable.type]
-        type_badge = InfoBadge.info(type_name, value_group)
-        value = tr("Variable value is not set") if variable.value is None else str(variable.value)
-        value_label = BodyLabel(value, value_group)
-        value_label.setTextFormat(Qt.TextFormat.PlainText)
-        value_label.setWordWrap(False)
-        value_label.setMinimumWidth(90)
-        value_layout.addWidget(type_badge, 0, Qt.AlignmentFlag.AlignVCenter)
-        value_layout.addWidget(value_label, 1, Qt.AlignmentFlag.AlignVCenter)
-        layout.addWidget(value_group, 0)
+        type_badge = InfoBadge.info(type_name, card)
+        layout.addWidget(type_badge, 0, Qt.AlignmentFlag.AlignVCenter)
 
         edit_button = TransparentToolButton(FluentIcon.EDIT, card)
         edit_button.setFixedSize(32, 32)
