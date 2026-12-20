@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 
+from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QSizePolicy,
     QSplitter,
+    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -31,6 +33,7 @@ from qfluentwidgets import (
     StrongBodyLabel,
     SubtitleLabel,
     TextEdit,
+    TreeWidget,
     VerticalSeparator,
     qconfig,
 )
@@ -45,6 +48,7 @@ from snappy.model.script_management.definition_store import (
     RevisionConflict,
     SnapshotConflict,
 )
+from snappy.model.script_management.dependencies import DependencyStatus, analyze_dependencies
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.view.common.dialogs import (
     apply_fluent_dialog_theme,
@@ -382,12 +386,19 @@ class ScriptEditor(QDialog):
         toolbar.addWidget(self.add_action)
         toolbar.addWidget(VerticalSeparator(header))
 
-        self.variables = PushButton(tr("Manage variables"), header, FluentIcon.TAG)
-        self.commands = PushButton(tr("Manage commands"), header, FluentIcon.COMMAND_PROMPT)
-        self.variables.clicked.connect(lambda: self._manage(DefinitionKind.VARIABLE))
-        self.commands.clicked.connect(lambda: self._manage(DefinitionKind.COMMAND))
-        toolbar.addWidget(self.variables)
-        toolbar.addWidget(self.commands)
+        self.options = DropDownPushButton(tr("Options"), header, FluentIcon.MORE)
+        self.options_menu = RoundMenu(parent=self.options)
+        variables = Action(FluentIcon.TAG, tr("Manage variables"), self.options_menu)
+        commands = Action(FluentIcon.COMMAND_PROMPT, tr("Manage commands"), self.options_menu)
+        used = Action(FluentIcon.SEARCH, tr("View used commands and variables"), self.options_menu)
+        variables.triggered.connect(lambda: self._manage(DefinitionKind.VARIABLE))
+        commands.triggered.connect(lambda: self._manage(DefinitionKind.COMMAND))
+        used.triggered.connect(self._show_dependencies)
+        self.options_menu.addActions([variables, commands])
+        self.options_menu.addSeparator()
+        self.options_menu.addAction(used)
+        self.options.setMenu(self.options_menu)
+        toolbar.addWidget(self.options)
         toolbar.addWidget(VerticalSeparator(header))
 
         self.cancel_button = PushButton(tr("Cancel"), header)
@@ -610,14 +621,53 @@ class ScriptEditor(QDialog):
         for identity, item in self.canvas.cards.items():
             item.widget().set_selected(identity == node_id)
 
-    def _commands(self):
+    def _draft_resources(self):
         resources = {
             key: item.definition for key, item in self.session.draft.base.definitions.items()
         }
         resources.update(self.session.draft.changes)
         for key in self.session.draft.removals:
             resources.pop(key, None)
-        return tuple(item for item in resources.values() if isinstance(item, d.Command))
+        return tuple(resources.values())
+
+    def _commands(self):
+        return tuple(item for item in self._draft_resources() if isinstance(item, d.Command))
+
+    def _show_dependencies(self):
+        resources = self._draft_resources()
+        commands = tuple(item for item in resources if isinstance(item, d.Command))
+        variables = tuple(item for item in resources if isinstance(item, d.Variable))
+        dependencies = analyze_dependencies(self.session.script, (), (), commands, variables)
+        dialog = FormDialog(tr("Used commands and variables"), self, translate=tr)
+        dialog.yesButton.hide()
+        dialog.cancelButton.setText(tr("Close"))
+        tree = TreeWidget(dialog)
+        tree.setHeaderLabels([tr("Definition"), tr("Status")])
+        tree.setColumnWidth(0, 330)
+        tree.setMinimumHeight(260)
+        for kind, title in (("variable", tr("Variables")), ("command", tr("Commands"))):
+            group = QTreeWidgetItem([title])
+            tree.addTopLevelItem(group)
+            for dependency in dependencies:
+                if dependency.kind != kind:
+                    continue
+                name = (
+                    dependency.local.name
+                    if isinstance(dependency.local, d.Command)
+                    else dependency.identity
+                )
+                status = (
+                    tr("Missing") if dependency.status is DependencyStatus.MISSING else ""
+                )
+                item = QTreeWidgetItem([name, status])
+                item.setToolTip(0, dependency.identity)
+                group.addChild(item)
+            if not group.childCount():
+                empty = QTreeWidgetItem([tr("None")])
+                empty.setDisabled(True)
+                group.addChild(empty)
+        dialog.form().addRow(tree)
+        dialog.exec()
 
     def _catalogues(self):
         environment = self.session.draft.store.environment
