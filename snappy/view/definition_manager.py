@@ -70,7 +70,9 @@ class DefinitionManagerDialog(FormDialog):
         title = tr("Manage variables") if self._variable_card_mode else tr("Manage definitions")
         super().__init__(title, parent, translate=tr)
         if self._variable_card_mode:
-            self.viewLayout.takeAt(0).widget().deleteLater()
+            original_title = self.viewLayout.takeAt(0).widget()
+            original_title.hide()
+            original_title.deleteLater()
             self.widget.setMinimumWidth(940)
             self.widget.setMaximumWidth(1000)
         elif save_on_accept and not shareable:
