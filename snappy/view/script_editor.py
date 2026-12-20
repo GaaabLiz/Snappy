@@ -66,13 +66,15 @@ from snappy.view.script_trigger_wizard import ScriptTriggerWizard
 class ScriptNodeCard(SimpleCardWidget):
     """Clickable script node card with a Fluent accent outline when selected."""
 
-    def __init__(self, accent: AppColor):
+    def __init__(self, accent: AppColor, *, trigger: bool):
         super().__init__()
         self.accent = accent
+        self.trigger = trigger
+        self.corner_radius = 26 if trigger else 6
         self.setCursor(Qt.CursorShape.OpenHandCursor)
-        self.setMinimumHeight(72)
+        self.setMinimumHeight(62 if trigger else 72)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setBorderRadius(6)
+        self.setBorderRadius(self.corner_radius)
         self._selected = False
 
     def set_selected(self, selected: bool):
@@ -83,14 +85,19 @@ class ScriptNodeCard(SimpleCardWidget):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(self.accent.color(), 3)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen)
-        painter.drawLine(3, 10, 3, self.height() - 10)
-        if self._selected:
+        if not self.trigger:
+            pen = QPen(self.accent.color(), 3)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(3, 10, 3, self.height() - 10)
+        if self.trigger or self._selected:
+            color = QColor(self.accent.color())
+            if not self._selected:
+                color.setAlpha(145)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(self.accent.color(), 2))
-            painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 6, 6)
+            painter.setPen(QPen(color, 2 if self._selected else 1))
+            radius = self.corner_radius
+            painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), radius, radius)
 
 
 class ScriptInspectorSection(SimpleCardWidget):
@@ -424,10 +431,10 @@ class ScriptEditor(QDialog):
     def _node_card(self, node: d.Node, index: int, count: int, commands):
         trigger = isinstance(node, d.Trigger)
         accent = AppColor.SCRIPT_PURPLE if trigger else AppColor.SCRIPT_TEAL
-        card = ScriptNodeCard(accent)
+        card = ScriptNodeCard(accent, trigger=trigger)
         card.set_selected(node.id == self._selected_node_id)
         layout = QHBoxLayout(card)
-        layout.setContentsMargins(12, 9, 10, 9)
+        layout.setContentsMargins(12, 8, 12, 8)
         layout.setSpacing(10)
 
         glyph = ScriptIconTile(self._node_icon(node), accent, card)
@@ -461,7 +468,13 @@ class ScriptEditor(QDialog):
         detail.setVisible(bool(summary))
         identity_layout.addWidget(name)
         identity_layout.addWidget(detail)
-        layout.addWidget(identity, 1)
+        if trigger:
+            for label in (name, detail):
+                label.setWordWrap(False)
+                label.setText(
+                    label.fontMetrics().elidedText(label.text(), Qt.TextElideMode.ElideRight, 226)
+                )
+        layout.addWidget(identity, 1, Qt.AlignmentFlag.AlignVCenter)
 
         menu = card.options_menu = RoundMenu(parent=card)
         edit_action = Action(FluentIcon.EDIT, tr("Edit"), menu)
