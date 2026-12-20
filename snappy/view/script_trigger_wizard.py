@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QListWidgetItem,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -221,10 +222,7 @@ class ScriptTriggerWizard(FormDialog):
         self.page_host.setStyleSheet("QWidget#triggerWizardPageHost { background: transparent; }")
         self.page_layout = QVBoxLayout(self.page_host)
         self.page_layout.setContentsMargins(1, 1, 1, 1)
-        self.page_stack = QWidget(self.page_host)
-        self.page_stack_layout = QVBoxLayout(self.page_stack)
-        self.page_stack_layout.setContentsMargins(0, 0, 0, 0)
-        self.page_stack_layout.setSpacing(0)
+        self.page_stack = QStackedWidget(self.page_host)
         self.page_layout.addWidget(self.page_stack)
         self.pages.setWidget(self.page_host)
         self.viewLayout.insertWidget(5, self.pages, 1)
@@ -596,7 +594,7 @@ class ScriptTriggerWizard(FormDialog):
 
     def _show_step(self, step: int):
         self.step = step
-        self.page_stack_layout.setCurrentWidget(
+        self.page_stack.setCurrentWidget(
             (self.event_page, self.scope_page, self.filter_page, self.activation_page)[step]
         )
         self.step_heading.setText(tr(self.PAGE_HEADINGS[step]))
@@ -686,5 +684,5 @@ class ScriptTriggerWizard(FormDialog):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
-        self.page_stack_layout.addWidget(page)
+        self.page_stack.addWidget(page)
         return page
