@@ -26,6 +26,8 @@ from snappy.model.script_management.repository_edits import (
     repository_resource_path,
 )
 from snappy.model.script_management.repository_operations import (
+    RepositoryConflictError,
+    RepositoryOperationError,
     RepositoryOperations,
     RepositoryPushStatusError,
     RepositoryPushUncertainError,
@@ -63,8 +65,7 @@ class RepositoryManagerController(QObject):
         self.view.create_requested.connect(lambda: self._add(False))
         self.view.clone_requested.connect(lambda: self._add(True))
         self.view.refresh_requested.connect(self.refresh)
-        self.view.operation_requested.connect(self.operation)
-        self.view.commit_requested.connect(self.commit)
+        self.view.sync_requested.connect(self.synchronize)
         self.view.disconnect_requested.connect(self.disconnect)
         self.view.remove_requested.connect(self.preview_removal)
         self.view.details_requested.connect(self.details)
@@ -117,17 +118,42 @@ class RepositoryManagerController(QObject):
                 tr("Push completed, but the repository status could not be refreshed.")
             )
         elif isinstance(error, RemoteRepositoryNotInitializedError):
-            self.view.show_error(
-                tr("The remote is not empty and has no Snappy repo.json file.")
-            )
+            self.view.show_error(tr("The remote is not empty and has no Snappy repo.json file."))
         elif isinstance(error, GitUnavailableError):
             self.view.show_error(tr("Git is unavailable."))
         else:
             self.view.show_error(tr("Repository operation failed: {error}", error=str(error)))
 
     def refresh(self):
-        """List checkouts even if Git is unavailable on this computer."""
-        self._run(lambda: RepositoryCheckout(self.root, Path("git")).list_checkouts())
+        """Refresh local rows and upstream summaries in the background."""
+        configured_git = app_settings.get(AppSettings.script_git_path)
+
+        def work():
+            listing = RepositoryCheckout(self.root, Path("git")).list_checkouts()
+            statuses, conflicts = {}, {}
+            try:
+                git = resolve_git(configured_git)
+            except GitUnavailableError:
+                return listing, statuses, conflicts
+            for entry in (
+                *listing.ready,
+                *(issue for issue in listing.issues if issue.reason == "invalid"),
+            ):
+                try:
+                    statuses[entry.identity] = RepositoryOperations(
+                        self.root, entry.identity, git
+                    ).overview()
+                except RepositoryConflictError:
+                    conflicts[entry.identity] = (
+                        entry.content.metadata.name
+                        if isinstance(entry, CreatedCheckout)
+                        else str(self.root / entry.identity)
+                    )
+                except (RepositoryOperationError, OSError, ValueError):
+                    continue
+            return listing, statuses, conflicts
+
+        self._run(work, display=lambda result: self.view.show_checkouts(*result))
 
     def _add(self, clone):
         dialog = RepositoryInputDialog(self.view, clone=clone)
@@ -146,13 +172,14 @@ class RepositoryManagerController(QObject):
                 if clone or remote
                 else service.create(Repository(name, now, now, description))
             )
-            return service.list_checkouts(), checkout.identity
+            status = RepositoryOperations(self.root, checkout.identity, service.git).overview()
+            return service.list_checkouts(), checkout.identity, status
 
         def display(result):
-            checkouts, identity = result
+            checkouts, identity, status = result
             self.view.show_checkouts(checkouts)
             self.view.select_checkout(identity)
-            self.operation("status", identity)
+            self.view.show_status(identity, status)
 
         self._run(work, display=display)
 
@@ -233,6 +260,9 @@ class RepositoryManagerController(QObject):
             details.set_snapshot(
                 CreatedCheckout(identity, self.root / identity, snapshot.content), snapshot
             )
+            status = self.view.status_by_identity.get(identity)
+            if status is not None:
+                self.view.status_by_identity[identity] = replace(status, modified=True)
             self.view.show_checkouts(listing)
             if on_success is not None:
                 on_success(snapshot)
@@ -410,7 +440,9 @@ class RepositoryManagerController(QObject):
 
         def work():
             git = resolve_git(configured_git)
-            status = RepositoryOperations(self.root, identity, git).configure_remote(remote)
+            service = RepositoryOperations(self.root, identity, git)
+            service.configure_remote(remote)
+            status = service.overview()
             return RepositoryCheckout(self.root, git).list_checkouts(), status
 
         def display(result):
@@ -420,49 +452,35 @@ class RepositoryManagerController(QObject):
 
         self._run(work, display=display)
 
-    def operation(self, action, identity):
-        if action not in {"status", "fetch", "pull", "push"}:
-            raise ValueError("Unsupported repository operation")
+    def synchronize(self, identity):
         configured_git = app_settings.get(AppSettings.script_git_path)
 
         def work():
             git = resolve_git(configured_git)
-            service = RepositoryOperations(self.root, identity, git)
-            result = getattr(service, action)()
+            status = RepositoryOperations(self.root, identity, git).synchronize()
             try:
-                status = service.status() if action == "push" else result
-                snapshot = RepositoryCheckout(self.root, git).list_checkouts()
-            except Exception:
-                if action == "push":
-                    raise RepositoryPushStatusError(
-                        "Push completed; status refresh failed"
-                    ) from None
-                raise
-            return snapshot, status
+                return RepositoryCheckout(self.root, git).list_checkouts(), status
+            except (OSError, ValueError, RuntimeError):
+                raise RepositoryPushStatusError(
+                    "Synchronization completed; status refresh failed"
+                ) from None
 
         def display(result):
             snapshot, status = result
             self.view.show_checkouts(snapshot)
             self.view.show_status(identity, status)
 
-        self._run(work, display=display)
+        def failed(error):
+            if isinstance(error, RepositoryConflictError):
+                entry = next(
+                    (entry for entry in self.view.entries if entry.identity == identity), None
+                )
+                name = entry.content.metadata.name if entry else str(self.root / identity)
+                self.view.show_conflict(identity, name)
+            else:
+                self._error(error)
 
-    def commit(self, identity, paths, message):
-        configured_git = app_settings.get(AppSettings.script_git_path)
-
-        def work():
-            git = resolve_git(configured_git)
-            service = RepositoryOperations(self.root, identity, git)
-            service.commit(tuple(paths), message)
-            status = service.status()
-            return RepositoryCheckout(self.root, git).list_checkouts(), status
-
-        def display(result):
-            snapshot, status = result
-            self.view.show_checkouts(snapshot)
-            self.view.show_status(identity, status)
-
-        self._run(work, display=display)
+        self._run(work, display=display, on_error=failed)
 
     def disconnect_repository(self, identity):
         if not confirm(

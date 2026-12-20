@@ -2,7 +2,7 @@
 
 from pylizlib.qtfw.ui.forms import FormDialog, ValidationMessage
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QPalette
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
@@ -22,6 +22,7 @@ from qfluentwidgets import (
     ListWidget,
     PushButton,
     TitleLabel,
+    isDarkTheme,
     qconfig,
 )
 
@@ -36,7 +37,6 @@ def _expand_repository_fields(dialog, *fields):
     for field in fields:
         field.setMinimumWidth(620)
         field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-
 
 
 class RepositoryInputDialog(FormDialog):
@@ -55,7 +55,8 @@ class RepositoryInputDialog(FormDialog):
         self.remote.setClearButtonEnabled(True)
         self.help = CaptionLabel(
             tr(
-                "Connect to a remote script repository. Empty remotes are initialized with repo.json."
+                "Connect to a remote script repository. "
+                "Empty remotes are initialized with repo.json."
                 if clone
                 else "Create locally, or clone an empty remote and initialize repo.json."
             ),
@@ -74,55 +75,8 @@ class RepositoryInputDialog(FormDialog):
         if self.clone and not self.remote.text().strip():
             self.show_error(tr("Enter a remote URL."))
             return False
-        if (
-            not self.clone
-            and not self.name.text().strip()
-            and not self.remote.text().strip()
-        ):
+        if not self.clone and not self.name.text().strip() and not self.remote.text().strip():
             self.show_error(tr("Enter a repository name."))
-            return False
-        self.show_error("")
-        return True
-
-
-class RepositoryCommitDialog(FormDialog):
-    """Choose changed files and a message without replacing staged changes."""
-
-    def __init__(self, parent: QWidget, files):
-        super().__init__(tr("Commit changes"), parent, translate=tr)
-        self.yesButton.setText(tr("Commit"))
-        form = self.form()
-        self.files = ListWidget(self)
-        self.files.setMinimumHeight(200)
-        for entry in files:
-            suffix = tr("Partially staged") if entry.partially_staged else tr("Already staged")
-            label = entry.path + (" · " + suffix if entry.staged else "")
-            item = QListWidgetItem(label)
-            item.setData(Qt.ItemDataRole.UserRole, entry.path)
-            if entry.partially_staged:
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
-            else:
-                item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                item.setCheckState(Qt.CheckState.Unchecked)
-            self.files.addItem(item)
-        form.addRow(self.files)
-        self.message = LineEdit(self)
-        form.addRow(tr("Commit message"), self.message)
-        _expand_repository_fields(self, self.message)
-
-    def selected_paths(self):
-        return tuple(
-            self.files.item(index).data(Qt.ItemDataRole.UserRole)
-            for index in range(self.files.count())
-            if self.files.item(index).checkState() == Qt.CheckState.Checked
-        )
-
-    def validate(self) -> bool:
-        if not self.selected_paths():
-            self.show_error(tr("Select at least one file."))
-            return False
-        if not self.message.text().strip():
-            self.show_error(tr("Enter a commit message."))
             return False
         self.show_error("")
         return True
@@ -369,8 +323,7 @@ class RepositoryManagerWindow(QWidget):
     create_requested = Signal()
     clone_requested = Signal()
     refresh_requested = Signal()
-    operation_requested = Signal(str, str)
-    commit_requested = Signal(str, object, str)
+    sync_requested = Signal(str)
     disconnect_requested = Signal(str)
     remove_requested = Signal(str)
     details_requested = Signal(str)
@@ -396,9 +349,7 @@ class RepositoryManagerWindow(QWidget):
 
         title = TitleLabel(tr("Manage repositories"), self)
         title.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        subtitle = CaptionLabel(
-            tr("Manage and synchronize reusable script repositories."), self
-        )
+        subtitle = CaptionLabel(tr("Manage and synchronize reusable script repositories."), self)
         subtitle.setWordWrap(True)
         subtitle.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         layout.addWidget(title)
@@ -414,11 +365,7 @@ class RepositoryManagerWindow(QWidget):
         self.details_button = PushButton(tr("Details"), self, FluentIcon.INFO)
         self.disconnect_button = PushButton(tr("Disconnect"), self, FluentIcon.CLOSE)
         self.remove_button = PushButton(tr("Remove local copy"), self, FluentIcon.DELETE)
-        self.inspect = PushButton(tr("Inspect status"), self, FluentIcon.SEARCH)
-        self.fetch = PushButton(tr("Fetch"), self, FluentIcon.DOWNLOAD)
-        self.pull = PushButton(tr("Pull"), self, FluentIcon.DOWN)
-        self.push = PushButton(tr("Push"), self, FluentIcon.UP)
-        self.commit_button = PushButton(tr("Commit"), self, FluentIcon.SAVE)
+        self.sync_button = PushButton(tr("Synchronize"), self, FluentIcon.SYNC)
         self.remote_button = PushButton(tr("Set remote"), self, FluentIcon.LINK)
 
         for button in (
@@ -428,11 +375,7 @@ class RepositoryManagerWindow(QWidget):
             self.details_button,
             self.disconnect_button,
             self.remove_button,
-            self.inspect,
-            self.fetch,
-            self.pull,
-            self.push,
-            self.commit_button,
+            self.sync_button,
             self.remote_button,
         ):
             button.setFixedHeight(34)
@@ -444,16 +387,23 @@ class RepositoryManagerWindow(QWidget):
             self.command_bar.addWidget(button)
         self.command_bar.addSeparator()
         for button in (
-            self.inspect,
-            self.fetch,
-            self.pull,
-            self.push,
-            self.commit_button,
+            self.sync_button,
             self.remote_button,
         ):
             self.command_bar.addWidget(button)
         self.command_bar.setMinimumWidth(self.command_bar.suitableWidth())
         layout.addWidget(self.command_bar)
+
+        self.conflict_banner = BodyLabel("", self)
+        self.conflict_banner.setTextFormat(Qt.TextFormat.PlainText)
+        self.conflict_banner.setWordWrap(True)
+        self.conflict_banner.setContentsMargins(14, 10, 14, 10)
+        self.conflict_banner.setTextColor(QColor("#861c23"), QColor("#ffdddd"))
+        self.conflict_banner.setObjectName("repositoryConflicts")
+        self.conflict_banner.hide()
+        layout.addWidget(self.conflict_banner)
+        self.conflicts = {}
+        self._apply_background()
 
         self.empty_state = CaptionLabel(
             tr("No repositories yet. Use Create or Connect above to add one."), self
@@ -461,23 +411,27 @@ class RepositoryManagerWindow(QWidget):
         self.empty_state.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_state.setWordWrap(True)
         self.empty_state.setMinimumHeight(140)
-        self.empty_state.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
+        self.empty_state.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         layout.addWidget(self.empty_state, 1)
 
         self.table = _RepositoryTableWidget(
-            self, column_weights=(0.18, 0.25, 0.22, 0.13, 0.11, 0.11)
+            self,
+            column_weights=(0.15, 0.14, 0.08, 0.13, 0.09, 0.068, 0.068, 0.068, 0.068, 0.068, 0.072),
         )
-        self.table.setColumnCount(6)
+        self.table.setColumnCount(11)
         self.table.setHorizontalHeaderLabels(
             [
                 tr("Repository"),
                 tr("Description"),
-                tr("Definitions"),
                 tr("Branch"),
                 tr("Remote"),
                 tr("Working tree"),
+                tr("Local variables"),
+                tr("Remote variables"),
+                tr("Local commands"),
+                tr("Remote commands"),
+                tr("Local scripts"),
+                tr("Remote scripts"),
             ]
         )
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -503,11 +457,7 @@ class RepositoryManagerWindow(QWidget):
         self.create_button.clicked.connect(self.create_requested.emit)
         self.clone_button.clicked.connect(self.clone_requested.emit)
         self.refresh_button.clicked.connect(self.refresh_requested.emit)
-        self.inspect.clicked.connect(lambda: self._request("status"))
-        self.fetch.clicked.connect(lambda: self._request("fetch"))
-        self.pull.clicked.connect(lambda: self._request("pull"))
-        self.push.clicked.connect(lambda: self._request("push"))
-        self.commit_button.clicked.connect(self._commit)
+        self.sync_button.clicked.connect(self._sync)
         self.remote_button.clicked.connect(self._remote)
         self.details_button.clicked.connect(self._details)
         self.disconnect_button.clicked.connect(self._disconnect)
@@ -519,6 +469,12 @@ class RepositoryManagerWindow(QWidget):
         palette = self.palette()
         palette.setColor(QPalette.ColorRole.Window, AppColor.DOCUMENT_BACKGROUND.color())
         self.setPalette(palette)
+        if hasattr(self, "conflict_banner"):
+            background, border = ("#472329", "#ac4652") if isDarkTheme() else ("#fce8e8", "#db8b90")
+            self.conflict_banner.setStyleSheet(
+                f"QLabel#repositoryConflicts {{ background: {background}; "
+                f"border: 1px solid {border}; border-radius: 6px; }}"
+            )
 
     def set_busy(self, busy: bool):
         self.busy = busy
@@ -530,21 +486,57 @@ class RepositoryManagerWindow(QWidget):
     def show_error(self, message: str):
         self.error.show_message(message)
 
-    def show_checkouts(self, result):
-        """Replace the table rows while retaining the selected local identity."""
+    def show_checkouts(self, result, statuses=None, conflicts=None):
+        """Refresh rows and retain the selection and available Git summaries."""
         selected = self._selected()
-        self.status_by_identity.clear()
         self.entries = result.ready
-        self._refresh_table(selected)
-        if result.issues:
-            self.show_error(tr("Some repositories are unavailable or busy."))
+        if statuses is not None:
+            self.status_by_identity = statuses
+        if conflicts is not None:
+            self.conflicts = conflicts
         else:
-            self.show_error("")
+            registered = {entry.identity for entry in (*result.ready, *result.issues)}
+            self.conflicts = {
+                identity: name
+                for identity, name in self.conflicts.items()
+                if identity in registered
+            }
+        self._refresh_conflict_banner()
+        self._refresh_table(selected)
+        self.show_error(tr("Some repositories are unavailable or busy.") if result.issues else "")
 
     def show_status(self, identity, status):
-        """Display status without retaining or exposing a remote URL."""
         self.status_by_identity[identity] = status
+        self.conflicts.pop(identity, None)
+        self._refresh_conflict_banner()
         self._refresh_table(self._selected())
+
+    def show_conflict(self, identity, name):
+        self.conflicts[identity] = name
+        self._refresh_conflict_banner()
+        self._refresh_table(self._selected())
+
+    def _refresh_conflict_banner(self):
+        names = ", ".join(self.conflicts.values())
+        self.conflict_banner.setText(
+            tr("Resolve Git conflicts manually, then refresh: {repositories}", repositories=names)
+        )
+        self.conflict_banner.setVisible(bool(names))
+
+    @staticmethod
+    def _remote_state(status):
+        if not status:
+            return "—"
+        if not status.remote_configured:
+            return tr("No remote")
+        if status.remote_unavailable:
+            return tr("Remote unavailable")
+        if status.ahead_behind is None:
+            return tr("Remote branch not published")
+        ahead, behind = status.ahead_behind
+        if ahead or behind:
+            return tr("{ahead} ahead · {behind} behind", ahead=ahead, behind=behind)
+        return tr("Up to date")
 
     def select_checkout(self, identity: str):
         for row, entry in enumerate(self.entries):
@@ -566,27 +558,30 @@ class RepositoryManagerWindow(QWidget):
             for row, entry in enumerate(self.entries):
                 content = entry.content
                 status = self.status_by_identity.get(entry.identity)
-                definitions = tr(
-                    "{variables} variables · {commands} commands · {scripts} scripts",
-                    variables=len(content.variables),
-                    commands=len(content.commands),
-                    scripts=len(content.scripts),
+                remote = (
+                    status.remote_counts
+                    if status and status.remote_counts is not None
+                    else ("—", "—", "—")
                 )
+                conflict = entry.identity in self.conflicts
                 values = (
                     content.metadata.name,
                     content.metadata.description or "—",
-                    definitions,
-                    (status.branch or tr("Detached")) if status else tr("Not inspected"),
-                    (
-                        tr("Remote configured") if status.remote_configured else tr("No remote")
-                    )
-                    if status
-                    else tr("Not inspected"),
-                    (
-                        tr("Local changes") if status.modified else tr("No local changes")
-                    )
-                    if status
-                    else tr("Not inspected"),
+                    (status.branch or tr("Detached")) if status else "—",
+                    self._remote_state(status),
+                    tr("Conflicts")
+                    if conflict
+                    else (
+                        (tr("Local changes") if status.modified else tr("No local changes"))
+                        if status
+                        else "—"
+                    ),
+                    str(len(content.variables)),
+                    str(remote[0]),
+                    str(len(content.commands)),
+                    str(remote[1]),
+                    str(len(content.scripts)),
+                    str(remote[2]),
                 )
                 for column, value in enumerate(values):
                     tooltip = str(entry.path) if column == 0 else value
@@ -613,18 +608,14 @@ class RepositoryManagerWindow(QWidget):
         entry = next((item for item in self.entries if item.identity == identity), None)
         available = not self.busy and entry is not None
         for button in (
-            self.inspect,
-            self.fetch,
-            self.pull,
-            self.push,
             self.disconnect_button,
             self.remove_button,
             self.details_button,
+            self.sync_button,
             self.remote_button,
         ):
             button.setEnabled(available)
         if entry is None:
-            self.commit_button.setEnabled(False)
             self.details.clear()
             self.details.hide()
             return
@@ -637,10 +628,10 @@ class RepositoryManagerWindow(QWidget):
             scripts=len(content.scripts),
         )
         status = self.status_by_identity.get(identity)
-        self.commit_button.setEnabled(
-            not self.busy
-            and status is not None
-            and any(not item.partially_staged for item in status.files)
+        self.sync_button.setEnabled(
+            available
+            and identity not in self.conflicts
+            and (status is None or bool(status.branch) and status.remote_configured)
         )
         if status is not None:
             text += "\n" + tr("Branch: {branch}", branch=status.branch or tr("Detached"))
@@ -671,19 +662,10 @@ class RepositoryManagerWindow(QWidget):
         if identity:
             self.disconnect_requested.emit(identity)
 
-    def _commit(self):
-        identity = self._selected()
-        status = self.status_by_identity.get(identity)
-        if status is None:
-            return
-        dialog = RepositoryCommitDialog(self, status.files)
-        if dialog.exec():
-            self.commit_requested.emit(identity, dialog.selected_paths(), dialog.message.text())
-
-    def _request(self, operation):
+    def _sync(self):
         identity = self._selected()
         if identity:
-            self.operation_requested.emit(operation, identity)
+            self.sync_requested.emit(identity)
 
     def validate(self) -> bool:
         return not self.busy
