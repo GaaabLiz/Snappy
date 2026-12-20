@@ -4,6 +4,7 @@ from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import (
+    CaptionLabel,
     FluentStyleSheet,
     StrongBodyLabel,
     renderQss,
@@ -49,6 +50,9 @@ def test_save_keeps_editor_open_and_refreshes_base(qtbot, tmp_path):
     assert any(label.text() == "Play" for label in card.findChildren(StrongBodyLabel))
     assert editor.canvas.cards["play"].y() == 0
     assert editor.canvas.cards["edit"].y() > editor.canvas.cards["play"].y()
+    assert card.findChild(CaptionLabel, "nodeKindBadge").text() == "Trigger"
+    action = editor.canvas.cards["edit"].widget()
+    assert action.findChild(CaptionLabel, "nodeKindBadge").text() == "Action"
     assert editor.save()
     assert editor.isVisible()
     assert editor.windowModality() == Qt.WindowModality.ApplicationModal

@@ -566,13 +566,24 @@ class ScriptEditor(QDialog):
         detail.setVisible(bool(summary))
         identity_layout.addWidget(name)
         identity_layout.addWidget(detail)
+        badge = CaptionLabel(tr("Trigger") if trigger else tr("Action"), card)
+        badge.setObjectName("nodeKindBadge")
+        tile = AppColor.SCRIPT_PURPLE_TILE if trigger else AppColor.SCRIPT_TEAL_TILE
+        badge.setStyleSheet(
+            f"color: {accent.css()}; background: {tile.css()}; "
+            "border-radius: 8px; padding: 3px 8px;"
+        )
+        badge.ensurePolished()
         if trigger:
             for label in (name, detail):
                 label.setWordWrap(False)
                 label.setText(
-                    label.fontMetrics().elidedText(label.text(), Qt.TextElideMode.ElideRight, 226)
+                    label.fontMetrics().elidedText(
+                        label.text(), Qt.TextElideMode.ElideRight, 216 - badge.sizeHint().width()
+                    )
                 )
         layout.addWidget(identity, 1, Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
 
         return card
 
