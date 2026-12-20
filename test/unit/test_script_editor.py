@@ -1,6 +1,15 @@
 from datetime import UTC, datetime
 
-from qfluentwidgets import FluentStyleSheet, renderQss
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
+from PySide6.QtWidgets import QApplication
+from qfluentwidgets import (
+    FluentStyleSheet,
+    RoundMenu,
+    StrongBodyLabel,
+    TransparentToolButton,
+    renderQss,
+)
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
@@ -38,7 +47,8 @@ def test_save_keeps_editor_open_and_refreshes_base(qtbot, tmp_path):
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
     editor.show()
-    assert editor.node_list.item(0).text() == "Play · Manual start"
+    card = editor.canvas.cards["play"].widget()
+    assert any(label.text() == "Play" for label in card.findChildren(StrongBodyLabel))
     assert editor.save()
     assert editor.isVisible()
     assert not session.dirty
@@ -107,4 +117,102 @@ def test_editor_uses_fluent_dialog_surface(qtbot, tmp_path, monkeypatch):
     assert "QDialog {" in editor.styleSheet()
     assert "background-color:" in editor.styleSheet()
     monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    editor.close()
+
+
+def test_canvas_drag_and_menu_order_persist_in_script(qtbot, tmp_path):
+    from dataclasses import replace
+
+    store, session = make_session(tmp_path)
+    session.put_node(replace(session.script.nodes[1], id="second", name="Second"))
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+    editor.show()
+    qtbot.waitExposed(editor)
+    canvas = editor.canvas
+    source = canvas.mapFromScene(canvas.cards["second"].sceneBoundingRect().center())
+    destination = canvas.mapFromScene(canvas.cards["edit"].sceneBoundingRect().center())
+    qtbot.mousePress(canvas.viewport(), Qt.MouseButton.LeftButton, pos=source)
+    qtbot.mouseMove(canvas.viewport(), pos=destination)
+    qtbot.mouseRelease(canvas.viewport(), Qt.MouseButton.LeftButton, pos=destination)
+    assert [node.id for node in session.script.nodes] == ["play", "second", "edit"]
+    assert canvas.cards["second"].y() < canvas.cards["edit"].y()
+    edit = canvas.cards["edit"]
+    card = edit.widget()
+    button = card.findChild(TransparentToolButton)
+    menu = card.findChild(RoundMenu)
+    pos = canvas.mapFromScene(edit.mapToScene(button.geometry().center()))
+    qtbot.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    qtbot.waitUntil(menu.isVisible)
+    move_up = next(action for action in menu.actions() if action.text() == "Move up")
+    menu.close()
+    move_up.trigger()
+    assert [node.id for node in session.script.nodes] == ["play", "edit", "second"]
+    assert editor.save()
+    assert store.snapshot().definitions[session.key].definition.nodes == session.script.nodes
+    editor.close()
+
+
+def test_empty_canvas_and_script_appearance(qtbot, tmp_path, monkeypatch):
+    from snappy.model.script_management.serialization import (
+        deserialize_resource,
+        serialize_resource,
+    )
+
+    _, session = make_session(tmp_path)
+    session.update(name="", nodes=())
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+    editor.show()
+    assert not editor.canvas.cards
+    assert not editor.save_button.isEnabled()
+    assert editor.notes_section.body.isHidden()
+    editor.notes_section.toggle.click()
+    assert not editor.notes_section.body.isHidden()
+    editor.name.setText("Deployment")
+    editor.description.setPlainText("First line\nSecond line")
+    editor.notes.setPlainText("Run after review")
+    editor.icon.setCurrentIndex(editor.icon.findData(d.ScriptIcon.TERMINAL))
+    editor.color.setCurrentIndex(editor.color.findData(d.ScriptColor.PURPLE))
+    assert editor.save_button.isEnabled()
+    assert editor.preview_name.text() == "Deployment"
+    restored = deserialize_resource(serialize_resource(session.script))
+    assert restored.icon is d.ScriptIcon.TERMINAL
+    assert restored.color is d.ScriptColor.PURPLE
+    assert restored.description == "First line\nSecond line"
+    assert restored.notes == "Run after review"
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    editor.close()
+
+
+def test_canvas_zoom_and_pan(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    _, session = make_session(tmp_path)
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+    editor.show()
+    qtbot.waitExposed(editor)
+    canvas = editor.canvas
+    viewport = canvas.viewport()
+    origin = QPoint(55, 55)
+    local = QPointF(origin)
+    absolute = QPointF(viewport.mapToGlobal(origin))
+    wheel = QWheelEvent(
+        local,
+        absolute,
+        QPoint(),
+        QPoint(0, 120),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    QApplication.sendEvent(viewport, wheel)
+    assert canvas.transform().m11() > 1
+    before = canvas.mapToScene(origin)
+    target = origin + QPoint(40, 35)
+    qtbot.mousePress(viewport, Qt.MouseButton.LeftButton, pos=origin)
+    qtbot.mouseMove(viewport, pos=target)
+    qtbot.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=target)
+    assert canvas.mapToScene(origin) != before
     editor.close()

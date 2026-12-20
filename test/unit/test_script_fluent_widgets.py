@@ -2,15 +2,14 @@
 
 from datetime import UTC, datetime
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QSplitter, QWidget
 from qfluentwidgets import (
     ComboBox,
     CommandBar,
     LineEdit,
-    ListWidget,
-    SegmentedWidget,
     SimpleCardWidget,
     SwitchButton,
+    TextEdit,
     TransparentDropDownPushButton,
 )
 
@@ -46,23 +45,24 @@ def test_workspace_and_cards_use_fluent_page_template(qtbot):
 
 
 def test_script_and_node_editors_use_fluent_controls(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setattr("snappy.view.script_editor.choose_three", lambda *args: 2)
     _, session = make_session(tmp_path)
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
-    assert isinstance(editor.tabs, SegmentedWidget)
+    assert isinstance(editor.splitter, QSplitter)
     assert isinstance(editor.name, LineEdit)
-    assert isinstance(editor.node_list, ListWidget)
-    editor.tabs.setCurrentItem("nodes")
-    assert editor.pages.currentIndex() == 1
-    editor.tabs.setCurrentItem("information")
-    assert editor.pages.currentIndex() == 0
+    assert isinstance(editor.description, TextEdit)
+    assert isinstance(editor.notes, TextEdit)
+    assert isinstance(editor.icon, ComboBox)
+    assert isinstance(editor.color, ComboBox)
+    assert isinstance(editor.automatic, SwitchButton)
+    assert len(editor.canvas.cards) == 2
 
     parent = QWidget()
     qtbot.addWidget(parent)
     node = ScriptNodeEditor(parent)
     qtbot.addWidget(node)
-    assert isinstance(node.kind, ComboBox)
-    assert isinstance(node.name, LineEdit)
-    assert isinstance(node.backup_source, ComboBox)
-    monkeypatch.setattr("snappy.view.script_editor.choose_three", lambda *args: 2)
+    assert isinstance(node.node_form.kind, ComboBox)
+    assert isinstance(node.node_form.name, LineEdit)
+    assert isinstance(node.node_form.backup_source, ComboBox)
     editor.close()
