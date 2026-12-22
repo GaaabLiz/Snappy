@@ -49,13 +49,18 @@ def test_workspace_plays_and_dismisses_finished_run(qtbot, tmp_path):
     qtbot.waitUntil(
         lambda: bool(history.entries()) and history.entries()[0].status == "succeeded", timeout=8000
     )
-    controller.view.open_history()
-    qtbot.waitUntil(lambda: controller.view.run_list.count() == 1, timeout=5000)
-    controller.view.run_list.setCurrentRow(0)
-    qtbot.waitUntil(lambda: controller.view.dismiss.isEnabled(), timeout=5000)
-    controller.view.dismiss.click()
+    run_id = history.entries()[0].id
+    controller.detail(run_id)
+    dialog = controller.view.history_dialog
+    qtbot.waitUntil(
+        lambda: dialog.selected_id() == run_id and dialog.dismiss.isVisible(), timeout=5000
+    )
+    assert dialog._sections["play"][0].status == "triggered"
+    assert dialog._sections["node"][0].status == "completed"
+    assert "hello" in dialog._sections["node"][0].output
+    dialog.dismiss.click()
     qtbot.waitUntil(lambda: not history.entries(), timeout=5000)
-    qtbot.waitUntil(lambda: controller.view.run_list.count() == 0, timeout=5000)
+    qtbot.waitUntil(lambda: controller.view.history_dialog.run_list.count() == 0, timeout=5000)
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
 

@@ -3,14 +3,12 @@
 from collections.abc import Mapping, Sequence
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QListWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action,
     CaptionLabel,
     CommandBar,
     FluentIcon,
-    ListWidget,
-    PushButton,
     RoundMenu,
     TransparentDropDownPushButton,
 )
@@ -18,8 +16,8 @@ from shiboken6 import isValid
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
-from snappy.view.common.dialogs import apply_fluent_dialog_theme
 from snappy.view.common.frame import SnappyQFrame
+from snappy.view.execution_history import ExecutionHistoryDialog
 from snappy.view.script_card import ScriptCard
 
 
@@ -41,6 +39,10 @@ class ScriptWorkspace(SnappyQFrame):
     stop_requested = Signal(str)
     dismiss_requested = Signal(str)
     detail_requested = Signal(str)
+    history_refresh_requested = Signal()
+    history_folder_requested = Signal(str)
+    history_logs_requested = Signal(str)
+    history_terminal_requested = Signal(str, str)
     enabled_requested = Signal(str, bool)
     variables_requested = Signal()
     commands_requested = Signal()
@@ -68,11 +70,8 @@ class ScriptWorkspace(SnappyQFrame):
         self.runs: tuple[object, ...] = ()
         self.active_ids: set[str] = set()
         self.active_phases: dict[str, str] = {}
-        self.history_dialog: QDialog | None = None
-        self.run_list: ListWidget | None = None
-        self.stop: PushButton | None = None
-        self.detail: PushButton | None = None
-        self.dismiss: PushButton | None = None
+        self.history_dialog: ExecutionHistoryDialog | None = None
+        self.history_terminals: set[tuple[str, str]] = set()
 
     def _setup_command_bar(self) -> None:
         self.create_button = TransparentDropDownPushButton(
@@ -172,14 +171,15 @@ class ScriptWorkspace(SnappyQFrame):
         active_ids: Sequence[str] = (),
         *,
         active_phases: Mapping[str, str] | None = None,
+        terminals: Sequence[tuple[str, str]] = (),
     ) -> None:
         """Refresh execution records for cards and the separate history dialog."""
-        selected = self._selected_run_id()
         self.runs = tuple(runs)
         self.active_ids = set(active_ids)
         self.active_phases = dict(active_phases or {})
+        self.history_terminals = set(terminals)
         self._apply_execution_state()
-        self._refresh_history(selected)
+        self._refresh_history()
 
     def set_automatic_pending(self, script_id: str, pending: bool = True) -> None:
         """Disable one card's switch while its setting is being saved."""
@@ -197,99 +197,28 @@ class ScriptWorkspace(SnappyQFrame):
             )
             card.set_execution_state(script_runs, active_runs, self.active_phases)
 
-    def open_history(self) -> None:
-        """Open the execution history outside the main card list."""
+    def open_history(self, run_id: str | None = None) -> None:
+        """Open the shared history window, optionally selecting a run."""
         if self.history_dialog is None:
-            self._create_history_dialog()
+            dialog = ExecutionHistoryDialog(self.window())
+            dialog.stop_requested.connect(self.stop_requested)
+            dialog.dismiss_requested.connect(self.dismiss_requested)
+            dialog.folder_requested.connect(self.history_folder_requested)
+            dialog.logs_requested.connect(self.history_logs_requested)
+            dialog.terminal_requested.connect(self.history_terminal_requested)
+            dialog.refresh_requested.connect(self.history_refresh_requested)
+            self.history_dialog = dialog
         dialog = self.history_dialog
-        if dialog is None:
-            return
-        self._refresh_history(self._selected_run_id())
+        self._refresh_history()
+        if run_id is not None:
+            dialog.select_execution(run_id)
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
-        if self.run_list is not None:
-            self.run_list.setFocus()
 
-    def _create_history_dialog(self) -> None:
-        dialog = QDialog(self.window())
-        apply_fluent_dialog_theme(dialog)
-        dialog.setWindowTitle(tr("Execution history"))
-        dialog.resize(760, 500)
-        layout = QVBoxLayout(dialog)
-        self.run_list = ListWidget(dialog)
-        layout.addWidget(self.run_list)
-
-        buttons = QHBoxLayout()
-        self.stop = PushButton(tr("Stop"), dialog)
-        self.detail = PushButton(tr("Details"), dialog)
-        self.dismiss = PushButton(tr("Remove from history"), dialog)
-        for button in (self.stop, self.detail, self.dismiss):
-            buttons.addWidget(button)
-        buttons.addStretch(1)
-        layout.addLayout(buttons)
-        self.stop.clicked.connect(self._stop)
-        self.detail.clicked.connect(self._detail)
-        self.dismiss.clicked.connect(self._dismiss)
-        self.run_list.currentRowChanged.connect(self._selection)
-        self.history_dialog = dialog
-        self._refresh_history()
-
-    def _refresh_history(self, selected: str | None = None) -> None:
-        if self.run_list is None:
-            return
-        self.run_list.clear()
-        for run in self.runs:
-            status = (
-                tr("Stopping")
-                if self.active_phases.get(getattr(run, "id", "")) == "stopping"
-                else getattr(run, "status", "")
-            )
-            label = " · ".join(
-                str(part)
-                for part in (
-                    getattr(run, "script_name", ""),
-                    getattr(run, "trigger_name", ""),
-                    getattr(run, "started_at", ""),
-                    status,
-                    getattr(run, "id", "")[:8],
-                )
-                if part
-            )
-            item = QListWidgetItem(label)
-            item.setData(Qt.ItemDataRole.UserRole, getattr(run, "id", ""))
-            self.run_list.addItem(item)
-            if getattr(run, "id", None) == selected:
-                self.run_list.setCurrentItem(item)
-        self._selection()
-
-    def _selected_run_id(self) -> str | None:
-        if self.run_list is None or self.run_list.currentItem() is None:
-            return None
-        return self.run_list.currentItem().data(Qt.ItemDataRole.UserRole)
-
-    def _selection(self, *_: object) -> None:
-        run_id = self._selected_run_id()
-        if self.stop is not None:
-            self.stop.setEnabled(
-                run_id in self.active_ids and self.active_phases.get(run_id) != "stopping"
-            )
-        if self.detail is not None:
-            self.detail.setEnabled(run_id is not None)
-        if self.dismiss is not None:
-            self.dismiss.setEnabled(run_id is not None and run_id not in self.active_ids)
-
-    def _stop(self) -> None:
-        run_id = self._selected_run_id()
-        if run_id is not None:
-            self.stop_requested.emit(run_id)
-
-    def _detail(self) -> None:
-        run_id = self._selected_run_id()
-        if run_id is not None:
-            self.detail_requested.emit(run_id)
-
-    def _dismiss(self) -> None:
-        run_id = self._selected_run_id()
-        if run_id is not None:
-            self.dismiss_requested.emit(run_id)
+    def _refresh_history(self) -> None:
+        if self.history_dialog is not None:
+            phases = {
+                run_id: self.active_phases.get(run_id, "running") for run_id in self.active_ids
+            }
+            self.history_dialog.update_runs(self.runs, phases, self.history_terminals)

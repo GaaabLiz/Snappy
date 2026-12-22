@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
 from qfluentwidgets import FluentIcon, RoundMenu
@@ -77,10 +76,12 @@ def test_scripts_share_one_card_list_and_keep_card_actions(qtbot):
 
 
 def test_history_dialog_keeps_run_controls_and_individual_stop(qtbot):
+    from snappy.model.script_management.execution_inspection import ExecutionInspection
+
     page = ScriptWorkspace()
     qtbot.addWidget(page)
     runs = (
-        SimpleNamespace(
+        ExecutionInspection(
             id="first",
             script_id="job",
             started_at="2026-01-02T00:00:00+00:00",
@@ -88,7 +89,7 @@ def test_history_dialog_keeps_run_controls_and_individual_stop(qtbot):
             script_name="Build",
             trigger_name="Play",
         ),
-        SimpleNamespace(
+        ExecutionInspection(
             id="second",
             script_id="job",
             started_at="2026-01-01T00:00:00+00:00",
@@ -99,22 +100,21 @@ def test_history_dialog_keeps_run_controls_and_individual_stop(qtbot):
     )
     page.update_runs(runs, active_ids=("first",))
     page.open_history()
-    assert page.run_list is not None
-    assert page.stop is not None and page.detail is not None and page.dismiss is not None
-    assert "Stopping" not in page.run_list.item(0).text()
-
-    page.run_list.setCurrentRow(0)
-    assert page.stop.isEnabled() and page.detail.isEnabled() and not page.dismiss.isEnabled()
+    dialog = page.history_dialog
+    assert dialog.selected_id() == "first"
+    assert dialog.stop.isEnabled() and dialog.dismiss.isHidden()
     stopped = []
     page.stop_requested.connect(stopped.append)
-    page.stop.click()
+    dialog.stop.click()
     assert stopped == ["first"]
 
     page.update_runs(runs, active_ids=("first",), active_phases={"first": "stopping"})
-    assert "Stopping" in page.run_list.item(0).text()
-    assert not page.stop.isEnabled()
-    page.run_list.setCurrentRow(1)
-    assert not page.stop.isEnabled() and page.dismiss.isEnabled()
+    assert dialog.heading_badge.itemAt(0).widget().text() == "Stopping"
+    assert not dialog.stop.isEnabled()
+    page.open_history("second")
+    assert page.history_dialog is dialog
+    assert dialog.selected_id() == "second"
+    assert dialog.stop.isHidden() and dialog.dismiss.isVisible()
 
 
 def test_create_button_opens_menu_with_both_creation_paths(qtbot, monkeypatch):
@@ -176,3 +176,36 @@ def test_refresh_skips_deleted_card_controls(qtbot):
     page.update_scripts((script,), {"cmd": "Build"})
 
     assert list(page.cards) == ["manual"]
+
+
+def test_history_updates_selected_node_and_copies_error(qtbot):
+    from dataclasses import replace
+
+    from PySide6.QtWidgets import QApplication
+
+    from snappy.model.script_management.execution_inspection import (
+        ExecutionInspection,
+        ExecutionNode,
+    )
+
+    page = ScriptWorkspace()
+    qtbot.addWidget(page)
+    node = ExecutionNode("command", "Build", "", "RunCommand", "running")
+    run = ExecutionInspection("run", "job", "Package", "running", "", nodes=(node,))
+    page.update_runs((run,), active_ids=(run.id,), terminals=((run.id, node.id),))
+    page.open_history(run.id)
+    dialog = page.history_dialog
+    assert dialog.heading_badge.itemAt(0).widget().text() == "Running"
+    assert dialog._sections[node.id][1]
+
+    node = replace(node, status="failed", detail="File missing", output="stderr preview")
+    page.update_runs((replace(run, status="failed", nodes=(node,)),))
+    assert dialog.selected_id() == run.id
+    assert dialog._sections[node.id][2].toggle.isChecked()
+    dialog.copy_errors.click()
+    assert QApplication.clipboard().text() == "Package\n\nBuild\nFile missing\nstderr preview"
+
+    dialog.search.setText("unrelated")
+    assert dialog.selected_id() is None
+    page.open_history(run.id)
+    assert dialog.selected_id() == run.id

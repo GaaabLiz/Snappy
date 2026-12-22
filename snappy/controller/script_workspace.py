@@ -1,21 +1,13 @@
 """Connect the unified script view to published definitions and execution services."""
 
 import getpass
-import json
 from dataclasses import fields, replace
 from datetime import datetime, timezone
-from types import SimpleNamespace
 from uuid import uuid4
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (
-    QDialog,
-    QFileDialog,
-    QHBoxLayout,
-    QVBoxLayout,
-)
-from qfluentwidgets import ComboBox, PushButton, TextEdit
+from PySide6.QtWidgets import QFileDialog
 from shiboken6 import isValid
 
 from snappy.application.app import AppSettings, app_settings
@@ -34,6 +26,10 @@ from snappy.model.script_management.exchange_file import (
     target_revision,
     verify_exchange_preview,
 )
+from snappy.model.script_management.execution_inspection import (
+    ExecutionInspection,
+    inspect_execution,
+)
 from snappy.model.script_management.imported_script import ImportedScriptSession
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdits
@@ -46,11 +42,9 @@ from snappy.model.script_management.repository_exchange import (
 )
 from snappy.model.script_management.repository_operations import RepositoryOperations
 from snappy.model.script_management.script_editing import ScriptEditingSession
-from snappy.model.script_management.serialization import deserialize_resource
 from snappy.model.script_management.template_copy import copy_template
 from snappy.model.script_management.template_session import TemplateScriptSession
 from snappy.view.common.dialogs import (
-    apply_fluent_dialog_theme,
     choose_detailed_item,
     choose_item,
     confirm,
@@ -169,6 +163,7 @@ class ScriptWorkspaceController(QObject):
         self._jobs = set()
         self._editors = set()
         self._refresh_version = 0
+        self._refresh_pending = False
         self._pending_starts = {}
         self._repository_jobs = 0
         self._repository_manager = None
@@ -184,6 +179,10 @@ class ScriptWorkspaceController(QObject):
         self.view.stop_requested.connect(self.stop)
         self.view.dismiss_requested.connect(self.dismiss)
         self.view.detail_requested.connect(self.detail)
+        self.view.history_refresh_requested.connect(self._poll_history)
+        self.view.history_folder_requested.connect(self._open_run_folder)
+        self.view.history_logs_requested.connect(self._open_run_logs)
+        self.view.history_terminal_requested.connect(self.terminals.reopen)
         self.view.variables_requested.connect(lambda: self.manage(DefinitionKind.VARIABLE))
         self.view.commands_requested.connect(lambda: self.manage(DefinitionKind.COMMAND))
         self.view.repositories_requested.connect(self.manage_repositories)
@@ -224,12 +223,15 @@ class ScriptWorkspaceController(QObject):
         if isValid(self.view):
             show_message(self.view, tr("Scripts"), describe_script_error(error))
 
-    def refresh(self):
+    def refresh(self, *, history_poll=False):
         """Refresh published definitions and history outside the GUI thread."""
+        self._refresh_pending = True
         self._refresh_version += 1
         version = self._refresh_version
 
         def read():
+            if history_poll:
+                return None, None, self._read_execution_history()
             snapshot = self.store.snapshot()
             commands = {
                 record.definition.id: record.definition.name
@@ -246,34 +248,19 @@ class ScriptWorkspaceController(QObject):
                     key=lambda script: (script.name.casefold(), script.id),
                 )
             )
-            rows = []
-            for entry in self.history.entries():
-                script = deserialize_resource(entry.script)
-                trigger = next(
-                    (node.name for node in script.nodes if node.id == entry.trigger_id),
-                    entry.trigger_id,
-                )
-                rows.append(
-                    SimpleNamespace(
-                        id=entry.id,
-                        started_at=entry.started_at,
-                        status=entry.status,
-                        script_id=script.id,
-                        script_name=script.name,
-                        trigger_name=trigger,
-                    )
-                )
-            return scripts, commands, tuple(rows)
+            return scripts, commands, self._read_execution_history()
 
         def display(result):
             if version != self._refresh_version:
                 return
             scripts, commands, entries = result
+            if history_poll:
+                scripts = self.view.scripts
             active = self.service.active_details()
             known = {entry.id for entry in entries}
             names = {script.id: script.name for script in scripts}
             pending = tuple(
-                SimpleNamespace(
+                ExecutionInspection(
                     id=run_id,
                     started_at=tr("Preparing"),
                     status=phase,
@@ -284,16 +271,23 @@ class ScriptWorkspaceController(QObject):
                 for run_id, script_id, phase in active
                 if run_id not in known
             )
-            self.view.update_scripts(scripts, commands)
+            if not history_poll:
+                self.view.update_scripts(scripts, commands)
             self.view.update_runs(
                 (*pending, *entries),
                 tuple(run_id for run_id, _, _ in active),
                 active_phases={run_id: phase for run_id, _, phase in active},
+                terminals=tuple(self.terminals.windows),
             )
             self.active_changed.emit(len(active))
-            self.scripts_changed.emit(scripts)
+            if not history_poll:
+                self.scripts_changed.emit(scripts)
 
-        self._submit(read, display)
+        def finish():
+            if version == self._refresh_version:
+                self._refresh_pending = False
+
+        self._submit(read, display, finally_call=finish)
 
     def create(self):
         now = datetime.now(timezone.utc)
@@ -639,7 +633,10 @@ class ScriptWorkspaceController(QObject):
             manager.open()
             return
         manager = RepositoryManagerController(
-            self.view, self.store.repositories_dir, self._submit, self._track_repository_job,
+            self.view,
+            self.store.repositories_dir,
+            self._submit,
+            self._track_repository_job,
             action_catalogues=(
                 self.store.environment.action_catalogues if self.store.environment else ()
             ),
@@ -918,69 +915,39 @@ class ScriptWorkspaceController(QObject):
             self._error(tr("This execution is active or no longer available."))
         self.refresh()
 
+    def _read_execution_history(self):
+        return tuple(inspect_execution(entry) for entry in self.history.entries())
+
+    def _poll_history(self):
+        # Wait for the current refresh so polling cannot invalidate a slow read.
+        if not self._refresh_pending and (
+            self.service.active_ids()
+            or any(run.status == d.ExecutionStatus.RUNNING for run in self.view.runs)
+        ):
+            self.refresh(history_poll=True)
+
     def detail(self, run_id):
-        self._submit(
-            lambda: next((item for item in self.history.entries() if item.id == run_id), None),
-            self._show_detail,
-        )
+        self.view.open_history(run_id)
+        self.refresh()
 
-    def _show_detail(self, entry):
-        if entry is None:
-            self._error(tr("This execution is not yet available."))
-            return
-        script = deserialize_resource(entry.script)
-        dialog = QDialog(self.view)
-        apply_fluent_dialog_theme(dialog)
-        dialog.setWindowTitle(tr("Execution details"))
-        dialog.resize(700, 500)
-        layout = QVBoxLayout(dialog)
-        text = TextEdit(dialog)
-        text.setReadOnly(True)
-        context = json.loads(entry.context) if entry.context else None
-        text.setPlainText(
-            f"{script.name}\n{entry.status}\n{entry.working_directory}\n\n"
-            + json.dumps(
-                {"context": context, "results": json.loads(entry.results)},
-                ensure_ascii=False,
-                indent=2,
-            )
-        )
-        layout.addWidget(text)
-        controls = QHBoxLayout()
-        nodes = ComboBox(dialog)
-        for run_id, node_id in self.terminals.windows:
-            if run_id == entry.id:
-                nodes.addItem(node_id, userData=node_id)
-        reopen = PushButton(tr("Reopen terminal"), dialog)
-        reopen.setEnabled(nodes.count() > 0)
-        reopen.clicked.connect(lambda: self.terminals.reopen(entry.id, nodes.currentData()))
-        stop = PushButton(tr("Stop"), dialog)
-        stop.setEnabled(entry.id in self.service.active_ids())
-        stop.clicked.connect(lambda: (self.stop(entry.id), stop.setEnabled(False)))
-        controls.addWidget(nodes)
-        controls.addWidget(reopen)
-        controls.addWidget(stop)
-        working = PushButton(tr("Open working directory"), dialog)
-        working.clicked.connect(
-            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(entry.working_directory))
-        )
-        controls.addWidget(working)
-        if entry.log_identifier:
-            logs = PushButton(tr("Open logs"), dialog)
+    def _open_run_folder(self, run_id):
+        run = next((run for run in self.view.runs if run.id == run_id), None)
+        if run and run.working_directory:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(run.working_directory))
 
-            def open_logs():
-                paths = self.service.logs.paths(entry.log_identifier)
-                if paths:
-                    QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths["stdout"].parent)))
-
-            logs.clicked.connect(open_logs)
-            controls.addWidget(logs)
-        layout.addLayout(controls)
-        dialog.exec()
+    def _open_run_logs(self, run_id):
+        run = next((run for run in self.view.runs if run.id == run_id), None)
+        if run and run.log_identifier:
+            paths = self.service.logs.paths(run.log_identifier)
+            if paths:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths["stdout"].parent)))
+            else:
+                self._error(tr("Logs are no longer available for this execution."))
 
     def show_history(self):
         """Open execution history from the dashboard or Scripts command bar."""
         self.view.open_history()
+        self.refresh()
 
     def _run_finished(self, *_):
         self.refresh()
