@@ -72,6 +72,7 @@ class DashboardModel(QObject):
         *,
         show_result_message: bool = False,
         on_result: Callable | None = None,
+        on_incomplete: Callable | None = None,
     ):
         """Start a catalogue action and report its outcome through dashboard signals.
 
@@ -93,12 +94,16 @@ class DashboardModel(QObject):
         """
         if self.operation_active:
             self.signal_on_update_already_running.emit()
+            if on_incomplete:
+                on_incomplete(RuntimeError(tr("Another catalogue operation is running.")))
             return False
         if self._catalogue_reload_pending:
             self.signal_on_heavy_operation_error.emit(
                 tr("Catalogue Error"),
                 tr("Reload the new catalogue with F5 before starting operations."),
             )
+            if on_incomplete:
+                on_incomplete(RuntimeError(tr("Reload the catalogue before installing.")))
             return False
 
         def on_finish(stats: RunnerStatistics, task: CatalogueTask) -> None:
@@ -130,6 +135,8 @@ class DashboardModel(QObject):
                 self.update()
             else:
                 self.signal_on_update_complete.emit()
+            if (cancelled or failed) and on_incomplete is not None:
+                on_incomplete(error if failed else None)
             if not (cancelled or failed) and on_result is not None:
                 try:
                     on_result(task.result)
@@ -150,6 +157,8 @@ class DashboardModel(QObject):
         )
         if not started:
             self.signal_on_update_complete.emit()
+            if on_incomplete:
+                on_incomplete(RuntimeError(tr("The catalogue operation could not start.")))
         return started
 
     def __report_heavy_operation_error(self, error: object, title: str, template: str) -> None:

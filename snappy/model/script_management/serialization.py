@@ -25,6 +25,7 @@ _NODE_TYPES = {
     ("action", "set_ini"): d.SetIni,
     ("action", "set_json"): d.SetJson,
     ("action", "create_backup"): d.CreateBackup,
+    ("action", "install_snapshot"): d.InstallSnapshot,
     ("action", "run_command"): d.RunCommand,
     ("action", "show_alert"): d.ShowAlert,
     ("input", "prompt"): d.InputNode,
@@ -198,7 +199,10 @@ def _document(resource):
     data_features = isinstance(resource, d.Script) and (
         resource.data_links
         or resource.field_bindings
-        or any(isinstance(node, (d.InputNode, d.ShowAlert)) for node in resource.nodes)
+        or any(
+            isinstance(node, (d.InputNode, d.ShowAlert, d.InstallSnapshot))
+            for node in resource.nodes
+        )
     )
     data = _encode(resource)
     if data_features:

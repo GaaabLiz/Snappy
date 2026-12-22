@@ -16,6 +16,9 @@ def ensure_client_paths(
     parent,
     snapshot: Snapshot,
     callback: Callable[[dict[str, Path]], None],
+    *,
+    on_incomplete=None,
+    is_active=lambda: True,
 ) -> None:
     """Load or collect the complete per-profile path mapping on catalogue workers."""
     catalogue = dashboard.snap_catalogue
@@ -29,12 +32,18 @@ def ensure_client_paths(
         return
 
     def loaded(paths: dict[str, Path]):
+        if not is_active():
+            if on_incomplete:
+                on_incomplete(None)
+            return
         if all(association.folder_id in paths for association in snapshot.directories):
             callback(paths)
             return
 
         dialog = ClientPathsDialog(snapshot, paths, parent)
-        if not dialog.exec():
+        if not dialog.exec() or not is_active():
+            if on_incomplete:
+                on_incomplete(None)
             return
         selected = dialog.paths
 
@@ -54,6 +63,7 @@ def ensure_client_paths(
             tr("Saving this computer's folder mapping…"),
             save_mapping,
             on_result=mapping_saved,
+            on_incomplete=on_incomplete,
             update_dashboard=False,
             error_msg_title=tr("Folder mapping error"),
             error_msg_template=tr("The folder mapping could not be saved: {error}"),
@@ -64,6 +74,7 @@ def ensure_client_paths(
         tr("Checking folders for this computer…"),
         lambda: catalogue.get_client_paths(snapshot.id),
         on_result=loaded,
+        on_incomplete=on_incomplete,
         update_dashboard=False,
         error_msg_title=tr("Folder mapping error"),
         error_msg_template=tr("The local folder mapping could not be loaded: {error}"),

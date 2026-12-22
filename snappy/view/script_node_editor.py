@@ -75,6 +75,7 @@ class ScriptNodeForm(QWidget):
         ("Set INI value", d.SetIni),
         ("Set JSON value", d.SetJson),
         ("Create backup", d.CreateBackup),
+        ("Install snapshot", d.InstallSnapshot),
         ("Input", d.InputNode),
         ("Show alert", d.ShowAlert),
     )
@@ -200,6 +201,10 @@ class ScriptNodeForm(QWidget):
         self.backup_catalogue = self._identity(form, "Catalogue ID", "catalogue")
         self.backup_snapshot = self._identity(form, "Snapshot ID", "snapshot")
         self.page_indexes[d.CreateBackup] = self.pages.addWidget(backup)
+        install, form = self._page()
+        self.install_catalogue = self._identity(form, "Catalogue ID", "catalogue")
+        self.install_snapshot = self._identity(form, "Snapshot ID", "snapshot")
+        self.page_indexes[d.InstallSnapshot] = self.pages.addWidget(install)
         prompt, form = self._page()
         if isinstance(node, d.InputNode):
             form.addRow(tr("Type"), BodyLabel(tr(node.value_type.value.capitalize()), prompt))
@@ -420,6 +425,9 @@ class ScriptNodeForm(QWidget):
                     widget.setText(json.dumps(value, ensure_ascii=False))
                 else:
                     widget.setText(value)
+        elif isinstance(node, d.InstallSnapshot):
+            self.install_catalogue.setText(node.catalogue_id)
+            self.install_snapshot.setText(node.snapshot_id)
         elif isinstance(node, d.CreateBackup):
             self._select(self.backup_source, node.source)
             self._select(self.backup_type, node.backup_type)
@@ -462,6 +470,12 @@ class ScriptNodeForm(QWidget):
             if self.command.currentData() is None:
                 raise ValueError(tr("Select a command."))
             return cls(**common, command_id=self.command.currentData())
+        if cls is d.InstallSnapshot:
+            return cls(
+                **common,
+                catalogue_id=self.install_catalogue.text(),
+                snapshot_id=self.install_snapshot.text(),
+            )
         if cls is d.CreateBackup:
             return cls(
                 **common,

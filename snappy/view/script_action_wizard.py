@@ -60,6 +60,12 @@ ACTION_CHOICES = (
     ),
     (d.SetIni, FluentIcon.DOCUMENT, "Set INI value", "Sets a key in an INI file."),
     (d.SetJson, FluentIcon.CODE, "Set JSON value", "Sets a key in a JSON file."),
+    (
+        d.InstallSnapshot,
+        FluentIcon.DOWNLOAD,
+        "Install snapshot",
+        "Installs a snapshot from the current catalogue.",
+    ),
     (d.CreateBackup, FluentIcon.SAVE, "Create backup", "Creates a snapshot backup."),
 )
 
@@ -99,6 +105,8 @@ def action_summary(node: d.Action, commands: dict[str, d.Command] | None = None)
         path = node.target.path if node.target else ""
         value = json.dumps(node.value, ensure_ascii=False)
         return _compact(f"{path}  ·  {node.key}={value}")
+    if isinstance(node, d.InstallSnapshot):
+        return node.snapshot_id
     if isinstance(node, d.CreateBackup):
         source = tr(node.source.value.replace("_", " ").capitalize())
         backup_type = tr(node.backup_type.value.replace("_", " ").capitalize())
@@ -324,10 +332,10 @@ class ScriptActionWizard(FormDialog):
     @property
     def _steps(self):
         steps = [("Type", self.type_page), ("Details", self.details_page)]
-        if self.action_type in INPUTS:
-            if self.script is not None:
+        if self.action_type in INPUTS or self.action_type is d.InstallSnapshot:
+            if self.script is not None and self.action_type in INPUTS:
                 steps.append(("Input values", self.input_page))
-            if self.action_type not in (d.CreateBackup, d.ShowAlert):
+            if self.action_type not in (d.CreateBackup, d.ShowAlert, d.InstallSnapshot):
                 steps.append(("Target file", self.target_page))
             steps.append(("Configure", self.configure_page))
         steps.append(("Review", self.review_page))
@@ -365,6 +373,18 @@ class ScriptActionWizard(FormDialog):
                 widget.hide()
                 widget.deleteLater()
         if self.action_type is d.RunCommand:
+            return
+        if self.action_type is d.InstallSnapshot:
+            section = ActionSection(tr("Install snapshot"), self.configure_page.widget())
+            self.install_references = SnapshotReferences(self.catalogues, section)
+            section.fields.addWidget(self.install_references)
+            if len(self.catalogues) == 1:
+                catalogue = self.install_references.catalogue
+                catalogue.value = self.catalogues[0].id
+                catalogue.button.setText(catalogue.label)
+                catalogue.changed.emit()
+                catalogue.hide()
+            self.configure_layout.addWidget(section)
             return
         if self.action_type is d.CreateBackup:
             self._build_backup_options()
@@ -497,6 +517,10 @@ class ScriptActionWizard(FormDialog):
             return cls(
                 **common, message="" if "message" in bound else self.alert_message.toPlainText()
             )
+        if cls is d.InstallSnapshot:
+            refs = self.install_references
+            refs.require_selection()
+            return cls(**common, catalogue_id=refs.catalogue.value, snapshot_id=refs.snapshot.value)
         if cls is d.CreateBackup:
             configured = (
                 self.backup_source.value is d.TargetSource.CONFIGURED and "snapshot" not in bound
@@ -600,6 +624,8 @@ class ScriptActionWizard(FormDialog):
         summary = action_summary(replace(node, description=""), self._commands())
         if isinstance(node, d.ShowAlert):
             summary = self.alert_message.toPlainText()
+        elif isinstance(node, d.InstallSnapshot):
+            summary = self.install_references.snapshot.label
         elif isinstance(node, d.CreateBackup):
             labels = [tr(node.backup_type.value.replace("_", " ").capitalize())]
             if node.source is d.TargetSource.CONFIGURED:

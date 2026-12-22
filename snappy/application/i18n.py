@@ -8,6 +8,12 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Installs a snapshot from the current catalogue.": {
+        "it": "Installa uno snapshot del catalogo corrente."
+    },
+    "Installing snapshot": {"it": "Installazione dello snapshot"},
+    "Checking snapshot…": {"it": "Verifica dello snapshot…"},
+
     "Configuration": {"it": "Configurazione"},
     "Run this script from the Scripts page.": {"it": "Avvia questo script dalla pagina Script."},
     "Uses the node name when empty.": {"it": "Se lasci vuoto, viene usato il nome del nodo."},

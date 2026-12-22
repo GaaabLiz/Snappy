@@ -285,6 +285,14 @@ class CreateBackup(Action):
 
 
 @dataclass(frozen=True)
+class InstallSnapshot(Action):
+    """Install a snapshot selected from the current catalogue."""
+
+    catalogue_id: str = ""
+    snapshot_id: str = ""
+
+
+@dataclass(frozen=True)
 class RunCommand(Action):
     """Execute one reusable command identified by ``command_id``."""
 

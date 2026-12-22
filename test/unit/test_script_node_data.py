@@ -188,12 +188,14 @@ def test_import_remaps_missing_snapshot_and_preserves_links(qtbot, tmp_path, mon
     controller = workspace.ScriptWorkspaceController(store, service.history, service)
     qtbot.addWidget(controller.view)
     backup = d.CreateBackup("backup", "Backup", catalogue_id="remote", snapshot_id="missing")
+    install = d.InstallSnapshot("install", "Install", catalogue_id="remote", snapshot_id="missing")
     definition = script()
-    definition = replace(definition, nodes=(*definition.nodes, backup))
+    definition = replace(definition, nodes=(*definition.nodes, backup, install))
+    assert deserialize_resource(serialize_resource(definition)) == definition
     monkeypatch.setattr(workspace, "choose_item", lambda parent, title, labels: labels[0])
     actual = controller._remap_template_snapshots(definition)
-    assert actual.nodes[-1].snapshot_id == "available"
-    assert actual.nodes[-1].catalogue_id == "local"
+    assert all(node.snapshot_id == "available" for node in actual.nodes[-2:])
+    assert all(node.catalogue_id == "local" for node in actual.nodes[-2:])
     assert actual.data_links == definition.data_links
     assert actual.field_bindings == definition.field_bindings
     monkeypatch.setattr(workspace, "choose_item", lambda *args: None)
@@ -274,3 +276,27 @@ def test_typed_input_picker_is_on_the_relevant_wizard_step(qtbot, target, field,
     if value_type is not d.NodeValueType.PATH:
         assert "path" not in dialog.node_form.binding_buttons
     dialog.reject()
+
+
+def test_install_action_waits_for_catalogue_completion(qtbot, tmp_path):
+    root = tmp_path / "runs"
+    root.mkdir()
+    service = ExecutionService(ExecutionHistory(tmp_path / "history.sqlite"), root)
+    node = d.InstallSnapshot("install", "Install", catalogue_id="catalogue", snapshot_id="snapshot")
+    definition = replace(
+        script(), nodes=(d.ManualTrigger("go", "Go"), node), data_links=(), field_bindings=()
+    )
+    requests, results = [], []
+    service.install_snapshot = lambda action, done, active: requests.append((action, done, active))
+    service.finished.connect(lambda _, execution: results.append(execution))
+    run_id = "a" * 32
+    service.start(PreparedExecution(d.Execution(run_id, definition, "go", NOW), (), ()))
+    qtbot.waitUntil(lambda: bool(requests))
+    action, done, active = requests[0]
+    assert action is node
+    assert active()
+    assert not results
+    done(None)
+    qtbot.waitUntil(lambda: bool(results))
+    assert results[0].status is d.ExecutionStatus.SUCCEEDED
+    assert results[0].results[0].status is d.ActionStatus.COMPLETED

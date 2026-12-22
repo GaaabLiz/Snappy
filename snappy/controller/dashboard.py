@@ -65,6 +65,7 @@ class DashboardController:
             shells=shell_profiles(),
             parent=self.view,
         )
+        self.script_runtime.service.install_snapshot = self._install_script_snapshot
         self.scripts = self.script_runtime.workspace
         self.catalogue.scripts = self.script_runtime.bridge
         self.backup.scripts = self.script_runtime.bridge
@@ -150,6 +151,33 @@ class DashboardController:
         )
 
         self.cached_data: SnappyData | None = None
+
+    def _install_script_snapshot(self, node, on_done, is_active):
+        catalogue = self.script_runtime.resolve_catalogue(node.catalogue_id)
+        if catalogue is None:
+            on_done(ValueError(tr("The selected catalogue is unavailable")))
+            return
+
+        def lookup():
+            snapshot = catalogue.get_by_id(node.snapshot_id)
+            if snapshot is None:
+                raise ValueError(tr("The selected snapshot is unavailable"))
+            return snapshot
+
+        def install(snapshot):
+            if self.model.snap_catalogue is not catalogue:
+                on_done(ValueError(tr("The selected catalogue changed while waiting")))
+            else:
+                self.catalogue.install_snapshot(snapshot, on_done=on_done, is_active=is_active)
+
+        self.model.run_heavy_operation(
+            tr("Install snapshot"),
+            tr("Checking snapshot…"),
+            lookup,
+            on_result=install,
+            update_dashboard=False,
+            on_incomplete=lambda error: on_done(error, cancelled=error is None),
+        )
 
     def __open_script_history(self):
         self.view.switchTo(self.scripts.view)

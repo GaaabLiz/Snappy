@@ -50,6 +50,7 @@ def status_label(status):
         "waiting_input": tr("Waiting for input"),
         "snapshot_input": tr("Validating snapshot"),
         "showing_alert": tr("Showing alert"),
+        "installing_snapshot": tr("Installing snapshot"),
         "finishing": tr("Finishing"),
         "aborting": tr("Stopping"),
         "succeeded": tr("Succeeded"),
@@ -288,6 +289,7 @@ class ExecutionHistoryDialog(QDialog):
         for status in (
             "running",
             "preparing",
+            "installing_snapshot",
             "stopping",
             "finishing",
             "succeeded",
@@ -432,6 +434,7 @@ class ExecutionHistoryDialog(QDialog):
                         "waiting_input",
                         "snapshot_input",
                         "showing_alert",
+                        "installing_snapshot",
                     }
                 ),
                 reverse=True,
@@ -525,7 +528,15 @@ class ExecutionHistoryDialog(QDialog):
         phase = self.phases.get(run_id)
         self.stop.setVisible(phase is not None)
         self.stop.setEnabled(
-            phase in ("running", "preparing", "waiting_input", "snapshot_input", "showing_alert")
+            phase
+            in (
+                "running",
+                "preparing",
+                "waiting_input",
+                "snapshot_input",
+                "showing_alert",
+                "installing_snapshot",
+            )
         )
         self.dismiss.setVisible(bool(run and phase is None and run.status != "running"))
         self.folder.setEnabled(bool(run and run.working_directory))

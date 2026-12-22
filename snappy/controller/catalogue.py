@@ -77,7 +77,7 @@ class CatalogueController:
         self.view.signal_import_requested.connect(self.__import_zip)
         self.view.signal_export_catalogue_requested.connect(self.__export_catalogue)
         self.view.signal_open_catalogue_folder_requested.connect(self.__open_catalogue_directory)
-        self.view.signal_install_requested.connect(self.__install_snapshot)
+        self.view.signal_install_requested.connect(self.install_snapshot)
         self.view.signal_edit_requested.connect(self.__edit_snapshot)
         self.view.signal_delete_requested.connect(self.__delete_snapshot)
         self.view.signal_open_folder_requested.connect(self.__open_snap_directory)
@@ -330,21 +330,39 @@ class CatalogueController:
         if self.search_page_opener:
             self.search_page_opener(snapshot)
 
-    def __install_snapshot(self, snap: Snapshot):
+    def install_snapshot(self, snap: Snapshot, *, on_done=None, is_active=lambda: True):
         """Map this profile's folders, then prepare the installation confirmation."""
         catalogue = self.dash_model.snap_catalogue
+        if on_done and not is_active():
+            on_done(None, cancelled=True)
+            return
+        incomplete = (lambda error: on_done(error, cancelled=error is None)) if on_done else None
         ensure_client_paths(
             self.dash_model,
             self.view,
             snap,
-            lambda _paths: self.__prepare_snapshot_install(snap, catalogue),
+            lambda _paths: self.__prepare_snapshot_install(snap, catalogue, on_done, is_active),
+            on_incomplete=incomplete,
+            is_active=is_active,
         )
 
-    def __prepare_snapshot_install(self, snap: Snapshot, catalogue):
+    def __prepare_snapshot_install(self, snap: Snapshot, catalogue, on_done, is_active):
         """Read and validate the mapped destinations before confirming installation."""
         logger.debug(f"Installation requested for {snap.name}")
 
+        incomplete = (lambda error: on_done(error, cancelled=error is None)) if on_done else None
+
         def confirm(confirmed: SnapshotInstallationPlan):
+            if not is_active():
+                incomplete(None)
+                return
+            if self.dash_model.snap_catalogue is not catalogue:
+                error = ValueError(tr("The selected catalogue changed while waiting"))
+                if incomplete:
+                    incomplete(error)
+                else:
+                    UiUtils.show_message(tr("Installation error"), str(error))
+                return
             if confirmed.clear_destination:
                 heading = tr("Replace folders")
                 effect = tr("The snapshot will replace the entire contents of these folders.")
@@ -354,21 +372,26 @@ class CatalogueController:
                     "Matching files and folders at the top level will be replaced. "
                     "Other contents will be kept."
                 )
-            if not confirm_operation(
-                self.view,
-                tr("Install snapshot"),
-                tr(
-                    "You are about to install the snapshot “{name}” on this computer.",
-                    name=snap.name,
-                ),
-                tr("Install"),
-                [
-                    self.__automatic_backup_section(
-                        catalogue.settings.bck_before_install_enabled, local=True
+            if (
+                not confirm_operation(
+                    self.view,
+                    tr("Install snapshot"),
+                    tr(
+                        "You are about to install the snapshot “{name}” on this computer.",
+                        name=snap.name,
                     ),
-                    ConfirmationSection(heading, confirmed.paths, effect),
-                ],
+                    tr("Install"),
+                    [
+                        self.__automatic_backup_section(
+                            catalogue.settings.bck_before_install_enabled, local=True
+                        ),
+                        ConfirmationSection(heading, confirmed.paths, effect),
+                    ],
+                )
+                or not is_active()
             ):
+                if incomplete:
+                    incomplete(None)
                 return
 
             self.dash_model.run_heavy_operation(
@@ -389,6 +412,8 @@ class CatalogueController:
                 success_msg_title=tr("Configuration installed"),
                 success_msg=tr("The configuration has been installed successfully."),
                 error_msg_title=tr("Installation error"),
+                on_result=(lambda _: on_done(None)) if on_done else None,
+                on_incomplete=incomplete,
             )
 
         self.dash_model.run_heavy_operation(
@@ -396,6 +421,7 @@ class CatalogueController:
             tr("Checking associated folders..."),
             lambda: get_installation_plan(catalogue, snap.id),
             on_result=confirm,
+            on_incomplete=incomplete,
             update_dashboard=False,
             error_msg_title=tr("Installation error"),
             error_msg_template=tr("Check the installation destinations and try again.\n\n{error}"),

@@ -104,6 +104,7 @@ class ExecutionService(QObject):
         self.protected = protected
         self.association_scope = association_scope
         self.resolve_catalogue = resolve_catalogue
+        self.install_snapshot = None
         self.verify_event_snapshot = verify_event_snapshot or verify_captured_snapshot
         self.logs = RunLogStore(history.path.parent / "logs")
         self.storage_paths = (
@@ -141,6 +142,7 @@ class ExecutionService(QObject):
             d.SetJson,
             d.CreateBackup,
             d.ShowAlert,
+            d.InstallSnapshot,
         )
         if not actions or any(not isinstance(node, supported) for node in actions):
             raise ValueError("The execution contains unsupported actions")
@@ -405,7 +407,9 @@ class ExecutionService(QObject):
                         for _, group in groupby(
                             actions,
                             key=lambda node: (
-                                node.id if isinstance(node, (d.InputNode, d.ShowAlert)) else None
+                                node.id
+                                if isinstance(node, (d.InputNode, d.ShowAlert, d.InstallSnapshot))
+                                else None
                             ),
                         )
                     ),
@@ -517,12 +521,30 @@ class ExecutionService(QObject):
             self._finish(run_id, replace(prepared.execution, status=status, results=results))
             return
         node = segment[0]
-        if isinstance(node, (d.InputNode, d.ShowAlert)):
+        if isinstance(node, (d.InputNode, d.ShowAlert, d.InstallSnapshot)):
             state["interaction"] = node
             if isinstance(node, d.InputNode):
                 state["phase"] = "waiting_input"
                 self.phase_changed.emit()
                 self.input_requested.emit(run_id, node)
+            elif isinstance(node, d.InstallSnapshot):
+                state["phase"] = "installing_snapshot"
+                self.phase_changed.emit()
+
+                def finished(error=None, *, cancelled=False):
+                    if cancelled:
+                        state["stop"].set()
+                        self._advance(run_id)
+                    else:
+                        self._complete_interaction(run_id, error=error)
+
+                if self.install_snapshot is None:
+                    finished(ValueError("Snapshot installation is unavailable"))
+                else:
+                    try:
+                        self.install_snapshot(node, finished, lambda: not state["stop"].is_set())
+                    except Exception as error:
+                        finished(error)
             else:
                 state["phase"] = "showing_alert"
                 try:

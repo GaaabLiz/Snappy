@@ -263,3 +263,31 @@ def test_create_action_with_typed_source(qtbot, tmp_path, action_type, field_nam
             wizard.result_action.id, field_name, (d.OutputReference(source.id, "value"),)
         ),
     )
+
+
+def test_install_action_uses_named_current_catalogue_snapshot(qtbot, tmp_path):
+    _, session = make_session(tmp_path)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    catalogue = ActionCatalogueOption(
+        "current", "Current", (ActionSnapshotOption("release", "Release"),)
+    )
+    wizard = ScriptActionWizard(
+        parent, session.draft, catalogues=(catalogue,), script=session.script
+    )
+    qtbot.addWidget(wizard)
+    wizard.type_cards[d.InstallSnapshot].radio.setChecked(True)
+    wizard.forward_button.click()
+    wizard.name.setText("Install release")
+    wizard.forward_button.click()
+    assert wizard.pages.currentWidget() is wizard.configure_page
+    assert wizard.install_references.snapshot.options == {"release": "Release"}
+    wizard.forward_button.click()
+    assert wizard.pages.currentWidget() is wizard.configure_page
+    wizard.install_references.snapshot.value = "release"
+    wizard.forward_button.click()
+    assert wizard.pages.currentWidget() is wizard.review_page
+    assert wizard.review_details.text() == "Release"
+    wizard.forward_button.click()
+    assert wizard.result_action.catalogue_id == "current"
+    assert wizard.result_action.snapshot_id == "release"

@@ -276,6 +276,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             *,
             show_result_message=False,
             on_result=None,
+            on_incomplete=None,
             error_msg_title="",
             error_msg_template="",
         ):
@@ -288,6 +289,8 @@ def test_catalogue_controller(monkeypatch, tmp_path):
                 msgs.append(
                     error_msg_template.format(error=error) if error_msg_template else str(error)
                 )
+                if on_incomplete:
+                    on_incomplete(error)
                 return
             if show_result_message:
                 self.result_messages.append(result)
@@ -493,7 +496,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue.install_with_result.return_value = SnapshotOperationResult(
         Path("/backups/install.zip")
     )
-    ctrl.view.signal_install_requested.emit(snap)
+    completed = Mock()
+    ctrl.install_snapshot(snap, on_done=completed)
+    completed.assert_called_once_with(None)
     assert ctrl.dash_model.refresh_requests[-2:] == [False, True]
     assert actions[-2][1:] == (
         ActionType.BACKUP_CREATED,
@@ -506,7 +511,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     FakeMessageBox.res = False
     plan.clear_destination = False
     catalogue.settings.bck_before_install_enabled = False
-    ctrl.view.signal_install_requested.emit(snap)
+    cancelled = Mock()
+    ctrl.install_snapshot(snap, on_done=cancelled)
+    cancelled.assert_called_once_with(None, cancelled=True)
     sections = confirmations[-1][3]
     assert sections[0].description == (
         "No backup of existing local destination folders will be created before installation."

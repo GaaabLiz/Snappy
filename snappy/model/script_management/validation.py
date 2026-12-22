@@ -168,6 +168,7 @@ def validate_structure(resource, *, node_id=None):
             d.SetIni,
             d.SetJson,
             d.CreateBackup,
+            d.InstallSnapshot,
             d.RunCommand,
             d.InputNode,
             d.ShowAlert,
@@ -217,6 +218,9 @@ def validate_structure(resource, *, node_id=None):
                 _text(node.value, "INI value")
             else:
                 _text(node.key, "JSON key", required="key" not in bound)
+        elif isinstance(node, d.InstallSnapshot):
+            _text(node.catalogue_id, "catalogue", required=True)
+            _text(node.snapshot_id, "snapshot", required=True)
         elif isinstance(node, d.CreateBackup):
             if "snapshot" in bound:
                 continue
@@ -336,6 +340,8 @@ def find_local_problems(
                     and node.catalogue_scope is d.CatalogueScope.SELECTED
                 ):
                     catalogue_id, snapshot_ids = node.catalogue_id, node.snapshot_ids
+                elif isinstance(node, d.InstallSnapshot):
+                    catalogue_id, snapshot_ids = node.catalogue_id, (node.snapshot_id,)
                 elif (
                     isinstance(node, d.CreateBackup)
                     and node.source is d.TargetSource.CONFIGURED

@@ -458,7 +458,7 @@ class ScriptWorkspaceController(QObject):
                     catalogue_id=selected[0][0],
                     snapshot_ids=tuple(dict.fromkeys(item[1] for item in selected)),
                 )
-            elif (
+            elif isinstance(node, d.InstallSnapshot) or (
                 isinstance(node, d.CreateBackup)
                 and node.source is d.TargetSource.CONFIGURED
                 and "snapshot" not in bound
