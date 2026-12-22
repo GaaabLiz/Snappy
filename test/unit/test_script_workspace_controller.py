@@ -174,15 +174,14 @@ def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
     )
     messages = []
     monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args))
-    manager.list.setCurrentRow(0)
-    assert manager.export_button.isEnabled()
-    manager.export_button.click()
+    key = next(iter(manager._resources()))
+    assert manager._can_export(key)
+    manager._export_key(key)
     qtbot.waitUntil(lambda: target.exists() and bool(messages), timeout=5000)
     assert preview_exchange(target).exchange.resource.id == "cmd"
-    manager.draft.put(manager._resources()[manager.keys[0]])
+    manager.draft.put(manager._resources()[key])
     manager._refresh()
-    manager.list.setCurrentRow(0)
-    assert not manager.export_button.isEnabled()
+    assert not manager._can_export(key)
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
 
