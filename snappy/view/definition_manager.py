@@ -50,6 +50,7 @@ class DefinitionManagerDialog(FormDialog):
 
     export_requested = Signal(object)
     import_requested = Signal()
+    published = Signal()
 
     def __init__(
         self,
@@ -59,6 +60,7 @@ class DefinitionManagerDialog(FormDialog):
         *,
         save_on_accept: bool = True,
         shareable: bool = False,
+        publish_immediately: bool = False,
         select_command: bool = False,
         command_id: str | None = None,
     ):
@@ -66,10 +68,12 @@ class DefinitionManagerDialog(FormDialog):
             raise ValueError("Only variables and commands have definition editors")
         if select_command and (kind is not DefinitionKind.COMMAND or save_on_accept):
             raise ValueError("Command selection must use an unpublished command draft")
+        self.publish_immediately = publish_immediately
         self.select_command = select_command
         self.selected_command_id = command_id if select_command else None
         self._variable_card_mode = kind is DefinitionKind.VARIABLE and not shareable
         self._command_mode = kind is DefinitionKind.COMMAND
+        self._close_only = self._variable_card_mode or publish_immediately
         self._card_mode = self._variable_card_mode or self._command_mode
         title = tr("Manage definitions")
         super().__init__(title, parent, translate=tr)
@@ -86,7 +90,7 @@ class DefinitionManagerDialog(FormDialog):
         self.import_checks = []
         self._initial_changes = dict(draft.changes)
         self._initial_removals = dict(draft.removals)
-        if not self._variable_card_mode:
+        if not self._close_only:
             self.rejected.connect(self._restore_draft)
         self.kind = kind
         self.save_on_accept = save_on_accept
@@ -198,40 +202,38 @@ class DefinitionManagerDialog(FormDialog):
         self.viewLayout.insertWidget(0, page)
         self.search.textChanged.connect(self._filter_cards)
 
-        if self._command_mode:
+        if not self._close_only:
             if self.select_command:
                 self.yesButton.setText(tr("Select command"))
             self._refresh()
             return
 
-        # This dialog applies variable edits as they are made, so it only has
-        # one neutral close action instead of Save/Cancel confirmation buttons.
         self.buttonGroup.setFixedHeight(72)
         self.buttonLayout.setContentsMargins(24, 18, 24, 18)
         self.yesButton.hide()
         self.cancelButton.hide()
         self.buttonLayout.addStretch(1)
         self.close_button = PushButton(tr("Close"), self.buttonGroup)
-        self.close_button.clicked.connect(self._close_variable_manager)
+        self.close_button.clicked.connect(self._close_manager)
         self.buttonLayout.addWidget(self.close_button)
         self.close_button.setFocus()
         self._refresh()
 
-    def _close_variable_manager(self):
+    def _close_manager(self):
         if self.validate():
             super().accept()
 
     def reject(self):
-        """Treat Escape and window close as the single Close action for variables."""
-        if self._variable_card_mode:
-            self._close_variable_manager()
+        """Treat Escape and window close as the single Close action where applicable."""
+        if self._close_only:
+            self._close_manager()
             return
         super().reject()
 
     def closeEvent(self, event):
-        if self._variable_card_mode:
+        if self._close_only:
             event.ignore()
-            self._close_variable_manager()
+            self._close_manager()
             return
         super().closeEvent(event)
 
@@ -429,7 +431,8 @@ class DefinitionManagerDialog(FormDialog):
         info_action.triggered.connect(lambda checked=False, identity=key: self._info_key(identity))
         export_action = Action(FluentIcon.IMAGE_EXPORT, tr("Export"), options_menu)
         export_action.setEnabled(self._can_export(key))
-        export_action.setToolTip(tr("Save changes before exporting."))
+        if not export_action.isEnabled():
+            export_action.setToolTip(tr("Save changes before exporting."))
         export_action.triggered.connect(
             lambda checked=False, identity=key: self._export_key(identity)
         )
@@ -474,14 +477,28 @@ class DefinitionManagerDialog(FormDialog):
         if self._can_export(key):
             self.export_requested.emit(key)
 
+    def apply_change(self, previous_changes, previous_removals):
+        """Publish a profile edit or keep it in the enclosing editor draft."""
+        if self.publish_immediately:
+            if not self.validate():
+                self.draft.changes = previous_changes
+                self.draft.removals = previous_removals
+                self.import_checks.clear()
+                return
+            self.import_checks.clear()
+            self.published.emit()
+        self._refresh()
+
     def _remove_key(self, key):
+        previous_changes = dict(self.draft.changes)
+        previous_removals = dict(self.draft.removals)
         try:
             self.draft.remove(key)
         except DefinitionInUse as error:
             self.show_error(tr("Used by: ") + ", ".join(error.dependents))
             return
         self.show_error("")
-        self._refresh()
+        self.apply_change(previous_changes, previous_removals)
 
     def _selection(self, row):
         selected = 0 <= row < len(self.keys)
@@ -536,7 +553,7 @@ class DefinitionManagerDialog(FormDialog):
                     self.draft.removals = previous_removals
                     return
             self.draft.put(result)
-            self._refresh()
+            self.apply_change(previous_changes, previous_removals)
 
     def _add(self):
         self._edit_resource()

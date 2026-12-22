@@ -654,11 +654,11 @@ class ScriptWorkspaceController(QObject):
         )
 
     def _show_manager(self, draft, kind):
-        manager = DefinitionManagerDialog(self.view, draft, kind)
+        manager = DefinitionManagerDialog(self.view, draft, kind, publish_immediately=True)
+        manager.published.connect(self.refresh)
         manager.export_requested.connect(lambda key: self.export_definition(key, manager))
         manager.import_requested.connect(lambda: self.import_definition(manager))
-        if manager.exec():
-            self.refresh()
+        manager.exec()
 
     def import_definition(self, manager):
         """Select a file or repository definition and review it in a private draft."""
@@ -797,6 +797,7 @@ class ScriptWorkspaceController(QObject):
             editor.get_variable() if isinstance(resource, d.Variable) else editor.get_definition()
         )
         previous = dict(manager.draft.changes)
+        previous_removals = dict(manager.draft.removals)
         for item in pending:
             manager.draft.put(item)
         if isinstance(result, d.Command):
@@ -805,11 +806,12 @@ class ScriptWorkspaceController(QObject):
             )
             if not review_dialog.exec():
                 manager.draft.changes = previous
+                manager.draft.removals = previous_removals
                 return
             result = review_dialog.resource
         manager.draft.put(result)
         manager.import_checks.append(check)
-        manager._refresh()
+        manager.apply_change(previous, previous_removals)
 
     def remove(self, script_id):
         if self.service.active_ids(script_id) or self._pending_starts.get(script_id, 0):

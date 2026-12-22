@@ -259,3 +259,50 @@ def test_import_origin_is_rechecked_after_automation_question(qtbot, tmp_path, m
     assert not dialog.validate()
     assert len(checks) == 2
     assert draft.changes
+
+
+@pytest.mark.parametrize(
+    ("kind", "definition"),
+    [
+        (DefinitionKind.VARIABLE, VAR),
+        (
+            DefinitionKind.COMMAND,
+            d.Command("cmd", "Prepare", "Ada", NOW, NOW, "echo", "sh", "/bin/sh"),
+        ),
+    ],
+)
+def test_profile_definition_is_exportable_immediately(
+    qtbot, tmp_path, monkeypatch, kind, definition
+):
+    from snappy.model.script_management.definition_store import LocalEnvironment, definition_key
+    from snappy.view.definition_manager import DependencyReviewDialog
+
+    environment = LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
+    store = DefinitionStore(tmp_path, environment=environment)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    manager = DefinitionManagerDialog(
+        parent, DefinitionDraft(store), kind, publish_immediately=True
+    )
+
+    class Editor:
+        def exec(self):
+            return True
+
+        def get_variable(self):
+            return definition
+
+        def get_definition(self):
+            return definition
+
+    monkeypatch.setattr(manager, "_editor", lambda *args, **kwargs: Editor())
+    monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: True)
+    manager._add()
+    key = definition_key(definition)
+    assert store.get(key).definition == definition
+    assert key in manager.keys
+    assert manager.yesButton.isHidden()
+    assert manager.cancelButton.isHidden()
+    with qtbot.waitSignal(manager.export_requested) as emitted:
+        manager._export_key(key)
+    assert emitted.args == [key]
