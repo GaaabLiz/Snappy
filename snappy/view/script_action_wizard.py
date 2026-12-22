@@ -19,6 +19,7 @@ from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
     CheckBox,
+    ComboBox,
     FluentIcon,
     InfoBadge,
     LineEdit,
@@ -34,6 +35,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_store import DefinitionKind
+from snappy.model.script_management.node_data import INPUTS, compatible, outputs, parse_expression
 from snappy.model.script_management.validation import validate_file_target, validate_structure
 from snappy.view.common.script_errors import describe_script_error
 from snappy.view.definition_manager import DefinitionManagerDialog
@@ -43,9 +45,11 @@ from snappy.view.script_action_fields import (
     ActionSection,
     SnapshotReferences,
 )
+from snappy.view.script_output_picker import OutputPicker
 from snappy.view.script_trigger_wizard import TriggerChoiceCard
 
 ACTION_CHOICES = (
+    (d.ShowAlert, FluentIcon.INFO, "Show alert", "Displays a message in Snappy."),
     (d.RunCommand, FluentIcon.COMMAND_PROMPT, "Run command", "Runs a reusable command."),
     (d.ReplaceText, FluentIcon.EDIT, "Replace text", "Finds and replaces text in a file."),
     (
@@ -79,6 +83,8 @@ def action_summary(node: d.Action, commands: dict[str, d.Command] | None = None)
     commands = commands or {}
     if node.description.strip():
         return node.description.strip()
+    if isinstance(node, d.ShowAlert):
+        return _compact(node.message)
     if isinstance(node, d.RunCommand):
         command = commands.get(node.command_id)
         return command.name if command is not None else node.command_id
@@ -108,11 +114,15 @@ def _compact(value: str) -> str:
 class ScriptActionWizard(FormDialog):
     """Add an action only after its type, configuration, and review are complete."""
 
-    def __init__(self, parent: QWidget, draft, *, catalogues=(), shareable=False):
+    def __init__(self, parent: QWidget, draft, *, catalogues=(), shareable=False, script=None):
         super().__init__(tr("Add action"), parent, translate=tr)
         self.widget.setMinimumWidth(820)
         self.widget.setMinimumHeight(min(680, max(580, parent.height() - 24)))
         self.draft = draft
+        self.script = script
+        self.result_links = ()
+        self.result_bindings = ()
+        self.input_pickers = {}
         self.catalogues = tuple(catalogues)
         self.shareable = shareable
         self.initial_changes = dict(draft.changes)
@@ -130,7 +140,7 @@ class ScriptActionWizard(FormDialog):
         stepper_layout.setSpacing(10)
         self.step_labels = []
         self.step_lines = []
-        for _ in range(5):
+        for _ in range(6):
             column = QWidget(self.stepper)
             column_layout = QVBoxLayout(column)
             column_layout.setContentsMargins(0, 0, 0, 0)
@@ -166,6 +176,22 @@ class ScriptActionWizard(FormDialog):
         self.command_section.fields.addWidget(self.command_name)
         self.command_section.fields.addWidget(self.command_button)
         details.addWidget(self.command_section)
+        self.input_page, input_layout = self._scroll_page(tr("Where should the inputs come from?"))
+        source = ActionSection(tr("Input values"), self.input_page.widget())
+        self.input_mode = ActionChoices(
+            (
+                (False, FluentIcon.EDIT, "Enter values myself"),
+                (True, FluentIcon.LINK, "Use a previous node"),
+            ),
+            source,
+        )
+        self.source_node = ComboBox(source)
+        self.source_node.setPlaceholderText(tr("Select a previous node"))
+        source.fields.addWidget(self.input_mode)
+        source.fields.addWidget(self.source_node)
+        input_layout.addWidget(source)
+        self.input_mode.changed.connect(lambda: self.source_node.setVisible(self.input_mode.value))
+        self.source_node.hide()
         self.target_page, self.target_layout = self._scroll_page(tr("Choose the target file"))
         self.configure_page, self.configure_layout = self._scroll_page(tr("Configure the action"))
         self._build_review_page()
@@ -298,8 +324,10 @@ class ScriptActionWizard(FormDialog):
     @property
     def _steps(self):
         steps = [("Type", self.type_page), ("Details", self.details_page)]
-        if self.action_type is not d.RunCommand:
-            if self.action_type is not d.CreateBackup:
+        if self.action_type in INPUTS:
+            if self.script is not None:
+                steps.append(("Input values", self.input_page))
+            if self.action_type not in (d.CreateBackup, d.ShowAlert):
                 steps.append(("Target file", self.target_page))
             steps.append(("Configure", self.configure_page))
         steps.append(("Review", self.review_page))
@@ -313,6 +341,23 @@ class ScriptActionWizard(FormDialog):
             self.command_id = None
         self.configured_type = self.action_type
         self.command_section.setVisible(self.action_type is d.RunCommand)
+        self.input_pickers.clear()
+        self.source_node.clear()
+        candidate_fields = INPUTS.get(self.action_type, {}).values()
+        for position, source in enumerate(self.script.nodes if self.script else (), 1):
+            if any(
+                compatible(value, target)
+                for value in outputs(source).values()
+                for target in candidate_fields
+            ):
+                self.source_node.addItem(f"{position}. {source.name}", userData=source.id)
+        self.source_node.setCurrentIndex(-1)
+        self.input_mode.group.button(0).setChecked(True)
+        option = self.input_mode.group.button(1)
+        option.parentWidget().setEnabled(bool(self.source_node.count()))
+        option.parentWidget().setToolTip(
+            "" if self.source_node.count() else tr("There are no compatible previous nodes.")
+        )
         self._update_command()
         for layout in (self.target_layout, self.configure_layout):
             while layout.count() > 1:
@@ -324,8 +369,16 @@ class ScriptActionWizard(FormDialog):
         if self.action_type is d.CreateBackup:
             self._build_backup_options()
             return
+        if self.action_type is d.ShowAlert:
+            settings = ActionSection(tr("Message"), self.configure_page.widget())
+            self.alert_message = TextEdit(settings)
+            self.alert_message.setMinimumHeight(116)
+            settings.fields.addWidget(self._input_row("message", self.alert_message, settings))
+            self.configure_layout.addWidget(settings)
+            return
         self.target = ActionFileTarget(self.catalogues, self.target_page.widget())
         self.target_layout.addWidget(self.target)
+        self._add_picker("path", self.target.path, self.target.path_row)
         settings = ActionSection(tr("Action settings"), self.configure_page.widget())
         self.configure_layout.addWidget(settings)
         fields = {
@@ -342,12 +395,17 @@ class ScriptActionWizard(FormDialog):
                 else LineEdit(settings)
             )
             widget.setMinimumHeight(90 if isinstance(widget, TextEdit) else 36)
-            field(settings.fields, tr(label), widget)
+            field(settings.fields, tr(label), self._input_row(key, widget, settings))
             self.values[key] = widget
         if self.action_type is d.ReplaceRegex:
             self.first_only = CheckBox(tr("Replace first match only"), settings)
             self.first_only.setChecked(True)
             settings.fields.addWidget(self.first_only)
+            self.linked_boolean = LineEdit(settings)
+            self.linked_boolean.setPlaceholderText(tr("Linked value"))
+            self.boolean_row = self._input_row("first_only", self.linked_boolean, settings)
+            self.boolean_row.hide()
+            settings.fields.addWidget(self.boolean_row)
 
     def _build_backup_options(self):
         target = ActionSection(tr("Snapshot source"), self.configure_page.widget())
@@ -361,6 +419,11 @@ class ScriptActionWizard(FormDialog):
         target.fields.addWidget(self.backup_source)
         references = self.backup_references = SnapshotReferences(self.catalogues, target)
         target.fields.addWidget(references)
+        self.linked_snapshot = LineEdit(target)
+        self.linked_snapshot.setPlaceholderText(tr("Linked snapshot"))
+        self.snapshot_row = self._input_row("snapshot", self.linked_snapshot, target)
+        self.snapshot_row.hide()
+        target.fields.addWidget(self.snapshot_row)
         self.backup_source.changed.connect(
             lambda: references.setVisible(self.backup_source.value is d.TargetSource.CONFIGURED)
         )
@@ -376,7 +439,51 @@ class ScriptActionWizard(FormDialog):
         backup.fields.addWidget(self.backup_type)
         self.configure_layout.addWidget(backup)
 
-    def _make_action(self):
+    def _add_picker(self, field_name, editor, layout):
+        picker = OutputPicker(editor, editor.parentWidget())
+        layout.addWidget(picker, 0, Qt.AlignmentFlag.AlignTop)
+        self.input_pickers[field_name] = picker
+
+    def _input_row(self, field_name, editor, parent):
+        row = QWidget(parent)
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(editor, 1)
+        self._add_picker(field_name, editor, layout)
+        return row
+
+    def _chosen_links(self):
+        if self.script is None or not self.input_mode.value:
+            return ()
+        if not (source_id := self.source_node.currentData()):
+            raise ValueError(tr("Select a previous node"))
+        return (d.DataLink(source_id, self.action_id),)
+
+    def _configure_pickers(self):
+        links = self._chosen_links()
+        action = self.action_type(self.action_id, self.name.text())
+        graph = replace(self.script, nodes=(*self.script.nodes, action), data_links=links)
+        for field_name, picker in self.input_pickers.items():
+            picker.set_source(graph if links else None, action, field_name)
+        for key, row in (("first_only", "boolean_row"), ("snapshot", "snapshot_row")):
+            if key in self.input_pickers:
+                getattr(self, row).setVisible(bool(self.input_pickers[key].options))
+
+    def _bindings(self):
+        bound = []
+        for field_name, picker in self.input_pickers.items():
+            if not picker.options:
+                continue
+            editor = picker.editor
+            text = editor.toPlainText() if isinstance(editor, TextEdit) else editor.text()
+            parts = parse_expression(text, picker.options)
+            if any(isinstance(part, d.OutputReference) for part in parts):
+                bound.append(d.FieldBinding(self.action_id, field_name, parts))
+            elif text.strip() and field_name in ("first_only", "snapshot"):
+                raise ValueError(tr("Choose a linked value or clear the field."))
+        return tuple(bound)
+
+    def _make_action(self, bindings=()):
         cls = self.action_type
         common = dict(
             id=self.action_id,
@@ -385,8 +492,15 @@ class ScriptActionWizard(FormDialog):
         )
         if cls is d.RunCommand:
             return cls(**common, command_id=self.command_id)
+        bound = {item.field for item in bindings}
+        if cls is d.ShowAlert:
+            return cls(
+                **common, message="" if "message" in bound else self.alert_message.toPlainText()
+            )
         if cls is d.CreateBackup:
-            configured = self.backup_source.value is d.TargetSource.CONFIGURED
+            configured = (
+                self.backup_source.value is d.TargetSource.CONFIGURED and "snapshot" not in bound
+            )
             references = self.backup_references
             if configured:
                 references.require_selection()
@@ -403,7 +517,9 @@ class ScriptActionWizard(FormDialog):
         }
         if cls is d.ReplaceRegex:
             values["first_only"] = self.first_only.isChecked()
-        if cls is d.SetJson:
+        if cls is d.SetJson and "value" in bound:
+            values["value"] = None
+        elif cls is d.SetJson:
 
             def invalid_constant(_):
                 raise ValueError(tr("Invalid JSON value"))
@@ -418,7 +534,7 @@ class ScriptActionWizard(FormDialog):
                         column=error.colno,
                     )
                 ) from error
-        return cls(**common, target=self.target.value(), **values)
+        return cls(**common, target=None if "path" in bound else self.target.value(), **values)
 
     def _forward(self):
         steps = self._steps
@@ -436,13 +552,36 @@ class ScriptActionWizard(FormDialog):
                     raise ValueError(tr("Enter a node name."))
                 if self.action_type is d.RunCommand and self.command_id not in self._commands():
                     raise ValueError(tr("Select a command."))
+            elif page is self.input_page:
+                self._configure_pickers()
             elif page is self.target_page:
-                validate_file_target(self.target.value())
+                picker = self.input_pickers["path"]
+                parts = (
+                    parse_expression(self.target.path.text(), picker.options)
+                    if picker.options
+                    else ()
+                )
+                if not any(isinstance(part, d.OutputReference) for part in parts):
+                    validate_file_target(self.target.value())
             if steps[self.step + 1][1] is self.review_page:
-                node = self._make_action()
+                bindings = self._bindings()
+                links = self._chosen_links()
+                node = self._make_action(bindings)
                 now = datetime.now(timezone.utc)
-                validate_structure(d.Script("preview", "Preview", "", now, now, (node,)))
+                earlier = self.script.nodes if self.script else ()
+                graph = d.Script(
+                    "preview",
+                    "Preview",
+                    "",
+                    now,
+                    now,
+                    (*earlier, node),
+                    data_links=links,
+                    field_bindings=bindings,
+                )
+                validate_structure(graph, node_id=node.id)
                 self._show_review(node)
+                self._reviewed_links, self._reviewed_bindings = links, bindings
                 self._reviewed_action = node
         except (ValueError, TypeError) as error:
             self.show_error(describe_script_error(error))
@@ -451,13 +590,17 @@ class ScriptActionWizard(FormDialog):
 
     def _finish(self):
         self.result_action = self._reviewed_action
+        self.result_links = self._reviewed_links
+        self.result_bindings = self._reviewed_bindings
         super().accept()
 
     def _show_review(self, node: d.Action):
         self.review_title.setText(node.name)
         self.review_type.setText(action_type_label(node))
         summary = action_summary(replace(node, description=""), self._commands())
-        if isinstance(node, d.CreateBackup):
+        if isinstance(node, d.ShowAlert):
+            summary = self.alert_message.toPlainText()
+        elif isinstance(node, d.CreateBackup):
             labels = [tr(node.backup_type.value.replace("_", " ").capitalize())]
             if node.source is d.TargetSource.CONFIGURED:
                 refs = self.backup_references
@@ -467,7 +610,7 @@ class ScriptActionWizard(FormDialog):
             summary = " · ".join(labels)
         elif isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
             target = self.target
-            if node.target.location is d.FileLocation.SNAPSHOT_FOLDER:
+            if node.target and node.target.location is d.FileLocation.SNAPSHOT_FOLDER:
                 labels = [target.folder.label]
                 if node.target.association_source is d.AssociationSource.CONFIGURED_SNAPSHOT:
                     labels[:0] = [
@@ -475,6 +618,9 @@ class ScriptActionWizard(FormDialog):
                         target.references.snapshot.label,
                     ]
                 summary = " · ".join((*labels, summary))
+        if self._chosen_links():
+            source = self.source_node.currentText()
+            summary = "\n".join(filter(None, (summary, tr("Input source") + " · " + source)))
         self.review_details.setText("\n".join(filter(None, (node.description, summary))))
 
     def _restore_draft(self):

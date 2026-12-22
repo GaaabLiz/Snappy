@@ -88,6 +88,7 @@ _FILE_ERRORS = {
         "A variable used by this script is unavailable. Check its commands and "
         "Manage variables before running it again."
     ),
+    "Invalid alert message": "Enter a message or insert a linked output.",
     "Invalid node name": "Enter a name for the trigger or action.",
     "Invalid regex": "Correct the regular expression in the action and try again.",
     "Expected a relative file path": "Enter a path relative to the selected folder.",

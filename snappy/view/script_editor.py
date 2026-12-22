@@ -36,6 +36,7 @@ from qfluentwidgets import (
     TextEdit,
     TreeWidget,
     VerticalSeparator,
+    isDarkTheme,
     qconfig,
 )
 from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
@@ -51,6 +52,7 @@ from snappy.model.script_management.definition_store import (
     SnapshotConflict,
 )
 from snappy.model.script_management.dependencies import DependencyStatus, analyze_dependencies
+from snappy.model.script_management.node_data import check_links, inputs, outputs
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.validation import (
     ScriptTemplateValidationError,
@@ -78,13 +80,13 @@ from snappy.view.script_trigger_wizard import ScriptTriggerWizard, TriggerChoice
 class ScriptNodeCard(CanvasCard):
     """Clickable script node card with a Fluent accent outline when selected."""
 
-    def __init__(self, accent: AppColor, *, trigger: bool):
+    def __init__(self, accent: AppColor, *, trigger: bool, has_ports=False):
         super().__init__()
         self.accent = accent
         self.trigger = trigger
-        self.corner_radius = 26 if trigger else 6
+        self.corner_radius = 36 if trigger else 14
         self.setCursor(Qt.CursorShape.OpenHandCursor)
-        self.setMinimumHeight(62 if trigger else 72)
+        self.setMinimumHeight(98 if has_ports else 72)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setBorderRadius(self.corner_radius)
         self._selected = False
@@ -93,23 +95,25 @@ class ScriptNodeCard(CanvasCard):
         self._selected = selected
         self.update()
 
+    def _normalBackgroundColor(self):
+        if isDarkTheme():
+            return QColor("#151515")
+        return super()._normalBackgroundColor()
+
     def paintEvent(self, event):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if not self.trigger:
-            pen = QPen(self.accent.color(), 3)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            painter.setPen(pen)
-            painter.drawLine(3, 10, 3, self.height() - 10)
-        if self.trigger or self._selected:
-            color = QColor(self.accent.color())
-            if not self._selected:
-                color.setAlpha(145)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(color, 2 if self._selected else 1))
-            radius = self.corner_radius
-            painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), radius, radius)
+        color = QColor(self.accent.color())
+        if not self.trigger and isDarkTheme():
+            color = QColor("#00f3f5")
+        if self.trigger and not self._selected:
+            color.setAlpha(145)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(color, 3 if self._selected else 2))
+        painter.drawRoundedRect(
+            self.rect().adjusted(2, 2, -2, -2), self.corner_radius, self.corner_radius
+        )
 
 
 class ScriptInspectorSection(QWidget):
@@ -211,11 +215,14 @@ class ScriptEditor(QDialog):
         self.canvas.node_activated.connect(self._edit_node)
         self.canvas.node_menu_requested.connect(self._show_node_menu)
         self.canvas.nodes_reordered.connect(self._swap_nodes)
+        self.canvas.data_connected.connect(self._connect_data)
+        self.canvas.data_remove_requested.connect(self._data_menu)
+        self.canvas.data_delete_pressed.connect(self._remove_data_link)
         self.splitter.addWidget(self.canvas)
         self.splitter.addWidget(self._build_inspector())
         self.splitter.setStretchFactor(0, 1)
         self.splitter.setStretchFactor(1, 0)
-        self.splitter.setSizes([970, 350])
+        self.splitter.setSizes([900, 420])
         self._style_splitter()
         layout.addWidget(self._build_header())
         layout.addWidget(HorizontalSeparator(self))
@@ -439,20 +446,33 @@ class ScriptEditor(QDialog):
         identity.addWidget(self.header_name)
         toolbar.addLayout(identity, 1)
 
-        self.add_trigger = DropDownPushButton(tr("Add trigger"), header, FluentIcon.ADD)
-        self.trigger_menu = RoundMenu(parent=self.add_trigger)
+        self.add_node = DropDownPushButton(tr("Add"), header, FluentIcon.ADD)
+        add_menu = RoundMenu(parent=self.add_node)
+        self.trigger_menu = RoundMenu(tr("Trigger"), add_menu)
         self.manual_trigger_action = Action(FluentIcon.PLAY, tr("Manual"), self.trigger_menu)
         self.automatic_trigger_action = Action(
             FluentIcon.HISTORY, tr("Automatic"), self.trigger_menu
         )
         self.trigger_menu.addActions([self.manual_trigger_action, self.automatic_trigger_action])
-        self.add_trigger.setMenu(self.trigger_menu)
         self.manual_trigger_action.triggered.connect(self._add_manual_trigger)
         self.automatic_trigger_action.triggered.connect(self._add_automatic_trigger)
-        toolbar.addWidget(self.add_trigger)
-        self.add_action = PushButton(tr("Add action"), header, FluentIcon.ADD)
-        self.add_action.clicked.connect(self._add_action)
-        toolbar.addWidget(self.add_action)
+        add_menu.addMenu(self.trigger_menu)
+        action = Action(FluentIcon.PLAY, tr("Action"), add_menu)
+        action.triggered.connect(self._add_action)
+        add_menu.addAction(action)
+        input_menu = RoundMenu(tr("Input"), add_menu)
+        for value_type in d.NodeValueType:
+            label = (
+                tr("Local path")
+                if value_type is d.NodeValueType.PATH
+                else tr(value_type.value.capitalize())
+            )
+            action = Action(label)
+            action.triggered.connect(lambda _=False, kind=value_type: self._add_input(kind))
+            input_menu.addAction(action)
+        add_menu.addMenu(input_menu)
+        self.add_node.setMenu(add_menu)
+        toolbar.addWidget(self.add_node)
         toolbar.addWidget(VerticalSeparator(header))
 
         self.options = DropDownPushButton(tr("Options"), header, FluentIcon.MORE)
@@ -564,7 +584,7 @@ class ScriptEditor(QDialog):
             self._selected_node_id = None
 
         triggers = tuple(node for node in nodes if isinstance(node, d.Trigger))
-        actions = tuple(node for node in nodes if isinstance(node, d.Action))
+        actions = tuple(node for node in nodes if not isinstance(node, d.Trigger))
         commands = {command.id: command for command in self._commands()}
         self.canvas.set_flow(
             [
@@ -575,6 +595,18 @@ class ScriptEditor(QDialog):
                 (node.id, self._node_card(node, index, commands))
                 for index, node in enumerate(actions)
             ],
+            ports=[
+                (
+                    node.id,
+                    tuple(
+                        label
+                        for label, fields in (("IN", inputs(node)), ("OUT", outputs(node)))
+                        if fields
+                    ),
+                )
+                for node in actions
+            ],
+            links=self.session.script.data_links,
         )
         self.manual_trigger_action.setEnabled(
             not any(isinstance(node, d.ManualTrigger) for node in nodes)
@@ -584,7 +616,11 @@ class ScriptEditor(QDialog):
     def _node_card(self, node: d.Node, index: int, commands):
         trigger = isinstance(node, d.Trigger)
         accent = AppColor.SCRIPT_PURPLE if trigger else AppColor.SCRIPT_TEAL
-        card = ScriptNodeCard(accent, trigger=trigger)
+        card = ScriptNodeCard(
+            accent,
+            trigger=trigger,
+            has_ports=bool(inputs(node) or outputs(node)),
+        )
         card.set_selected(node.id == self._selected_node_id)
         layout = QHBoxLayout(card)
         layout.setContentsMargins(12, 8, 12, 8)
@@ -608,7 +644,11 @@ class ScriptEditor(QDialog):
         identity_layout = QVBoxLayout(identity)
         identity_layout.setContentsMargins(0, 0, 0, 0)
         identity_layout.setSpacing(3)
-        display_name = tr("Manual start") if isinstance(node, d.ManualTrigger) else node.name
+        display_name = (
+            tr("Manual start")
+            if isinstance(node, d.ManualTrigger) and node.name == "Play"
+            else node.name
+        )
         name = StrongBodyLabel(display_name, identity)
         name.setTextFormat(Qt.TextFormat.PlainText)
         name.setWordWrap(True)
@@ -623,7 +663,14 @@ class ScriptEditor(QDialog):
         detail.setVisible(bool(summary))
         identity_layout.addWidget(name)
         identity_layout.addWidget(detail)
-        badge = CaptionLabel(tr("Trigger") if trigger else tr("Action"), card)
+        badge = CaptionLabel(
+            tr("Trigger")
+            if trigger
+            else tr("Input")
+            if isinstance(node, d.InputNode)
+            else tr("Action"),
+            card,
+        )
         badge.setObjectName("nodeKindBadge")
         tile = AppColor.SCRIPT_PURPLE_TILE if trigger else AppColor.SCRIPT_TEAL_TILE
         badge.setStyleSheet(
@@ -648,8 +695,8 @@ class ScriptEditor(QDialog):
         self._select_node(node_id)
         nodes = self.session.script.nodes
         node = next(node for node in nodes if node.id == node_id)
-        kind = d.Trigger if isinstance(node, d.Trigger) else d.Action
-        siblings = [entry.id for entry in nodes if isinstance(entry, kind)]
+        trigger = isinstance(node, d.Trigger)
+        siblings = [entry.id for entry in nodes if isinstance(entry, d.Trigger) == trigger]
         index = siblings.index(node_id)
         if self.node_menu is not None:
             self.node_menu.close()
@@ -659,8 +706,7 @@ class ScriptEditor(QDialog):
         edit_action.triggered.connect(
             lambda _checked=False, identity=node.id: self._edit_node(identity)
         )
-        if not isinstance(node, d.ManualTrigger):
-            menu.addAction(edit_action)
+        menu.addAction(edit_action)
         for offset, label, icon in (
             (-1, tr("Move up"), FluentIcon.UP),
             (1, tr("Move down"), FluentIcon.DOWN),
@@ -695,7 +741,7 @@ class ScriptEditor(QDialog):
     @staticmethod
     def _node_summary(node: d.Node, commands: dict[str, d.Command]) -> str:
         if isinstance(node, d.ManualTrigger):
-            return tr("Start it from the Scripts page.")
+            return node.description or tr("Start it from the Scripts page.")
         if node.description.strip():
             return node.description.strip()
         if isinstance(node, d.AutomaticTrigger):
@@ -710,6 +756,8 @@ class ScriptEditor(QDialog):
             elif node.snapshot_tags:
                 parts.append(tr("Tags: {tags}", tags=", ".join(node.snapshot_tags)))
             return "  ·  ".join(part for part in parts if part)
+        if isinstance(node, d.InputNode):
+            return node.prompt or tr(node.value_type.value.capitalize())
         if isinstance(node, d.Action):
             return action_summary(node, commands)
         return ""
@@ -770,14 +818,16 @@ class ScriptEditor(QDialog):
         return environment.catalogues if environment is not None else {}
 
     def _add_manual_trigger(self):
-        """Add the script's single manual start directly to the draft."""
+        """Configure the script’s single manual start."""
         if any(isinstance(node, d.ManualTrigger) for node in self.session.script.nodes):
             return
         node = d.ManualTrigger(
             uuid4().hex, tr("Manual start"), tr("Start it from the Scripts page.")
         )
-        self.session.put_node(node)
-        self._refresh(node.id)
+        dialog = ScriptNodeEditor(self, node=node, allowed_types=(d.ManualTrigger,))
+        if dialog.exec():
+            self.session.put_node(dialog.get_node())
+            self._refresh(node.id)
 
     def _add_automatic_trigger(self):
         """Open the automatic trigger wizard."""
@@ -792,6 +842,65 @@ class ScriptEditor(QDialog):
             self.session.update(automatic_enabled=dialog.automatic_enabled)
             self._refresh(dialog.result_trigger.id)
 
+    def _connect_data(self, source, target):
+        link = d.DataLink(source, target)
+        links = self.session.script.data_links
+        if link in links:
+            return
+        nodes = list(self.session.script.nodes)
+        positions = {node.id: index for index, node in enumerate(nodes)}
+        if positions[source] > positions[target] and isinstance(
+            nodes[positions[source]], d.InputNode
+        ):
+            # A newly added Input starts at the end of the sequence. Move it before its consumer.
+            nodes.insert(positions[target], nodes.pop(positions[source]))
+        try:
+            check_links(nodes, (*links, link))
+        except ValueError as error:
+            show_message(self, tr("Data links"), describe_script_error(error))
+            return
+        self.session.update(nodes=tuple(nodes), data_links=(*links, link))
+        self._refresh(target)
+
+    def _data_menu(self, source, target, position):
+        menu = RoundMenu(parent=self)
+        action = Action(FluentIcon.DELETE, tr("Remove data link"), menu)
+        action.triggered.connect(lambda: self._remove_data_link(source, target))
+        menu.addAction(action)
+        menu.exec(position)
+
+    def _remove_data_link(self, source, target):
+        script = self.session.script
+        fields = [
+            item.field
+            for item in script.field_bindings
+            if item.node_id == target
+            and any(
+                isinstance(part, d.OutputReference) and part.node_id == source
+                for part in item.parts
+            )
+        ]
+        if fields:
+            show_message(
+                self,
+                tr("Data links"),
+                tr("Update the linked fields first.") + "\n" + ", ".join(fields),
+            )
+            return
+        self.session.update(
+            data_links=tuple(
+                link for link in script.data_links if link != d.DataLink(source, target)
+            )
+        )
+        self._refresh()
+
+    def _add_input(self, value_type):
+        node = d.InputNode(uuid4().hex, tr(value_type.value.capitalize()), value_type=value_type)
+        dialog = ScriptNodeEditor(self, node=node, allowed_types=(d.InputNode,))
+        if dialog.exec():
+            self.session.put_node(dialog.get_node())
+            self._refresh(node.id)
+
     def _add_action(self):
         """Open the approved type, configure, and review action wizard."""
         environment = self.session.draft.store.environment
@@ -801,14 +910,20 @@ class ScriptEditor(QDialog):
             catalogues=self.action_catalogues
             or (environment.action_catalogues if environment else ()),
             shareable=self.shareable,
+            script=self.session.script,
         )
         if dialog.exec() and dialog.result_action is not None:
-            self.session.put_node(dialog.result_action)
+            script = self.session.script
+            self.session.update(
+                nodes=(*script.nodes, dialog.result_action),
+                data_links=(*script.data_links, *dialog.result_links),
+                field_bindings=(*script.field_bindings, *dialog.result_bindings),
+            )
             self._refresh(dialog.result_action.id)
 
     def _edit_node(self, node_id: str):
         node = next((item for item in self.session.script.nodes if item.id == node_id), None)
-        if node is None or isinstance(node, d.ManualTrigger):
+        if node is None:
             return
         if isinstance(node, d.AutomaticTrigger):
             dialog = ScriptTriggerWizard(
@@ -829,16 +944,28 @@ class ScriptEditor(QDialog):
             node,
             catalogues=self._catalogues(),
             allowed_types=(type(node),),
+            script=self.session.script,
         )
         if dialog.exec():
             updated = dialog.get_node()
             self.session.put_node(updated)
+            self.session.update(
+                field_bindings=tuple(
+                    item
+                    for item in self.session.script.field_bindings
+                    if item.node_id != updated.id
+                )
+                + dialog.node_form.bindings()
+            )
             self._refresh(updated.id)
 
     def _remove_node(self, node_id: str):
         try:
             self.session.remove_node(node_id)
         except KeyError:
+            return
+        except ValueError as error:
+            show_message(self, tr("Data links"), str(error))
             return
         self._selected_node_id = None
         self._refresh()
@@ -848,8 +975,8 @@ class ScriptEditor(QDialog):
         source = next((node for node in nodes if node.id == node_id), None)
         if source is None:
             return
-        kind = d.Trigger if isinstance(source, d.Trigger) else d.Action
-        siblings = [node.id for node in nodes if isinstance(node, kind)]
+        trigger = isinstance(source, d.Trigger)
+        siblings = [node.id for node in nodes if isinstance(node, d.Trigger) == trigger]
         target_index = siblings.index(node_id) + offset
         if 0 <= target_index < len(siblings):
             self._swap_nodes(node_id, siblings[target_index])
@@ -863,6 +990,11 @@ class ScriptEditor(QDialog):
         if isinstance(nodes[left], d.Trigger) != isinstance(nodes[right], d.Trigger):
             return
         nodes[left], nodes[right] = nodes[right], nodes[left]
+        try:
+            check_links(nodes, self.session.script.data_links)
+        except ValueError as error:
+            show_message(self, tr("Data links"), str(error))
+            return
         self.session.update(nodes=tuple(nodes))
         self._refresh(source_id)
 

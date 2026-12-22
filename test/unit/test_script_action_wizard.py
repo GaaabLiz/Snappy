@@ -144,3 +144,122 @@ def test_backup_has_dedicated_source_and_type_choices(qtbot, tmp_path):
     wizard.forward_button.click()
     assert wizard.result_action.source is d.TargetSource.EVENT
     assert wizard.result_action.backup_type is d.BackupType.LOCAL_FOLDERS
+
+
+def test_create_linked_alert_adds_cable_with_only_a_reference(qtbot, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from PySide6.QtCore import Qt
+
+    from snappy.view.script_editor import ScriptEditor
+
+    _, session = make_session(tmp_path)
+    source = d.InputNode("input", "String", value_type=d.NodeValueType.STRING)
+    session.update(name="", nodes=(session.script.nodes[0], source))
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+    editor.show()
+    monkeypatch.setattr("snappy.view.script_editor.choose_three", lambda *args: 2)
+
+    def complete(wizard):
+        wizard.show()
+        wizard.type_cards[d.ShowAlert].radio.setChecked(True)
+        wizard.forward_button.click()
+        wizard.name.setText("Alert")
+        wizard.forward_button.click()
+        assert wizard.pages.currentWidget() is wizard.input_page
+        wizard.input_mode.group.button(1).setChecked(True)
+        wizard.forward_button.click()
+        assert wizard.pages.currentWidget() is wizard.input_page
+        assert wizard.source_node.count() == 1
+        wizard.source_node.setCurrentIndex(0)
+        wizard.forward_button.click()
+        assert wizard.pages.currentWidget() is wizard.configure_page
+        picker = wizard.input_pickers["message"]
+        assert picker.isVisible()
+        qtbot.mouseClick(picker, Qt.MouseButton.LeftButton)
+        menu = picker.menu()
+        qtbot.waitUntil(menu.isVisible)
+        row = menu.view.item(0)
+        assert "Value (value)" in row.text()
+        assert row.text().endswith("String")
+        qtbot.mouseClick(
+            menu.view.viewport(),
+            Qt.MouseButton.LeftButton,
+            pos=menu.view.visualItemRect(row).center(),
+        )
+        assert wizard.alert_message.toPlainText() == "{{string}}"
+        wizard.forward_button.click()
+        assert wizard.pages.currentWidget() is wizard.review_page
+        with qtbot.waitSignal(wizard.accepted):
+            wizard.forward_button.click()
+        return wizard.result()
+
+    monkeypatch.setattr(ScriptActionWizard, "exec", complete)
+    editor._add_action()
+    node = session.script.nodes[-1]
+    assert isinstance(node, d.ShowAlert)
+    link = d.DataLink(source.id, node.id)
+    assert session.script.data_links == (link,)
+    assert link in editor.canvas.cables
+    binding = d.FieldBinding(node.id, "message", (d.OutputReference(source.id, "value"),))
+    assert session.script.field_bindings == (binding,)
+
+    from snappy.view.script_node_editor import ScriptNodeEditor
+
+    wizard = ScriptNodeEditor(
+        editor,
+        node=node,
+        allowed_types=(d.ShowAlert,),
+        script=replace(session.script, name=""),
+    )
+    qtbot.addWidget(wizard)
+    wizard.next_button.click()
+    assert wizard.node_form.message.toPlainText() == "{{string}}"
+    wizard.next_button.click()
+    assert wizard.step == 2
+
+
+@pytest.mark.parametrize(
+    ("action_type", "field_name", "data_type"),
+    [
+        (d.CreateBackup, "snapshot", d.NodeValueType.SNAPSHOT),
+        (d.ReplaceText, "path", d.NodeValueType.PATH),
+        (d.SetJson, "value", d.NodeValueType.NUMBER),
+    ],
+)
+def test_create_action_with_typed_source(qtbot, tmp_path, action_type, field_name, data_type):
+    _, session = make_session(tmp_path)
+    source = d.InputNode("source", "Param", value_type=data_type)
+    session.update(nodes=(session.script.nodes[0], source))
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    wizard = ScriptActionWizard(parent, session.draft, script=session.script)
+    qtbot.addWidget(wizard)
+    wizard.type_cards[action_type].radio.setChecked(True)
+    wizard.forward_button.click()
+    wizard.name.setText("Typed")
+    wizard.forward_button.click()
+    wizard.input_mode.group.button(1).setChecked(True)
+    wizard.source_node.setCurrentIndex(0)
+    wizard.forward_button.click()
+    if action_type is d.ReplaceText:
+        wizard.input_pickers["path"].menu().actions()[0].trigger()
+        wizard.forward_button.click()
+        wizard.values["find"].setText("old")
+    elif action_type is d.SetJson:
+        wizard.target.path.setText(str(tmp_path / "example.json"))
+        wizard.forward_button.click()
+        wizard.values["key"].setText("port")
+        wizard.input_pickers["value"].menu().actions()[0].trigger()
+    else:
+        wizard.input_pickers["snapshot"].menu().actions()[0].trigger()
+    wizard.forward_button.click()
+    assert wizard.pages.currentWidget() is wizard.review_page
+    wizard.forward_button.click()
+    assert wizard.result_links == (d.DataLink(source.id, wizard.result_action.id),)
+    assert wizard.result_bindings == (
+        d.FieldBinding(
+            wizard.result_action.id, field_name, (d.OutputReference(source.id, "value"),)
+        ),
+    )

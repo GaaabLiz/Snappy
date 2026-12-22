@@ -8,6 +8,70 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Configuration": {"it": "Configurazione"},
+    "Run this script from the Scripts page.": {"it": "Avvia questo script dalla pagina Script."},
+    "Uses the node name when empty.": {"it": "Se lasci vuoto, viene usato il nome del nodo."},
+    "Enter the message to show.": {"it": "Inserisci il messaggio da mostrare."},
+    "Data links": {"it": "Collegamenti dati"},
+    "Show data links": {"it": "Mostra collegamenti dati"},
+    "Show alert": {"it": "Mostra avviso"},
+    "Displays a message in Snappy.": {"it": "Mostra un messaggio in Snappy."},
+    "Insert output": {"it": "Inserisci output"},
+    "Linked value": {"it": "Valore collegato"},
+    "Remove data link": {"it": "Rimuovi collegamento dati"},
+    "Input prompt": {"it": "Richiesta di input"},
+    "Script input": {"it": "Input dello script"},
+    "The current catalogue has no snapshots.": {
+        "it": "Il catalogo corrente non contiene snapshot."
+    },
+    "Enter a valid value.": {"it": "Inserisci un valore valido."},
+    "Enter a finite number.": {"it": "Inserisci un numero finito."},
+    "Enter an absolute local path.": {"it": "Inserisci un percorso locale assoluto."},
+    "Waiting for input": {"it": "In attesa di input"},
+    "waiting for input": {"it": "in attesa di input"},
+    "Validating snapshot": {"it": "Verifica dello snapshot"},
+    "Showing alert": {"it": "Visualizzazione dell’avviso"},
+    "Where should the inputs come from?": {"it": "Da dove arrivano i valori di input?"},
+    "Input values": {"it": "Valori di input"},
+    "Enter values myself": {"it": "Imposta i valori manualmente"},
+    "Use a previous node": {"it": "Usa un nodo precedente"},
+    "Select a previous node": {"it": "Scegli un nodo precedente"},
+    "There are no compatible previous nodes.": {"it": "Nessun nodo precedente compatibile."},
+    "Enter a message or insert a linked output.": {
+        "it": "Inserisci un messaggio o un output collegato."
+    },
+    "Input source": {"it": "Sorgente dei valori"},
+    "Choose a linked value or clear the field.": {
+        "it": "Scegli un valore collegato o svuota il campo."
+    },
+    "Linked snapshot": {"it": "Snapshot collegato"},
+    "Command output": {"it": "Output del comando"},
+    "Exit code": {"it": "Codice di uscita"},
+    "File changed": {"it": "File modificato"},
+    "Backup archive": {"it": "Archivio di backup"},
+    "Update the linked fields first.": {"it": "Aggiorna prima i campi collegati."},
+    "Select a replacement for the missing snapshot": {
+        "it": "Seleziona un sostituto per lo snapshot mancante"
+    },
+    "No snapshot is available to replace the missing snapshot.": {
+        "it": "Nessuno snapshot è disponibile per sostituire quello mancante."
+    },
+    "The replacement snapshots must belong to one catalogue.": {
+        "it": "Gli snapshot sostitutivi devono appartenere allo stesso catalogo."
+    },
+    "The replacement snapshot has no selectable folders.": {
+        "it": "Lo snapshot sostitutivo non contiene cartelle selezionabili."
+    },
+    "Select a folder in the replacement snapshot": {
+        "it": "Seleziona una cartella nello snapshot sostitutivo"
+    },
+    "Use Add to choose a trigger and build the script’s steps.": {
+        "it": "Usa Aggiungi per scegliere un trigger e comporre i passaggi dello script."
+    },
+    "Boolean": {"it": "Booleano"},
+    "Local path": {"it": "Percorso locale"},
+    "True": {"it": "Vero"},
+    "False": {"it": "Falso"},
     "Partially staged": {"it": "Parzialmente preparato"},
     "Set repository remote": {"it": "Configura remoto repository"},
     "Set remote": {"it": "Configura remoto"},

@@ -1,0 +1,276 @@
+import json
+import shutil
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import pytest
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.definition_draft import DefinitionDraft
+from snappy.model.script_management.definition_store import (
+    ActionCatalogueOption,
+    ActionSnapshotOption,
+    DefinitionStore,
+    LocalEnvironment,
+)
+from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.model.script_management.execution_service import ExecutionService
+from snappy.model.script_management.execution_snapshot import PreparedExecution
+from snappy.model.script_management.node_data import available_outputs
+from snappy.model.script_management.script_editing import ScriptEditingSession
+from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
+from snappy.view.script_editor import ScriptEditor
+from snappy.view.script_node_editor import ScriptNodeEditor
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+PROMPT = d.InputNode("source", "Fragola", value_type=d.NodeValueType.NUMBER)
+ALERT = d.ShowAlert("alert", "Show result")
+LINK = d.DataLink(PROMPT.id, ALERT.id)
+REF = d.OutputReference(PROMPT.id, "value")
+BINDING = d.FieldBinding(ALERT.id, "message", ("Hai inserito ", REF))
+
+
+def script(trigger=None):
+    return d.Script(
+        "script",
+        "Fruit",
+        "",
+        NOW,
+        NOW,
+        (trigger or d.ManualTrigger("go", "Go"), PROMPT, ALERT),
+        data_links=(LINK,),
+        field_bindings=(BINDING,),
+    )
+
+
+def test_ports_links_and_bindings_round_trip_in_exchange():
+    definition = script()
+    data = serialize_resource(d.Exchange(definition))
+    document = json.loads(data)
+    assert document["schema_version"] == 2
+    assert document["resource"]["data"]["data_ports"]["source"]["outputs"] == {"value": "number"}
+    assert deserialize_resource(data) == d.Exchange(definition)
+    renamed = replace(
+        definition, nodes=(definition.nodes[0], replace(PROMPT, name="Lampone"), ALERT)
+    )
+    assert available_outputs(renamed, ALERT, "message") == {"lampone": REF}
+    with pytest.raises(ValueError, match="earlier node"):
+        serialize_resource(replace(definition, nodes=(definition.nodes[0], ALERT, PROMPT)))
+
+
+@pytest.mark.parametrize("start_from_input_port", [False, True])
+def test_drag_link_and_enter_expression(qtbot, tmp_path, start_from_input_port, monkeypatch):
+    from PySide6.QtCore import Qt
+
+    monkeypatch.setattr("snappy.view.script_editor.choose_three", lambda *args: 2)
+    definition = script()
+    draft = DefinitionDraft(DefinitionStore(tmp_path))
+    editor = ScriptEditor(
+        None,
+        ScriptEditingSession(
+            draft,
+            replace(
+                definition,
+                nodes=(definition.nodes[0], ALERT, PROMPT),
+                data_links=(),
+                field_bindings=(),
+            ),
+        ),
+    )
+    qtbot.addWidget(editor)
+    editor.show()
+    canvas = editor.canvas
+    source = canvas.mapFromScene(canvas.ports[(PROMPT.id, "OUT")])
+    target = canvas.mapFromScene(canvas.ports[(ALERT.id, "IN")])
+    if start_from_input_port:
+        source, target = target, source
+    qtbot.mousePress(canvas.viewport(), Qt.MouseButton.LeftButton, pos=source)
+    qtbot.mouseMove(canvas.viewport(), target)
+    qtbot.mouseRelease(canvas.viewport(), Qt.MouseButton.LeftButton, pos=target)
+    assert editor.session.script.data_links == (LINK,)
+    assert editor.session.script.nodes[-2:] == (PROMPT, ALERT)
+    dialog = ScriptNodeEditor(
+        editor, node=ALERT, allowed_types=(d.ShowAlert,), script=editor.session.script
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.next_button.click()
+    assert dialog.step == 1
+    button = dialog.node_form.binding_buttons["message"]
+    assert button.isVisible()
+    dialog.node_form.message.setPlainText("Hai inserito ")
+    from PySide6.QtGui import QTextCursor
+
+    dialog.node_form.message.moveCursor(QTextCursor.MoveOperation.End)
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+    menu = button.menu()
+    qtbot.waitUntil(menu.isVisible)
+    item = menu.view.item(0)
+    qtbot.mouseClick(
+        menu.view.viewport(), Qt.MouseButton.LeftButton, pos=menu.view.visualItemRect(item).center()
+    )
+    assert dialog.node_form.message.toPlainText() == "Hai inserito {{fragola}}"
+    dialog.next_button.click()
+    assert dialog.step == 2
+    assert "{{fragola}}" in dialog.review_values.text()
+    assert dialog.validate()
+    assert dialog.node_form.bindings() == (BINDING,)
+    editor.session.update(field_bindings=dialog.node_form.bindings())
+    assert editor.save()
+
+
+@pytest.mark.parametrize("automatic", [False, True])
+def test_paused_input_releases_worker_and_resumes(qtbot, tmp_path, automatic):
+    shell = shutil.which("sh")
+    if not shell:
+        pytest.skip("POSIX shell is unavailable")
+    trigger = d.AutomaticTrigger("go", "Automatic") if automatic else d.ManualTrigger("go", "Go")
+    definition = replace(script(trigger), automatic_enabled=automatic)
+    context = d.EventContext(trigger.event, "catalogue") if automatic else None
+    first, second = "a" * 32, "b" * 32
+    execution = d.Execution(first, definition, "go", NOW, context=context)
+    command = d.Command("cmd", "Echo", "", NOW, NOW, "printf completed", "sh", shell)
+    independent = replace(
+        definition,
+        id="independent",
+        nodes=(d.ManualTrigger("go", "Go"), d.RunCommand("cmd-node", "Echo", command_id="cmd")),
+        data_links=(),
+        field_bindings=(),
+    )
+    root = tmp_path / "runs"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    service = ExecutionService(history, root, max_threads=1)
+    results, requests, messages = {}, [], []
+    service.finished.connect(lambda identity, result: results.update({identity: result}))
+    service.input_requested.connect(lambda identity, node: requests.append((identity, node.id)))
+    service.alert_requested.connect(lambda identity, node, text: messages.append(text))
+    service.start(PreparedExecution(execution, (), ()))
+    qtbot.waitUntil(lambda: requests == [(first, "source")])
+    service.start(
+        PreparedExecution(
+            d.Execution(
+                second,
+                independent,
+                "go",
+                NOW,
+                results=(d.ActionResult("cmd-node", "Echo", d.ActionStatus.WAITING),),
+            ),
+            (command,),
+            (),
+        )
+    )
+    qtbot.waitUntil(lambda: second in results)
+    assert results[second].status is d.ExecutionStatus.SUCCEEDED
+    service.respond_to_input(first, "source", 42)
+    assert messages == ["Hai inserito 42"]
+    service.acknowledge_alert(first, "alert")
+    qtbot.waitUntil(lambda: first in results)
+    assert results[first].status is d.ExecutionStatus.SUCCEEDED
+    assert all(result.status is d.ActionStatus.COMPLETED for result in results[first].results)
+    assert "42" not in next(item for item in history.entries() if item.id == first).results
+
+
+def test_import_remaps_missing_snapshot_and_preserves_links(qtbot, tmp_path, monkeypatch):
+    from snappy.controller import script_workspace as workspace
+
+    store = DefinitionStore(tmp_path)
+    store.environment = LocalEnvironment(
+        frozenset(),
+        {"local": frozenset({"available"})},
+        (
+            ActionCatalogueOption(
+                "local", "Local", (ActionSnapshotOption("available", "Snapshot"),)
+            ),
+        ),
+    )
+    service = ExecutionService(ExecutionHistory(store.history_path), store.execution_dir)
+    controller = workspace.ScriptWorkspaceController(store, service.history, service)
+    qtbot.addWidget(controller.view)
+    backup = d.CreateBackup("backup", "Backup", catalogue_id="remote", snapshot_id="missing")
+    definition = script()
+    definition = replace(definition, nodes=(*definition.nodes, backup))
+    monkeypatch.setattr(workspace, "choose_item", lambda parent, title, labels: labels[0])
+    actual = controller._remap_template_snapshots(definition)
+    assert actual.nodes[-1].snapshot_id == "available"
+    assert actual.nodes[-1].catalogue_id == "local"
+    assert actual.data_links == definition.data_links
+    assert actual.field_bindings == definition.field_bindings
+    monkeypatch.setattr(workspace, "choose_item", lambda *args: None)
+    assert controller._remap_template_snapshots(definition) is None
+
+
+def test_stopping_queued_input_keeps_the_visible_dialog(qtbot, tmp_path):
+    from PySide6.QtWidgets import QWidget
+
+    from snappy.view.script_interactions import ScriptInteractions
+
+    root = tmp_path / "runs"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    service = ExecutionService(history, root, max_threads=1)
+    view = QWidget()
+    qtbot.addWidget(view)
+    view.show()
+    interactions = ScriptInteractions(service, view, lambda: ())
+    definition = script()
+    first, second = "a" * 32, "b" * 32
+    service.start(PreparedExecution(d.Execution(first, definition, "go", NOW), (), ()))
+    qtbot.waitUntil(lambda: interactions.current is not None)
+    service.start(PreparedExecution(d.Execution(second, definition, "go", NOW), (), ()))
+    qtbot.waitUntil(lambda: len(interactions.pending) == 1)
+    assert service.stop(second)
+    assert not interactions.pending
+    assert interactions.current[0] == first
+    interactions.current[1].reject()
+    qtbot.waitUntil(lambda: not service.active_ids())
+    assert interactions.current is None
+    assert {item.status for item in history.entries()} == {"cancelled"}
+
+
+@pytest.mark.parametrize(
+    ("target", "field", "value_type"),
+    [
+        (d.CreateBackup("backup", "Backup"), "snapshot", d.NodeValueType.SNAPSHOT),
+        (
+            d.ReplaceRegex("regex", "Regex", pattern="test"),
+            "first_only",
+            d.NodeValueType.BOOLEAN,
+        ),
+        (d.ReplaceText("replace", "Replace", find="test"), "path", d.NodeValueType.PATH),
+        (d.SetJson("json", "JSON", key="test"), "value", d.NodeValueType.NUMBER),
+    ],
+)
+def test_typed_input_picker_is_on_the_relevant_wizard_step(qtbot, target, field, value_type):
+    from PySide6.QtWidgets import QWidget
+
+    source = d.InputNode("source", "Selected value", value_type=value_type)
+    definition = replace(
+        script(),
+        nodes=(d.ManualTrigger("go", "Go"), source, target),
+        data_links=(d.DataLink(source.id, target.id),),
+        field_bindings=(),
+    )
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    parent.show()
+    dialog = ScriptNodeEditor(
+        parent,
+        node=target,
+        allowed_types=(type(target),),
+        script=definition,
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.next_button.click()
+    if type(target) in dialog.node_form.file_fields and field != "path":
+        dialog.next_button.click()
+    button = dialog.node_form.binding_buttons[field]
+    assert button.isVisible()
+    button.menu().actions()[0].trigger()
+    assert dialog.node_form.bindings() == (
+        d.FieldBinding(target.id, field, (d.OutputReference(source.id, "value"),)),
+    )
+    if value_type is not d.NodeValueType.PATH:
+        assert "path" not in dialog.node_form.binding_buttons
+    dialog.reject()

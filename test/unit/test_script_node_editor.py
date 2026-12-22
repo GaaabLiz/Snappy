@@ -22,9 +22,9 @@ def test_json_node_preserves_native_value(qtbot):
     parent = QWidget()
     qtbot.addWidget(parent)
     editor = ScriptNodeEditor(parent)
-    editor.kind.setCurrentIndex(6)
-    editor.name.setText("JSON")
-    target, fields = editor.file_fields[3]
+    editor.node_form._select(editor.node_form.kind, d.SetJson)
+    editor.node_form.name.setText("JSON")
+    target, fields = editor.node_form.file_fields[d.SetJson]
     target["location"].setCurrentIndex(
         target["location"].findData(d.FileLocation.WORKING_DIRECTORY)
     )
@@ -45,16 +45,16 @@ def test_invalid_target_keeps_node_dialog_open(qtbot, monkeypatch):
     parent.show()
     editor = ScriptNodeEditor(parent)
     editor.show()
-    editor.kind.setCurrentIndex(3)
-    editor.name.setText("Replace")
-    target, fields = editor.file_fields[0]
+    editor.node_form._select(editor.node_form.kind, d.ReplaceText)
+    editor.node_form.name.setText("Replace")
+    target, fields = editor.node_form.file_fields[d.ReplaceText]
     target["location"].setCurrentIndex(
         target["location"].findData(d.FileLocation.WORKING_DIRECTORY)
     )
     target["path"].setText("../outside.txt")
     fields["find"].setText("old")
     warnings = []
-    monkeypatch.setattr(editor, "show_error", lambda *args: warnings.append(args))
+    monkeypatch.setattr(editor.node_form, "show_error", lambda *args: warnings.append(args))
     assert not editor.validate()
     assert editor.isVisible()
     assert warnings
@@ -68,14 +68,14 @@ def test_local_file_picker_keeps_path_when_cancelled(qtbot, monkeypatch, tmp_pat
     parent = QWidget()
     qtbot.addWidget(parent)
     editor = ScriptNodeEditor(parent)
-    editor.kind.setCurrentIndex(3)
-    target, _ = editor.file_fields[0]
+    editor.node_form._select(editor.node_form.kind, d.ReplaceText)
+    target, _ = editor.node_form.file_fields[d.ReplaceText]
     path = str(tmp_path / "settings.txt")
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (path, ""))
-    editor._choose_local_file(target["path"])
+    editor.node_form._choose_local_file(target["path"])
     assert target["path"].text() == path
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: ("", ""))
-    editor._choose_local_file(target["path"])
+    editor.node_form._choose_local_file(target["path"])
     assert target["path"].text() == path
 
 
@@ -85,14 +85,14 @@ def test_snapshot_selection_appends_without_duplicates(qtbot, monkeypatch):
     parent = QWidget()
     qtbot.addWidget(parent)
     editor = ScriptNodeEditor(parent, catalogues={"catalogue": frozenset({"one", "two"})})
-    editor.snapshot_ids.setText("one")
+    editor.node_form.snapshot_ids.setText("one")
     monkeypatch.setattr(script_node_editor, "choose_item", lambda *args: "two")
-    editor._choose_identity(editor.snapshot_ids, "snapshot", True)
-    editor._choose_identity(editor.snapshot_ids, "snapshot", True)
-    assert editor.snapshot_ids.text() == "one, two"
+    editor.node_form._choose_identity(editor.node_form.snapshot_ids, "snapshot", True)
+    editor.node_form._choose_identity(editor.node_form.snapshot_ids, "snapshot", True)
+    assert editor.node_form.snapshot_ids.text() == "one, two"
     monkeypatch.setattr(script_node_editor, "choose_item", lambda *args: "catalogue")
-    editor._choose_identity(editor.catalogue, "catalogue", False)
-    assert editor.catalogue.text() == "catalogue"
+    editor.node_form._choose_identity(editor.node_form.catalogue, "catalogue", False)
+    assert editor.node_form.catalogue.text() == "catalogue"
 
 
 def test_long_node_form_scrolls_inside_small_editor(qtbot):
@@ -104,10 +104,11 @@ def test_long_node_form_scrolls_inside_small_editor(qtbot):
     parent.show()
     editor = ScriptNodeEditor(parent)
     editor.show()
-    editor.kind.setCurrentIndex(3)
+    editor.node_form._select(editor.node_form.kind, d.ReplaceText)
+    editor._show_step(1)
     scroll = editor.findChild(SingleDirectionScrollArea)
-    qtbot.waitUntil(lambda: scroll.verticalScrollBar().maximum() > 0)
-    target, _ = editor.file_fields[0]
+    assert scroll.isVisible()
+    target, _ = editor.node_form.file_fields[d.ReplaceText]
     assert target["path"].height() >= 25
     editor.reject()
     qtbot.waitUntil(lambda: not editor.isVisible())

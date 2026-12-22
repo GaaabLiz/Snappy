@@ -339,6 +339,13 @@ def test_add_manual_trigger_has_fixed_details(qtbot, tmp_path, monkeypatch):
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
     monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+
+    def finish_wizard(dialog):
+        while dialog.step < len(dialog.steps) - 1:
+            dialog.next_button.click()
+        return True
+
+    monkeypatch.setattr(script_editor.ScriptNodeEditor, "exec", finish_wizard)
     editor.manual_trigger_action.trigger()
     editor._add_manual_trigger()
     triggers = [node for node in session.script.nodes if isinstance(node, d.ManualTrigger)]
