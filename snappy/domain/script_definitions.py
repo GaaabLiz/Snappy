@@ -291,6 +291,50 @@ class RunCommand(Action):
     command_id: str = ""
 
 
+class NodeValueType(StrEnum):
+    STRING = "string"
+    NUMBER = "number"
+    PATH = "path"
+    SNAPSHOT = "snapshot"
+    BOOLEAN = "boolean"
+
+
+@dataclass(frozen=True)
+class InputNode(Node):
+    value_type: NodeValueType = NodeValueType.STRING
+    prompt: str = ""
+
+
+@dataclass(frozen=True)
+class ShowAlert(Action):
+    message: str = ""
+
+
+@dataclass(frozen=True)
+class DataLink:
+    source_id: str
+    target_id: str
+
+
+@dataclass(frozen=True)
+class OutputReference:
+    node_id: str
+    output: str
+
+
+@dataclass(frozen=True)
+class FieldBinding:
+    node_id: str
+    field: str
+    parts: tuple[str | OutputReference, ...]
+
+
+@dataclass(frozen=True)
+class SnapshotValue:
+    catalogue_id: str
+    snapshot: "SnapshotContext"
+
+
 class ScriptIcon(StrEnum):
     AUTOMATIC = "automatic"
     SCRIPT = "script"
@@ -344,6 +388,8 @@ class Script:
     provenance: Provenance | None = None
     icon: ScriptIcon | str = ScriptIcon.AUTOMATIC
     color: ScriptColor = ScriptColor.AUTOMATIC
+    data_links: tuple[DataLink, ...] = ()
+    field_bindings: tuple[FieldBinding, ...] = ()
 
 
 @dataclass(frozen=True)

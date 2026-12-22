@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import PurePosixPath, PureWindowsPath
 
 from snappy.domain import script_definitions as d
+from snappy.model.script_management.node_data import validate_graph
 
 
 @dataclass(frozen=True)
@@ -85,7 +86,8 @@ def validate_file_target(target):
     ):
         raise ValueError("Expected an absolute local path")
 
-def validate_structure(resource):
+
+def validate_structure(resource, *, node_id=None):
     """Reject invalid definitions, independently of missing dependencies."""
     if type(resource) is d.Variable:
         d.validate_variable(resource)
@@ -131,28 +133,33 @@ def validate_structure(resource):
         return
     if type(resource) is not d.Script:
         raise ValueError("Unknown resource")
-    _metadata(resource)
-    _text(resource.id, "script ID", required=True)
-    _text(resource.working_directory, "working directory")
-    if type(resource.stop_on_error) is not bool or type(resource.automatic_enabled) is not bool:
-        raise ValueError("Invalid script options")
-    if resource.provenance is not None:
-        for value in (
-            resource.provenance.repository,
-            resource.provenance.template_id,
-            resource.provenance.revision,
-        ):
-            _text(value, "provenance", required=True)
-    valid_icon = isinstance(resource.icon, d.ScriptIcon) or (
-        isinstance(resource.icon, str)
-        and re.fullmatch(r"fluent:[A-Z][A-Z0-9_]{0,63}", resource.icon)
-    )
-    if not valid_icon or not isinstance(resource.color, d.ScriptColor):
-        raise ValueError("Invalid script appearance")
+    if node_id is None:
+        _metadata(resource)
+        _text(resource.id, "script ID", required=True)
+        _text(resource.working_directory, "working directory")
+        if type(resource.stop_on_error) is not bool or type(resource.automatic_enabled) is not bool:
+            raise ValueError("Invalid script options")
+        if resource.provenance is not None:
+            for value in (
+                resource.provenance.repository,
+                resource.provenance.template_id,
+                resource.provenance.revision,
+            ):
+                _text(value, "provenance", required=True)
+        valid_icon = isinstance(resource.icon, d.ScriptIcon) or (
+            isinstance(resource.icon, str)
+            and re.fullmatch(r"fluent:[A-Z][A-Z0-9_]{0,63}", resource.icon)
+        )
+        if not valid_icon or not isinstance(resource.color, d.ScriptColor):
+            raise ValueError("Invalid script appearance")
     _unique([node.id for node in resource.nodes], "node IDs")
     if sum(type(node) is d.ManualTrigger for node in resource.nodes) > 1:
         raise ValueError("Only one manual trigger is allowed")
+    validate_graph(resource)
     for node in resource.nodes:
+        if node_id is not None and node.id != node_id:
+            continue
+        bound = {item.field for item in resource.field_bindings if item.node_id == node.id}
         if type(node) not in (
             d.ManualTrigger,
             d.AutomaticTrigger,
@@ -162,12 +169,20 @@ def validate_structure(resource):
             d.SetJson,
             d.CreateBackup,
             d.RunCommand,
+            d.InputNode,
+            d.ShowAlert,
         ):
             raise ValueError("Unknown node")
         _text(node.id, "node ID", required=True)
         _text(node.name, "node name", required=True)
         _text(node.description, "node description")
-        if isinstance(node, d.AutomaticTrigger):
+        if isinstance(node, d.InputNode):
+            if not isinstance(node.value_type, d.NodeValueType):
+                raise ValueError("Invalid input type")
+            _text(node.prompt, "input prompt")
+        elif isinstance(node, d.ShowAlert):
+            _text(node.message, "alert message", required="message" not in bound)
+        elif isinstance(node, d.AutomaticTrigger):
             if node.catalogue_scope is d.CatalogueScope.SELECTED and not node.catalogue_id:
                 raise ValueError("Selected catalogue is required")
             if node.catalogue_scope is d.CatalogueScope.ALL and node.catalogue_id:
@@ -179,28 +194,32 @@ def validate_structure(resource):
             if node.snapshot_ids and node.catalogue_scope is d.CatalogueScope.ALL:
                 raise ValueError("Snapshot IDs require a selected catalogue")
         elif isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
-            validate_file_target(node.target)
+            if "path" not in bound:
+                validate_file_target(node.target)
             if isinstance(node, d.ReplaceText):
-                _text(node.find, "search text", required=True)
+                _text(node.find, "search text", required="find" not in bound)
                 _text(node.replacement, "replacement")
             elif isinstance(node, d.ReplaceRegex):
-                _text(node.pattern, "regex", required=True)
+                _text(node.pattern, "regex", required="pattern" not in bound)
                 _text(node.replacement, "replacement")
                 if type(node.first_only) is not bool:
                     raise ValueError("Invalid regex option")
                 try:
                     import regex
 
-                    regex.compile(node.pattern)
+                    if "pattern" not in bound:
+                        regex.compile(node.pattern)
                 except regex.error as error:
                     raise ValueError("Invalid regex") from error
             elif isinstance(node, d.SetIni):
-                _text(node.section, "INI section", required=True)
-                _text(node.key, "INI key", required=True)
+                _text(node.section, "INI section", required="section" not in bound)
+                _text(node.key, "INI key", required="key" not in bound)
                 _text(node.value, "INI value")
             else:
-                _text(node.key, "JSON key", required=True)
+                _text(node.key, "JSON key", required="key" not in bound)
         elif isinstance(node, d.CreateBackup):
+            if "snapshot" in bound:
+                continue
             if node.source is d.TargetSource.CONFIGURED:
                 _text(node.catalogue_id, "catalogue", required=True)
                 _text(node.snapshot_id, "snapshot", required=True)
@@ -311,15 +330,22 @@ def find_local_problems(
             for node in resource.nodes:
                 catalogue_id = ""
                 snapshot_ids = ()
+                bound = {item.field for item in resource.field_bindings if item.node_id == node.id}
                 if (
                     isinstance(node, d.AutomaticTrigger)
                     and node.catalogue_scope is d.CatalogueScope.SELECTED
                 ):
                     catalogue_id, snapshot_ids = node.catalogue_id, node.snapshot_ids
-                elif isinstance(node, d.CreateBackup) and node.source is d.TargetSource.CONFIGURED:
+                elif (
+                    isinstance(node, d.CreateBackup)
+                    and node.source is d.TargetSource.CONFIGURED
+                    and "snapshot" not in bound
+                ):
                     catalogue_id, snapshot_ids = node.catalogue_id, (node.snapshot_id,)
                 elif (
                     isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson))
+                    and "path" not in bound
+                    and node.target is not None
                     and node.target.location is d.FileLocation.SNAPSHOT_FOLDER
                     and node.target.association_source is d.AssociationSource.CONFIGURED_SNAPSHOT
                 ):
@@ -341,7 +367,14 @@ def find_local_problems(
                             )
         for trigger in triggers:
             for action in actions:
-                reason = _incompatibility(trigger, action)
+                bound = {
+                    item.field for item in resource.field_bindings if item.node_id == action.id
+                }
+                reason = (
+                    ""
+                    if bound.intersection({"path", "snapshot"})
+                    else _incompatibility(trigger, action)
+                )
                 if reason:
                     problems.append(
                         ValidationProblem(

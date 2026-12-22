@@ -55,7 +55,30 @@ class ScriptEditingSession:
         nodes = tuple(node for node in self.script.nodes if node.id != node_id)
         if len(nodes) == len(self.script.nodes):
             raise KeyError(node_id)
-        self.update(nodes=nodes)
+        fields = [
+            f"{item.node_id}.{item.field}"
+            for item in self.script.field_bindings
+            if item.node_id != node_id
+            and any(
+                isinstance(part, d.OutputReference) and part.node_id == node_id
+                for part in item.parts
+            )
+        ]
+        if fields:
+            raise ValueError(
+                "Update the linked fields before removing this node: " + ", ".join(fields)
+            )
+        self.update(
+            nodes=nodes,
+            data_links=tuple(
+                item
+                for item in self.script.data_links
+                if node_id not in (item.source_id, item.target_id)
+            ),
+            field_bindings=tuple(
+                item for item in self.script.field_bindings if item.node_id != node_id
+            ),
+        )
 
     def move_node(self, node_id: str, offset: int) -> None:
         """Move a node by one place while preserving all node identities."""

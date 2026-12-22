@@ -16,6 +16,7 @@ from typing import get_args, get_origin, get_type_hints
 from snappy.domain import script_definitions as d
 
 SCHEMA_VERSION = 1
+DATA_SCHEMA_VERSION = 2
 _NODE_TYPES = {
     ("trigger", "manual"): d.ManualTrigger,
     ("trigger", "automatic"): d.AutomaticTrigger,
@@ -25,6 +26,8 @@ _NODE_TYPES = {
     ("action", "set_json"): d.SetJson,
     ("action", "create_backup"): d.CreateBackup,
     ("action", "run_command"): d.RunCommand,
+    ("action", "show_alert"): d.ShowAlert,
+    ("input", "prompt"): d.InputNode,
 }
 _RESOURCE_TYPES = {
     "variable": d.Variable,
@@ -77,6 +80,9 @@ def _encode(value):
         if isinstance(value, d.Variable) and value.value is None:
             result.pop("value")
         if isinstance(value, d.Script):
+            for key in ("data_links", "field_bindings"):
+                if not result[key]:
+                    result.pop(key)
             if value.icon is d.ScriptIcon.AUTOMATIC:
                 result.pop("icon")
             if value.color is d.ScriptColor.AUTOMATIC:
@@ -145,7 +151,7 @@ def _decode(value, annotation):
         names = {field.name for field in fields(annotation)}
         optional = {"value"} if annotation is d.Variable else set()
         if annotation is d.Script:
-            optional = {"icon", "color"}
+            optional = {"icon", "color", "data_links", "field_bindings"}
         if set(value) - names or names - set(value) - optional:
             raise ValueError(f"Invalid fields for {annotation.__name__}")
         if annotation is d.Variable and "value" in value and value["value"] is None:
@@ -161,22 +167,46 @@ def _decode(value, annotation):
     return value
 
 
+def _data_ports(script):
+    from snappy.model.script_management.node_data import inputs, outputs
+
+    return {
+        node.id: {
+            "inputs": {
+                field: [item.value for item in (types if isinstance(types, tuple) else (types,))]
+                for field, types in inputs(node).items()
+            },
+            "outputs": {field: value.value for field, value in outputs(node).items()},
+        }
+        for node in script.nodes
+    }
+
+
 def _document(resource):
     if isinstance(resource, d.Exchange):
+        content = _document(resource.resource)
         return {
-            "schema_version": SCHEMA_VERSION,
+            "schema_version": content["schema_version"],
             "resource_type": "exchange",
-            "resource": _document(resource.resource),
+            "resource": content,
             "commands": [_document(item) for item in resource.commands],
             "variables": [_document(item) for item in resource.variables],
         }
     matches = [kind for kind, cls in _RESOURCE_TYPES.items() if type(resource) is cls]
     if not matches:
         raise ValueError("Unknown resource type")
+    data_features = isinstance(resource, d.Script) and (
+        resource.data_links
+        or resource.field_bindings
+        or any(isinstance(node, (d.InputNode, d.ShowAlert)) for node in resource.nodes)
+    )
+    data = _encode(resource)
+    if data_features:
+        data["data_ports"] = _data_ports(resource)
     return {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": DATA_SCHEMA_VERSION if data_features else SCHEMA_VERSION,
         "resource_type": matches[0],
-        "data": _encode(resource),
+        "data": data,
     }
 
 
@@ -184,7 +214,7 @@ def _parse_document(raw):
     if (
         type(raw) is not dict
         or type(raw.get("schema_version")) is not int
-        or raw["schema_version"] != SCHEMA_VERSION
+        or raw["schema_version"] not in (SCHEMA_VERSION, DATA_SCHEMA_VERSION)
     ):
         raise ValueError("Unsupported schema version")
     kind = raw.get("resource_type")
@@ -202,6 +232,8 @@ def _parse_document(raw):
             or any(type(x) is not d.Variable for x in variables)
         ):
             raise ValueError("Invalid exchange resources")
+        if raw["schema_version"] != raw["resource"]["schema_version"]:
+            raise ValueError("Exchange version does not match the resource")
         return d.Exchange(resource, commands, variables)
     if (
         type(kind) is not str
@@ -209,7 +241,20 @@ def _parse_document(raw):
         or set(raw) != {"schema_version", "resource_type", "data"}
     ):
         raise ValueError("Unknown resource type or fields")
-    return _decode(raw["data"], _RESOURCE_TYPES[kind])
+    data = raw["data"]
+    if kind == "script" and raw["schema_version"] == DATA_SCHEMA_VERSION:
+        if type(data) is not dict:
+            raise ValueError("Invalid script data")
+        data = dict(data)
+        ports = data.pop("data_ports", None)
+        resource = _decode(data, d.Script)
+        if ports != _data_ports(resource):
+            raise ValueError("Script data ports do not match the node types")
+    else:
+        resource = _decode(data, _RESOURCE_TYPES[kind])
+    if _document(resource)["schema_version"] != raw["schema_version"]:
+        raise ValueError("Resource does not match its schema version")
+    return resource
 
 
 def _unique_pairs(pairs):
