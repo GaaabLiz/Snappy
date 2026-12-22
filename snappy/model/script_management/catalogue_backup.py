@@ -34,10 +34,13 @@ class CatalogueBackupHandler:
         self.verify_event_snapshot = verify_event_snapshot
         self.on_update = on_update
 
-    def __call__(self, action: d.CreateBackup, task) -> ScriptBackupResult:
+    def __call__(self, action: d.CreateBackup, task, *, snapshot_value=None) -> ScriptBackupResult:
         event_context = self.context
         event_verifier = self.verify_event_snapshot
-        if action.source is d.TargetSource.EVENT:
+        if snapshot_value is not None:
+            catalogue_id = snapshot_value.catalogue_id
+            snapshot_id = snapshot_value.snapshot.id
+        elif action.source is d.TargetSource.EVENT:
             if event_context is None or event_context.snapshot is None:
                 raise ValueError("The event has no snapshot to back up")
             if event_verifier is None:
@@ -71,7 +74,13 @@ class CatalogueBackupHandler:
             snapshot = catalogue.get_by_id(snapshot_id)
             if snapshot is None:
                 raise ValueError("The snapshot is no longer available")
-            if action.source is d.TargetSource.EVENT:
+            if snapshot_value is not None:
+                if (
+                    catalogue.snapshot_identity(snapshot_id)
+                    != snapshot_value.snapshot.incarnation_id
+                ):
+                    raise ValueError("The selected snapshot has changed or is unavailable")
+            elif action.source is d.TargetSource.EVENT:
                 if event_context is None or event_verifier is None:
                     raise ValueError("Event snapshot identity cannot be verified")
                 if event_verifier(catalogue, snapshot, event_context) is not True:

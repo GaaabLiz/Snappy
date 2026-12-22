@@ -122,7 +122,7 @@ def prepare_from_snapshot(
     results = tuple(
         d.ActionResult(node.id, node.name, d.ActionStatus.WAITING)
         for node in script.nodes
-        if isinstance(node, d.Action)
+        if isinstance(node, (d.Action, d.InputNode))
     )
     execution = d.Execution(
         uuid4().hex,

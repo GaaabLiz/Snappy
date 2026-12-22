@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import datetime, timezone
+from itertools import groupby
 from pathlib import Path
 from threading import Event
 
@@ -11,11 +12,17 @@ from pylizlib.qt.processes import CommandCancelled, CommandResult
 from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
 from snappy.domain import script_definitions as d
-from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
+from snappy.model.script_management.catalogue_access import (
+    CatalogueActionCancelled,
+    run_catalogue_action,
+)
 from snappy.model.script_management.catalogue_associations import run_associated_action
 from snappy.model.script_management.catalogue_backup import (
     CatalogueBackupHandler,
     ScriptBackupResult,
+)
+from snappy.model.script_management.event_capture import (
+    capture_catalogue_snapshot,
 )
 from snappy.model.script_management.event_capture import (
     verify_event_snapshot as verify_captured_snapshot,
@@ -33,6 +40,7 @@ from snappy.model.script_management.execution_pool import ExecutionPool
 from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.execution_shell import ShellActionHandler
 from snappy.model.script_management.execution_snapshot import PreparedExecution
+from snappy.model.script_management.node_data import resolve_action
 
 
 class _WorkerSignals(QObject):
@@ -69,6 +77,10 @@ class ExecutionService(QObject):
     output = Signal(str, str, str)
     terminal_requested = Signal(str, str, object)
     catalogue_update = Signal(str, str, object)
+    input_requested = Signal(str, object)
+    alert_requested = Signal(str, object, str)
+    interaction_closed = Signal(str)
+    phase_changed = Signal()
     stopping = Signal(str)
     finished = Signal(str, object)
     start_failed = Signal(str, str)
@@ -101,7 +113,7 @@ class ExecutionService(QObject):
             self.history.path.parent / "publication_intents",
         )
         self.pool = ExecutionPool(max_threads=max_threads, parent=self)
-        self.pool.finished.connect(self._finish)
+        self.pool.finished.connect(self._segment_finished)
         self._runs = {}
         self._blocked_scripts = set()
         self._workers = {}
@@ -128,6 +140,7 @@ class ExecutionService(QObject):
             d.SetIni,
             d.SetJson,
             d.CreateBackup,
+            d.ShowAlert,
         )
         if not actions or any(not isinstance(node, supported) for node in actions):
             raise ValueError("The execution contains unsupported actions")
@@ -171,6 +184,15 @@ class ExecutionService(QObject):
 
     def _worker_finished(self, run_id, phase, result, error):
         self._workers.pop((run_id, phase), None)
+        if phase == "snapshot_input":
+            state = self._runs[run_id]
+            if state["stop"].is_set():
+                self._advance(run_id)
+            elif error is not None:
+                self._complete_interaction(run_id, error=error)
+            else:
+                self._complete_interaction(run_id, value=result)
+            return
         if phase == "prepare":
             if error is not None:
                 self._runs.pop(run_id, None)
@@ -182,8 +204,11 @@ class ExecutionService(QObject):
             state["capture_context"] = capture_context
             state["phase"] = "running"
             actions = [
-                node for node in prepared.execution.script.nodes if isinstance(node, d.Action)
+                node
+                for node in prepared.execution.script.nodes
+                if isinstance(node, (d.Action, d.InputNode))
             ]
+            values = {}
             outputs = {node.id: "" for node in actions}
             details = {node.id: "" for node in actions}
             truncated = {node.id: False for node in actions}
@@ -216,6 +241,9 @@ class ExecutionService(QObject):
                     run_id, action.id, session
                 )
                 try:
+                    action, snapshot_value = resolve_action(
+                        prepared.execution.script, action, values
+                    )
                     if isinstance(action, d.RunCommand):
                         with capture.open_command(indices[action.id]) as stream:
                             handler.stream_output = lambda node_id, name, data: stream(name, data)
@@ -231,7 +259,11 @@ class ExecutionService(QObject):
                                 run_id, action.id, update
                             ),
                         )
-                        value = backup(action, task)
+                        value = (
+                            backup(action, task, snapshot_value=snapshot_value)
+                            if snapshot_value is not None
+                            else backup(action, task)
+                        )
                     else:
                         target = action.target
                         associated = (
@@ -329,10 +361,16 @@ class ExecutionService(QObject):
                     )
                     raise
                 if isinstance(value, CommandResult):
+                    values[d.OutputReference(action.id, "exit_code")] = value.exit_code
+                    if not truncated[action.id]:
+                        values[d.OutputReference(action.id, "output")] = outputs[action.id]
                     details[action.id] = f"Exit code: {value.exit_code}"
                 elif isinstance(value, ScriptBackupResult):
+                    values[d.OutputReference(action.id, "archive")] = str(value.archive)
                     details[action.id] = f"Backup archive: {value.archive}"
                 elif isinstance(value, FileActionResult):
+                    values[d.OutputReference(action.id, "path")] = str(value.path)
+                    values[d.OutputReference(action.id, "changed")] = value.changed
                     details[action.id] = f"File: {value.path}"
                     if value.recovery_path:
                         details[action.id] += f"; recovery copy: {value.recovery_path}"
@@ -358,7 +396,23 @@ class ExecutionService(QObject):
                 return value
 
             try:
-                self.pool.start(prepared, run_action, initially_cancelled=state["stop"].is_set())
+                state.update(
+                    prepared=prepared,
+                    run_action=run_action,
+                    values=values,
+                    segments=iter(
+                        tuple(group)
+                        for _, group in groupby(
+                            actions,
+                            key=lambda node: (
+                                node.id if isinstance(node, (d.InputNode, d.ShowAlert)) else None
+                            ),
+                        )
+                    ),
+                    results={},
+                    errors=False,
+                )
+                self._advance(run_id)
             except Exception as failure:
                 state["phase"] = "aborting"
                 state["start_error"] = type(failure).__name__
@@ -399,6 +453,18 @@ class ExecutionService(QObject):
             if script_id is None or state["script_id"] == script_id
         )
 
+    def interaction_pending(self, run_id, node_id, phase):
+        state = self._runs.get(run_id)
+        return bool(
+            state
+            and state["phase"] == phase
+            and not state["stop"].is_set()
+            and state["interaction"].id == node_id
+        )
+
+    def script_name(self, run_id):
+        return self._runs[run_id]["prepared"].execution.script.name
+
     def active_details(self) -> tuple[tuple[str, str, str], ...]:
         """Return run ID, script ID and phase for active execution views."""
         return tuple(
@@ -415,7 +481,118 @@ class ExecutionService(QObject):
         self.stopping.emit(run_id)
         if state["phase"] == "running":
             self.pool.stop(run_id)
+        elif state["phase"] in ("waiting_input", "showing_alert"):
+            self.interaction_closed.emit(run_id)
+            self._advance(run_id)
         return True
+
+    def _advance(self, run_id):
+        state = self._runs[run_id]
+        prepared = state["prepared"]
+        script = prepared.execution.script
+        cancelled = state["stop"].is_set()
+        halted = state["errors"] and script.stop_on_error
+        segment = None if cancelled or halted else next(state["segments"], None)
+        if segment is None:
+            if cancelled:
+                status = d.ExecutionStatus.CANCELLED
+            elif halted:
+                status = d.ExecutionStatus.FAILED
+            elif state["errors"]:
+                status = d.ExecutionStatus.COMPLETED_WITH_ERRORS
+            else:
+                status = d.ExecutionStatus.SUCCEEDED
+            results = tuple(
+                state["results"].get(
+                    node.id,
+                    d.ActionResult(
+                        node.id,
+                        node.name,
+                        d.ActionStatus.CANCELLED if cancelled else d.ActionStatus.SKIPPED,
+                    ),
+                )
+                for node in script.nodes
+                if isinstance(node, (d.Action, d.InputNode))
+            )
+            self._finish(run_id, replace(prepared.execution, status=status, results=results))
+            return
+        node = segment[0]
+        if isinstance(node, (d.InputNode, d.ShowAlert)):
+            state["interaction"] = node
+            if isinstance(node, d.InputNode):
+                state["phase"] = "waiting_input"
+                self.phase_changed.emit()
+                self.input_requested.emit(run_id, node)
+            else:
+                state["phase"] = "showing_alert"
+                try:
+                    resolved, _ = resolve_action(script, node, state["values"])
+                    if not resolved.message.strip():
+                        raise ValueError("The alert message is empty")
+                except ValueError as error:
+                    self._complete_interaction(run_id, error=error)
+                else:
+                    self.alert_requested.emit(run_id, node, resolved.message)
+            return
+        state["phase"] = "running"
+        self.phase_changed.emit()
+        partial = replace(
+            prepared, execution=replace(prepared.execution, script=replace(script, nodes=segment))
+        )
+        self.pool.start(partial, state["run_action"])
+
+    def _segment_finished(self, run_id, execution):
+        state = self._runs[run_id]
+        state["results"].update((result.node_id, result) for result in execution.results)
+        state["errors"] |= execution.status in (
+            d.ExecutionStatus.FAILED,
+            d.ExecutionStatus.COMPLETED_WITH_ERRORS,
+        )
+        self._advance(run_id)
+
+    def respond_to_input(self, run_id, node_id, value):
+        state = self._runs.get(run_id)
+        if state is None or state["phase"] != "waiting_input" or state["interaction"].id != node_id:
+            return
+        if state["interaction"].value_type is d.NodeValueType.SNAPSHOT:
+            state["phase"] = "snapshot_input"
+            catalogue_id, snapshot_id = value
+
+            def capture():
+                catalogue = self.resolve_catalogue(catalogue_id) if self.resolve_catalogue else None
+                if catalogue is None:
+                    raise ValueError("The selected catalogue is unavailable")
+
+                def read():
+                    snapshot = catalogue.get_by_id(snapshot_id)
+                    if snapshot is None or self.resolve_catalogue(catalogue_id) is not catalogue:
+                        raise ValueError("The selected snapshot is unavailable")
+                    return d.SnapshotValue(
+                        catalogue_id, capture_catalogue_snapshot(catalogue, snapshot)
+                    )
+
+                return run_catalogue_action(catalogue, read, is_cancelled=state["stop"].is_set)
+
+            self._submit(run_id, "snapshot_input", capture)
+        else:
+            self._complete_interaction(run_id, value=value)
+
+    def acknowledge_alert(self, run_id, node_id):
+        state = self._runs.get(run_id)
+        if state and state["phase"] == "showing_alert" and state["interaction"].id == node_id:
+            self._complete_interaction(run_id)
+
+    def _complete_interaction(self, run_id, *, value=None, error=None):
+        state = self._runs[run_id]
+        node = state["interaction"]
+        status = d.ActionStatus.FAILED if error is not None else d.ActionStatus.COMPLETED
+        if error is not None:
+            state["details"][node.id] = str(error)
+            state["errors"] = True
+        elif isinstance(node, d.InputNode):
+            state["values"][d.OutputReference(node.id, "value")] = value
+        state["results"][node.id] = d.ActionResult(node.id, node.name, status)
+        self._advance(run_id)
 
     def _finish(self, run_id: str, execution: d.Execution):
         state = self._runs[run_id]

@@ -388,7 +388,14 @@ class ScriptCard(SimpleCardWidget):
         self._active_runs = tuple(active_runs)
         phases = active_phases or {}
         self._active_phases = phases
-        self.active_badge.setText(f"{len(self._active_runs)} {tr('running')}")
+        waiting = sum(
+            phases.get(getattr(run, "id", "")) == "waiting_input" for run in self._active_runs
+        )
+        self.active_badge.setText(
+            f"{waiting} {tr('waiting for input')}"
+            if waiting
+            else f"{len(self._active_runs)} {tr('running')}"
+        )
         self.active_badge.setVisible(bool(self._active_runs))
         active = bool(self._active_runs)
         self.stop_button.setVisible(active)

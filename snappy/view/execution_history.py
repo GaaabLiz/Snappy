@@ -47,6 +47,9 @@ def status_label(status):
         "running": tr("Running"),
         "stopping": tr("Stopping"),
         "preparing": tr("Preparing"),
+        "waiting_input": tr("Waiting for input"),
+        "snapshot_input": tr("Validating snapshot"),
+        "showing_alert": tr("Showing alert"),
         "finishing": tr("Finishing"),
         "aborting": tr("Stopping"),
         "succeeded": tr("Succeeded"),
@@ -420,7 +423,16 @@ class ExecutionHistoryDialog(QDialog):
             for run in sorted(
                 self.runs,
                 key=lambda run: (
-                    self._status(run) in {"preparing", "running", "stopping", "finishing"}
+                    self._status(run)
+                    in {
+                        "preparing",
+                        "running",
+                        "stopping",
+                        "finishing",
+                        "waiting_input",
+                        "snapshot_input",
+                        "showing_alert",
+                    }
                 ),
                 reverse=True,
             )
@@ -512,7 +524,9 @@ class ExecutionHistoryDialog(QDialog):
         run_id = run.id if run else None
         phase = self.phases.get(run_id)
         self.stop.setVisible(phase is not None)
-        self.stop.setEnabled(phase in ("running", "preparing"))
+        self.stop.setEnabled(
+            phase in ("running", "preparing", "waiting_input", "snapshot_input", "showing_alert")
+        )
         self.dismiss.setVisible(bool(run and phase is None and run.status != "running"))
         self.folder.setEnabled(bool(run and run.working_directory))
         self.logs.setEnabled(bool(run and run.log_identifier))

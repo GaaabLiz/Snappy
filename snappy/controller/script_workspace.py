@@ -55,6 +55,7 @@ from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.exchange_options import ExchangeOptionsDialog
 from snappy.view.script_editor import ScriptEditor
+from snappy.view.script_interactions import ScriptInteractions
 from snappy.view.script_workspace import ScriptWorkspace
 from snappy.view.terminal_manager import TerminalManager
 
@@ -153,6 +154,13 @@ class ScriptWorkspaceController(QObject):
         super().__init__(parent)
         self.store, self.history, self.service = store, history, service
         self.view = ScriptWorkspace()
+        if hasattr(service, "input_requested"):
+            self.interactions = ScriptInteractions(
+                service,
+                self.view,
+                lambda: self.store.environment.action_catalogues if self.store.environment else (),
+            )
+            service.phase_changed.connect(self.refresh)
         self.terminals = TerminalManager(
             service,
             self.view,
@@ -357,6 +365,9 @@ class ScriptWorkspaceController(QObject):
                     return
                 record = records[names.index(choice)]
                 script = copy_template(record.definition, identity, record.revision)
+                script = self._remap_template_snapshots(script)
+                if script is None:
+                    return
                 review = DependencyReviewDialog(
                     self.view,
                     script,
@@ -365,15 +376,141 @@ class ScriptWorkspaceController(QObject):
                     variables=snapshot.content.variables,
                 )
                 if review.exec():
-                    self._show_editor(
+                    editor = self._show_editor(
                         TemplateScriptSession(draft, review.resource, edits, snapshot)
                     )
+                    if isinstance(editor, ScriptEditor):
+                        try:
+                            editor._check_script_before_save()
+                        except ValueError as error:
+                            editor._show_save_error(error)
 
             self._submit(lambda: (edits.inspect(), DefinitionDraft(self.store)), choose_template)
 
         self._submit(
             lambda: RepositoryCheckout(root, Path("git")).list_checkouts(), choose_repository
         )
+
+    def _remap_template_snapshots(self, script):
+        environment = self.store.environment
+        if environment is None:
+            return script
+        available = environment.catalogues
+        options = {
+            (catalogue.id, snapshot.id): snapshot
+            for catalogue in environment.action_catalogues
+            for snapshot in catalogue.snapshots
+        }
+        pairs = [
+            (catalogue, snapshot)
+            for catalogue, snapshots in available.items()
+            for snapshot in sorted(snapshots)
+        ]
+        remapped = {}
+
+        def select(node, catalogue, snapshot):
+            key = (catalogue, snapshot)
+            if snapshot in available.get(catalogue, ()):
+                return key
+            if key in remapped:
+                return remapped[key]
+            if not pairs:
+                show_message(
+                    self.view,
+                    tr("From repository"),
+                    tr("No snapshot is available to replace the missing snapshot.")
+                    + "\n"
+                    + node.name
+                    + ": "
+                    + snapshot,
+                )
+                return None
+            labels = [
+                f"{options[pair].name if pair in options else pair[1]} — {pair[1]} ({pair[0]})"
+                for pair in pairs
+            ]
+            title = (
+                tr("Select a replacement for the missing snapshot") + f" — {node.name}: {snapshot}"
+            )
+            choice = choose_item(self.view, title, labels)
+            if choice is None:
+                return None
+            remapped[key] = pairs[labels.index(choice)]
+            return remapped[key]
+
+        nodes = []
+        for node in script.nodes:
+            bound = {item.field for item in script.field_bindings if item.node_id == node.id}
+            if isinstance(node, d.AutomaticTrigger) and node.snapshot_ids:
+                selected = [select(node, node.catalogue_id, value) for value in node.snapshot_ids]
+                if None in selected:
+                    return None
+                catalogues = {item[0] for item in selected}
+                if len(catalogues) != 1:
+                    show_message(
+                        self.view,
+                        tr("From repository"),
+                        tr("The replacement snapshots must belong to one catalogue."),
+                    )
+                    return None
+                node = replace(
+                    node,
+                    catalogue_id=selected[0][0],
+                    snapshot_ids=tuple(dict.fromkeys(item[1] for item in selected)),
+                )
+            elif (
+                isinstance(node, d.CreateBackup)
+                and node.source is d.TargetSource.CONFIGURED
+                and "snapshot" not in bound
+            ):
+                selected = select(node, node.catalogue_id, node.snapshot_id)
+                if selected is None:
+                    return None
+                node = replace(node, catalogue_id=selected[0], snapshot_id=selected[1])
+            elif (
+                "path" not in bound
+                and isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson))
+                and node.target is not None
+                and node.target.location is d.FileLocation.SNAPSHOT_FOLDER
+                and node.target.association_source is d.AssociationSource.CONFIGURED_SNAPSHOT
+            ):
+                target = node.target
+                selected = select(node, target.catalogue_id, target.snapshot_id)
+                if selected is None:
+                    return None
+                snapshot = options.get(selected)
+                folders = snapshot.folders if snapshot else ()
+                folder_id = target.folder_id
+                if selected != (target.catalogue_id, target.snapshot_id) and folder_id not in {
+                    key for key, _ in folders
+                }:
+                    if not folders:
+                        show_message(
+                            self.view,
+                            tr("From repository"),
+                            tr("The replacement snapshot has no selectable folders.")
+                            + "\n"
+                            + node.name,
+                        )
+                        return None
+                    labels = [f"{path} — {key}" for key, path in folders]
+                    folder = choose_item(
+                        self.view, tr("Select a folder in the replacement snapshot"), labels
+                    )
+                    if folder is None:
+                        return None
+                    folder_id = folders[labels.index(folder)][0]
+                node = replace(
+                    node,
+                    target=replace(
+                        target,
+                        catalogue_id=selected[0],
+                        snapshot_id=selected[1],
+                        folder_id=folder_id,
+                    ),
+                )
+            nodes.append(node)
+        return replace(script, nodes=tuple(nodes))
 
     def import_script(self):
         """Review a JSON script and its dependencies in an unpublished draft."""
@@ -619,6 +756,7 @@ class ScriptWorkspaceController(QObject):
         editor.saved.connect(self.refresh)
         editor.finished.connect(lambda _: self._editors.discard(editor))
         editor.show()
+        return editor
 
     def close_editors(self):
         """Ask each open editor to close, respecting its unsaved-change choice."""
