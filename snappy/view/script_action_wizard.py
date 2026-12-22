@@ -44,11 +44,13 @@ from snappy.view.script_action_fields import (
     ActionFileTarget,
     ActionSection,
     SnapshotReferences,
+    ZipExtractionFields,
 )
 from snappy.view.script_output_picker import OutputPicker
 from snappy.view.script_trigger_wizard import TriggerChoiceCard
 
 ACTION_CHOICES = (
+    (d.ExtractZip, FluentIcon.FOLDER, "ZIP extraction", "Extracts a ZIP file into a local folder."),
     (d.ShowAlert, FluentIcon.INFO, "Show alert", "Displays a message in Snappy."),
     (d.RunCommand, FluentIcon.COMMAND_PROMPT, "Run command", "Runs a reusable command."),
     (d.ReplaceText, FluentIcon.EDIT, "Replace text", "Finds and replaces text in a file."),
@@ -105,6 +107,8 @@ def action_summary(node: d.Action, commands: dict[str, d.Command] | None = None)
         path = node.target.path if node.target else ""
         value = json.dumps(node.value, ensure_ascii=False)
         return _compact(f"{path}  ·  {node.key}={value}")
+    if isinstance(node, d.ExtractZip):
+        return node.archive or node.custom_directory or tr("Working directory")
     if isinstance(node, d.InstallSnapshot):
         return node.snapshot_id
     if isinstance(node, d.CreateBackup):
@@ -335,7 +339,12 @@ class ScriptActionWizard(FormDialog):
         if self.action_type in INPUTS or self.action_type is d.InstallSnapshot:
             if self.script is not None and self.action_type in INPUTS:
                 steps.append(("Input values", self.input_page))
-            if self.action_type not in (d.CreateBackup, d.ShowAlert, d.InstallSnapshot):
+            if self.action_type not in (
+                d.CreateBackup,
+                d.ShowAlert,
+                d.InstallSnapshot,
+                d.ExtractZip,
+            ):
                 steps.append(("Target file", self.target_page))
             steps.append(("Configure", self.configure_page))
         steps.append(("Review", self.review_page))
@@ -373,6 +382,11 @@ class ScriptActionWizard(FormDialog):
                 widget.hide()
                 widget.deleteLater()
         if self.action_type is d.RunCommand:
+            return
+        if self.action_type is d.ExtractZip:
+            self.zip_fields = ZipExtractionFields(self.configure_page.widget())
+            self.configure_layout.addWidget(self.zip_fields)
+            self._add_picker("archive", self.zip_fields.archive, self.zip_fields.archive_row)
             return
         if self.action_type is d.InstallSnapshot:
             section = ActionSection(tr("Install snapshot"), self.configure_page.widget())
@@ -517,6 +531,8 @@ class ScriptActionWizard(FormDialog):
             return cls(
                 **common, message="" if "message" in bound else self.alert_message.toPlainText()
             )
+        if cls is d.ExtractZip:
+            return cls(**common, **self.zip_fields.parameters(linked_archive="archive" in bound))
         if cls is d.InstallSnapshot:
             refs = self.install_references
             refs.require_selection()
@@ -624,6 +640,11 @@ class ScriptActionWizard(FormDialog):
         summary = action_summary(replace(node, description=""), self._commands())
         if isinstance(node, d.ShowAlert):
             summary = self.alert_message.toPlainText()
+        elif isinstance(node, d.ExtractZip):
+            folder = node.custom_directory or tr("Working directory")
+            summary = " → ".join((self.zip_fields.archive.text(), folder))
+            if node.replace_contents:
+                summary += "\n" + tr("Replace contents")
         elif isinstance(node, d.InstallSnapshot):
             summary = self.install_references.snapshot.label
         elif isinstance(node, d.CreateBackup):

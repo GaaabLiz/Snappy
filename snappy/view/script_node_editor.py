@@ -40,6 +40,7 @@ from snappy.model.script_management.node_data import (
 from snappy.model.script_management.validation import validate_structure
 from snappy.view.common.dialogs import choose_item, show_message
 from snappy.view.common.script_errors import describe_script_error
+from snappy.view.script_action_fields import ZipExtractionFields
 from snappy.view.script_output_picker import OutputPicker
 
 
@@ -76,6 +77,7 @@ class ScriptNodeForm(QWidget):
         ("Set JSON value", d.SetJson),
         ("Create backup", d.CreateBackup),
         ("Install snapshot", d.InstallSnapshot),
+        ("ZIP extraction", d.ExtractZip),
         ("Input", d.InputNode),
         ("Show alert", d.ShowAlert),
     )
@@ -201,6 +203,9 @@ class ScriptNodeForm(QWidget):
         self.backup_catalogue = self._identity(form, "Catalogue ID", "catalogue")
         self.backup_snapshot = self._identity(form, "Snapshot ID", "snapshot")
         self.page_indexes[d.CreateBackup] = self.pages.addWidget(backup)
+        self.zip_fields = ZipExtractionFields(self)
+        self.field_layouts[self.zip_fields.archive] = self.zip_fields.archive_row
+        self.page_indexes[d.ExtractZip] = self.pages.addWidget(self.zip_fields)
         install, form = self._page()
         self.install_catalogue = self._identity(form, "Catalogue ID", "catalogue")
         self.install_snapshot = self._identity(form, "Snapshot ID", "snapshot")
@@ -227,6 +232,8 @@ class ScriptNodeForm(QWidget):
     def _build_bindings(self, node):
         if isinstance(node, d.ShowAlert):
             widgets = {"message": self.message}
+        elif isinstance(node, d.ExtractZip):
+            widgets = {"archive": self.zip_fields.archive}
         elif isinstance(node, d.CreateBackup):
             widgets = {"snapshot": self.backup_snapshot}
         elif type(node) in self.file_fields:
@@ -425,6 +432,8 @@ class ScriptNodeForm(QWidget):
                     widget.setText(json.dumps(value, ensure_ascii=False))
                 else:
                     widget.setText(value)
+        elif isinstance(node, d.ExtractZip):
+            self.zip_fields.load(node)
         elif isinstance(node, d.InstallSnapshot):
             self.install_catalogue.setText(node.catalogue_id)
             self.install_snapshot.setText(node.snapshot_id)
@@ -470,6 +479,8 @@ class ScriptNodeForm(QWidget):
             if self.command.currentData() is None:
                 raise ValueError(tr("Select a command."))
             return cls(**common, command_id=self.command.currentData())
+        if cls is d.ExtractZip:
+            return cls(**common, **self.zip_fields.parameters(linked_archive="archive" in bound))
         if cls is d.InstallSnapshot:
             return cls(
                 **common,
@@ -653,6 +664,10 @@ class ScriptNodeEditor(FormDialog):
                 values.append(self.node_form.message.toPlainText())
             elif isinstance(node, d.RunCommand):
                 values.append(self.node_form.command.currentText())
+            elif isinstance(node, d.ExtractZip):
+                values.extend((node.archive, node.custom_directory or tr("Working directory")))
+                if node.replace_contents:
+                    values.append(tr("Replace contents"))
             elif isinstance(node, d.CreateBackup):
                 values.extend((self.node_form.backup_type.currentText(), node.snapshot_id))
             elif type(node) in self.node_form.file_fields:

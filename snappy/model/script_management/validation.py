@@ -169,6 +169,7 @@ def validate_structure(resource, *, node_id=None):
             d.SetJson,
             d.CreateBackup,
             d.InstallSnapshot,
+            d.ExtractZip,
             d.RunCommand,
             d.InputNode,
             d.ShowAlert,
@@ -218,6 +219,19 @@ def validate_structure(resource, *, node_id=None):
                 _text(node.value, "INI value")
             else:
                 _text(node.key, "JSON key", required="key" not in bound)
+        elif isinstance(node, d.ExtractZip):
+            _text(node.archive, "ZIP archive path", required="archive" not in bound)
+            if (
+                not isinstance(node.destination, d.ZipDestination)
+                or type(node.replace_contents) is not bool
+            ):
+                raise ValueError("Invalid ZIP extraction options")
+            _text(node.custom_directory, "ZIP destination")
+            if node.destination is d.ZipDestination.CUSTOM and not (
+                PurePosixPath(node.custom_directory).is_absolute()
+                or PureWindowsPath(node.custom_directory).is_absolute()
+            ):
+                raise ValueError("The ZIP destination must be an absolute path")
         elif isinstance(node, d.InstallSnapshot):
             _text(node.catalogue_id, "catalogue", required=True)
             _text(node.snapshot_id, "snapshot", required=True)

@@ -13,6 +13,7 @@ OUTPUT_LABELS = {
     "path": "File path",
     "changed": "File changed",
     "archive": "Backup archive",
+    "directory": "Extraction directory",
 }
 
 

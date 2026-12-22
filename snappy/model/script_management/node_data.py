@@ -21,6 +21,7 @@ INPUTS = {
     d.SetIni: {"path": T.PATH, "section": T.STRING, "key": T.STRING, "value": T.STRING},
     d.SetJson: {"path": T.PATH, "key": T.STRING, "value": (T.STRING, T.NUMBER, T.BOOLEAN)},
     d.CreateBackup: {"snapshot": T.SNAPSHOT},
+    d.ExtractZip: {"archive": T.PATH},
 }
 TOKEN = re.compile(r"\\\{\{|\{\{\s*([\w.]+)\s*\}\}")
 
@@ -38,6 +39,8 @@ def outputs(node):
         return {"path": T.PATH, "changed": T.BOOLEAN}
     if isinstance(node, d.CreateBackup):
         return {"archive": T.PATH}
+    if isinstance(node, d.ExtractZip):
+        return {"directory": T.PATH}
     return {}
 
 

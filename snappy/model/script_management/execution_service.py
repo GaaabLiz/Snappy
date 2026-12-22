@@ -40,6 +40,7 @@ from snappy.model.script_management.execution_pool import ExecutionPool
 from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.execution_shell import ShellActionHandler
 from snappy.model.script_management.execution_snapshot import PreparedExecution
+from snappy.model.script_management.execution_zip import ZipExtractionResult, run_zip_extraction
 from snappy.model.script_management.node_data import resolve_action
 
 
@@ -141,6 +142,7 @@ class ExecutionService(QObject):
             d.SetIni,
             d.SetJson,
             d.CreateBackup,
+            d.ExtractZip,
             d.ShowAlert,
             d.InstallSnapshot,
         )
@@ -250,6 +252,14 @@ class ExecutionService(QObject):
                         with capture.open_command(indices[action.id]) as stream:
                             handler.stream_output = lambda node_id, name, data: stream(name, data)
                             value = handler(action, task)
+                    elif isinstance(action, d.ExtractZip):
+                        value = run_zip_extraction(
+                            action,
+                            directory.path,
+                            task,
+                            protected=(*self.protected, *self.storage_paths),
+                            locks=self.history.locks,
+                        )
                     elif isinstance(action, d.CreateBackup):
                         if self.resolve_catalogue is None:
                             raise ValueError("Catalogue service is unavailable")
@@ -367,6 +377,9 @@ class ExecutionService(QObject):
                     if not truncated[action.id]:
                         values[d.OutputReference(action.id, "output")] = outputs[action.id]
                     details[action.id] = f"Exit code: {value.exit_code}"
+                elif isinstance(value, ZipExtractionResult):
+                    values[d.OutputReference(action.id, "directory")] = str(value.directory)
+                    details[action.id] = f"Extracted to: {value.directory}"
                 elif isinstance(value, ScriptBackupResult):
                     values[d.OutputReference(action.id, "archive")] = str(value.archive)
                     details[action.id] = f"Backup archive: {value.archive}"
@@ -383,7 +396,10 @@ class ExecutionService(QObject):
                 status = (
                     d.ActionStatus.CANCELLED
                     if task.is_cancelled
-                    and not isinstance(value, (CommandResult, FileActionResult, ScriptBackupResult))
+                    and not isinstance(
+                        value,
+                        (CommandResult, FileActionResult, ScriptBackupResult, ZipExtractionResult),
+                    )
                     else d.ActionStatus.COMPLETED
                 )
                 lease.update_action(

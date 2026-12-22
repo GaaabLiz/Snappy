@@ -284,6 +284,21 @@ class CreateBackup(Action):
     snapshot_id: str = ""
 
 
+class ZipDestination(StrEnum):
+    WORKING_DIRECTORY = "working_directory"
+    CUSTOM = "custom"
+
+
+@dataclass(frozen=True)
+class ExtractZip(Action):
+    """Extract a ZIP to the run directory or a configured local folder."""
+
+    archive: str = ""
+    destination: ZipDestination = ZipDestination.WORKING_DIRECTORY
+    custom_directory: str = ""
+    replace_contents: bool = False
+
+
 @dataclass(frozen=True)
 class InstallSnapshot(Action):
     """Install a snapshot selected from the current catalogue."""

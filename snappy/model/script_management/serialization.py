@@ -25,6 +25,7 @@ _NODE_TYPES = {
     ("action", "set_ini"): d.SetIni,
     ("action", "set_json"): d.SetJson,
     ("action", "create_backup"): d.CreateBackup,
+    ("action", "extract_zip"): d.ExtractZip,
     ("action", "install_snapshot"): d.InstallSnapshot,
     ("action", "run_command"): d.RunCommand,
     ("action", "show_alert"): d.ShowAlert,
@@ -200,7 +201,7 @@ def _document(resource):
         resource.data_links
         or resource.field_bindings
         or any(
-            isinstance(node, (d.InputNode, d.ShowAlert, d.InstallSnapshot))
+            isinstance(node, (d.InputNode, d.ShowAlert, d.InstallSnapshot, d.ExtractZip))
             for node in resource.nodes
         )
     )

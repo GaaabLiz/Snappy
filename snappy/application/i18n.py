@@ -8,6 +8,17 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "ZIP extraction": {"it": "Estrazione ZIP"},
+    "Extracts a ZIP file into a local folder.": {"it": "Estrae un file ZIP in una cartella locale."},
+    "ZIP file": {"it": "File ZIP"},
+    "Extract to": {"it": "Estrai in"},
+    "Custom folder": {"it": "Cartella personalizzata"},
+    "Replace contents": {"it": "Sostituisci contenuto"},
+    "Replace files and entire folders that have the same name as entries in the ZIP.": {
+        "it": "Sostituisce i file e le intere cartelle che hanno lo stesso nome delle voci nello ZIP."
+    },
+    "Extraction directory": {"it": "Cartella di estrazione"},
+
     "Installs a snapshot from the current catalogue.": {
         "it": "Installa uno snapshot del catalogo corrente."
     },

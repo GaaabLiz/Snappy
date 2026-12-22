@@ -291,3 +291,34 @@ def test_install_action_uses_named_current_catalogue_snapshot(qtbot, tmp_path):
     wizard.forward_button.click()
     assert wizard.result_action.catalogue_id == "current"
     assert wizard.result_action.snapshot_id == "release"
+
+
+def test_zip_wizard_links_archive_and_sets_custom_destination(qtbot, tmp_path):
+    _, session = make_session(tmp_path)
+    source = d.InputNode("source", "Archive", value_type=d.NodeValueType.PATH)
+    session.update(nodes=(session.script.nodes[0], source))
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    wizard = ScriptActionWizard(parent, session.draft, script=session.script)
+    qtbot.addWidget(wizard)
+    wizard.type_cards[d.ExtractZip].radio.setChecked(True)
+    wizard.forward_button.click()
+    wizard.name.setText("Extract")
+    wizard.forward_button.click()
+    wizard.input_mode.group.button(1).setChecked(True)
+    wizard.source_node.setCurrentIndex(0)
+    wizard.forward_button.click()
+    wizard.input_pickers["archive"].menu().actions()[0].trigger()
+    settings = wizard.zip_fields
+    settings.destination.setCurrentIndex(settings.destination.findData(d.ZipDestination.CUSTOM))
+    settings.custom_directory.setText(str(tmp_path))
+    settings.replace_contents.setChecked(True)
+    wizard.forward_button.click()
+    assert wizard.pages.currentWidget() is wizard.review_page
+    wizard.forward_button.click()
+    action = wizard.result_action
+    assert action.custom_directory == str(tmp_path)
+    assert action.replace_contents
+    assert wizard.result_bindings == (
+        d.FieldBinding(action.id, "archive", (d.OutputReference(source.id, "value"),)),
+    )
