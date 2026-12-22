@@ -105,7 +105,7 @@ class ScriptNodeCard(CanvasCard):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         color = QColor(self.accent.color())
-        if not self.trigger and isDarkTheme():
+        if self.accent is AppColor.SCRIPT_TEAL and isDarkTheme():
             color = QColor("#00f3f5")
         if self.trigger and not self._selected:
             color.setAlpha(145)
@@ -615,7 +615,14 @@ class ScriptEditor(QDialog):
 
     def _node_card(self, node: d.Node, index: int, commands):
         trigger = isinstance(node, d.Trigger)
-        accent = AppColor.SCRIPT_PURPLE if trigger else AppColor.SCRIPT_TEAL
+        is_input = isinstance(node, d.InputNode)
+        accent = (
+            AppColor.SCRIPT_PURPLE
+            if trigger
+            else AppColor.SCRIPT_AMBER
+            if is_input
+            else AppColor.SCRIPT_TEAL
+        )
         card = ScriptNodeCard(
             accent,
             trigger=trigger,
@@ -631,8 +638,9 @@ class ScriptEditor(QDialog):
             number.setAlignment(Qt.AlignmentFlag.AlignCenter)
             number.setMinimumWidth(22)
             number.setFixedHeight(24)
+            number_tile = AppColor.SCRIPT_AMBER_TILE if is_input else AppColor.SCRIPT_TEAL_TILE
             number.setStyleSheet(
-                f"color: {accent.css()}; background: {AppColor.SCRIPT_TEAL_TILE.css()}; "
+                f"color: {accent.css()}; background: {number_tile.css()}; "
                 "border-radius: 6px; padding: 0 4px;"
             )
             layout.addWidget(number, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -672,7 +680,13 @@ class ScriptEditor(QDialog):
             card,
         )
         badge.setObjectName("nodeKindBadge")
-        tile = AppColor.SCRIPT_PURPLE_TILE if trigger else AppColor.SCRIPT_TEAL_TILE
+        tile = (
+            AppColor.SCRIPT_PURPLE_TILE
+            if trigger
+            else AppColor.SCRIPT_AMBER_TILE
+            if is_input
+            else AppColor.SCRIPT_TEAL_TILE
+        )
         badge.setStyleSheet(
             f"color: {accent.css()}; background: {tile.css()}; "
             "border-radius: 8px; padding: 3px 8px;"
