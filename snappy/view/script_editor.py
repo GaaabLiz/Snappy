@@ -284,13 +284,24 @@ class ScriptEditor(QDialog):
         self._field(self.appearance_section, tr("Preview"), preview)
 
         self.execution_section = ScriptInspectorSection(host, tr("Execution"), FluentIcon.PLAY)
+        self.automatic_choices = self._execution_choices(
+            self.execution_section,
+            (FluentIcon.CLOSE, tr("Disabled")),
+            (FluentIcon.PLAY, tr("Enabled")),
+            script.automatic_enabled,
+            title=tr("Automatic starts"),
+            description=tr("Allow this script to start when one of its automatic triggers fires."),
+        )
+        self.directory_section = ScriptInspectorSection(
+            host, tr("Working directory"), FluentIcon.FOLDER
+        )
         self.directory_choices = self._execution_choices(
-            tr("Working directory"),
+            self.directory_section,
             (FluentIcon.HISTORY, tr("Automatic folder")),
             (FluentIcon.FOLDER, tr("Manual folder")),
             bool(script.working_directory),
         )
-        self.directory_fields = QWidget(self.execution_section.body)
+        self.directory_fields = QWidget(self.directory_section.body)
         directory_layout = QVBoxLayout(self.directory_fields)
         directory_layout.setContentsMargins(0, 0, 0, 0)
         directory_layout.setSpacing(6)
@@ -304,19 +315,14 @@ class ScriptEditor(QDialog):
         self.choose_directory.clicked.connect(self._choose_working_directory)
         directory_layout.addWidget(self.choose_directory)
         self.directory_fields.setVisible(bool(script.working_directory))
-        self.execution_section.fields.addWidget(self.directory_fields)
+        self.directory_section.fields.addWidget(self.directory_fields)
 
+        self.error_section = ScriptInspectorSection(host, tr("Error handling"), FluentIcon.CANCEL)
         self.error_choices = self._execution_choices(
-            tr("Error handling"),
+            self.error_section,
             (FluentIcon.PLAY, tr("Continue after an error")),
             (FluentIcon.CANCEL, tr("Stop after the first error")),
             script.stop_on_error,
-        )
-        self.automatic_choices = self._execution_choices(
-            tr("Automatic starts"),
-            (FluentIcon.CLOSE, tr("Disabled")),
-            (FluentIcon.PLAY, tr("Enabled")),
-            script.automatic_enabled,
         )
 
         self.notes_section = ScriptInspectorSection(host, tr("Notes"), FluentIcon.EDIT)
@@ -328,6 +334,8 @@ class ScriptEditor(QDialog):
             self.details_section,
             self.appearance_section,
             self.execution_section,
+            self.error_section,
+            self.directory_section,
             self.notes_section,
         ):
             layout.addWidget(section)
@@ -335,8 +343,8 @@ class ScriptEditor(QDialog):
         scroll.setWidget(host)
         return scroll
 
-    def _execution_choices(self, title, off, on, enabled):
-        body = self.execution_section.body
+    def _execution_choices(self, section, off, on, enabled, *, title=None, description=None):
+        body = section.body
         choices = QWidget(body)
         layout = QVBoxLayout(choices)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -351,7 +359,10 @@ class ScriptEditor(QDialog):
             card.radio.toggled.connect(card.set_selected)
             layout.addWidget(card)
         group.button(int(enabled)).setChecked(True)
-        self._field(self.execution_section, title, choices)
+        if title:
+            self._field(section, title, choices, description=description)
+        else:
+            section.fields.addWidget(choices)
         return group
 
     def _directory_toggled(self, value, checked):
@@ -364,12 +375,16 @@ class ScriptEditor(QDialog):
             self._fields_changed()
 
     @staticmethod
-    def _field(section, title, field):
+    def _field(section, title, field, *, description=None):
         group = QVBoxLayout()
         group.setSpacing(4)
         label = StrongBodyLabel(title, section.body)
         label.setBuddy(field)
         group.addWidget(label)
+        if description:
+            caption = CaptionLabel(description, section.body)
+            caption.setWordWrap(True)
+            group.addWidget(caption)
         group.addWidget(field)
         section.fields.addLayout(group)
 
@@ -931,7 +946,7 @@ class ScriptEditor(QDialog):
                 return
             if choice == 1:
                 if self._needs_working_directory():
-                    self.execution_section.set_expanded(True)
+                    self.directory_section.set_expanded(True)
                     self.working_directory.setFocus()
                     show_message(self, tr("Save script"), tr("Choose a working directory."))
                     event.ignore()

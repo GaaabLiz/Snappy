@@ -801,6 +801,9 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Se lasci vuoto, Snappy crea una cartella di lavoro separata per ogni esecuzione."
     },
     "Automatic starts": {"it": "Avvii automatici"},
+    "Allow this script to start when one of its automatic triggers fires.": {
+        "it": "Consenti allo script di avviarsi quando scatta uno dei suoi trigger automatici.",
+    },
     "Skip later actions when one action fails.": {
         "it": "Salta le azioni successive se una fallisce."
     },
