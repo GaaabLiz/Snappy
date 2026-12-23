@@ -36,6 +36,12 @@ from snappy.model.script_management.execution_file_action import (
 )
 from snappy.model.script_management.execution_file_target import resolve_file_target
 from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.model.script_management.execution_local_copy import (
+    LocalBackupResult,
+    LocalReplacementResult,
+    run_local_backup,
+    run_local_replacement,
+)
 from snappy.model.script_management.execution_pool import ExecutionPool
 from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.execution_shell import ShellActionHandler
@@ -143,6 +149,7 @@ class ExecutionService(QObject):
             d.SetJson,
             d.CreateBackup,
             d.ExtractZip,
+            d.ReplaceLocalEntry,
             d.ShowAlert,
             d.InstallSnapshot,
         )
@@ -259,6 +266,25 @@ class ExecutionService(QObject):
                             task,
                             protected=(*self.protected, *self.storage_paths),
                             locks=self.history.locks,
+                        )
+                    elif isinstance(action, d.ReplaceLocalEntry) or (
+                        isinstance(action, d.CreateBackup)
+                        and action.source is d.TargetSource.LOCAL_FOLDER
+                    ):
+                        operation = (
+                            run_local_replacement
+                            if isinstance(action, d.ReplaceLocalEntry)
+                            else run_local_backup
+                        )
+                        value = operation(
+                            action,
+                            task,
+                            locks=self.history.locks,
+                            protected=(
+                                *self.protected,
+                                *self.storage_paths,
+                                directory.path / ".snappy-execution",
+                            ),
                         )
                     elif isinstance(action, d.CreateBackup):
                         if self.resolve_catalogue is None:
@@ -380,7 +406,15 @@ class ExecutionService(QObject):
                 elif isinstance(value, ZipExtractionResult):
                     values[d.OutputReference(action.id, "directory")] = str(value.directory)
                     details[action.id] = f"Extracted to: {value.directory}"
-                elif isinstance(value, ScriptBackupResult):
+                elif isinstance(value, LocalReplacementResult):
+                    details[action.id] = f"Copied to: {value.path}"
+                    if value.recovery_path:
+                        details[action.id] += f"; previous version: {value.recovery_path}"
+                elif isinstance(value, LocalBackupResult) and value.archive is None:
+                    details[action.id] = (
+                        f"Backup skipped because the folder does not exist: {value.source}"
+                    )
+                elif isinstance(value, (ScriptBackupResult, LocalBackupResult)):
                     values[d.OutputReference(action.id, "archive")] = str(value.archive)
                     details[action.id] = f"Backup archive: {value.archive}"
                 elif isinstance(value, FileActionResult):
@@ -398,7 +432,14 @@ class ExecutionService(QObject):
                     if task.is_cancelled
                     and not isinstance(
                         value,
-                        (CommandResult, FileActionResult, ScriptBackupResult, ZipExtractionResult),
+                        (
+                            CommandResult,
+                            FileActionResult,
+                            ScriptBackupResult,
+                            ZipExtractionResult,
+                            LocalBackupResult,
+                            LocalReplacementResult,
+                        ),
                     )
                     else d.ActionStatus.COMPLETED
                 )

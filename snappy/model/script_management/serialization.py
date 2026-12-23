@@ -25,6 +25,7 @@ _NODE_TYPES = {
     ("action", "set_ini"): d.SetIni,
     ("action", "set_json"): d.SetJson,
     ("action", "create_backup"): d.CreateBackup,
+    ("action", "replace_local_entry"): d.ReplaceLocalEntry,
     ("action", "extract_zip"): d.ExtractZip,
     ("action", "install_snapshot"): d.InstallSnapshot,
     ("action", "run_command"): d.RunCommand,
@@ -63,6 +64,9 @@ def _encode(value):
             raise ValueError("Unknown node type")
         category, kind = matches[0]
         data = {field.name: _encode(getattr(value, field.name)) for field in fields(value)}
+        if isinstance(value, d.CreateBackup) and value.source is not d.TargetSource.LOCAL_FOLDER:
+            data.pop("local_folder")
+            data.pop("backup_directory")
         return {
             "id": data.pop("id"),
             "name": data.pop("name"),
@@ -152,6 +156,11 @@ def _decode(value, annotation):
             raise ValueError("Expected object")
         names = {field.name for field in fields(annotation)}
         optional = {"value"} if annotation is d.Variable else set()
+        if (
+            annotation is d.CreateBackup
+            and value.get("source") != d.TargetSource.LOCAL_FOLDER.value
+        ):
+            optional = {"local_folder", "backup_directory"}
         if annotation is d.Script:
             optional = {"icon", "color", "data_links", "field_bindings"}
         if set(value) - names or names - set(value) - optional:
@@ -201,7 +210,12 @@ def _document(resource):
         resource.data_links
         or resource.field_bindings
         or any(
-            isinstance(node, (d.InputNode, d.ShowAlert, d.InstallSnapshot, d.ExtractZip))
+            isinstance(
+                node,
+                (d.InputNode, d.ShowAlert, d.InstallSnapshot, d.ExtractZip, d.ReplaceLocalEntry),
+            )
+            or isinstance(node, d.CreateBackup)
+            and node.source is d.TargetSource.LOCAL_FOLDER
             for node in resource.nodes
         )
     )

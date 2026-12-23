@@ -106,10 +106,11 @@ class CatalogueScope(StrEnum):
 
 
 class TargetSource(StrEnum):
-    """Choose a configured snapshot or the snapshot supplied by an event."""
+    """Choose a configured snapshot, the event snapshot, or a local folder."""
 
     CONFIGURED = "configured"
     EVENT = "event"
+    LOCAL_FOLDER = "local_folder"
 
 
 class FileLocation(StrEnum):
@@ -276,12 +277,23 @@ class SetJson(Action):
 
 @dataclass(frozen=True)
 class CreateBackup(Action):
-    """Back up a configured snapshot or the snapshot associated with the event."""
+    """Back up a snapshot or archive a standalone local folder."""
 
     source: TargetSource = TargetSource.CONFIGURED
     backup_type: BackupType = BackupType.SNAPSHOT
     catalogue_id: str = ""
     snapshot_id: str = ""
+    local_folder: str = ""
+    backup_directory: str = ""
+
+
+@dataclass(frozen=True)
+class ReplaceLocalEntry(Action):
+    """Copy one source entry to a full destination path, replacing it as a whole."""
+
+    source_directory: str = ""
+    relative_path: str = ""
+    destination: str = ""
 
 
 class ZipDestination(StrEnum):

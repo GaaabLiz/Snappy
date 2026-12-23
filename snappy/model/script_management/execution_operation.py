@@ -19,6 +19,10 @@ from snappy.model.script_management.execution_file_action import (
     FileActionCancelled,
     FileActionResult,
 )
+from snappy.model.script_management.execution_local_copy import (
+    LocalBackupResult,
+    LocalReplacementResult,
+)
 from snappy.model.script_management.execution_snapshot import PreparedExecution
 from snappy.model.script_management.execution_zip import ZipExtractionResult
 
@@ -87,7 +91,15 @@ def summarize_operation(prepared: PreparedExecution, operation: Operation) -> d.
         # A shell that returned a successful result completed its action even
         # if Stop arrived just before PylizLib updated the task status.
         if status is d.ActionStatus.CANCELLED and isinstance(
-            task.result, (CommandResult, FileActionResult, ScriptBackupResult, ZipExtractionResult)
+            task.result,
+            (
+                CommandResult,
+                FileActionResult,
+                ScriptBackupResult,
+                ZipExtractionResult,
+                LocalBackupResult,
+                LocalReplacementResult,
+            ),
         ):
             status = d.ActionStatus.COMPLETED
         results.append(d.ActionResult(task.action.id, task.action.name, status))

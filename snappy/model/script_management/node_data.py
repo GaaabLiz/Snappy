@@ -22,6 +22,7 @@ INPUTS = {
     d.SetJson: {"path": T.PATH, "key": T.STRING, "value": (T.STRING, T.NUMBER, T.BOOLEAN)},
     d.CreateBackup: {"snapshot": T.SNAPSHOT},
     d.ExtractZip: {"archive": T.PATH},
+    d.ReplaceLocalEntry: {"source_directory": T.PATH},
 }
 TOKEN = re.compile(r"\\\{\{|\{\{\s*([\w.]+)\s*\}\}")
 

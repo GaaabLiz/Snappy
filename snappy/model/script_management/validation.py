@@ -8,6 +8,10 @@ from datetime import datetime, timedelta
 from pathlib import PurePosixPath, PureWindowsPath
 
 from snappy.domain import script_definitions as d
+from snappy.model.script_management.local_path_rules import (
+    relative_entry_parts,
+    validate_absolute_path,
+)
 from snappy.model.script_management.node_data import validate_graph
 
 
@@ -159,92 +163,125 @@ def validate_structure(resource, *, node_id=None):
     for node in resource.nodes:
         if node_id is not None and node.id != node_id:
             continue
-        bound = {item.field for item in resource.field_bindings if item.node_id == node.id}
-        if type(node) not in (
-            d.ManualTrigger,
-            d.AutomaticTrigger,
-            d.ReplaceText,
-            d.ReplaceRegex,
-            d.SetIni,
-            d.SetJson,
-            d.CreateBackup,
-            d.InstallSnapshot,
-            d.ExtractZip,
-            d.RunCommand,
-            d.InputNode,
-            d.ShowAlert,
-        ):
-            raise ValueError("Unknown node")
-        _text(node.id, "node ID", required=True)
-        _text(node.name, "node name", required=True)
-        _text(node.description, "node description")
-        if isinstance(node, d.InputNode):
-            if not isinstance(node.value_type, d.NodeValueType):
-                raise ValueError("Invalid input type")
-            _text(node.prompt, "input prompt")
-        elif isinstance(node, d.ShowAlert):
-            _text(node.message, "alert message", required="message" not in bound)
-        elif isinstance(node, d.AutomaticTrigger):
-            if node.catalogue_scope is d.CatalogueScope.SELECTED and not node.catalogue_id:
-                raise ValueError("Selected catalogue is required")
-            if node.catalogue_scope is d.CatalogueScope.ALL and node.catalogue_id:
-                raise ValueError("All-catalogue filter cannot specify catalogue")
-            for value in (*node.snapshot_ids, *node.snapshot_tags):
-                _text(value, "snapshot filter", required=True)
-            _unique(node.snapshot_ids, "snapshot filters")
-            _unique(node.snapshot_tags, "tag filters")
-            if node.snapshot_ids and node.catalogue_scope is d.CatalogueScope.ALL:
-                raise ValueError("Snapshot IDs require a selected catalogue")
-        elif isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
-            if "path" not in bound:
-                validate_file_target(node.target)
-            if isinstance(node, d.ReplaceText):
-                _text(node.find, "search text", required="find" not in bound)
-                _text(node.replacement, "replacement")
-            elif isinstance(node, d.ReplaceRegex):
-                _text(node.pattern, "regex", required="pattern" not in bound)
-                _text(node.replacement, "replacement")
-                if type(node.first_only) is not bool:
-                    raise ValueError("Invalid regex option")
-                try:
-                    import regex
+        _validate_node(resource, node, _raise_validation)
 
-                    if "pattern" not in bound:
-                        regex.compile(node.pattern)
-                except regex.error as error:
-                    raise ValueError("Invalid regex") from error
-            elif isinstance(node, d.SetIni):
-                _text(node.section, "INI section", required="section" not in bound)
-                _text(node.key, "INI key", required="key" not in bound)
-                _text(node.value, "INI value")
-            else:
-                _text(node.key, "JSON key", required="key" not in bound)
-        elif isinstance(node, d.ExtractZip):
-            _text(node.archive, "ZIP archive path", required="archive" not in bound)
-            if (
-                not isinstance(node.destination, d.ZipDestination)
-                or type(node.replace_contents) is not bool
-            ):
-                raise ValueError("Invalid ZIP extraction options")
-            _text(node.custom_directory, "ZIP destination")
-            if node.destination is d.ZipDestination.CUSTOM and not (
-                PurePosixPath(node.custom_directory).is_absolute()
-                or PureWindowsPath(node.custom_directory).is_absolute()
-            ):
-                raise ValueError("The ZIP destination must be an absolute path")
-        elif isinstance(node, d.InstallSnapshot):
-            _text(node.catalogue_id, "catalogue", required=True)
-            _text(node.snapshot_id, "snapshot", required=True)
-        elif isinstance(node, d.CreateBackup):
-            if "snapshot" in bound:
-                continue
-            if node.source is d.TargetSource.CONFIGURED:
-                _text(node.catalogue_id, "catalogue", required=True)
-                _text(node.snapshot_id, "snapshot", required=True)
-            elif node.catalogue_id or node.snapshot_id:
-                raise ValueError("Event backup cannot specify a configured snapshot")
-        elif isinstance(node, d.RunCommand):
-            _text(node.command_id, "command reference", required=True)
+
+def _raise_validation(message):
+    raise ValueError(message)
+
+
+def _validate_node(resource, node, report):
+    def check(validator, *args, **kwargs):
+        try:
+            validator(*args, **kwargs)
+        except ValueError as error:
+            report(str(error))
+
+    bound = {item.field for item in resource.field_bindings if item.node_id == node.id}
+    if type(node) not in (
+        d.ManualTrigger,
+        d.AutomaticTrigger,
+        d.ReplaceText,
+        d.ReplaceRegex,
+        d.SetIni,
+        d.SetJson,
+        d.CreateBackup,
+        d.InstallSnapshot,
+        d.ExtractZip,
+        d.ReplaceLocalEntry,
+        d.RunCommand,
+        d.InputNode,
+        d.ShowAlert,
+    ):
+        report("Unknown node")
+        return
+    check(_text, node.id, "node ID", required=True)
+    check(_text, node.name, "node name", required=True)
+    check(_text, node.description, "node description")
+    if isinstance(node, d.InputNode):
+        if not isinstance(node.value_type, d.NodeValueType):
+            report("Invalid input type")
+        check(_text, node.prompt, "input prompt")
+    elif isinstance(node, d.ShowAlert):
+        check(_text, node.message, "alert message", required="message" not in bound)
+    elif isinstance(node, d.AutomaticTrigger):
+        if node.catalogue_scope is d.CatalogueScope.SELECTED and not node.catalogue_id:
+            report("Selected catalogue is required")
+        if node.catalogue_scope is d.CatalogueScope.ALL and node.catalogue_id:
+            report("All-catalogue filter cannot specify catalogue")
+        for value in (*node.snapshot_ids, *node.snapshot_tags):
+            check(_text, value, "snapshot filter", required=True)
+        check(_unique, node.snapshot_ids, "snapshot filters")
+        check(_unique, node.snapshot_tags, "tag filters")
+        if node.snapshot_ids and node.catalogue_scope is d.CatalogueScope.ALL:
+            report("Snapshot IDs require a selected catalogue")
+    elif isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)):
+        if "path" not in bound:
+            check(validate_file_target, node.target)
+        if isinstance(node, d.ReplaceText):
+            check(_text, node.find, "search text", required="find" not in bound)
+            check(_text, node.replacement, "replacement")
+        elif isinstance(node, d.ReplaceRegex):
+            check(_text, node.pattern, "regex", required="pattern" not in bound)
+            check(_text, node.replacement, "replacement")
+            if type(node.first_only) is not bool:
+                report("Invalid regex option")
+            try:
+                import regex
+
+                if "pattern" not in bound:
+                    regex.compile(node.pattern)
+            except regex.error:
+                report("Invalid regex")
+        elif isinstance(node, d.SetIni):
+            check(_text, node.section, "INI section", required="section" not in bound)
+            check(_text, node.key, "INI key", required="key" not in bound)
+            check(_text, node.value, "INI value")
+        else:
+            check(_text, node.key, "JSON key", required="key" not in bound)
+    elif isinstance(node, d.ReplaceLocalEntry):
+        if "source_directory" not in bound:
+            check(validate_absolute_path, node.source_directory, "Source folder")
+        check(relative_entry_parts, node.relative_path)
+        check(validate_absolute_path, node.destination, "Destination path")
+    elif isinstance(node, d.ExtractZip):
+        check(_text, node.archive, "ZIP archive path", required="archive" not in bound)
+        if (
+            not isinstance(node.destination, d.ZipDestination)
+            or type(node.replace_contents) is not bool
+        ):
+            report("Invalid ZIP extraction options")
+        check(_text, node.custom_directory, "ZIP destination")
+        if node.destination is d.ZipDestination.CUSTOM and not (
+            PurePosixPath(node.custom_directory).is_absolute()
+            or PureWindowsPath(node.custom_directory).is_absolute()
+        ):
+            report("The ZIP destination must be an absolute path")
+    elif isinstance(node, d.InstallSnapshot):
+        check(_text, node.catalogue_id, "catalogue", required=True)
+        check(_text, node.snapshot_id, "snapshot", required=True)
+    elif isinstance(node, d.CreateBackup):
+        if not isinstance(node.source, d.TargetSource) or not isinstance(
+            node.backup_type, d.BackupType
+        ):
+            report("Invalid backup settings")
+        if node.source is d.TargetSource.LOCAL_FOLDER:
+            if node.catalogue_id or node.snapshot_id or "snapshot" in bound:
+                report("A local folder backup cannot use a snapshot")
+            check(validate_absolute_path, node.local_folder, "Local folder")
+            check(validate_absolute_path, node.backup_directory, "Backup directory")
+            return
+        if node.local_folder or node.backup_directory:
+            report("A snapshot backup cannot specify local backup paths")
+        if "snapshot" in bound:
+            return
+        if node.source is d.TargetSource.CONFIGURED:
+            check(_text, node.catalogue_id, "catalogue", required=True)
+            check(_text, node.snapshot_id, "snapshot", required=True)
+        elif node.catalogue_id or node.snapshot_id:
+            report("Event backup cannot specify a configured snapshot")
+    elif isinstance(node, d.RunCommand):
+        check(_text, node.command_id, "command reference", required=True)
 
 
 def find_reference_problems(resource, commands=(), variables=()):
@@ -294,6 +331,67 @@ def find_local_problems(
     Runtime existence and identity checks remain the caller's responsibility.
     """
     validate_structure(resource)
+    return _find_local_problems(
+        resource,
+        commands,
+        variables,
+        available_shells=available_shells,
+        available_catalogues=available_catalogues,
+    )
+
+
+def find_editor_problems(
+    script, commands=(), variables=(), *, available_shells=None, available_catalogues=None
+):
+    """Report independent draft issues, including structurally incomplete nodes."""
+    from dataclasses import replace
+
+    problems = []
+    try:
+        validate_structure(replace(script, nodes=(), data_links=(), field_bindings=()))
+    except ValueError as error:
+        problems.append(ValidationProblem("structure", script.id, str(error)))
+    try:
+        validate_graph(script)
+    except ValueError as error:
+        problems.append(ValidationProblem("structure", script.id, str(error)))
+    for node in script.nodes:
+
+        def report(message):
+            problems.append(ValidationProblem("structure", script.id, message, node.id))
+
+        _validate_node(script, node, report)
+    local = _find_local_problems(
+        script,
+        commands,
+        variables,
+        available_shells=available_shells,
+        available_catalogues=available_catalogues,
+    )
+    command_nodes = {}
+    for node in script.nodes:
+        if isinstance(node, d.RunCommand):
+            command_nodes.setdefault(node.command_id, []).append(node.id)
+    for problem in local:
+        if problem.code == "missing_command" and not problem.detail:
+            continue
+        if problem.code in {"missing_variable", "shell_path", "shell_unavailable", "missing_value"}:
+            identity = problem.resource
+            destinations = command_nodes.get(identity, [])
+            if problem.code == "missing_value":
+                destinations = [
+                    node_id
+                    for command in commands
+                    if identity in command.variables
+                    for node_id in command_nodes.get(command.id, ())
+                ]
+            problems.extend(replace(problem, node_id=node_id) for node_id in destinations)
+        else:
+            problems.append(problem)
+    return tuple(dict.fromkeys(problems))
+
+
+def _find_local_problems(resource, commands, variables, *, available_shells, available_catalogues):
     problems = list(find_reference_problems(resource, commands, variables))
     if isinstance(resource, d.Variable):
         if resource.value is None:
