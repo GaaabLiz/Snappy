@@ -114,7 +114,8 @@ def test_working_directory_picker_updates_draft(qtbot, tmp_path, monkeypatch):
     assert editor.directory_fields.isHidden()
     editor.directory_choices.button(1).setChecked(True)
     assert not editor.directory_fields.isHidden()
-    assert not editor.save_button.isEnabled()
+    assert editor.save_button.isEnabled()
+    assert not editor.save()
     editor.choose_directory.click()
     assert session.script.working_directory == str(tmp_path)
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: "")
@@ -143,6 +144,7 @@ def test_editor_uses_fluent_dialog_surface(qtbot, tmp_path, monkeypatch):
 
 
 def test_canvas_drag_and_menu_order_persist_in_script(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     from dataclasses import replace
 
     store, session = make_session(tmp_path)
@@ -167,13 +169,10 @@ def test_canvas_drag_and_menu_order_persist_in_script(qtbot, tmp_path, monkeypat
     move_up = next(action for action in menu.actions() if action.text() == "Move up")
     menu.close()
     move_up.trigger()
-    edited = []
-    monkeypatch.setattr(editor, "_edit_node", edited.append)
-    canvas.node_activated.disconnect()
-    canvas.node_activated.connect(editor._edit_node)
     pos = canvas.mapFromScene(canvas.cards["edit"].sceneBoundingRect().center())
     qtbot.mouseDClick(canvas.viewport(), Qt.MouseButton.LeftButton, pos=pos)
-    assert edited == ["edit"]
+    assert editor.rail_tabs.checkedId() == 1
+    assert editor.node_pages.currentWidget().node.id == "edit"
     assert [node.id for node in session.script.nodes] == ["play", "edit", "second"]
     assert editor.save()
     assert store.snapshot().definitions[session.key].definition.nodes == session.script.nodes
@@ -194,7 +193,8 @@ def test_empty_canvas_and_script_appearance(qtbot, tmp_path, monkeypatch):
     assert editor.header_title.text() == "Create script"
     assert editor.header_name.isHidden()
     assert not editor.canvas.cards
-    assert not editor.save_button.isEnabled()
+    assert editor.save_button.isEnabled()
+    assert not editor.save()
     assert not editor.details_section.body.isHidden()
     assert editor.appearance_section.body.isHidden()
     assert editor.execution_section.body.isHidden()
@@ -299,10 +299,11 @@ def test_save_reports_both_missing_node_types(qtbot, tmp_path, monkeypatch):
     )
     monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     assert not editor.save()
-    assert errors[0][0] == "Could not save script"
-    assert "New report" in errors[0][1]
-    assert "Add at least one trigger" in errors[0][1]
-    assert "Add at least one action" in errors[0][1]
+    assert editor.rail_tabs.checkedId() == 2
+    assert editor.issue_badge.text() == "2"
+    assert not errors
+    assert "Add at least one trigger" in editor.issue_layout.itemAt(1).widget().message.text()
+    assert "Add at least one action" in editor.issue_layout.itemAt(2).widget().message.text()
     assert not store.snapshot().definitions
     editor.close()
 
@@ -327,7 +328,11 @@ def test_save_names_all_missing_and_incompatible_dependencies(qtbot, tmp_path, m
     monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
     assert not editor.save()
     assert all(
-        fragment in errors[0]
+        fragment
+        in " ".join(
+            card.message.text()
+            for card in editor.issues.findChildren(script_editor.ScriptIssueCard)
+        )
         for fragment in ("Upload package", "Imported build", "PROJECT_DIR", "shell")
     )
     editor.close()
@@ -340,45 +345,34 @@ def test_add_manual_trigger_has_fixed_details(qtbot, tmp_path, monkeypatch):
     qtbot.addWidget(editor)
     monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
 
-    def finish_wizard(dialog):
-        while dialog.step < len(dialog.steps) - 1:
-            dialog.next_button.click()
-        return True
-
-    monkeypatch.setattr(script_editor.ScriptNodeEditor, "exec", finish_wizard)
-    editor.manual_trigger_action.trigger()
+    editor._add_manual_trigger()
     editor._add_manual_trigger()
     triggers = [node for node in session.script.nodes if isinstance(node, d.ManualTrigger)]
     assert len(triggers) == 1
     assert triggers[0].name == "Manual start"
     assert triggers[0].description == "Start it from the Scripts page."
-    assert not editor.manual_trigger_action.isEnabled()
+    picker = script_editor.ScriptNodePicker(editor, has_manual_trigger=True)
+    assert not picker.cards[d.ManualTrigger].isEnabled()
     editor.close()
 
 
-def test_automatic_trigger_wizard_reviews_details_before_adding(qtbot):
-    from PySide6.QtWidgets import QWidget
-
-    from snappy.view.script_trigger_wizard import ScriptTriggerWizard
-
-    parent = QWidget()
-    parent.resize(1200, 800)
-    qtbot.addWidget(parent)
-    wizard = ScriptTriggerWizard(parent)
-    qtbot.addWidget(wizard)
-    for _ in range(3):
-        wizard.forward_button.click()
-    assert wizard.step == 3
-    assert wizard.page_stack.currentWidget() is wizard.details_page
-    wizard.name_edit.setText("Archive")
-    wizard.description_edit.setPlainText("First line\nSecond line")
-    wizard.activation_choices.button(0).setChecked(True)
-    wizard.forward_button.click()
-    assert wizard.step == 4
-    assert wizard.result_trigger is None
-    assert wizard.summary_values["Trigger name"].text() == "Archive"
-    assert wizard.summary_values["Trigger description"].text() == "First line\nSecond line"
-    assert wizard.summary_values["Status"].text() == "Disabled"
-    wizard.forward_button.click()
-    assert wizard.result_trigger.description == "First line\nSecond line"
-    assert not wizard.automatic_enabled
+def test_automatic_trigger_edits_in_the_node_tab(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    _, session = make_session(tmp_path)
+    editor = ScriptEditor(None, session)
+    qtbot.addWidget(editor)
+    editor._add_automatic_trigger()
+    trigger = session.script.nodes[-1]
+    assert editor.rail_tabs.checkedId() == 0
+    assert editor.selected_node_index == -1
+    assert trigger.id not in editor._problems
+    editor._select_node(trigger.id)
+    form = editor.node_pages.currentWidget()
+    form.name.setText("Archive")
+    form.scope.setCurrentIndex(form.scope.findData(d.CatalogueScope.SELECTED))
+    assert trigger.id in editor._problems
+    form.catalogue.setText("library")
+    form.snapshot_ids.setText("one, two")
+    assert session.script.nodes[-1].name == "Archive"
+    assert session.script.nodes[-1].snapshot_ids == ("one", "two")
+    assert trigger.id not in editor._problems

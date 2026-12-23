@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from PySide6.QtWidgets import QSplitter, QWidget
+from PySide6.QtWidgets import QSplitter
 from qfluentwidgets import (
     ComboBox,
     CommandBar,
@@ -17,7 +17,6 @@ from qfluentwidgets import (
 from snappy.domain import script_definitions as d
 from snappy.view.script_card import ScriptCard
 from snappy.view.script_editor import ScriptEditor
-from snappy.view.script_node_editor import ScriptNodeEditor
 from snappy.view.script_workspace import ScriptWorkspace
 from test.unit.test_script_editor import make_session
 
@@ -59,11 +58,9 @@ def test_script_and_node_editors_use_fluent_controls(qtbot, tmp_path, monkeypatc
     assert isinstance(editor.automatic_choices.checkedButton(), RadioButton)
     assert len(editor.canvas.cards) == 2
 
-    parent = QWidget()
-    qtbot.addWidget(parent)
-    node = ScriptNodeEditor(parent)
-    qtbot.addWidget(node)
-    assert isinstance(node.node_form.kind, ComboBox)
-    assert isinstance(node.node_form.name, LineEdit)
-    assert isinstance(node.node_form.backup_source, ComboBox)
+    editor._select_node("edit")
+    node = editor.node_pages.currentWidget()
+    assert isinstance(node.name, LineEdit)
+    target, _ = node.file_fields[type(node.node)]
+    assert isinstance(target["location"], ComboBox)
     editor.close()

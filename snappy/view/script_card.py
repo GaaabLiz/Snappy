@@ -35,7 +35,7 @@ from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.domain import script_definitions as d
 from snappy.view.common.formatting import format_long_datetime
-from snappy.view.script_action_wizard import action_summary, action_type_label
+from snappy.view.script_action_presentation import action_summary, action_type_label
 from snappy.view.script_appearance import script_appearance
 
 _ICON_BACKGROUNDS = {

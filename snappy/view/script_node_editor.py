@@ -1,13 +1,12 @@
 """Edit one trigger or action without publishing the enclosing script."""
 
 import json
-from collections.abc import Iterable
 from dataclasses import replace
 from datetime import datetime, timezone
-from uuid import uuid4
+from pathlib import Path
 
-from pylizlib.qtfw.ui.forms import FormDialog, ValidationMessage
-from PySide6.QtCore import Qt
+from pylizlib.qtfw.ui.forms import ValidationMessage
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
@@ -18,20 +17,18 @@ from PySide6.QtWidgets import (
 )
 from qfluentwidgets import (
     BodyLabel,
-    CaptionLabel,
-    CardWidget,
     CheckBox,
     ComboBox,
+    FluentIcon,
     LineEdit,
-    PrimaryPushButton,
     PushButton,
     SingleDirectionScrollArea,
-    StrongBodyLabel,
     TextEdit,
 )
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
+from snappy.model.script_management.local_path_rules import relative_entry_parts
 from snappy.model.script_management.node_data import (
     aliases,
     parse_expression,
@@ -41,46 +38,16 @@ from snappy.model.script_management.validation import validate_structure
 from snappy.view.common.dialogs import choose_item, show_message
 from snappy.view.common.script_errors import describe_script_error
 from snappy.view.script_action_fields import ZipExtractionFields
+from snappy.view.script_choices import EVENTS
+from snappy.view.script_inspector_section import ScriptInspectorSection
 from snappy.view.script_output_picker import OutputPicker
 
 
-class WizardPages(QStackedWidget):
-    """Size the scroll area using the visible form page."""
-
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.currentChanged.connect(lambda _: self.updateGeometry())
-
-    def sizeHint(self):
-        page = self.currentWidget()
-        return page.sizeHint() if page is not None else super().sizeHint()
-
-    def minimumSizeHint(self):
-        page = self.currentWidget()
-        return page.minimumSizeHint() if page is not None else super().minimumSizeHint()
-
-
 class ScriptNodeForm(QWidget):
-    """Configure one script node inside a dialog or a multi-step wizard.
+    """Edit a fixed node type, retaining raw field values in the form."""
 
-    The form returns a definition only; validation and publication of the
-    complete script remain the responsibility of its enclosing editor.
-    """
-
-    TYPES = (
-        ("Manual start", d.ManualTrigger),
-        ("Automatic start", d.AutomaticTrigger),
-        ("Run command", d.RunCommand),
-        ("Replace text", d.ReplaceText),
-        ("Replace text with regex", d.ReplaceRegex),
-        ("Set INI value", d.SetIni),
-        ("Set JSON value", d.SetJson),
-        ("Create backup", d.CreateBackup),
-        ("Install snapshot", d.InstallSnapshot),
-        ("ZIP extraction", d.ExtractZip),
-        ("Input", d.InputNode),
-        ("Show alert", d.ShowAlert),
-    )
+    changed = Signal()
+    command_requested = Signal()
 
     def __init__(
         self,
@@ -89,25 +56,18 @@ class ScriptNodeForm(QWidget):
         node: d.Node | None = None,
         *,
         catalogues=None,
-        allowed_types: Iterable[type[d.Node]] | None = None,
         script: d.Script | None = None,
+        action_catalogues=(),
     ):
         super().__init__(parent)
         self.node = node
         self.script = script
+        self.action_catalogues = {item.id: item for item in action_catalogues}
+        self.identity_fields = {}
         self.expression_fields = {}
         self.field_layouts = {}
         self.binding_buttons = {}
         self.catalogues = dict(catalogues or {})
-        requested_types = set(allowed_types) if allowed_types is not None else None
-        self.available_types = tuple(
-            (label, cls)
-            for label, cls in self.TYPES
-            if requested_types is None or cls in requested_types
-        )
-        if not self.available_types:
-            raise ValueError("At least one node type must be available")
-        self.page_indexes = {d.ManualTrigger: 0}
         self.file_fields = {}
         self.root_layout = QVBoxLayout(self)
         self.root_layout.setContentsMargins(0, 0, 0, 0)
@@ -117,72 +77,66 @@ class ScriptNodeForm(QWidget):
         scroll.setWidgetResizable(True)
         scroll.enableTransparentBackground()
         scroll.setMinimumHeight(200)
-        scroll.setMaximumHeight(max(420, parent.height() - 180))
         self.scroll = scroll
         page = QWidget(scroll)
         page.setObjectName("scriptNodeFields")
         page.setStyleSheet("QWidget#scriptNodeFields { background: transparent; }")
         layout = QVBoxLayout(page)
+        layout.setContentsMargins(10, 12, 12, 12)
+        layout.setSpacing(10)
         scroll.setWidget(page)
         self.root_layout.addWidget(scroll, 1)
         self.error = ValidationMessage(self)
-        self.root_layout.addWidget(self.error)
-        self.wizard_pages = WizardPages(page)
-        layout.addWidget(self.wizard_pages, 1)
-        self.details_page = QWidget(page)
-        details = QVBoxLayout(self.details_page)
-        common = QFormLayout()
-        common.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        common.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
-        common.setVerticalSpacing(12)
-        self.kind = ComboBox(self)
-        for label, cls in self.available_types:
-            self.kind.addItem(tr(label), userData=cls)
-        self.name = LineEdit(self)
-        self.description = LineEdit(self)
-        common.addRow(tr("Type"), self.kind)
-        kind_label = common.labelForField(self.kind)
-        if len(self.available_types) == 1:
-            self.kind.hide()
-            if kind_label is not None:
-                kind_label.hide()
-        common.addRow(tr("Name"), self.name)
-        common.addRow(tr("Description"), self.description)
-        details.addLayout(common)
-        details.addStretch()
-        self.wizard_pages.addWidget(self.details_page)
-        self.settings_page = QWidget(page)
-        settings = QVBoxLayout(self.settings_page)
-        self.pages = WizardPages(self.settings_page)
-        settings.addWidget(self.pages)
-        settings.addStretch()
-        self.wizard_pages.addWidget(self.settings_page)
-        manual, form = self._page()
-        manual_info = BodyLabel(tr("Run this script from the Scripts page."), manual)
-        manual_info.setWordWrap(True)
-        form.addRow(manual_info)
-        self.pages.addWidget(manual)
-        self.page_indexes[d.ManualTrigger] = 0
-        auto, form = self._page()
-        self.event_type = self._enum(form, "Event", d.EventType)
-        self.catalogue = self._identity(form, "Catalogue ID (empty means all)", "catalogue")
+        layout.addWidget(self.error)
+        detail, common = self._page("Details", FluentIcon.INFO)
+        self.name = self._line(common, "Name")
+        self.description = self._line(common, "Description")
+        layout.addWidget(detail)
+        self.pages = QStackedWidget(page)
+        self.pages.hide()
+        self.page_indexes = {d.ManualTrigger: self.pages.addWidget(QWidget(self.pages))}
+        auto = QWidget(self.pages)
+        auto_layout = QVBoxLayout(auto)
+        auto_layout.setContentsMargins(0, 0, 0, 0)
+        auto_layout.setSpacing(10)
+        section, form = self._page("Event")
+        self.event_type = ComboBox(self)
+        for event, icon, title, _ in EVENTS:
+            self.event_type.addItem(tr(title), icon=icon, userData=event)
+        form.addRow(self.event_type)
+        auto_layout.addWidget(section)
+        section, form = self._page("Catalogue scope")
+        self.scope = self._enum(form, "Scope", d.CatalogueScope)
+        self.catalogue = self._identity(form, "Catalogue ID", "catalogue")
+        auto_layout.addWidget(section)
+        section, form = self._page("Snapshot filters")
         self.snapshot_ids = self._identity(
             form, "Snapshot IDs (comma separated)", "snapshot", multiple=True
         )
         self.tags = self._line(form, "Tags (comma separated)")
+        auto_layout.addWidget(section)
         self.page_indexes[d.AutomaticTrigger] = self.pages.addWidget(auto)
-        command, form = self._page()
+        command, form = self._page("Command")
         self.command = ComboBox(self)
         for item in commands:
             self.command.addItem(item.name, userData=item.id)
         form.addRow(tr("Command"), self.command)
+        manage = PushButton(tr("Choose or create command"), command)
+        manage.clicked.connect(self.command_requested)
+        form.addRow(manage)
         self.page_indexes[d.RunCommand] = self.pages.addWidget(command)
-        file_types = {kind for _, kind in self.available_types}
         for cls in (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson):
-            if cls not in file_types:
+            if cls is not type(node):
                 continue
-            page, form = self._page()
-            target = self._target_form(form)
+            page, form = self._page("Action settings")
+            file_page = QWidget(self.pages)
+            file_layout = QVBoxLayout(file_page)
+            file_layout.setContentsMargins(0, 0, 0, 0)
+            file_layout.setSpacing(10)
+            target_section, target_form = self._page("Target file", FluentIcon.DOCUMENT)
+            target = self._target_form(target_form)
+            file_layout.addWidget(target_section)
+            file_layout.addWidget(page)
             fields = {}
             for field, label in {
                 d.ReplaceText: (("find", "Find"), ("replacement", "Replace with")),
@@ -196,38 +150,136 @@ class ScriptNodeForm(QWidget):
                 fields["first_only"].setChecked(True)
                 form.addRow(self._field_row(fields["first_only"]))
             self.file_fields[cls] = (target, fields)
-            self.page_indexes[cls] = self.pages.addWidget(page)
-        backup, form = self._page()
-        self.backup_source = self._enum(form, "Snapshot source", d.TargetSource)
+            self.page_indexes[cls] = self.pages.addWidget(file_page)
+        backup, form = self._page("Backup")
+        self.backup_form = form
+        self.backup_source = ComboBox(self)
+        for source, label in (
+            (d.TargetSource.CONFIGURED, "Specific snapshot"),
+            (d.TargetSource.EVENT, "Snapshot from the trigger"),
+            (d.TargetSource.LOCAL_FOLDER, "Local folder"),
+        ):
+            self.backup_source.addItem(tr(label), userData=source)
+        form.addRow(tr("Backup source"), self.backup_source)
         self.backup_type = self._enum(form, "Backup type", d.BackupType)
         self.backup_catalogue = self._identity(form, "Catalogue ID", "catalogue")
         self.backup_snapshot = self._identity(form, "Snapshot ID", "snapshot")
+        self.backup_local_folder = self._directory_field(form, "Local folder")
+        self.backup_directory = self._directory_field(form, "Backup directory")
         self.page_indexes[d.CreateBackup] = self.pages.addWidget(backup)
+        copy, form = self._page("Replace file or folder", FluentIcon.COPY)
+        self.copy_source = self._directory_field(form, "Source folder")
+        self.copy_relative = self._line(form, "Relative path to copy")
+        self.copy_relative.setPlaceholderText("config")
+        self.copy_destination = self._directory_field(
+            form, "Destination path", relative=self.copy_relative
+        )
+        self.copy_destination.setToolTip(
+            tr("Enter the full path of the file or folder to replace, including its name.")
+        )
+        self.page_indexes[d.ReplaceLocalEntry] = self.pages.addWidget(copy)
         self.zip_fields = ZipExtractionFields(self)
         self.field_layouts[self.zip_fields.archive] = self.zip_fields.archive_row
         self.page_indexes[d.ExtractZip] = self.pages.addWidget(self.zip_fields)
-        install, form = self._page()
+        install, form = self._page("Install snapshot")
         self.install_catalogue = self._identity(form, "Catalogue ID", "catalogue")
         self.install_snapshot = self._identity(form, "Snapshot ID", "snapshot")
         self.page_indexes[d.InstallSnapshot] = self.pages.addWidget(install)
-        prompt, form = self._page()
+        prompt, form = self._page("Input")
         if isinstance(node, d.InputNode):
             form.addRow(tr("Type"), BodyLabel(tr(node.value_type.value.capitalize()), prompt))
         self.prompt = self._line(form, "Input prompt")
         self.prompt.setPlaceholderText(tr("Uses the node name when empty."))
         self.page_indexes[d.InputNode] = self.pages.addWidget(prompt)
-        alert, form = self._page()
+        alert, form = self._page("Message")
         self.message = TextEdit(alert)
         self.message.setMinimumHeight(116)
         self.message.setPlaceholderText(tr("Enter the message to show."))
         form.addRow(tr("Message"), self._field_row(self.message))
         self.page_indexes[d.ShowAlert] = self.pages.addWidget(alert)
-        self.kind.currentIndexChanged.connect(self._show_kind_page)
-        if node is not None:
-            self._load(node)
-            if script is not None:
-                self._build_bindings(node)
-        self._show_kind_page()
+        settings = self.pages.widget(self.page_indexes[type(node)])
+        if not isinstance(node, d.ManualTrigger):
+            self.pages.removeWidget(settings)
+            layout.addWidget(settings)
+            settings.show()
+        layout.addStretch()
+        self._load(node)
+        if script is not None:
+            self._build_bindings(node)
+        self.scope.currentIndexChanged.connect(self._update_trigger_scope)
+        self.backup_source.currentIndexChanged.connect(self._update_backup_source)
+        self._update_trigger_scope()
+        self._update_backup_source()
+        self._connect_changes()
+
+    def _connect_changes(self):
+        for widget_type, signal in (
+            (LineEdit, "textChanged"),
+            (TextEdit, "textChanged"),
+            (ComboBox, "currentIndexChanged"),
+            (CheckBox, "toggled"),
+        ):
+            for widget in self.findChildren(widget_type):
+                getattr(widget, signal).connect(self.changed)
+
+    def _update_trigger_scope(self):
+        selected = self.scope.currentData() is d.CatalogueScope.SELECTED
+        for widget in (self.catalogue, self.snapshot_ids):
+            row = widget.parentWidget()
+            self.identity_fields[widget][1].setRowVisible(row, selected)
+
+    def _update_backup_source(self):
+        source = self.backup_source.currentData()
+        local = source is d.TargetSource.LOCAL_FOLDER
+        for widget in (self.backup_catalogue, self.backup_snapshot):
+            self.backup_form.setRowVisible(
+                widget.parentWidget(), source is d.TargetSource.CONFIGURED
+            )
+        self.backup_form.setRowVisible(self.backup_type, not local)
+        for widget in (self.backup_local_folder, self.backup_directory):
+            self.backup_form.setRowVisible(widget.parentWidget(), local)
+
+    def update_choices(self, script, commands):
+        previous = self.script
+        self.script = script
+        selected = self.command.currentData()
+        with QSignalBlocker(self.command):
+            self.command.clear()
+            self.command.addItem(tr("Choose a command"), userData="")
+            for command in commands:
+                self.command.addItem(command.name, userData=command.id)
+            self._select(self.command, selected or "")
+        names = aliases(script)
+        old_names = aliases(previous)
+        for field, picker in self.binding_buttons.items():
+            editor, _, literal, was_bound = self.expression_fields[field]
+            binding = next(
+                (
+                    entry
+                    for entry in script.field_bindings
+                    if entry.node_id == self.node.id and entry.field == field
+                ),
+                None,
+            )
+            if binding is not None and self._field_text(editor) == render_expression(
+                binding, old_names
+            ):
+                with QSignalBlocker(editor):
+                    text = render_expression(binding, names)
+                    if isinstance(editor, TextEdit):
+                        editor.setPlainText(text)
+                    else:
+                        editor.setText(text)
+            picker.set_source(script, self.node, field)
+            if field == "first_only":
+                editor.setVisible(bool(picker.options))
+            self.expression_fields[field] = (editor, picker.options, literal, was_bound)
+
+    def draft_values(self):
+        """Return the editable definition and any fields that could not be parsed."""
+        errors = []
+        bindings = self.bindings(errors)
+        return self.get_node(bindings=bindings, errors=errors), bindings, tuple(errors)
 
     def _build_bindings(self, node):
         if isinstance(node, d.ShowAlert):
@@ -236,6 +288,8 @@ class ScriptNodeForm(QWidget):
             widgets = {"archive": self.zip_fields.archive}
         elif isinstance(node, d.CreateBackup):
             widgets = {"snapshot": self.backup_snapshot}
+        elif isinstance(node, d.ReplaceLocalEntry):
+            widgets = {"source_directory": self.copy_source}
         elif type(node) in self.file_fields:
             target, fields = self.file_fields[type(node)]
             widgets = {"path": target["path"], **fields}
@@ -252,12 +306,8 @@ class ScriptNodeForm(QWidget):
             editor = LineEdit(row) if typed else literal
             button = OutputPicker(editor, row)
             button.set_source(self.script, node, field)
-            if not button.options:
-                button.deleteLater()
-                if typed:
-                    editor.deleteLater()
-                continue
             if typed:
+                editor.setVisible(bool(button.options))
                 layout.addWidget(editor, 1)
                 editor.setPlaceholderText(tr("Linked value"))
             layout.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
@@ -275,26 +325,49 @@ class ScriptNodeForm(QWidget):
     def _field_text(editor):
         return editor.toPlainText() if isinstance(editor, TextEdit) else editor.text()
 
-    def bindings(self):
+    def bindings(self, errors=None):
         bindings = []
         for field, (editor, options, literal, was_bound) in self.expression_fields.items():
+            if (
+                field == "snapshot"
+                and self.backup_source.currentData() is d.TargetSource.LOCAL_FOLDER
+            ):
+                continue
             text = self._field_text(editor)
             if text == literal and not was_bound:
                 continue
-            parts = parse_expression(text, options)
+            try:
+                parts = parse_expression(text, options)
+                if (
+                    field in ("first_only", "snapshot")
+                    and text.strip()
+                    and (field == "first_only" or "{{" in text)
+                    and not any(isinstance(part, d.OutputReference) for part in parts)
+                ):
+                    raise ValueError(tr("Choose a linked value or clear the field."))
+            except ValueError as error:
+                if errors is None:
+                    raise
+                errors.append(describe_script_error(error))
+                bindings.extend(
+                    item
+                    for item in self.script.field_bindings
+                    if item.node_id == self.node.id and item.field == field
+                )
+                continue
             if any(isinstance(part, d.OutputReference) for part in parts):
                 bindings.append(d.FieldBinding(self.node.id, field, parts))
         return tuple(bindings)
 
-    def _show_kind_page(self):
-        self.pages.setCurrentIndex(self.page_indexes[self.kind.currentData()])
-
-    def _page(self):
-        page = QWidget(self)
-        form = QFormLayout(page)
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+    def _page(self, title, icon=FluentIcon.SETTING):
+        page = ScriptInspectorSection(self, tr(title), icon, expanded=True)
+        form = QFormLayout()
+        form.setContentsMargins(0, 0, 0, 0)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
-        form.setVerticalSpacing(12)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setVerticalSpacing(8)
+        page.fields.addLayout(form)
         return page, form
 
     def _field_row(self, widget):
@@ -310,6 +383,29 @@ class ScriptNodeForm(QWidget):
         form.addRow(tr(label), self._field_row(widget))
         return widget
 
+    def _directory_field(self, form, label, *, relative=None):
+        editor = self._line(form, label)
+        row = self.field_layouts[editor]
+        button = PushButton(
+            tr("Choose parent folder") if relative else tr("Browse…"), editor.parentWidget()
+        )
+        row.addWidget(button)
+
+        def browse():
+            name = None
+            if relative is not None:
+                try:
+                    name = relative_entry_parts(relative.text().strip())[-1]
+                except ValueError:
+                    relative.setFocus()
+                    return
+            folder = QFileDialog.getExistingDirectory(self, tr(label), editor.text())
+            if folder:
+                editor.setText(str(Path(folder) / name) if name else folder)
+
+        button.clicked.connect(browse)
+        return editor
+
     def _identity(self, form, label, kind, *, multiple=False):
         """Offer known catalogue or snapshot identities without hiding manual input."""
         widget = LineEdit(self)
@@ -317,18 +413,60 @@ class ScriptNodeForm(QWidget):
         button = PushButton(tr("Select"), row)
         row.layout().addWidget(button)
         form.addRow(tr(label), row)
+        self.identity_fields[widget] = (kind, form)
         button.clicked.connect(lambda: self._choose_identity(widget, kind, multiple))
         return widget
 
     def _choose_identity(self, field, kind, multiple):
+        _, form = self.identity_fields[field]
+        catalogue_id = next(
+            (
+                widget.text().strip()
+                for widget, (role, owner) in self.identity_fields.items()
+                if owner is form and role == "catalogue"
+            ),
+            "",
+        )
+        if field is self.snapshot_ids:
+            catalogue_id = self.catalogue.text().strip()
+        catalogue = self.action_catalogues.get(catalogue_id)
         if kind == "catalogue":
-            choices = sorted(self.catalogues)
+            options = {identity: identity for identity in self.catalogues}
+            options.update({item.id: item.name for item in self.action_catalogues.values()})
+        elif kind == "folder":
+            snapshot_id = next(
+                (
+                    widget.text().strip()
+                    for widget, (role, owner) in self.identity_fields.items()
+                    if owner is form and role == "snapshot"
+                ),
+                "",
+            )
+            options = {
+                identity: path
+                for item in ((catalogue,) if catalogue else self.action_catalogues.values())
+                for snapshot in item.snapshots
+                if not snapshot_id or snapshot.id == snapshot_id
+                for identity, path in snapshot.folders
+            }
+        elif catalogue is not None:
+            options = {item.id: item.name for item in catalogue.snapshots}
         else:
-            choices = sorted({item for values in self.catalogues.values() for item in values})
-        if not choices:
+            values = (
+                self.catalogues.get(catalogue_id, ())
+                if catalogue_id
+                else {item for values in self.catalogues.values() for item in values}
+            )
+            options = {item: item for item in values}
+        if not options:
             show_message(self, tr("Scripts"), tr("No available items."))
             return
-        value = choose_item(self, tr("Choose an item"), choices)
+        labels = {
+            f"{label} · {key}" if label != key else key: key for key, label in options.items()
+        }
+        value = labels.get(
+            choose_item(self, tr("Choose an item"), sorted(labels, key=str.casefold))
+        )
         if value:
             if multiple:
                 current = [item.strip() for item in field.text().split(",") if item.strip()]
@@ -344,12 +482,7 @@ class ScriptNodeForm(QWidget):
         form.addRow(tr(label), widget)
         return widget
 
-    def _target_form(self, form):
-        group = CardWidget(self)
-        group_layout = QVBoxLayout(group)
-        group_layout.addWidget(BodyLabel(tr("Target file"), group))
-        target_form = QFormLayout()
-        group_layout.addLayout(target_form)
+    def _target_form(self, target_form):
         location = self._enum(target_form, "Location", d.FileLocation)
         fields = {
             "location": location,
@@ -359,7 +492,7 @@ class ScriptNodeForm(QWidget):
             ),
             "catalogue_id": self._identity(target_form, "Catalogue ID", "catalogue"),
             "snapshot_id": self._identity(target_form, "Snapshot ID", "snapshot"),
-            "folder_id": self._line(target_form, "Associated folder ID"),
+            "folder_id": self._identity(target_form, "Associated folder ID", "folder"),
         }
         path_row = self._field_row(fields["path"])
         browse = PushButton(tr("File…"), path_row)
@@ -384,7 +517,6 @@ class ScriptNodeForm(QWidget):
         fields["association_source"].currentIndexChanged.connect(update_location)
         update_location()
         browse.clicked.connect(lambda: self._choose_local_file(fields["path"]))
-        form.addRow(group)
         return fields
 
     def _choose_local_file(self, field):
@@ -402,7 +534,6 @@ class ScriptNodeForm(QWidget):
         combo.setCurrentIndex(index)
 
     def _load(self, node):
-        self._select(self.kind, type(node))
         self.name.setText(node.name)
         self.description.setText(node.description)
         if isinstance(node, d.InputNode):
@@ -411,6 +542,8 @@ class ScriptNodeForm(QWidget):
             self.message.setPlainText(node.message)
         elif isinstance(node, d.AutomaticTrigger):
             self._select(self.event_type, node.event)
+            if self.scope is not None:
+                self._select(self.scope, node.catalogue_scope)
             self.catalogue.setText(node.catalogue_id)
             self.snapshot_ids.setText(", ".join(node.snapshot_ids))
             self.tags.setText(", ".join(node.snapshot_tags))
@@ -434,6 +567,10 @@ class ScriptNodeForm(QWidget):
                     widget.setText(value)
         elif isinstance(node, d.ExtractZip):
             self.zip_fields.load(node)
+        elif isinstance(node, d.ReplaceLocalEntry):
+            self.copy_source.setText(node.source_directory)
+            self.copy_relative.setText(node.relative_path)
+            self.copy_destination.setText(node.destination)
         elif isinstance(node, d.InstallSnapshot):
             self.install_catalogue.setText(node.catalogue_id)
             self.install_snapshot.setText(node.snapshot_id)
@@ -442,19 +579,21 @@ class ScriptNodeForm(QWidget):
             self._select(self.backup_type, node.backup_type)
             self.backup_catalogue.setText(node.catalogue_id)
             self.backup_snapshot.setText(node.snapshot_id)
+            self.backup_local_folder.setText(node.local_folder)
+            self.backup_directory.setText(node.backup_directory)
 
-    def get_node(self) -> d.Node:
+    def get_node(self, *, bindings=None, errors=None) -> d.Node:
         """Return the configured node; raise on invalid JSON or missing input."""
-        cls = self.kind.currentData()
+        cls = type(self.node)
         name = self.name.text().strip()
-        if not name:
+        if not name and errors is None:
             raise ValueError(tr("Enter a node name."))
         common = dict(
-            id=self.node.id if self.node else uuid4().hex,
+            id=self.node.id,
             name=name,
             description=self.description.text().strip(),
         )
-        bound = {item.field for item in self.bindings()}
+        bound = {item.field for item in (self.bindings() if bindings is None else bindings)}
         if cls is d.InputNode:
             return cls(**common, value_type=self.node.value_type, prompt=self.prompt.text())
         if cls is d.ShowAlert:
@@ -463,6 +602,7 @@ class ScriptNodeForm(QWidget):
             return cls(**common)
         if cls is d.AutomaticTrigger:
             catalogue = self.catalogue.text().strip()
+            scope = self.scope.currentData()
 
             def split(text):
                 return tuple(item.strip() for item in text.split(",") if item.strip())
@@ -470,17 +610,28 @@ class ScriptNodeForm(QWidget):
             return cls(
                 **common,
                 event=self.event_type.currentData(),
-                catalogue_scope=d.CatalogueScope.SELECTED if catalogue else d.CatalogueScope.ALL,
-                catalogue_id=catalogue,
-                snapshot_ids=split(self.snapshot_ids.text()),
+                catalogue_scope=scope,
+                catalogue_id=catalogue if scope is d.CatalogueScope.SELECTED else "",
+                snapshot_ids=split(self.snapshot_ids.text())
+                if scope is d.CatalogueScope.SELECTED
+                else (),
                 snapshot_tags=split(self.tags.text()),
             )
         if cls is d.RunCommand:
-            if self.command.currentData() is None:
+            if self.command.currentData() is None and errors is None:
                 raise ValueError(tr("Select a command."))
-            return cls(**common, command_id=self.command.currentData())
+            return cls(**common, command_id=self.command.currentData() or "")
         if cls is d.ExtractZip:
             return cls(**common, **self.zip_fields.parameters(linked_archive="archive" in bound))
+        if cls is d.ReplaceLocalEntry:
+            return cls(
+                **common,
+                source_directory=""
+                if "source_directory" in bound
+                else self.copy_source.text().strip(),
+                relative_path=self.copy_relative.text().strip(),
+                destination=self.copy_destination.text().strip(),
+            )
         if cls is d.InstallSnapshot:
             return cls(
                 **common,
@@ -488,12 +639,17 @@ class ScriptNodeForm(QWidget):
                 snapshot_id=self.install_snapshot.text(),
             )
         if cls is d.CreateBackup:
+            source = self.backup_source.currentData()
+            configured = source is d.TargetSource.CONFIGURED and "snapshot" not in bound
+            local = source is d.TargetSource.LOCAL_FOLDER
             return cls(
                 **common,
-                source=self.backup_source.currentData(),
+                source=source,
                 backup_type=self.backup_type.currentData(),
-                catalogue_id=self.backup_catalogue.text().strip(),
-                snapshot_id="" if "snapshot" in bound else self.backup_snapshot.text().strip(),
+                catalogue_id=self.backup_catalogue.text().strip() if configured else "",
+                snapshot_id=self.backup_snapshot.text().strip() if configured else "",
+                local_folder=self.backup_local_folder.text().strip() if local else "",
+                backup_directory=self.backup_directory.text().strip() if local else "",
             )
         target_fields, fields = self.file_fields[cls]
         target = d.FileTarget(
@@ -513,10 +669,18 @@ class ScriptNodeForm(QWidget):
         for key in bound.intersection(values):
             values[key] = getattr(self.node, key)
         if cls is d.SetJson and "value" not in bound:
-            values["value"] = json.loads(
-                values["value"],
-                parse_constant=lambda _: (_ for _ in ()).throw(ValueError("Invalid JSON value")),
-            )
+            try:
+                values["value"] = json.loads(
+                    values["value"],
+                    parse_constant=lambda _: (_ for _ in ()).throw(
+                        ValueError("Invalid JSON value")
+                    ),
+                )
+            except ValueError as error:
+                if errors is None:
+                    raise
+                errors.append(describe_script_error(error))
+                values["value"] = self.node.value
         return cls(**common, target=None if "path" in bound else target, **values)
 
     def validate(self) -> bool:
@@ -546,148 +710,5 @@ class ScriptNodeForm(QWidget):
         return True
 
     def show_error(self, message: str):
-        """Show a validation message without leaving the current wizard page."""
+        """Show the issues associated with this node."""
         self.error.show_message(message)
-
-
-class ScriptNodeEditor(FormDialog):
-    """Guide the user through node details, configuration, and review."""
-
-    def __init__(
-        self,
-        parent: QWidget,
-        commands=(),
-        node: d.Node | None = None,
-        *,
-        catalogues=None,
-        allowed_types: Iterable[type[d.Node]] | None = None,
-        script: d.Script | None = None,
-    ):
-        super().__init__(tr("Configure node"), parent, translate=tr)
-        self.widget.setMinimumWidth(740)
-        self.node_form = ScriptNodeForm(
-            self,
-            commands,
-            node,
-            catalogues=catalogues,
-            allowed_types=allowed_types,
-            script=script,
-        )
-        self.viewLayout.insertWidget(self.viewLayout.count() - 1, self.node_form)
-        self.steps = [(tr("Details"), self.node_form.details_page)]
-        if node is not None and type(node) in self.node_form.file_fields:
-            target, _ = self.node_form.file_fields[type(node)]
-            group = target["location"].parentWidget()
-            page = QWidget(self.node_form.wizard_pages)
-            layout = QVBoxLayout(page)
-            layout.addWidget(group)
-            layout.addStretch()
-            self.node_form.wizard_pages.addWidget(page)
-            self.steps.append((tr("Target file"), page))
-        self.steps.append((tr("Configuration"), self.node_form.settings_page))
-
-        review = QWidget(self.node_form.wizard_pages)
-        layout = QVBoxLayout(review)
-        self.review_name = StrongBodyLabel(review)
-        self.review_name.setTextFormat(Qt.TextFormat.PlainText)
-        self.review_values = BodyLabel(review)
-        self.review_values.setWordWrap(True)
-        self.review_values.setTextFormat(Qt.TextFormat.PlainText)
-        layout.addWidget(self.review_name)
-        layout.addWidget(self.review_values)
-        layout.addStretch()
-        self.node_form.wizard_pages.addWidget(review)
-        self.steps.append((tr("Review"), review))
-
-        self.step_labels = []
-        self.step_lines = []
-        bar = QHBoxLayout()
-        for title, _ in self.steps:
-            column = QWidget(self)
-            column_layout = QVBoxLayout(column)
-            column_layout.setContentsMargins(0, 0, 0, 0)
-            column_layout.setSpacing(6)
-            label = CaptionLabel(title, column)
-            line = QWidget(column)
-            line.setFixedHeight(3)
-            column_layout.addWidget(label)
-            column_layout.addWidget(line)
-            self.step_labels.append(label)
-            self.step_lines.append(line)
-            bar.addWidget(column, 1)
-        self.viewLayout.insertLayout(1, bar)
-        self.yesButton.hide()
-        self.back_button = PushButton(tr("Back"), self.buttonGroup)
-        self.next_button = PrimaryPushButton(tr("Continue"), self.buttonGroup)
-        self.buttonLayout.insertWidget(0, self.back_button)
-        self.buttonLayout.addWidget(self.next_button)
-        self.buttonLayout.insertStretch(1, 1)
-        for button in (self.back_button, self.cancelButton, self.next_button):
-            button.setFixedWidth(116)
-        self.back_button.clicked.connect(lambda: self._show_step(self.step - 1))
-        self.next_button.clicked.connect(self._forward)
-        self._show_step(0)
-
-    def _show_step(self, index):
-        self.step = index
-        self.node_form.wizard_pages.setCurrentWidget(self.steps[index][1])
-        self.node_form.scroll.verticalScrollBar().setValue(0)
-        self.node_form.show_error("")
-        for number, item in enumerate(self.step_labels):
-            font = item.font()
-            font.setBold(number == index)
-            item.setFont(font)
-            item.setEnabled(number <= index)
-            self.step_lines[number].setStyleSheet(
-                "background: #50F3D5;" if number == index else "background: palette(mid);"
-            )
-        self.back_button.setEnabled(index > 0)
-        self.next_button.setText(tr("Save") if index == len(self.steps) - 1 else tr("Continue"))
-
-    def _forward(self):
-        if self.step == 0 and not self.node_form.name.text().strip():
-            self.node_form.show_error(tr("Enter a node name."))
-            return
-        if self.step == len(self.steps) - 1:
-            if self.validate():
-                self.accept()
-            return
-        if self.step == len(self.steps) - 2:
-            if not self.validate():
-                return
-            node = self.get_node()
-            self.review_name.setText(node.name)
-            values = [self.node_form.kind.currentText(), node.description]
-            if isinstance(node, d.InputNode):
-                values.extend((tr(node.value_type.value.capitalize()), node.prompt or node.name))
-            elif isinstance(node, d.ShowAlert):
-                values.append(self.node_form.message.toPlainText())
-            elif isinstance(node, d.RunCommand):
-                values.append(self.node_form.command.currentText())
-            elif isinstance(node, d.ExtractZip):
-                values.extend((node.archive, node.custom_directory or tr("Working directory")))
-                if node.replace_contents:
-                    values.append(tr("Replace contents"))
-            elif isinstance(node, d.CreateBackup):
-                values.extend((self.node_form.backup_type.currentText(), node.snapshot_id))
-            elif type(node) in self.node_form.file_fields:
-                if node.target:
-                    values.append(node.target.path)
-                _, fields = self.node_form.file_fields[type(node)]
-                values.extend(
-                    widget.text() for widget in fields.values() if isinstance(widget, LineEdit)
-                )
-            linked = {binding.field for binding in self.node_form.bindings()}
-            values.extend(
-                self.node_form._field_text(editor)
-                for field, (editor, _, _, _) in self.node_form.expression_fields.items()
-                if field in linked
-            )
-            self.review_values.setText("\n".join(filter(None, dict.fromkeys(values))))
-        self._show_step(self.step + 1)
-
-    def get_node(self) -> d.Node:
-        return self.node_form.get_node()
-
-    def validate(self) -> bool:
-        return self.node_form.validate()

@@ -20,7 +20,7 @@ from snappy.model.script_management.node_data import available_outputs
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 from snappy.view.script_editor import ScriptEditor
-from snappy.view.script_node_editor import ScriptNodeEditor
+from snappy.view.script_node_editor import ScriptNodeForm
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 PROMPT = d.InputNode("source", "Fragola", value_type=d.NodeValueType.NUMBER)
@@ -89,33 +89,17 @@ def test_drag_link_and_enter_expression(qtbot, tmp_path, start_from_input_port, 
     qtbot.mouseRelease(canvas.viewport(), Qt.MouseButton.LeftButton, pos=target)
     assert editor.session.script.data_links == (LINK,)
     assert editor.session.script.nodes[-2:] == (PROMPT, ALERT)
-    dialog = ScriptNodeEditor(
-        editor, node=ALERT, allowed_types=(d.ShowAlert,), script=editor.session.script
-    )
-    qtbot.addWidget(dialog)
-    dialog.show()
-    dialog.next_button.click()
-    assert dialog.step == 1
-    button = dialog.node_form.binding_buttons["message"]
+    editor._select_node(ALERT.id)
+    form = editor.node_pages.currentWidget()
+    button = form.binding_buttons["message"]
     assert button.isVisible()
-    dialog.node_form.message.setPlainText("Hai inserito ")
+    form.message.setPlainText("Hai inserito ")
     from PySide6.QtGui import QTextCursor
 
-    dialog.node_form.message.moveCursor(QTextCursor.MoveOperation.End)
-    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
-    menu = button.menu()
-    qtbot.waitUntil(menu.isVisible)
-    item = menu.view.item(0)
-    qtbot.mouseClick(
-        menu.view.viewport(), Qt.MouseButton.LeftButton, pos=menu.view.visualItemRect(item).center()
-    )
-    assert dialog.node_form.message.toPlainText() == "Hai inserito {{fragola}}"
-    dialog.next_button.click()
-    assert dialog.step == 2
-    assert "{{fragola}}" in dialog.review_values.text()
-    assert dialog.validate()
-    assert dialog.node_form.bindings() == (BINDING,)
-    editor.session.update(field_bindings=dialog.node_form.bindings())
+    form.message.moveCursor(QTextCursor.MoveOperation.End)
+    button.menu().actions()[0].trigger()
+    assert form.message.toPlainText() == "Hai inserito {{fragola}}"
+    assert editor.session.script.field_bindings == (BINDING,)
     assert editor.save()
 
 
@@ -243,7 +227,7 @@ def test_stopping_queued_input_keeps_the_visible_dialog(qtbot, tmp_path):
         (d.SetJson("json", "JSON", key="test"), "value", d.NodeValueType.NUMBER),
     ],
 )
-def test_typed_input_picker_is_on_the_relevant_wizard_step(qtbot, target, field, value_type):
+def test_typed_input_picker_is_in_the_node_panel(qtbot, target, field, value_type):
     from PySide6.QtWidgets import QWidget
 
     source = d.InputNode("source", "Selected value", value_type=value_type)
@@ -256,26 +240,17 @@ def test_typed_input_picker_is_on_the_relevant_wizard_step(qtbot, target, field,
     parent = QWidget()
     qtbot.addWidget(parent)
     parent.show()
-    dialog = ScriptNodeEditor(
-        parent,
-        node=target,
-        allowed_types=(type(target),),
-        script=definition,
-    )
-    qtbot.addWidget(dialog)
-    dialog.show()
-    dialog.next_button.click()
-    if type(target) in dialog.node_form.file_fields and field != "path":
-        dialog.next_button.click()
-    button = dialog.node_form.binding_buttons[field]
+    form = ScriptNodeForm(parent, node=target, script=definition)
+    qtbot.addWidget(form)
+    form.show()
+    button = form.binding_buttons[field]
     assert button.isVisible()
     button.menu().actions()[0].trigger()
-    assert dialog.node_form.bindings() == (
+    assert form.bindings() == (
         d.FieldBinding(target.id, field, (d.OutputReference(source.id, "value"),)),
     )
-    if value_type is not d.NodeValueType.PATH:
-        assert "path" not in dialog.node_form.binding_buttons
-    dialog.reject()
+    if value_type is not d.NodeValueType.PATH and "path" in form.binding_buttons:
+        assert not form.binding_buttons["path"].isVisible()
 
 
 def test_install_action_waits_for_catalogue_completion(qtbot, tmp_path):

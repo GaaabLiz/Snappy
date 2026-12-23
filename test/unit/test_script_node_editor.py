@@ -4,7 +4,7 @@ import pytest
 from PySide6.QtWidgets import QWidget
 
 from snappy.domain import script_definitions as d
-from snappy.view.script_node_editor import ScriptNodeEditor
+from snappy.view.script_node_editor import ScriptNodeForm
 
 
 def test_manual_and_command_nodes_keep_identity(qtbot):
@@ -12,7 +12,7 @@ def test_manual_and_command_nodes_keep_identity(qtbot):
     command = d.Command("cmd", "Echo", "Ada", now, now, "echo hi", "sh", "/bin/sh")
     parent = QWidget()
     qtbot.addWidget(parent)
-    editor = ScriptNodeEditor(parent, (command,), d.RunCommand("node", "Run", command_id="cmd"))
+    editor = ScriptNodeForm(parent, (command,), d.RunCommand("node", "Run", command_id="cmd"))
     result = editor.get_node()
     assert result.id == "node"
     assert result.command_id == "cmd"
@@ -21,10 +21,9 @@ def test_manual_and_command_nodes_keep_identity(qtbot):
 def test_json_node_preserves_native_value(qtbot):
     parent = QWidget()
     qtbot.addWidget(parent)
-    editor = ScriptNodeEditor(parent)
-    editor.node_form._select(editor.node_form.kind, d.SetJson)
-    editor.node_form.name.setText("JSON")
-    target, fields = editor.node_form.file_fields[d.SetJson]
+    editor = ScriptNodeForm(parent, node=d.SetJson("json", "JSON"))
+    editor.name.setText("JSON")
+    target, fields = editor.file_fields[d.SetJson]
     target["location"].setCurrentIndex(
         target["location"].findData(d.FileLocation.WORKING_DIRECTORY)
     )
@@ -39,26 +38,25 @@ def test_json_node_preserves_native_value(qtbot):
         editor.get_node()
 
 
-def test_invalid_target_keeps_node_dialog_open(qtbot, monkeypatch):
+def test_invalid_target_is_reported_in_node_panel(qtbot, monkeypatch):
     parent = QWidget()
     qtbot.addWidget(parent)
     parent.show()
-    editor = ScriptNodeEditor(parent)
+    editor = ScriptNodeForm(parent, node=d.ReplaceText("replace", "Replace"))
     editor.show()
-    editor.node_form._select(editor.node_form.kind, d.ReplaceText)
-    editor.node_form.name.setText("Replace")
-    target, fields = editor.node_form.file_fields[d.ReplaceText]
+    editor.name.setText("Replace")
+    target, fields = editor.file_fields[d.ReplaceText]
     target["location"].setCurrentIndex(
         target["location"].findData(d.FileLocation.WORKING_DIRECTORY)
     )
     target["path"].setText("../outside.txt")
     fields["find"].setText("old")
     warnings = []
-    monkeypatch.setattr(editor.node_form, "show_error", lambda *args: warnings.append(args))
+    monkeypatch.setattr(editor, "show_error", lambda *args: warnings.append(args))
     assert not editor.validate()
     assert editor.isVisible()
     assert warnings
-    editor.reject()
+    editor.close()
     qtbot.waitUntil(lambda: not editor.isVisible())
 
 
@@ -67,15 +65,14 @@ def test_local_file_picker_keeps_path_when_cancelled(qtbot, monkeypatch, tmp_pat
 
     parent = QWidget()
     qtbot.addWidget(parent)
-    editor = ScriptNodeEditor(parent)
-    editor.node_form._select(editor.node_form.kind, d.ReplaceText)
-    target, _ = editor.node_form.file_fields[d.ReplaceText]
+    editor = ScriptNodeForm(parent, node=d.ReplaceText("replace", "Replace"))
+    target, _ = editor.file_fields[d.ReplaceText]
     path = str(tmp_path / "settings.txt")
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (path, ""))
-    editor.node_form._choose_local_file(target["path"])
+    editor._choose_local_file(target["path"])
     assert target["path"].text() == path
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: ("", ""))
-    editor.node_form._choose_local_file(target["path"])
+    editor._choose_local_file(target["path"])
     assert target["path"].text() == path
 
 
@@ -84,15 +81,19 @@ def test_snapshot_selection_appends_without_duplicates(qtbot, monkeypatch):
 
     parent = QWidget()
     qtbot.addWidget(parent)
-    editor = ScriptNodeEditor(parent, catalogues={"catalogue": frozenset({"one", "two"})})
-    editor.node_form.snapshot_ids.setText("one")
+    editor = ScriptNodeForm(
+        parent,
+        node=d.AutomaticTrigger("event", "Event"),
+        catalogues={"catalogue": frozenset({"one", "two"})},
+    )
+    editor.snapshot_ids.setText("one")
     monkeypatch.setattr(script_node_editor, "choose_item", lambda *args: "two")
-    editor.node_form._choose_identity(editor.node_form.snapshot_ids, "snapshot", True)
-    editor.node_form._choose_identity(editor.node_form.snapshot_ids, "snapshot", True)
-    assert editor.node_form.snapshot_ids.text() == "one, two"
+    editor._choose_identity(editor.snapshot_ids, "snapshot", True)
+    editor._choose_identity(editor.snapshot_ids, "snapshot", True)
+    assert editor.snapshot_ids.text() == "one, two"
     monkeypatch.setattr(script_node_editor, "choose_item", lambda *args: "catalogue")
-    editor.node_form._choose_identity(editor.node_form.catalogue, "catalogue", False)
-    assert editor.node_form.catalogue.text() == "catalogue"
+    editor._choose_identity(editor.catalogue, "catalogue", False)
+    assert editor.catalogue.text() == "catalogue"
 
 
 def test_long_node_form_scrolls_inside_small_editor(qtbot):
@@ -102,13 +103,11 @@ def test_long_node_form_scrolls_inside_small_editor(qtbot):
     parent.resize(760, 580)
     qtbot.addWidget(parent)
     parent.show()
-    editor = ScriptNodeEditor(parent)
+    editor = ScriptNodeForm(parent, node=d.ReplaceText("replace", "Replace"))
     editor.show()
-    editor.node_form._select(editor.node_form.kind, d.ReplaceText)
-    editor._show_step(1)
     scroll = editor.findChild(SingleDirectionScrollArea)
     assert scroll.isVisible()
-    target, _ = editor.node_form.file_fields[d.ReplaceText]
+    target, _ = editor.file_fields[d.ReplaceText]
     assert target["path"].height() >= 25
-    editor.reject()
+    editor.close()
     qtbot.waitUntil(lambda: not editor.isVisible())

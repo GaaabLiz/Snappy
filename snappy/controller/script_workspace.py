@@ -376,14 +376,7 @@ class ScriptWorkspaceController(QObject):
                     variables=snapshot.content.variables,
                 )
                 if review.exec():
-                    editor = self._show_editor(
-                        TemplateScriptSession(draft, review.resource, edits, snapshot)
-                    )
-                    if isinstance(editor, ScriptEditor):
-                        try:
-                            editor._check_script_before_save()
-                        except ValueError as error:
-                            editor._show_save_error(error)
+                    self._show_editor(TemplateScriptSession(draft, review.resource, edits, snapshot))
 
             self._submit(lambda: (edits.inspect(), DefinitionDraft(self.store)), choose_template)
 

@@ -4,27 +4,31 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from pylizlib.qtfw.ui.forms import FormDialog
-from PySide6.QtCore import QEvent, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
     QFileDialog,
     QHBoxLayout,
+    QLabel,
+    QPushButton,
     QSizePolicy,
     QSplitter,
+    QStackedWidget,
+    QToolButton,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 from qfluentwidgets import (
     Action,
+    BodyLabel,
     CaptionLabel,
     ComboBox,
     DropDownPushButton,
     FluentIcon,
     HorizontalSeparator,
-    IconWidget,
     LineEdit,
     PrimaryPushButton,
     PushButton,
@@ -39,7 +43,6 @@ from qfluentwidgets import (
     isDarkTheme,
     qconfig,
 )
-from qfluentwidgets.components.settings.expand_setting_card import ExpandButton
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
@@ -56,7 +59,8 @@ from snappy.model.script_management.node_data import check_links, inputs, output
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.validation import (
     ScriptTemplateValidationError,
-    find_local_problems,
+    ValidationProblem,
+    find_editor_problems,
 )
 from snappy.view.common.dialogs import (
     apply_fluent_dialog_theme,
@@ -65,24 +69,25 @@ from snappy.view.common.dialogs import (
 )
 from snappy.view.common.script_errors import describe_script_error
 from snappy.view.definition_manager import DefinitionManagerDialog
-from snappy.view.script_action_wizard import (
-    ScriptActionWizard,
+from snappy.view.script_action_presentation import (
     action_icon,
     action_summary,
 )
 from snappy.view.script_appearance import SCRIPT_COLORS, SCRIPT_ICONS
 from snappy.view.script_canvas import CanvasCard, ScriptCanvas
 from snappy.view.script_card import ScriptCardIdentity, ScriptIconTile
-from snappy.view.script_node_editor import ScriptNodeEditor
-from snappy.view.script_trigger_wizard import ScriptTriggerWizard, TriggerChoiceCard
+from snappy.view.script_choices import TriggerChoiceCard, event_label
+from snappy.view.script_inspector_section import ScriptInspectorSection
+from snappy.view.script_node_editor import ScriptNodeForm
+from snappy.view.script_node_picker import ScriptNodePicker
 
 
 class ScriptNodeCard(CanvasCard):
     """Clickable script node card with a Fluent accent outline when selected."""
 
-    def __init__(self, accent: AppColor, *, trigger: bool, has_ports=False):
+    def __init__(self, *, trigger: bool, has_ports=False):
         super().__init__()
-        self.accent = accent
+        self.has_error = False
         self.trigger = trigger
         self.corner_radius = 36 if trigger else 14
         self.setCursor(Qt.CursorShape.OpenHandCursor)
@@ -93,9 +98,12 @@ class ScriptNodeCard(CanvasCard):
 
     def set_selected(self, selected: bool):
         self._selected = selected
+        self.setBackgroundColor(self._normalBackgroundColor())
         self.update()
 
     def _normalBackgroundColor(self):
+        if getattr(self, "_selected", False):
+            return QColor("#27272d" if isDarkTheme() else "#eeeef3")
         if isDarkTheme():
             return QColor("#151515")
         return super()._normalBackgroundColor()
@@ -104,79 +112,63 @@ class ScriptNodeCard(CanvasCard):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        color = QColor(self.accent.color())
-        if self.accent is AppColor.SCRIPT_TEAL and isDarkTheme():
-            color = QColor("#00f3f5")
-        if self.trigger and not self._selected:
-            color.setAlpha(145)
+        color = (
+            AppColor.SCRIPT_RED.color()
+            if self.has_error
+            else QColor("#77777f" if isDarkTheme() else "#9a9aa2")
+        )
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(color, 3 if self._selected else 2))
+        painter.setPen(QPen(color, 2))
         painter.drawRoundedRect(
             self.rect().adjusted(2, 2, -2, -2), self.corner_radius, self.corner_radius
         )
 
 
-class ScriptInspectorSection(QWidget):
-    """Collapsible sidebar group with Fluent fields and a keyboard-accessible header."""
+class ScriptIssueCard(QPushButton):
+    """Wrap a complete validation message in a keyboard-accessible card."""
 
-    def __init__(self, parent, title, icon, *, expanded=False):
+    def __init__(self, message, parent):
         super().__init__(parent)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(1, 1, 1, 1)
-        layout.setSpacing(0)
-        self.header = QWidget(self)
-        row = QHBoxLayout(self.header)
-        row.setContentsMargins(12, 9, 10, 9)
-        label = StrongBodyLabel(title, self.header)
-        glyph = IconWidget(icon, self.header)
-        glyph.setFixedSize(18, 18)
-        row.addWidget(glyph)
-        row.addWidget(label, 1)
-        self.toggle = ExpandButton(self.header)
-        self.toggle.setAccessibleName(title)
-        self.toggle.setToolTip(title)
-        row.addWidget(self.toggle)
-        layout.addWidget(self.header)
-        self.body = QWidget(self)
-        self.fields = QVBoxLayout(self.body)
-        self.fields.setContentsMargins(12, 14, 12, 14)
-        self.fields.setSpacing(12)
-        layout.addWidget(self.body)
-        self.toggle.clicked.connect(lambda: self.set_expanded(self.body.isHidden()))
-        qconfig.themeChanged.connect(self._theme_changed)
-        self.set_expanded(expanded)
+        self.setAccessibleName(message)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
 
-    def set_expanded(self, expanded: bool):
-        self.body.setVisible(expanded)
-        self.toggle.setExpand(expanded)
-        self.update()
+        row = QHBoxLayout(self)
+        row.setContentsMargins(12, 12, 12, 12)
+        row.setSpacing(10)
+        icon = QLabel(self)
+        icon.setPixmap(FluentIcon.INFO.icon(color=AppColor.SCRIPT_RED.color()).pixmap(18, 18))
+        self.message = BodyLabel(message, self)
+        self.message.setTextFormat(Qt.TextFormat.PlainText)
+        self.message.setWordWrap(True)
+        self.message.setMinimumWidth(0)
+        self.message.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        arrow = QLabel(self)
+        arrow.setPixmap(
+            FluentIcon.CHEVRON_RIGHT.icon(color=AppColor.MUTED_LABEL.color()).pixmap(14, 14)
+        )
+        for widget in (icon, self.message, arrow):
+            widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        row.addWidget(icon, 0, Qt.AlignmentFlag.AlignTop)
+        row.addWidget(self.message, 1)
+        row.addWidget(arrow, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.setStyleSheet(
+            f"ScriptIssueCard {{ background: {AppColor.CARD_SURFACE.css()};"
+            f" border: 1px solid {AppColor.CARD_BORDER.css()}; border-radius: 8px; }}"
+            f"ScriptIssueCard:hover {{ background: {AppColor.SCRIPT_RED_TILE.css()}; }}"
+            f"ScriptIssueCard:focus {{ border-color: {AppColor.ACCENT.css()}; }}"
+        )
 
-    def _theme_changed(self, *_):
-        self.update()
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        width = max(1, event.size().width() - 76)
+        height = max(18, self.message.heightForWidth(width)) + 24
+        self.setMinimumHeight(height)
 
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        bounds = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        outline = QPainterPath()
-        outline.addRoundedRect(bounds, 7, 7)
-        border = AppColor.SCRIPT_INSPECTOR_BORDER.color()
-        # Paint both fills inside the same outline so the header meets the border.
-        painter.fillPath(outline, AppColor.SCRIPT_INSPECTOR_HEADER.color())
-        if not self.body.isHidden():
-            divider = self.body.y()
-            painter.save()
-            painter.setClipPath(outline)
-            painter.fillRect(
-                QRectF(0, divider, self.width(), self.height() - divider),
-                AppColor.CARD_SURFACE.color(),
-            )
-            painter.setPen(QPen(border, 1))
-            painter.drawLine(1, divider, self.width() - 1, divider)
-            painter.restore()
-        painter.setPen(QPen(border, 1))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(outline)
+    def sizeHint(self):
+        return self.layout().sizeHint()
 
 
 class ScriptEditor(QDialog):
@@ -199,6 +191,9 @@ class ScriptEditor(QDialog):
         self.shareable = shareable
         self.action_catalogues = action_catalogues
         self._selected_node_id: str | None = None
+        self._node_forms = {}
+        self._form_errors = {}
+        self._problems = {}
         self.node_menu: RoundMenu | None = None
         self.resize(1320, 760)
         self.setMinimumSize(980, 650)
@@ -212,21 +207,50 @@ class ScriptEditor(QDialog):
         self.splitter.setHandleWidth(8)
         self.canvas = ScriptCanvas(self.splitter)
         self.canvas.node_selected.connect(self._select_node)
-        self.canvas.node_activated.connect(self._edit_node)
         self.canvas.node_menu_requested.connect(self._show_node_menu)
         self.canvas.nodes_reordered.connect(self._swap_nodes)
         self.canvas.data_connected.connect(self._connect_data)
         self.canvas.data_remove_requested.connect(self._data_menu)
         self.canvas.data_delete_pressed.connect(self._remove_data_link)
+        self.inspector_pages = QStackedWidget(self.splitter)
+        self.inspector_pages.setMinimumWidth(310)
+        self.inspector_pages.addWidget(self._build_inspector())
+        self.node_pages = QStackedWidget(self.inspector_pages)
+        self.node_empty = BodyLabel(tr("Select a node on the canvas."), self.node_pages)
+        self.node_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.node_empty.setWordWrap(True)
+        self.node_pages.addWidget(self.node_empty)
+        self.inspector_pages.addWidget(self.node_pages)
+        self.issues = SingleDirectionScrollArea(self.inspector_pages)
+        self.issues.setWidgetResizable(True)
+        self.issues.enableTransparentBackground()
+        self.issues.setObjectName("scriptIssues")
+        self.issues.viewport().setObjectName("scriptIssuesViewport")
+        issues_host = QWidget(self.issues)
+        issues_host.setObjectName("scriptIssuesHost")
+        self.issues.setStyleSheet(
+            "QWidget#scriptIssues, QWidget#scriptIssuesViewport, QWidget#scriptIssuesHost "
+            "{ background: transparent; border: 0; }"
+        )
+        self.issue_layout = QVBoxLayout(issues_host)
+        self.issue_layout.setContentsMargins(10, 12, 12, 12)
+        self.issue_layout.setSpacing(8)
+        self.issues.setWidget(issues_host)
+        self.inspector_pages.addWidget(self.issues)
+        self.splitter.addWidget(self.inspector_pages)
         self.splitter.addWidget(self.canvas)
-        self.splitter.addWidget(self._build_inspector())
-        self.splitter.setStretchFactor(0, 1)
-        self.splitter.setStretchFactor(1, 0)
-        self.splitter.setSizes([900, 420])
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setSizes([365, 875])
         self._style_splitter()
         layout.addWidget(self._build_header())
         layout.addWidget(HorizontalSeparator(self))
-        layout.addWidget(self.splitter, 1)
+        body = QHBoxLayout()
+        body.setSpacing(0)
+        body.addWidget(self._build_rail())
+        body.addWidget(VerticalSeparator(self))
+        body.addWidget(self.splitter, 1)
+        layout.addLayout(body, 1)
 
         self.name.textChanged.connect(self._fields_changed)
         self.description.textChanged.connect(self._fields_changed)
@@ -239,6 +263,96 @@ class ScriptEditor(QDialog):
         self.color.currentIndexChanged.connect(self._fields_changed)
         qconfig.themeChanged.connect(self._theme_changed)
         self._refresh()
+
+    def _build_rail(self):
+        rail = QWidget(self)
+        rail.setFixedWidth(82)
+        layout = QVBoxLayout(rail)
+        layout.setContentsMargins(5, 12, 5, 8)
+        layout.setSpacing(8)
+        self.rail_tabs = QButtonGroup(rail)
+        self.rail_icons = []
+        self.rail_labels = []
+        for index, title in enumerate((tr("Script"), tr("Node"), tr("Issues"))):
+            button = QToolButton(rail)
+            button.setAccessibleName(title)
+            button.setCheckable(True)
+            button.setFixedSize(72, 65)
+            content = QVBoxLayout(button)
+            content.setContentsMargins(0, 0, 0, 0)
+            content.setSpacing(4)
+            content.addStretch()
+            glyph = QLabel(button)
+            glyph.setFixedSize(24, 24)
+            label = QLabel(title, button)
+            label.setObjectName("scriptRailLabel")
+            for child in (glyph, label):
+                child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                content.addWidget(child, 0, Qt.AlignmentFlag.AlignHCenter)
+            content.addStretch()
+            self.rail_icons.append(glyph)
+            self.rail_labels.append(label)
+            self.rail_tabs.addButton(button, index)
+            layout.addWidget(button)
+        issue_tab = self.rail_tabs.button(2)
+        self.issue_badge = QLabel(issue_tab)
+        self.issue_badge.setObjectName("scriptIssueBadge")
+        self.issue_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.issue_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.issue_badge.hide()
+        self.rail_tabs.idClicked.connect(self._show_tab)
+        self.rail_tabs.button(0).setChecked(True)
+        self._style_rail()
+        layout.addStretch()
+        return rail
+
+    def _style_rail(self):
+        selected = "#413a45" if isDarkTheme() else "#ddd7e5"
+        hover = "#302b34" if isDarkTheme() else "#eeeaf1"
+        foreground = "#f4f4f5" if isDarkTheme() else "#202026"
+        for glyph, icon in zip(self.rail_icons, (FluentIcon.DOCUMENT, FluentIcon.CONNECT)):
+            glyph.setPixmap(icon.icon(color=QColor(foreground)).pixmap(24, 24))
+        for label in self.rail_labels:
+            label.setStyleSheet(
+                f"QLabel#scriptRailLabel {{ color: {foreground}; background: transparent; }}"
+            )
+        for button in self.rail_tabs.buttons():
+            button.setStyleSheet(
+                f"QToolButton {{ color: {foreground}; border: 1px solid transparent; "
+                "border-radius: 10px; padding: 5px; }"
+                f"QToolButton:hover {{ background: {hover}; }}"
+                f"QToolButton:checked {{ background: {selected}; }}"
+                f"QToolButton:focus {{ border-color: {AppColor.ACCENT.css()}; }}"
+            )
+        self.issue_badge.setStyleSheet(
+            "QLabel#scriptIssueBadge { background-color: #ac2547; color: white; "
+            "border-radius: 9px; padding: 0 3px; font-weight: 600; }"
+        )
+        self._style_issue_icon()
+
+    def _style_issue_icon(self):
+        pixmap = QPixmap(24, 24)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        color = AppColor.SCRIPT_RED if getattr(self, "_problem_count", 0) else AppColor.MUTED_LABEL
+        painter.setPen(QPen(color.color(), 1.65, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        outline = QPainterPath()
+        outline.moveTo(12, 3)
+        outline.lineTo(22, 21)
+        outline.lineTo(2, 21)
+        outline.closeSubpath()
+        painter.drawPath(outline)
+        painter.drawLine(12, 9, 12, 14)
+        painter.drawPoint(12, 17)
+        painter.end()
+        self.rail_icons[2].setPixmap(pixmap)
+
+    def _show_tab(self, index):
+        self.rail_tabs.button(index).setChecked(True)
+        self.inspector_pages.setCurrentIndex(index)
+        if index == 1:
+            self._show_node_form()
 
     def _build_inspector(self):
         scroll = SingleDirectionScrollArea(self)
@@ -403,6 +517,7 @@ class ScriptEditor(QDialog):
 
     def _theme_changed(self, *_):
         self._style_splitter()
+        self._style_rail()
         self._update_color_swatches()
         self._refresh()
 
@@ -416,7 +531,7 @@ class ScriptEditor(QDialog):
         self.splitter.setStyleSheet(
             "QSplitter#scriptEditorSplitter::handle:horizontal {"
             "background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
-            f"stop:0 {canvas}, stop:0.68 {canvas}, stop:0.9 {edge}, stop:1 {panel});"
+            f"stop:0 {panel}, stop:0.1 {edge}, stop:0.32 {canvas}, stop:1 {canvas});"
             "}"
             "QSplitter#scriptEditorSplitter::handle:horizontal:hover {"
             "background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
@@ -446,32 +561,8 @@ class ScriptEditor(QDialog):
         identity.addWidget(self.header_name)
         toolbar.addLayout(identity, 1)
 
-        self.add_node = DropDownPushButton(tr("Add"), header, FluentIcon.ADD)
-        add_menu = RoundMenu(parent=self.add_node)
-        self.trigger_menu = RoundMenu(tr("Trigger"), add_menu)
-        self.manual_trigger_action = Action(FluentIcon.PLAY, tr("Manual"), self.trigger_menu)
-        self.automatic_trigger_action = Action(
-            FluentIcon.HISTORY, tr("Automatic"), self.trigger_menu
-        )
-        self.trigger_menu.addActions([self.manual_trigger_action, self.automatic_trigger_action])
-        self.manual_trigger_action.triggered.connect(self._add_manual_trigger)
-        self.automatic_trigger_action.triggered.connect(self._add_automatic_trigger)
-        add_menu.addMenu(self.trigger_menu)
-        action = Action(FluentIcon.PLAY, tr("Action"), add_menu)
-        action.triggered.connect(self._add_action)
-        add_menu.addAction(action)
-        input_menu = RoundMenu(tr("Input"), add_menu)
-        for value_type in d.NodeValueType:
-            label = (
-                tr("Local path")
-                if value_type is d.NodeValueType.PATH
-                else tr(value_type.value.capitalize())
-            )
-            action = Action(label)
-            action.triggered.connect(lambda _=False, kind=value_type: self._add_input(kind))
-            input_menu.addAction(action)
-        add_menu.addMenu(input_menu)
-        self.add_node.setMenu(add_menu)
+        self.add_node = PushButton(tr("Add"), header, FluentIcon.ADD)
+        self.add_node.clicked.connect(self._pick_node)
         toolbar.addWidget(self.add_node)
         toolbar.addWidget(VerticalSeparator(header))
 
@@ -519,6 +610,7 @@ class ScriptEditor(QDialog):
             icon=self.icon.currentData(),
             color=self.color.currentData(),
         )
+        self._refresh_problems()
         self._title()
 
     def _title(self):
@@ -539,15 +631,13 @@ class ScriptEditor(QDialog):
         self.preview.set_script(script)
         self.setWindowTitle(title + (" *" if dirty else ""))
         self.save_button.setText(tr("Create script") if self.session.is_new else tr("Save script"))
-        self.save_button.setEnabled(
-            bool(script.name.strip()) and not self._needs_working_directory()
-        )
+        self.save_button.setEnabled(True)
 
     def _needs_working_directory(self):
         return self.directory_choices.checkedId() == 1 and not self.working_directory.text().strip()
 
     def _has_unsaved_changes(self):
-        return self.session.dirty or self._needs_working_directory()
+        return self.session.dirty or bool(self._form_errors) or self._needs_working_directory()
 
     @staticmethod
     def _set_preview_text(label, text):
@@ -583,6 +673,14 @@ class ScriptEditor(QDialog):
         if not any(node.id == self._selected_node_id for node in nodes):
             self._selected_node_id = None
 
+        self._refresh_problems()
+        self._refresh_canvas()
+        self._title()
+        if self.inspector_pages.currentIndex() == 1:
+            self._show_node_form()
+
+    def _refresh_canvas(self):
+        nodes = self.session.script.nodes
         triggers = tuple(node for node in nodes if isinstance(node, d.Trigger))
         actions = tuple(node for node in nodes if not isinstance(node, d.Trigger))
         commands = {command.id: command for command in self._commands()}
@@ -608,10 +706,6 @@ class ScriptEditor(QDialog):
             ],
             links=self.session.script.data_links,
         )
-        self.manual_trigger_action.setEnabled(
-            not any(isinstance(node, d.ManualTrigger) for node in nodes)
-        )
-        self._title()
 
     def _node_card(self, node: d.Node, index: int, commands):
         trigger = isinstance(node, d.Trigger)
@@ -624,11 +718,15 @@ class ScriptEditor(QDialog):
             else AppColor.SCRIPT_TEAL
         )
         card = ScriptNodeCard(
-            accent,
             trigger=trigger,
             has_ports=bool(inputs(node) or outputs(node)),
         )
         card.set_selected(node.id == self._selected_node_id)
+        problems = self._problems.get(node.id, ())
+        card.has_error = bool(problems)
+        if problems:
+            card.setAccessibleDescription(tr("Error"))
+            card.setToolTip("\n".join(problems))
         layout = QHBoxLayout(card)
         layout.setContentsMargins(12, 8, 12, 8)
         layout.setSpacing(10)
@@ -759,7 +857,7 @@ class ScriptEditor(QDialog):
         if node.description.strip():
             return node.description.strip()
         if isinstance(node, d.AutomaticTrigger):
-            parts = [ScriptTriggerWizard._event_label(node.event)]
+            parts = [event_label(node.event)]
             parts.append(
                 tr("All catalogues")
                 if node.catalogue_scope is d.CatalogueScope.ALL
@@ -780,6 +878,152 @@ class ScriptEditor(QDialog):
         self._selected_node_id = node_id
         for identity, item in self.canvas.cards.items():
             item.widget().set_selected(identity == node_id)
+        self._show_tab(1)
+
+    def _show_node_form(self):
+        node = next(
+            (node for node in self.session.script.nodes if node.id == self._selected_node_id), None
+        )
+        if node is None:
+            self.node_pages.setCurrentWidget(self.node_empty)
+            return
+        form = self._node_forms.get(node.id)
+        if form is None:
+            environment = self.session.draft.store.environment
+            form = ScriptNodeForm(
+                self.node_pages,
+                self._commands(),
+                node,
+                catalogues=self._catalogues(),
+                script=self.session.script,
+                action_catalogues=self.action_catalogues
+                or (environment.action_catalogues if environment else ()),
+            )
+            form.changed.connect(lambda: self._node_fields_changed(form))
+            form.command_requested.connect(lambda: self._choose_node_command(form))
+            self._node_forms[node.id] = form
+            self.node_pages.addWidget(form)
+        form.update_choices(self.session.script, self._commands())
+        form.show_error("\n".join(self._problems.get(node.id, ())))
+        self.node_pages.setCurrentWidget(form)
+
+    def _choose_node_command(self, form):
+        dialog = DefinitionManagerDialog(
+            self,
+            self.session.draft,
+            DefinitionKind.COMMAND,
+            save_on_accept=False,
+            shareable=self.shareable,
+            select_command=True,
+            command_id=form.command.currentData(),
+        )
+        if dialog.exec():
+            form.update_choices(self.session.script, self._commands())
+            form._select(form.command, dialog.selected_command_id)
+        self._refresh()
+
+    def _node_fields_changed(self, form):
+        node_id = form.node.id
+        node, bindings, errors = form.draft_values()
+        if errors:
+            self._form_errors[node_id] = errors
+        else:
+            self._form_errors.pop(node_id, None)
+        self.session.update(
+            nodes=tuple(node if item.id == node_id else item for item in self.session.script.nodes),
+            field_bindings=tuple(
+                item for item in self.session.script.field_bindings if item.node_id != node_id
+            )
+            + bindings,
+        )
+        self._refresh_problems()
+        self._refresh_canvas()
+        self._title()
+
+    def _refresh_problems(self):
+        resources = self._draft_resources()
+        environment = self.session.draft.store.environment
+        issues = find_editor_problems(
+            self.session.script,
+            commands=tuple(item for item in resources if isinstance(item, d.Command)),
+            variables=tuple(item for item in resources if isinstance(item, d.Variable)),
+            available_shells=environment.shell_profiles if environment is not None else None,
+            available_catalogues=environment.catalogues if environment is not None else None,
+        )
+        if self._needs_working_directory():
+            issues += (
+                ValidationProblem(
+                    "working_directory", self.session.script.id, "Choose a working directory."
+                ),
+            )
+        self._problems = {}
+        script_codes = []
+        for problem in issues:
+            message = describe_script_error(
+                DefinitionValidationError(self.session.key, (problem,)),
+                resource=self.session.script,
+                resources=resources,
+            ).removeprefix("• ")
+            self._problems.setdefault(problem.node_id, []).append(message)
+            if not problem.node_id:
+                script_codes.append(problem.code)
+        for node_id, errors in self._form_errors.items():
+            self._problems.setdefault(node_id, []).extend(errors)
+        self._problem_count = sum(len(messages) for messages in self._problems.values())
+        issue_button = self.rail_tabs.button(2)
+        issue_button.setAccessibleDescription(tr("{count} issues", count=self._problem_count))
+        self._style_issue_icon()
+        self.issue_badge.setText(str(self._problem_count))
+        self.issue_badge.setFixedHeight(18)
+        self.issue_badge.setFixedWidth(max(18, self.issue_badge.sizeHint().width()))
+        self.issue_badge.move(issue_button.width() - self.issue_badge.width() - 3, 3)
+        self.issue_badge.setVisible(bool(self._problem_count))
+        while self.issue_layout.count():
+            item = self.issue_layout.takeAt(0)
+            if widget := item.widget():
+                widget.hide()
+                widget.deleteLater()
+        host = self.issues.widget()
+        if not self._problem_count:
+            self.issue_layout.addWidget(BodyLabel(tr("No issues"), host))
+        for identity, title in (
+            ("", tr("Script")),
+            *((node.id, node.name) for node in self.session.script.nodes),
+        ):
+            if messages := self._problems.get(identity):
+                group = StrongBodyLabel(title or tr("Node"), host)
+                group.setTextFormat(Qt.TextFormat.PlainText)
+                group.setWordWrap(True)
+                self.issue_layout.addWidget(group)
+                for index, message in enumerate(messages):
+                    card = ScriptIssueCard(message, host)
+                    code = "" if identity else script_codes[index]
+                    card.clicked.connect(
+                        lambda _=False, node_id=identity, reason=code: self._open_issue(
+                            node_id, reason
+                        )
+                    )
+                    self.issue_layout.addWidget(card)
+        self.issue_layout.addStretch()
+        form = self._node_forms.get(self._selected_node_id)
+        if form is not None:
+            form.show_error("\n".join(self._problems.get(self._selected_node_id, ())))
+
+    def _open_issue(self, identity, code):
+        if identity:
+            self._select_node(identity)
+            if identity in self.canvas.cards:
+                self.canvas.ensureVisible(self.canvas.cards[identity], 32, 32)
+        else:
+            self._show_tab(0)
+            if code == "structure":
+                self.details_section.set_expanded(True)
+                self.name.setFocus()
+            elif code == "working_directory":
+                self.directory_section.set_expanded(True)
+                self.working_directory.setFocus()
+            elif code in {"missing_trigger", "missing_action"}:
+                self.add_node.setFocus()
 
     def _draft_resources(self):
         resources = {
@@ -831,6 +1075,28 @@ class ScriptEditor(QDialog):
         environment = self.session.draft.store.environment
         return environment.catalogues if environment is not None else {}
 
+    def _pick_node(self):
+        picker = ScriptNodePicker(
+            self,
+            has_manual_trigger=any(
+                isinstance(node, d.ManualTrigger) for node in self.session.script.nodes
+            ),
+        )
+        accepted = picker.exec()
+        selection = picker.selected
+        picker.deleteLater()
+        if not accepted or selection is None:
+            return
+        kind, label = selection
+        if kind is d.ManualTrigger:
+            self._add_manual_trigger()
+        elif kind is d.AutomaticTrigger:
+            self._add_automatic_trigger()
+        elif isinstance(kind, d.NodeValueType):
+            self._add_input(kind)
+        else:
+            self._add_action(kind, label)
+
     def _add_manual_trigger(self):
         """Configure the script’s single manual start."""
         if any(isinstance(node, d.ManualTrigger) for node in self.session.script.nodes):
@@ -838,23 +1104,12 @@ class ScriptEditor(QDialog):
         node = d.ManualTrigger(
             uuid4().hex, tr("Manual start"), tr("Start it from the Scripts page.")
         )
-        dialog = ScriptNodeEditor(self, node=node, allowed_types=(d.ManualTrigger,))
-        if dialog.exec():
-            self.session.put_node(dialog.get_node())
-            self._refresh(node.id)
+        self.session.put_node(node)
+        self._refresh()
 
     def _add_automatic_trigger(self):
-        """Open the automatic trigger wizard."""
-        dialog = ScriptTriggerWizard(
-            self,
-            self._catalogues(),
-            automatic_enabled=self.session.script.automatic_enabled,
-        )
-        if dialog.exec() and dialog.result_trigger is not None:
-            self.session.put_node(dialog.result_trigger)
-            self.automatic_choices.button(int(dialog.automatic_enabled)).setChecked(True)
-            self.session.update(automatic_enabled=dialog.automatic_enabled)
-            self._refresh(dialog.result_trigger.id)
+        self.session.put_node(d.AutomaticTrigger(uuid4().hex, tr("Automatic start")))
+        self._refresh()
 
     def _connect_data(self, source, target):
         link = d.DataLink(source, target)
@@ -910,68 +1165,15 @@ class ScriptEditor(QDialog):
 
     def _add_input(self, value_type):
         node = d.InputNode(uuid4().hex, tr(value_type.value.capitalize()), value_type=value_type)
-        dialog = ScriptNodeEditor(self, node=node, allowed_types=(d.InputNode,))
-        if dialog.exec():
-            self.session.put_node(dialog.get_node())
-            self._refresh(node.id)
+        self.session.put_node(node)
+        self._refresh()
 
-    def _add_action(self):
-        """Open the approved type, configure, and review action wizard."""
-        environment = self.session.draft.store.environment
-        dialog = ScriptActionWizard(
-            self,
-            self.session.draft,
-            catalogues=self.action_catalogues
-            or (environment.action_catalogues if environment else ()),
-            shareable=self.shareable,
-            script=self.session.script,
-        )
-        if dialog.exec() and dialog.result_action is not None:
-            script = self.session.script
-            self.session.update(
-                nodes=(*script.nodes, dialog.result_action),
-                data_links=(*script.data_links, *dialog.result_links),
-                field_bindings=(*script.field_bindings, *dialog.result_bindings),
-            )
-            self._refresh(dialog.result_action.id)
+    def _add_action(self, node_type, label):
+        self.session.put_node(node_type(uuid4().hex, tr(label)))
+        self._refresh()
 
     def _edit_node(self, node_id: str):
-        node = next((item for item in self.session.script.nodes if item.id == node_id), None)
-        if node is None:
-            return
-        if isinstance(node, d.AutomaticTrigger):
-            dialog = ScriptTriggerWizard(
-                self,
-                self._catalogues(),
-                node,
-                automatic_enabled=self.session.script.automatic_enabled,
-            )
-            if dialog.exec() and dialog.result_trigger is not None:
-                self.session.put_node(dialog.result_trigger)
-                self.automatic_choices.button(int(dialog.automatic_enabled)).setChecked(True)
-                self.session.update(automatic_enabled=dialog.automatic_enabled)
-                self._refresh(node.id)
-            return
-        dialog = ScriptNodeEditor(
-            self,
-            self._commands(),
-            node,
-            catalogues=self._catalogues(),
-            allowed_types=(type(node),),
-            script=self.session.script,
-        )
-        if dialog.exec():
-            updated = dialog.get_node()
-            self.session.put_node(updated)
-            self.session.update(
-                field_bindings=tuple(
-                    item
-                    for item in self.session.script.field_bindings
-                    if item.node_id != updated.id
-                )
-                + dialog.node_form.bindings()
-            )
-            self._refresh(updated.id)
+        self._select_node(node_id)
 
     def _remove_node(self, node_id: str):
         try:
@@ -981,7 +1183,11 @@ class ScriptEditor(QDialog):
         except ValueError as error:
             show_message(self, tr("Data links"), str(error))
             return
-        self._selected_node_id = None
+        form = self._node_forms.pop(node_id, None)
+        if form is not None:
+            self.node_pages.removeWidget(form)
+            form.deleteLater()
+        self._form_errors.pop(node_id, None)
         self._refresh()
 
     def _move_node(self, node_id: str, offset: int):
@@ -1029,25 +1235,15 @@ class ScriptEditor(QDialog):
             message = tr("Snappy could not confirm the save for “{name}”.", name=name)
         show_message(self, tr("Could not save script"), f"{message}\n\n{details}")
 
-    def _check_script_before_save(self):
-        resources = self._draft_resources()
-        environment = self.session.draft.store.environment
-        problems = find_local_problems(
-            self.session.script,
-            commands=tuple(item for item in resources if isinstance(item, d.Command)),
-            variables=tuple(item for item in resources if isinstance(item, d.Variable)),
-            available_shells=environment.shell_profiles if environment is not None else None,
-            available_catalogues=environment.catalogues if environment is not None else None,
-        )
-        if problems:
-            raise DefinitionValidationError(self.session.key, problems)
-
     def save(self) -> bool:
-        """Save all draft changes, reporting errors without closing the editor."""
+        """Save all draft changes, keeping the editor open."""
+        self._refresh_problems()
+        if self._problem_count:
+            self._show_tab(2)
+            return False
         if not self.session.dirty:
             return True
         try:
-            self._check_script_before_save()
             self.session.update(modified_at=datetime.now(timezone.utc))
             self.session.save()
         except AutomationChoiceRequired as error:
@@ -1091,12 +1287,6 @@ class ScriptEditor(QDialog):
                 event.ignore()
                 return
             if choice == 1:
-                if self._needs_working_directory():
-                    self.directory_section.set_expanded(True)
-                    self.working_directory.setFocus()
-                    show_message(self, tr("Save script"), tr("Choose a working directory."))
-                    event.ignore()
-                    return
                 if not self.save():
                     event.ignore()
                     return

@@ -45,7 +45,6 @@ class ScriptCanvas(QGraphicsView):
     """Render a derived flow and let users pan, zoom, and reorder within each lane."""
 
     node_selected = Signal(str)
-    node_activated = Signal(str)
     node_menu_requested = Signal(str, QPoint)
     nodes_reordered = Signal(str, str)
     data_connected = Signal(str, str)
@@ -349,7 +348,7 @@ class ScriptCanvas(QGraphicsView):
         item = self._node_at(event.position().toPoint())
         if event.button() == Qt.MouseButton.LeftButton and item is not None:
             self._drag = None
-            self.node_activated.emit(item.data(0))
+            self.node_selected.emit(item.data(0))
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
