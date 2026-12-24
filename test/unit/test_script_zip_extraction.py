@@ -7,6 +7,7 @@ import pytest
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management import execution_zip
+from snappy.model.script_management.execution_file_action import FileActionCancelled
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -94,6 +95,40 @@ def test_zip_rolls_back_if_publication_fails(tmp_path, monkeypatch):
         )
     assert (destination / "one").read_text() == "old one"
     assert (destination / "two").read_text() == "old two"
+
+
+def test_stop_during_zip_member_copy_removes_stage_without_publication(tmp_path, monkeypatch):
+    archive, destination, locks = _paths(tmp_path)
+    _write_zip(archive, {"large.bin": "x" * (3 * 1024 * 1024)})
+    action = d.ExtractZip(
+        "zip",
+        "Unzip",
+        archive=str(archive),
+        destination=d.ZipDestination.CUSTOM,
+        custom_directory=str(destination),
+    )
+    task = SimpleNamespace(is_cancelled=False)
+    original_extract = execution_zip.extract_zip
+
+    def cancel_during_copy(zip_path, extraction_directory, **kwargs):
+        is_cancelled = kwargs["is_cancelled"]
+        checks = 0
+
+        def cancel_after_member_chunks():
+            nonlocal checks
+            checks += 1
+            task.is_cancelled = checks >= 5
+            return is_cancelled()
+
+        kwargs["is_cancelled"] = cancel_after_member_chunks
+        return original_extract(zip_path, extraction_directory, **kwargs)
+
+    monkeypatch.setattr(execution_zip, "extract_zip", cancel_during_copy)
+    with pytest.raises(FileActionCancelled, match="cancelled"):
+        execution_zip.run_zip_extraction(action, tmp_path, task, protected=(), locks=locks)
+
+    assert not list(destination.iterdir())
+    assert not list(destination.glob(".snappy-zip-*"))
 
 
 def test_rejects_protected_run_marker(tmp_path):

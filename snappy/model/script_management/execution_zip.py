@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import mkdtemp
 
-from pylizlib.core.os.archives.zip.extraction import extract_zip
+from pylizlib.core.os.archives.zip import ZipExtractionCancelled, extract_zip
 from pylizlib.core.os.archives.zip.validation import validate_zip_archive
 from pylizlib.core.os.filesystem.durability import rename_and_sync
 from pylizlib.core.os.filesystem.locking import FileLock
@@ -86,7 +86,10 @@ def run_zip_extraction(action, working_directory, task, *, protected, locks):
                 if exists and not (target.is_file() or target.is_dir()):
                     raise ValueError(f"Unsupported existing ZIP target: {name}")
                 entries.append((name, capture_destination(target, lambda: _check_stop(task))))
-            extract_zip(archive, extracted)
+            try:
+                extract_zip(archive, extracted, is_cancelled=lambda: task.is_cancelled)
+            except ZipExtractionCancelled as error:
+                raise FileActionCancelled("ZIP extraction cancelled before publication") from error
             _check_stop(task)
             _check_path(destination)
             if {entry.name for entry in extracted.iterdir()} != {name for name, _ in entries}:
