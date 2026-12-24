@@ -1,3 +1,10 @@
+## [Unreleased]
+
+### ⚠️ Compatibility
+
+- Scripts v2 uses a separate local store and does not automatically migrate
+  definitions or execution history from Scripts v1.
+
 ## [0.3.0] - 2026-08-30
 
 ### 🚀 Features

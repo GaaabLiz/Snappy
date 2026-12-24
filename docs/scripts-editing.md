@@ -1,6 +1,9 @@
 # Modifica delle definizioni Scripts
 
-Questi componenti lavorano su definizioni non ancora salvate. Sono verificabili in isolamento: la pagina Scripts dell'applicazione sarà collegata nella fase 7.
+Questi componenti lavorano su definizioni non ancora salvate e sono usati
+dall'editor nella pagina Scripts del Dashboard. `DashboardController` crea il
+runtime che collega il workspace all'archivio locale, all'esecuzione e al bridge
+degli eventi del catalogo.
 
 - `VariableDefinitionEditor` prepara una variabile con tipo, valore, descrizione e suggerimenti tratti dallo storico. Un percorso può indicare un file futuro. Il risultato è una bozza; il dialog non scrive nell'archivio.
 - `CommandDefinitionEditor` riusa l'editor della shell, controlla il profilo locale e l'encoding e restituisce una definizione. Una variabile creata dal comando viene aggiunta alla bozza che lo contiene.

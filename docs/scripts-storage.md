@@ -2,6 +2,20 @@
 
 Questo documento descrive il servizio di salvataggio delle definizioni, utilizzabile senza aprire l'interfaccia, il catalogo o i dati dell'applicazione. Le classi sono in `snappy.model.script_management.definition_store` e `definition_journal`.
 
+## Perimetro v2 e migrazione
+
+Scripts v2 usa l'archivio locale `scripts/definitions` e lo storico
+`scripts/history.db` del nuovo runtime. La specifica esclude la migrazione
+automatica delle definizioni e della cronologia di esecuzione Scripts v1: il
+nuovo `DefinitionStore` non cerca né converte il vecchio archivio. Questa è una
+scelta di perimetro, da comunicare nelle note di rilascio prima
+dell'aggiornamento; chi deve consultare dati v1 non deve presumere che compaiano
+nel workspace v2.
+
+Il valore `schema_version: 1` accettato dai file di scambio è la versione del
+formato di scambio delle risorse e non rappresenta una migrazione del profilo
+Scripts v1.
+
 ## Perché serve agli script
 
 Uno script può riferirsi a un comando, e il comando può riferirsi a una variabile. Quando l'utente crea o importa tutte e tre le definizioni insieme, Snappy deve conservarle in modo che siano disponibili insieme: uno script salvato senza il comando richiesto sarebbe incompleto. L'archivio è il servizio che legge e salva questi file JSON nel profilo di Snappy.
@@ -60,7 +74,7 @@ store.save(
 )
 ```
 
-Un'operazione che crea insieme script, comando e variabile usa invece una singola chiamata `save_many()` con i tre `DefinitionChange`: le nuove risorse sono validate come insieme. Lo stesso meccanismo permette di aggiornare un comando insieme alla disattivazione scelta degli automatismi. Il comportamento dell'editor che raccoglie la scelta sarà collegato nella fase prevista dal piano.
+Un'operazione che crea insieme script, comando e variabile usa invece una singola chiamata `save_many()` con i tre `DefinitionChange`: le nuove risorse sono validate come insieme. Lo stesso meccanismo aggiorna un comando insieme alla disattivazione scelta degli automatismi. L'editor Scripts integrato nel Dashboard raccoglie la scelta prima di pubblicare la bozza.
 
 ## Decisione di pubblicare e recupero
 
@@ -87,4 +101,4 @@ QT_QPA_PLATFORM=offscreen uv run pytest \
   test/unit/test_definition_transactions.py -q
 ```
 
-I test usano directory temporanee: verificano, tra l'altro, conflitti tra due processi, lettura durante un salvataggio, arresto forzato prima e dopo la decisione e durante la pubblicazione, recupero ripetuto e conservazione delle copie in caso ambiguo. Non usano né modificano i cataloghi reali. La dipendenza locale verificata è PylizLib 1.0.49; l'installazione da un pacchetto pubblicato e le altre piattaforme richiedono una verifica separata.
+I test usano directory temporanee: verificano, tra l'altro, conflitti tra due processi, lettura durante un salvataggio, arresto forzato prima e dopo la decisione e durante la pubblicazione, recupero ripetuto e conservazione delle copie in caso ambiguo. Non usano né modificano i cataloghi reali. Snappy dichiara PylizLib `>=1.0.52`; la risoluzione da un pacchetto pubblicato e le altre piattaforme richiedono una verifica separata.

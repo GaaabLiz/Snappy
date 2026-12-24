@@ -1,12 +1,18 @@
 # Esecuzione degli script
 
-Il motore della fase 4 è un servizio isolato: la pagina Scripts attuale continua
-ad usare il proprio controller fino alla sostituzione prevista nella fase 7.
-Le azioni sui file sono disponibili nel motore; l'integrazione con il catalogo
-reale arriverà nella fase 6.
+La pagina Scripts è integrata nel Dashboard. `DashboardController` crea
+`ScriptRuntime`, aggiunge il workspace alla navigazione e collega un solo
+`CatalogueEventBridge` ai controller Catalogo e Backup. Il runtime possiede
+archivio locale, storico, servizio di esecuzione, consegna degli eventi e
+manutenzione. Gli eventi del catalogo vengono raccolti sotto lock e passano al
+nuovo workspace, senza avviare il dispatcher precedente.
 
 ## Componenti
 
+- `runtime.py` assembla archivio, storico, esecuzione, workspace e bridge nel
+  Dashboard. All'avvio mantiene la pagina Scripts e la consegna automatica
+  disabilitate finché il recupero iniziale non è terminato; poi ripete la
+  manutenzione ogni ora e dopo i cambi alle preferenze di conservazione.
 - `execution_snapshot.py` prepara un'esecuzione acquisendo una copia della
   definizione pubblicata, delle dipendenze, del trigger e del contesto. Le
   modifiche successive alla definizione non cambiano l'esecuzione già avviata.
@@ -34,13 +40,14 @@ reale arriverà nella fase 6.
   Conserva una copia originale accanto al file e riporta il percorso nel risultato.
 - `execution_publication.py` registra nello storico le identità prima dello
   scambio atomico. Dopo un'interruzione permette di distinguere una sostituzione
-  pubblicata, non pubblicata o non accertabile, senza rieseguirla. Le copie di
-  recupero non vengono eliminate automaticamente finché non sono state esaminate.
+  pubblicata, non pubblicata o non accertabile, senza rieseguirla. L'esame
+  dall'interfaccia marca una copia come esaminata ma non la elimina.
 - `execution_history.py` conserva su SQLite la definizione acquisita, trigger,
   contesto, risultati, directory e riferimento ai log. Ogni esecuzione attiva
   mantiene un lock; al recupero solo i record senza lock diventano interrotti.
-  Non vengono riavviate azioni: un nodo rimasto in corso ha esito esterno
-  sconosciuto, perché Snappy non può verificare gli effetti di un comando CLI.
+  Il recupero non riavvia le azioni: un nodo registrato come in corso conserva
+  un esito esterno sconosciuto, perché Snappy non può verificare gli effetti di
+  un comando CLI.
 - `execution_maintenance.py` esegue recupero e pulizia in background.
   `execution_cleanup.py` rimuove solo directory gestite, scadute e riconosciute;
   occorre fornire una verifica che escluda i dati ancora necessari al recupero.
@@ -49,19 +56,32 @@ reale arriverà nella fase 6.
 
 ## Integrazione e conservazione
 
-Il chiamante deve passare al servizio e alla manutenzione i percorsi protetti
-(cataloghi, checkout e altri dati applicativi), e avviare la manutenzione con
-una verifica di sicurezza conservativa: lo stato di recupero sconosciuto non è
-considerato sicuro. La directory predefinita è unica per esecuzione e viene
-conservata inizialmente per 30 giorni dopo la conclusione; le directory scelte
-dall'utente non vengono pulite. Dove Python non offre una rimozione resistente
-agli attacchi tramite collegamenti, la pulizia segnala il motivo e conserva i
-file. La conservazione dei log è indipendente; zero significa conservarli.
+`DashboardController` crea il runtime con il profilo locale dell'applicazione,
+il catalogo selezionato, le shell e gli snapshot caricati. La pagina Scripts usa
+il nuovo `ScriptWorkspaceController`; i controller Catalogo e Backup condividono
+il bridge del runtime. La manutenzione iniziale recupera le esecuzioni e le
+pubblicazioni interrotte prima di abilitare la pagina e gli avvii automatici.
 
-Le preferenze `script_execution_retention_days`, `script_log_retention_days` e
-`script_terminal_close_behavior` sono disponibili nel modello delle
-impostazioni. La nuova pagina e i relativi controlli saranno collegati nella
-fase 7; non modificano il comportamento della pagina precedente.
+Una directory di lavoro vuota nella definizione seleziona una cartella privata
+unica per esecuzione sotto `scripts/execution/<id>`. L'impostazione globale
+`script_default_working_directory` viene copiata come valore iniziale quando si
+crea un nuovo script; in seguito lo script conserva la propria directory.
+Una directory personalizzata deve essere assoluta, esistente e separata dal
+deposito gestito, dai cataloghi, dai checkout e dagli altri percorsi protetti.
+Le directory personalizzate non vengono pulite da Snappy.
+
+La pulizia riguarda solo directory gestite, scadute e con marker verificato.
+La conservazione predefinita è di 30 giorni dopo la conclusione; eventuali
+materiali di recupero, attività ancora attive, percorsi protetti o condizioni
+che impediscono una rimozione sicura fanno conservare la directory. La
+conservazione dei record nello storico è distinta da quella delle directory.
+La conservazione dei log è indipendente; zero significa conservarli.
+
+Le preferenze `script_default_working_directory`,
+`script_execution_retention_days`, `script_log_retention_days` e
+`script_terminal_close_behavior` sono disponibili nelle impostazioni Scripts.
+Il comportamento di chiusura del terminale può chiedere conferma o lasciare il
+processo attivo.
 
 ## Porte dei comandi
 
@@ -72,14 +92,23 @@ stream originali. Se un comando termina con un codice noto, `exit_code` lo
 rende disponibile anche quando il nodo fallisce e lo script prosegue.
 Timeout e annullamenti non producono un codice d'uscita sintetico.
 
-## Esempi di storico
+## Stop e recupero
 
-- Comando riuscito: esecuzione `succeeded`, nodo `completed`, dettaglio
-  `Exit code: 0`, anteprima dell'output e identificativo dei log completi.
-- Stop durante un comando: esecuzione `cancelled`; il nodo registra l'esito
-  effettivamente noto e i successivi non avviati sono saltati.
-- Processo terminato forzatamente: esecuzione `interrupted`; un nodo registrato
-  come `running` resta tale per indicare che il suo effetto non è accertabile.
+Stop è una richiesta asincrona per una sola esecuzione. La scheda resta in
+«Arresto in corso» fino alla conclusione del task attivo e alla pubblicazione
+dello storico. Se la richiesta viene accettata, l'esecuzione termina con stato
+`cancelled`. Le azioni già concluse restano `completed`; il task attivo può
+risultare `cancelled`, `completed` o `failed` in base al risultato osservato
+quando arriva la richiesta. Le azioni non avviate vengono registrate come
+saltate o annullate in base al punto in cui arriva la richiesta. Lo stato
+`cancelled` non annulla gli effetti che un'azione ha già pubblicato.
+
+Se il processo di Snappy termina forzatamente, il record rimane `running`.
+All'avvio successivo il recupero marca il run `interrupted` solo quando il
+lock è libero; non ripete l'azione. Le pubblicazioni con journal vengono
+completate o ripristinate solo quando il loro esito è verificabile. In caso
+ambiguo, journal, directory e copie di recupero restano disponibili e
+l'interfaccia segnala che occorre esaminarli.
 
 ## Verifica
 
@@ -91,30 +120,24 @@ una verifica manuale della finestra nativa né a prove su Windows o Linux.
 
 ## Catalogo condiviso
 
-`catalogue_event_producers.py` acquisisce gli otto eventi: i dati necessari per
-eliminazioni e duplicazioni vengono raccolti sotto lock, e la consegna avviene
-solo dopo il successo e il rilascio. `event_dispatch.py` seleziona i trigger da
-una sola versione delle definizioni; `event_delivery.py` prepara le esecuzioni
-in un worker e le avvia sul thread Qt. Il passaggio della pagina attuale a
-questi produttori è previsto nella fase 7: fino ad allora è attivo il ponte
-precedente, senza una seconda consegna degli stessi eventi.
+`catalogue_event_producers.py` cattura gli otto eventi supportati sotto il lock
+del catalogo e pubblica solo dopo il completamento riuscito dell'operazione.
+`event_dispatch.py` seleziona i trigger da una singola fotografia delle
+definizioni; `event_delivery.py` prepara le esecuzioni in background.
+`DashboardController` collega un solo bridge ai controller Catalogo e Backup,
+quindi gli eventi non vengono consegnati due volte dal vecchio dispatcher.
 
-`catalogue_backup.py` esegue backup sotto lo stesso lock del catalogo, con
-attesa annullabile. PylizLib assegna un'identità persistente allo snapshot
-quando viene catturato un evento. Prima di un backup o una modifica associata,
-il servizio la confronta sotto lock: una modifica dello stesso snapshot rimane
-valida, un'identità mancante o diversa viene rifiutata. Tutti i client del
-catalogo condiviso devono usare una versione della libreria che rispetti questo
-protocollo; versioni precedenti non assicurano la stessa distinzione.
+`catalogue_backup.py` esegue i backup sotto lo stesso lock. Per gli eventi con
+snapshot, PylizLib registra un'identità persistente dell'incarnazione e Snappy
+la ricontrolla sotto lock prima di una modifica o di un backup associato. Tutti
+i client che usano lo stesso catalogo devono adottare il protocollo: Snappy
+richiede PylizLib `>=1.0.52`; versioni precedenti non garantiscono la stessa
+verifica tra uno snapshot eliminato e uno ricreato con lo stesso ID.
 
-`catalogue_associations.py` risolve le cartelle sotto lock usando il mapping del
-client o i percorsi effettivi dell'installazione. La pubblicazione del file
-mantiene quel lock; `execution_deferred_publication.py` salva prima un registro
-di recupero separato e lo trasferisce nello storico dopo il rilascio. In caso
-di terminazione forzata la manutenzione riconosce le pubblicazioni accertabili
-senza ripetere l'azione e conserva le copie di recupero.
-
-Le prove di contesa tra processi e gli archivi sono state eseguite su filesystem
-locale macOS. Una condivisione SMB o NFS reale con due client non era disponibile:
-lock, interruzione della rete e durabilità su quella configurazione rimangono da
-verificare separatamente sul server e con le opzioni di mount effettive.
+Le cartelle associate sono risolte sotto lock usando il mapping del client o i
+percorsi effettivi dell'installazione. La pubblicazione del file mantiene quel
+lock; un journal separato permette al recupero di riconciliare pubblicazioni
+interrotte senza ripetere l'azione. Su SMB o NFS anche il server e ogni mount
+client devono rispettare i lock a byte-range. Le prove locali non dimostrano
+questa semantica sulla condivisione reale: va verificata con tutti i client e
+le opzioni di mount usate in produzione.
