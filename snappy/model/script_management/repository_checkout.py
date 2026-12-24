@@ -40,6 +40,13 @@ class RemoteRepositoryNotInitializedError(RepositorySetupError):
         super().__init__("Remote repository contains files but has no repo.json")
 
 
+class RemoteRepositoryHasNoDefaultBranchError(RepositorySetupError):
+    """A remote has branches but does not identify a usable default branch."""
+
+    def __init__(self):
+        super().__init__("Remote repository has branches but no default branch")
+
+
 class RepositoryPublishedError(RepositorySetupError):
     """The checkout is visible, but its directory flush could not be confirmed."""
 
@@ -114,12 +121,12 @@ class RepositoryCheckout:
         if not stat.S_ISDIR(info.st_mode) or (info.st_dev, info.st_ino) != self._identity:
             raise ValueError("Repository root changed")
 
-    def _git(self, *args):
+    def _git(self, *args, capture=False):
         try:
             result = subprocess.run(
                 [str(self.git), *map(str, args)],
                 stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
+                stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=self.timeout,
                 check=False,
@@ -128,6 +135,7 @@ class RepositoryCheckout:
             raise RepositorySetupError("Git could not complete repository setup") from None
         if result.returncode:
             raise RepositorySetupError("Git could not complete repository setup")
+        return result.stdout if capture else None
 
     def list_checkouts(self) -> CheckoutList:
         """Read valid registered checkouts, reporting busy or invalid entries."""
@@ -240,6 +248,25 @@ class RepositoryCheckout:
 
         def setup(stage):
             self._git("clone", "--quiet", "--", remote, stage)
+            remote_refs = self._git(
+                "-C",
+                stage,
+                "for-each-ref",
+                "--format=%(refname)",
+                "refs/remotes/origin",
+                capture=True,
+            ).splitlines()
+            remote_branches = {ref for ref in remote_refs if ref != b"refs/remotes/origin/HEAD"}
+            default_branch = self._git(
+                "-C",
+                stage,
+                "for-each-ref",
+                "--format=%(symref)",
+                "refs/remotes/origin/HEAD",
+                capture=True,
+            ).strip()
+            if remote_branches and default_branch not in remote_branches:
+                raise RemoteRepositoryHasNoDefaultBranchError()
             metadata_path = stage / "repo.json"
             if metadata_path.exists() or metadata_path.is_symlink():
                 return

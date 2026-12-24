@@ -17,6 +17,7 @@ from snappy.model.script_management.definition_store import definition_key
 from snappy.model.script_management.dependencies import usages
 from snappy.model.script_management.repository_checkout import (
     CreatedCheckout,
+    RemoteRepositoryHasNoDefaultBranchError,
     RemoteRepositoryNotInitializedError,
     RepositoryCheckout,
 )
@@ -121,6 +122,8 @@ class RepositoryManagerController(QObject):
             )
         elif isinstance(error, RemoteRepositoryNotInitializedError):
             self.view.show_error(tr("The remote is not empty and has no Snappy repo.json file."))
+        elif isinstance(error, RemoteRepositoryHasNoDefaultBranchError):
+            self.view.show_error(tr("The remote has branches but no default branch."))
         elif isinstance(error, GitUnavailableError):
             self.view.show_error(tr("Git is unavailable."))
         else:

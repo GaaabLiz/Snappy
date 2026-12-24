@@ -7,6 +7,7 @@ from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.git import resolve_git
 
 from snappy.model.script_management.repository_checkout import (
+    RemoteRepositoryHasNoDefaultBranchError,
     RepositoryCheckout,
     RepositorySetupError,
 )
@@ -70,6 +71,39 @@ def test_clone_validates_before_publishing(tmp_path):
         service.clone(str(source))
     assert sorted(p.name for p in managed.iterdir()) == [".registry.lock", cloned.identity]
     assert not (cloned.path / "foreign.txt").exists()
+
+
+def test_clone_rejects_remote_branches_without_default_branch(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    git("init", "--quiet", source)
+    (source / "README.md").write_text("remote branch")
+    git("-C", source, "add", "--all")
+    git(
+        "-C",
+        source,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "fixture",
+    )
+    git("-C", source, "branch", "-M", "main")
+
+    remote = tmp_path / "remote.git"
+    git("init", "--quiet", "--bare", remote)
+    git("-C", source, "push", str(remote), "main")
+    git("--git-dir", remote, "symbolic-ref", "HEAD", "refs/heads/missing")
+
+    managed = tmp_path / "managed"
+    managed.mkdir()
+    service = RepositoryCheckout(managed, resolve_git())
+    with pytest.raises(RemoteRepositoryHasNoDefaultBranchError):
+        service.clone(str(remote))
+
+    assert sorted(path.name for path in managed.iterdir()) == [".registry.lock"]
 
 
 def test_failure_and_lock_contention_do_not_publish(tmp_path):

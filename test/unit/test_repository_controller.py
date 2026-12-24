@@ -2,8 +2,12 @@
 
 from threading import Event
 
+from snappy.application.i18n import tr
 from snappy.controller.repositories import RepositoryManagerController
 from snappy.controller.script_workspace import ScriptWorkspaceController
+from snappy.model.script_management.repository_checkout import (
+    RemoteRepositoryHasNoDefaultBranchError,
+)
 from test.unit.test_script_workspace_controller import setup_workspace
 
 
@@ -84,6 +88,21 @@ def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_pa
     qtbot.waitUntil(lambda: not manager.view.busy, timeout=10000)
     assert manager.view.table.rowCount() == 0
     assert (checkout_path / "repo.json").exists()
+    workspace.pool.waitForDone(5000)
+    service.pool.pool.waitForDone(5000)
+
+
+def test_manager_reports_remote_without_default_branch(qtbot, tmp_path):
+    store, history, service = setup_workspace(tmp_path)
+    workspace = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(workspace.view)
+    manager = RepositoryManagerController(
+        workspace.view, store.repositories_dir, workspace._submit, workspace._track_repository_job
+    )
+
+    manager._error(RemoteRepositoryHasNoDefaultBranchError())
+
+    assert manager.view.error.text() == tr("The remote has branches but no default branch.")
     workspace.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
 

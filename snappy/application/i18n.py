@@ -294,6 +294,9 @@ _translations: dict[str, dict[str, str]] = {
     "The remote is not empty and has no Snappy repo.json file.": {
         "it": "Il repository remoto non è vuoto e non contiene repo.json di Snappy."
     },
+    "The remote has branches but no default branch.": {
+        "it": "Il repository remoto contiene branch ma non ha un branch predefinito."
+    },
     "Definitions": {"it": "Definizioni"},
     "Remote": {"it": "Remoto"},
     "Working tree": {"it": "Albero di lavoro"},
