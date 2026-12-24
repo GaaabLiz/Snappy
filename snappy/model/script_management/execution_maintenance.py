@@ -15,6 +15,7 @@ from snappy.model.script_management.execution_deferred_publication import (
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_log_retention import expire_execution_logs
 from snappy.model.script_management.execution_publication import ExecutionPublications
+from snappy.model.script_management.execution_tree_publication import recover_tree_publications
 
 
 class ExecutionMaintenance(QObject):
@@ -49,9 +50,11 @@ class ExecutionMaintenance(QObject):
             raise ValueError("Maintenance is already running")
 
         def work():
+            tree_problems = recover_tree_publications(self.history.locks)
             unresolved = tuple(
                 dict.fromkeys(
                     (
+                        *tree_problems,
                         *self.history.recover_interrupted(),
                         *recover_deferred_publications(self.history),
                     )
@@ -63,7 +66,8 @@ class ExecutionMaintenance(QObject):
                 self.root,
                 retention_days=retention_days,
                 recovery_safe=lambda run_id, path: (
-                    run_id not in unresolved
+                    not tree_problems
+                    and run_id not in unresolved
                     and not publications.has_unresolved(run_id)
                     and recovery_safe(run_id, path)
                 ),

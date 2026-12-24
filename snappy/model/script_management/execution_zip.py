@@ -14,6 +14,7 @@ from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_file_action import FileActionCancelled
+from snappy.model.script_management.execution_tree_publication import publish_tree
 
 
 @dataclass(frozen=True)
@@ -59,8 +60,7 @@ def run_zip_extraction(action, working_directory, task, *, protected, locks):
         _check_stop(task)
         _check_path(destination)
         stage = Path(mkdtemp(prefix=".snappy-zip-", dir=destination))
-        keep_stage = False
-        moved = []
+        publishing = False
         try:
             extracted = stage / "extracted"
             previous = stage / "previous"
@@ -81,33 +81,12 @@ def run_zip_extraction(action, working_directory, task, *, protected, locks):
                     raise ValueError(f"ZIP extraction conflict: {entry.name} already exists")
                 if exists and not (target.is_file() or target.is_dir()):
                     raise ValueError(f"Unsupported existing ZIP target: {entry.name}")
-                entries.append((entry, target, target.stat() if exists else None))
-            for entry, target, existing in entries:
-                _check_stop(task)
-                _check_path(target)
-                if existing is not None and not os.path.samestat(target.stat(), existing):
-                    raise ValueError(f"ZIP destination changed before publication: {entry.name}")
-                identity = entry.stat()
-                backup = previous / entry.name
-                moved.append((entry, target, backup, identity))
-                if existing is not None:
-                    rename_and_sync(target, backup, exclusive=True)
-                rename_and_sync(entry, target, exclusive=True)
-        except BaseException:
-            try:
-                for entry, target, backup, identity in reversed(moved):
-                    _check_path(target)
-                    if target.exists() and os.path.samestat(target.stat(), identity):
-                        rename_and_sync(target, entry, exclusive=True)
-                    if backup.exists():
-                        rename_and_sync(backup, target, exclusive=True)
-            except Exception as error:
-                keep_stage = True
-                raise OSError(
-                    f"Could not roll back ZIP extraction. Recovery files: {stage}"
-                ) from error
-            raise
+                entries.append((entry.name, target.stat() if exists else None))
+            publishing = True
+            publish_tree(
+                stage, "zip", entries, locks, lambda: _check_stop(task), move=rename_and_sync
+            )
         finally:
-            if not keep_stage:
+            if not publishing:
                 shutil.rmtree(stage, ignore_errors=True)
     return ZipExtractionResult(destination)

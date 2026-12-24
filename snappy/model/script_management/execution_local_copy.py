@@ -17,6 +17,7 @@ from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical_system_path
 
 from snappy.model.script_management.execution_file_action import FileActionCancelled
+from snappy.model.script_management.execution_tree_publication import publish_tree
 from snappy.model.script_management.local_path_rules import relative_entry_parts
 
 
@@ -165,8 +166,7 @@ def run_local_replacement(action, task, *, protected, locks):
         _check_existing_tree(target, original, task)
         stage = Path(mkdtemp(prefix=".snappy-copy-", dir=target.parent))
         replacement, previous = stage / "replacement", stage / "previous"
-        keep_stage = False
-        committed = False
+        publishing = False
         recovery_path = None
         try:
             _copy_entry(source, replacement, task)
@@ -174,32 +174,20 @@ def run_local_replacement(action, task, *, protected, locks):
             _require_safe_destination(target, protected)
             if not _entry_identity(target, original):
                 raise ValueError("The destination changed while preparing the copy")
-            staged = replacement.lstat()
-            try:
-                if original is not None:
-                    rename_and_sync(target, previous, exclusive=True)
-                rename_and_sync(replacement, target, exclusive=True)
-                committed = True
-            except BaseException:
-                try:
-                    _require_safe_destination(target, protected)
-                    if _entry_identity(target, staged):
-                        rename_and_sync(target, replacement, exclusive=True)
-                    if _entry_identity(previous, original) and original is not None:
-                        rename_and_sync(previous, target, exclusive=True)
-                except Exception as error:
-                    keep_stage = True
-                    raise OSError(
-                        f"Could not restore the previous destination. Recovery files: {stage}"
-                    ) from error
-                raise
+            publishing = True
+            retained = publish_tree(
+                stage,
+                "copy",
+                [(target.name, original)],
+                locks,
+                lambda: _check_stop(task),
+                move=rename_and_sync,
+            )
+            if retained is not None and previous.exists():
+                recovery_path = previous
         finally:
-            if not keep_stage:
-                try:
-                    shutil.rmtree(stage)
-                except OSError:
-                    if committed and previous.exists():
-                        recovery_path = previous
+            if not publishing:
+                shutil.rmtree(stage, ignore_errors=True)
     return LocalReplacementResult(target, recovery_path)
 
 
