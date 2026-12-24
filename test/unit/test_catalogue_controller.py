@@ -277,6 +277,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             show_result_message=False,
             on_result=None,
             on_incomplete=None,
+            is_cancelled=None,
             error_msg_title="",
             error_msg_template="",
         ):
