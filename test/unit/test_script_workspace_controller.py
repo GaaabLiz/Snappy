@@ -931,3 +931,38 @@ def test_history_reviews_previously_dismissed_publication(qtbot, tmp_path, monke
     assert changes[0].recovery_path.read_text() == "before"
     assert target.read_text() == "after"
     assert controller.pool.waitForDone(5000)
+
+
+def test_workspace_shows_unavailable_definition_and_explains_blocked_removal(
+    qtbot,
+    tmp_path,
+    monkeypatch,
+):
+    from snappy.application.i18n import tr
+
+    store, history, service = setup_workspace(tmp_path)
+    corrupt = store.definitions_dir / "scripts" / "damaged.json"
+    corrupt.write_text("{invalid")
+    errors = []
+    monkeypatch.setattr(script_workspace, "confirm", lambda *_: True)
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: errors.append(args[-1]))
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+
+    relative = str(corrupt.relative_to(store.root))
+    qtbot.waitUntil(lambda: relative in controller.view.definition_issues.text())
+    assert tr("Invalid definition JSON") in controller.view.definition_issues.text()
+    assert "job" in controller.view.cards
+
+    controller.remove("job")
+    qtbot.waitUntil(lambda: bool(errors))
+    assert (
+        tr("Removal blocked. Dependencies of unavailable definitions cannot be checked.")
+        in errors[0]
+    )
+    assert relative in errors[0]
+    assert controller.pool.waitForDone(5000)
+    corrupt.unlink()
+    controller.refresh()
+    qtbot.waitUntil(lambda: not controller.view.definition_issues.text())
+    assert "job" in controller.view.cards

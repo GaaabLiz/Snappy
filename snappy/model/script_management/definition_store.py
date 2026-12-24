@@ -183,6 +183,14 @@ class DefinitionUnavailableError(RuntimeError):
     """A requested resource exists but cannot be safely read or validated."""
 
 
+class DefinitionRemovalBlocked(DefinitionUnavailableError):
+    """Unavailable definitions prevent verification of removal dependencies."""
+
+    def __init__(self, unavailable: tuple[UnavailableDefinition, ...]):
+        super().__init__("Cannot verify dependencies while definitions are unavailable")
+        self.unavailable = unavailable
+
+
 class LocalEnvironmentRequired(ValueError):
     """Local shell or catalogue information is needed to validate a save."""
 
@@ -594,9 +602,7 @@ class DefinitionStore:
                 entries.append(JournalEntry(key.kind.value, key.identity, actual, _digest(data)))
             deletion_payloads = []
             if removals and snapshot.unavailable:
-                raise DefinitionUnavailableError(
-                    "Cannot verify dependencies while definitions are unavailable"
-                )
+                raise DefinitionRemovalBlocked(snapshot.unavailable)
             for removal in removals:
                 key = removal.key
                 if key in blocked:

@@ -56,6 +56,13 @@ class ScriptWorkspace(SnappyQFrame):
         self.master_layout.setSpacing(12)
         self._setup_command_bar()
 
+        self.definition_issues = CaptionLabel("", self)
+        self.definition_issues.setWordWrap(True)
+        self.definition_issues.setTextFormat(Qt.TextFormat.PlainText)
+        self.definition_issues.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.definition_issues.hide()
+        self.master_layout.addWidget(self.definition_issues)
+
         self.install_scroll_on(self.master_layout)
         self.card_layout = self.get_scroll_layout()
         self.card_layout.setContentsMargins(0, 0, 12, 12)
@@ -129,6 +136,14 @@ class ScriptWorkspace(SnappyQFrame):
         bar_layout.addWidget(self.bar)
         self.master_layout.addWidget(bar_container)
         self.master_layout.addSpacing(10)
+
+    def update_definition_issues(self, issues: Sequence[str]) -> None:
+        """Show persisted resources and recovery files that need attention."""
+        self.definition_issues.setText(
+            "\n".join((tr("Unavailable definitions"), *issues)) if issues else ""
+        )
+        self.definition_issues.setVisible(bool(issues))
+        self.empty_state.setVisible(not self.scripts and not issues)
 
     def update_scripts(
         self,

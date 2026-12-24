@@ -2748,6 +2748,14 @@ _translations: dict[str, dict[str, str]] = {
     "Choose a file outside Snappy’s managed directories.": {
         "it": "Scegli un file esterno alle cartelle gestite da Snappy."
     },
+    "Invalid definition JSON": {"it": "JSON della definizione non valido"},
+    "Invalid definition file": {"it": "File della definizione non valido"},
+    "Definition requires recovery": {"it": "La definizione richiede il recupero"},
+    "A required command is unavailable": {"it": "Un comando richiesto è indisponibile"},
+    "Unavailable definitions": {"it": "Definizioni indisponibili"},
+    "Removal blocked. Dependencies of unavailable definitions cannot be checked.": {
+        "it": "Rimozione bloccata. Snappy non può verificare le dipendenze delle definizioni indisponibili."
+    },
     "Recovery copies": {"it": "Copie di recupero"},
     "No recovery copies need review.": {"it": "Nessuna copia di recupero da esaminare."},
     "Replacement published": {"it": "Sostituzione pubblicata"},

@@ -8,6 +8,7 @@ from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_journal import PendingTransactionError
 from snappy.model.script_management.definition_store import (
+    DefinitionRemovalBlocked,
     DefinitionUnavailableError,
     DefinitionValidationError,
     LocalEnvironmentRequired,
@@ -113,6 +114,17 @@ _FILE_ERRORS = {
 }
 
 
+def unavailable_definition_detail(item):
+    """Describe an unavailable resource using its file location."""
+    reason = {
+        "JSONDecodeError": tr("Invalid definition JSON"),
+        "ValueError": tr("Invalid definition file"),
+        "recovery_required": tr("Definition requires recovery"),
+        "unavailable_command": tr("A required command is unavailable"),
+    }.get(item.reason, item.reason)
+    return f"{item.filename} — {reason}"
+
+
 def describe_script_error(error, *, resource=None, resources=()):
     """Describe all reported problems using display names where available."""
     if isinstance(error, (DefinitionValidationError, ScriptTemplateValidationError)):
@@ -146,6 +158,12 @@ def describe_script_error(error, *, resource=None, resources=()):
                 "Snappy could not check the local shells or catalogues. Reopen the "
                 "Scripts page and try again."
             )
+        )
+    if isinstance(error, DefinitionRemovalBlocked):
+        return (
+            tr("Removal blocked. Dependencies of unavailable definitions cannot be checked.")
+            + "\n\n"
+            + "\n".join(unavailable_definition_detail(item) for item in error.unavailable)
         )
     if isinstance(error, DefinitionUnavailableError):
         return tr(

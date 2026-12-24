@@ -53,7 +53,7 @@ from snappy.view.common.dialogs import (
     confirm,
     show_message,
 )
-from snappy.view.common.script_errors import describe_script_error
+from snappy.view.common.script_errors import describe_script_error, unavailable_definition_detail
 from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.exchange_options import ExchangeOptionsDialog
@@ -243,7 +243,7 @@ class ScriptWorkspaceController(QObject):
 
         def read():
             if history_poll:
-                return None, None, self._read_execution_history()
+                return None, None, self._read_execution_history(), ()
             snapshot = self.store.snapshot()
             commands = {
                 record.definition.id: record.definition.name
@@ -260,12 +260,20 @@ class ScriptWorkspaceController(QObject):
                     key=lambda script: (script.name.casefold(), script.id),
                 )
             )
-            return scripts, commands, self._read_execution_history()
+            unavailable = tuple(
+                unavailable_definition_detail(item) for item in snapshot.unavailable
+            )
+            recovery = tuple(
+                f"{path} — {problem.reason}"
+                for problem in snapshot.recovery
+                for path in problem.material
+            )
+            return scripts, commands, self._read_execution_history(), (*unavailable, *recovery)
 
         def display(result):
             if version != self._refresh_version:
                 return
-            scripts, commands, entries = result
+            scripts, commands, entries, issues = result
             if history_poll:
                 scripts = self.view.scripts
             active = self.service.active_details()
@@ -285,6 +293,7 @@ class ScriptWorkspaceController(QObject):
             )
             if not history_poll:
                 self.view.update_scripts(scripts, commands)
+                self.view.update_definition_issues(issues)
             self.view.update_runs(
                 (*pending, *entries),
                 tuple(run_id for run_id, _, _ in active),
