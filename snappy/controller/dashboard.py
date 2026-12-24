@@ -1,3 +1,5 @@
+from collections import deque
+
 from loguru import logger
 from pylizlib.core.os.snap import (
     SnapshotCatalogue,
@@ -6,7 +8,7 @@ from pylizlib.core.os.snap import (
 )
 from pylizlib.qt.domain.view import UiWidgetMode
 from pylizlib.qtfw.util.ui import UiUtils
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from qfluentwidgets import FluentIcon, InfoBar, InfoBarPosition, NavigationItemPosition
 
 from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
@@ -65,6 +67,7 @@ class DashboardController:
             shells=shell_profiles(),
             parent=self.view,
         )
+        self._setup_script_install_queue()
         self.script_runtime.service.install_snapshot = self._install_script_snapshot
         self.scripts = self.script_runtime.workspace
         self.catalogue.scripts = self.script_runtime.bridge
@@ -152,7 +155,49 @@ class DashboardController:
 
         self.cached_data: SnappyData | None = None
 
+    def _setup_script_install_queue(self):
+        self._script_install_queue = deque()
+        self._script_install_active = False
+        self._script_install_timer = QTimer(self.model)
+        self._script_install_timer.setInterval(100)
+        self._script_install_timer.timeout.connect(self._drain_script_installs)
+
     def _install_script_snapshot(self, node, on_done, is_active):
+        self._script_install_queue.append((node, on_done, is_active))
+        if not self._script_install_timer.isActive():
+            self._script_install_timer.start()
+
+    def _drain_script_installs(self):
+        # Cancel queued requests even while a refresh or an install is active.
+        waiting = []
+        while self._script_install_queue:
+            request = self._script_install_queue.popleft()
+            if request[2]():
+                waiting.append(request)
+            else:
+                request[1](None, cancelled=True)
+        self._script_install_queue.extend(waiting)
+        if not waiting:
+            self._script_install_timer.stop()
+            return
+        if self._script_install_active or self.model.operation_active:
+            return
+
+        node, on_done, is_active = self._script_install_queue.popleft()
+        if not self._script_install_queue:
+            self._script_install_timer.stop()
+        self._script_install_active = True
+
+        def complete(error=None, *, cancelled=False):
+            self._script_install_active = False
+            on_done(error, cancelled=cancelled)
+
+        try:
+            self._begin_script_install(node, complete, is_active)
+        except Exception as error:
+            complete(error)
+
+    def _begin_script_install(self, node, on_done, is_active):
         catalogue = self.script_runtime.resolve_catalogue(node.catalogue_id)
         if catalogue is None:
             on_done(ValueError(tr("The selected catalogue is unavailable")))
@@ -168,7 +213,10 @@ class DashboardController:
             if self.model.snap_catalogue is not catalogue:
                 on_done(ValueError(tr("The selected catalogue changed while waiting")))
             else:
-                self.catalogue.install_snapshot(snapshot, on_done=on_done, is_active=is_active)
+                try:
+                    self.catalogue.install_snapshot(snapshot, on_done=on_done, is_active=is_active)
+                except Exception as error:
+                    on_done(error)
 
         self.model.run_heavy_operation(
             tr("Install snapshot"),
