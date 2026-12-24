@@ -5,24 +5,34 @@ from PySide6.QtWidgets import QWidget
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
-from snappy.model.script_management.definition_store import DefinitionKind, DefinitionStore
+from snappy.model.script_management.definition_store import (
+    DefinitionKind,
+    DefinitionStore,
+    LocalEnvironment,
+)
 from snappy.view.definition_manager import DefinitionManagerDialog
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 VAR = d.Variable("ROOT", d.VariableType.STRING, "Ada", NOW, NOW, value="root")
 
 
-def test_selection_and_cancelled_removal_are_isolated(qtbot, tmp_path):
+def _remove_card(dialog, key):
+    from qfluentwidgets import RoundMenu
+
+    card = dialog.cards_layout.itemAt(dialog.keys.index(key)).widget()
+    menu = card.findChild(RoundMenu)
+    remove = next(action for action in menu.actions() if action.text() == "Remove")
+    remove.trigger()
+
+
+def test_card_removal_is_staged_until_dialog_acceptance(qtbot, tmp_path):
     store = DefinitionStore(tmp_path)
     record = store.save(VAR, expected_revision=None)
     draft = DefinitionDraft(store)
     parent = QWidget()
     qtbot.addWidget(parent)
     dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.VARIABLE)
-    assert not dialog.remove_button.isEnabled()
-    dialog.list.setCurrentRow(0)
-    assert dialog.remove_button.isEnabled()
-    dialog._remove()
+    _remove_card(dialog, record.key)
     assert store.get(record.key) == record
     assert record.key in draft.removals
 
@@ -65,8 +75,7 @@ def test_save_removes_selected_definition(qtbot, tmp_path):
     parent = QWidget()
     qtbot.addWidget(parent)
     dialog = DefinitionManagerDialog(parent, DefinitionDraft(store), DefinitionKind.VARIABLE)
-    dialog.list.setCurrentRow(0)
-    dialog._remove()
+    _remove_card(dialog, record.key)
     assert dialog.validate()
     assert store.get(record.key) is None
 
@@ -120,23 +129,23 @@ def test_nested_manager_accepts_without_publishing(qtbot, tmp_path):
     qtbot.addWidget(parent)
     draft = DefinitionDraft(store)
     dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.VARIABLE, save_on_accept=False)
-    dialog.list.setCurrentRow(0)
-    dialog._remove()
+    _remove_card(dialog, record.key)
     assert dialog.validate()
     assert store.get(record.key) == record
     assert record.key in draft.removals
 
 
 def test_cancel_nested_manager_restores_enclosing_draft(qtbot, tmp_path):
-    store = DefinitionStore(tmp_path)
-    record = store.save(VAR, expected_revision=None)
+    environment = LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
+    store = DefinitionStore(tmp_path, environment=environment)
+    command = d.Command("cmd", "Prepare", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")
+    record = store.save(command, expected_revision=None)
     draft = DefinitionDraft(store)
     draft.put(d.Variable("OTHER", d.VariableType.STRING, "Ada", NOW, NOW, value="draft"))
     parent = QWidget()
     qtbot.addWidget(parent)
-    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.VARIABLE, save_on_accept=False)
-    dialog.list.setCurrentRow(dialog.keys.index(record.key))
-    dialog._remove()
+    dialog = DefinitionManagerDialog(parent, draft, DefinitionKind.COMMAND, save_on_accept=False)
+    _remove_card(dialog, record.key)
     assert record.key in draft.removals
     dialog.reject()
     qtbot.waitUntil(lambda: not draft.removals, timeout=1000)

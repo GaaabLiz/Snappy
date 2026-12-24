@@ -1,6 +1,9 @@
 import sys
 import types
 from pathlib import Path
+from types import SimpleNamespace
+
+from PySide6.QtCore import QObject
 
 
 def _import_dashboard_module(monkeypatch):
@@ -157,6 +160,7 @@ def _import_dashboard_module(monkeypatch):
         def __init__(self, *args, **kwargs):
             self.workspace = FakeScriptsController()
             self.bridge = object()
+            self.service = SimpleNamespace(install_snapshot=None)
             self.environments = []
 
         def has_active_work(self):
@@ -191,8 +195,9 @@ def _import_dashboard_module(monkeypatch):
                 backup_path_updated=FakeSignal(), custom_fields_saved=FakeSignal()
             )
 
-    class FakeDashboardModel:
+    class FakeDashboardModel(QObject):
         def __init__(self, catalogue=None):
+            super().__init__()
             self.signal_on_update_already_running = FakeSignal()
             self.signal_on_update_started = FakeSignal()
             self.signal_on_update_complete = FakeSignal()
@@ -383,6 +388,7 @@ def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
     assert controller.model.update_count == 1
     assert controller.catalogue.init_count == 1
     assert controller.view.scripts_active() is False
+    assert controller.script_runtime.service.install_snapshot.__self__ is controller
     assert ("Dashboard", "dashboard.application.started", "") in actions
 
     controller.view.f5_pressed.emit()

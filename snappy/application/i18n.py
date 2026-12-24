@@ -9,19 +9,41 @@ _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
     "Replace file or folder": {"it": "Sostituisci file o cartella"},
-    "Copies one file or folder to a destination, replacing it in full.": {"it": "Copia un file o una cartella nella destinazione e sostituisce per intero ciò che trova."},
-    "Backs up a snapshot or a local folder.": {"it": "Crea un backup di uno snapshot o di una cartella locale."},
+    "Copies one file or folder to a destination, replacing it in full.": {
+        "it": (
+            "Copia un file o una cartella nella destinazione e sostituisce per intero "
+            "ciò che trova."
+        )
+    },
+    "Backs up a snapshot or a local folder.": {
+        "it": "Crea un backup di uno snapshot o di una cartella locale."
+    },
     "Backup directory": {"it": "Cartella dei backup"},
     "Source folder": {"it": "Cartella sorgente"},
     "Relative path to copy": {"it": "Percorso relativo da copiare"},
     "Destination path": {"it": "Percorso di destinazione"},
     "Choose parent folder": {"it": "Scegli cartella superiore"},
-    "Enter the full path of the file or folder to replace, including its name.": {"it": "Inserisci il percorso completo del file o della cartella da sostituire, incluso il nome."},
-    "Source folder must be an absolute path without parent traversal": {"it": "Indica un percorso assoluto per la cartella sorgente, senza segmenti «..»."},
-    "Source entry must be a relative path inside the source folder": {"it": "Indica un percorso relativo all’interno della cartella sorgente."},
-    "Destination path must be an absolute path without parent traversal": {"it": "Indica un percorso assoluto per la destinazione, senza segmenti «..»."},
-    "Local folder must be an absolute path without parent traversal": {"it": "Indica un percorso assoluto per la cartella locale, senza segmenti «..»."},
-    "Backup directory must be an absolute path without parent traversal": {"it": "Indica un percorso assoluto per la cartella dei backup, senza segmenti «..»."},
+    "Enter the full path of the file or folder to replace, including its name.": {
+        "it": (
+            "Inserisci il percorso completo del file o della cartella da sostituire, "
+            "incluso il nome."
+        )
+    },
+    "Source folder must be an absolute path without parent traversal": {
+        "it": "Indica un percorso assoluto per la cartella sorgente, senza segmenti «..»."
+    },
+    "Source entry must be a relative path inside the source folder": {
+        "it": "Indica un percorso relativo all’interno della cartella sorgente."
+    },
+    "Destination path must be an absolute path without parent traversal": {
+        "it": "Indica un percorso assoluto per la destinazione, senza segmenti «..»."
+    },
+    "Local folder must be an absolute path without parent traversal": {
+        "it": "Indica un percorso assoluto per la cartella locale, senza segmenti «..»."
+    },
+    "Backup directory must be an absolute path without parent traversal": {
+        "it": "Indica un percorso assoluto per la cartella dei backup, senza segmenti «..»."
+    },
     "Add a node": {"it": "Aggiungi un nodo"},
     "Choose a node to add to the canvas.": {"it": "Scegli un nodo da inserire nel canvas."},
     "Search nodes": {"it": "Cerca nodi"},
@@ -30,25 +52,29 @@ _translations: dict[str, dict[str, str]] = {
     "Actions · Files and archives": {"it": "Azioni · File e archivi"},
     "Actions · Snapshots and backups": {"it": "Azioni · Snapshot e backup"},
     "No matching nodes.": {"it": "Nessun nodo corrispondente."},
-    "Starts on an application event.": {"it": "Si avvia in risposta a un evento dell’applicazione."},
+    "Starts on an application event.": {
+        "it": "Si avvia in risposta a un evento dell’applicazione."
+    },
     "This script already has a manual trigger.": {"it": "Questo script ha già un trigger manuale."},
     "ZIP extraction": {"it": "Estrazione ZIP"},
-    "Extracts a ZIP file into a local folder.": {"it": "Estrae un file ZIP in una cartella locale."},
+    "Extracts a ZIP file into a local folder.": {
+        "it": "Estrae un file ZIP in una cartella locale."
+    },
     "ZIP file": {"it": "File ZIP"},
     "Extract to": {"it": "Estrai in"},
     "Custom folder": {"it": "Cartella personalizzata"},
     "Replace contents": {"it": "Sostituisci contenuto"},
     "Replace files and entire folders that have the same name as entries in the ZIP.": {
-        "it": "Sostituisce i file e le intere cartelle che hanno lo stesso nome delle voci nello ZIP."
+        "it": (
+            "Sostituisce i file e le intere cartelle che hanno lo stesso nome delle voci nello ZIP."
+        )
     },
     "Extraction directory": {"it": "Cartella di estrazione"},
-
     "Installs a snapshot from the current catalogue.": {
         "it": "Installa uno snapshot del catalogo corrente."
     },
     "Installing snapshot": {"it": "Installazione dello snapshot"},
     "Checking snapshot…": {"it": "Verifica dello snapshot…"},
-
     "Node": {"it": "Nodo"},
     "Issues": {"it": "Errori"},
     "No issues": {"it": "Nessun errore"},
@@ -225,7 +251,9 @@ _translations: dict[str, dict[str, str]] = {
     "Remote configured": {"it": "Remoto configurato"},
     "No remote": {"it": "Nessun remoto"},
     "Synchronize": {"it": "Sincronizza"},
-    "Resolve Git conflicts manually, then refresh: {repositories}": {"it": "Risolvi manualmente i conflitti Git, poi aggiorna: {repositories}"},
+    "Resolve Git conflicts manually, then refresh: {repositories}": {
+        "it": "Risolvi manualmente i conflitti Git, poi aggiorna: {repositories}"
+    },
     "Remote unavailable": {"it": "Remoto non disponibile"},
     "Remote branch not published": {"it": "Branch remoto non pubblicato"},
     "{ahead} ahead · {behind} behind": {"it": "{ahead} avanti · {behind} indietro"},
@@ -422,28 +450,17 @@ _translations: dict[str, dict[str, str]] = {
     "Snappy could not confirm the save for “{name}”.": {
         "it": "Snappy non ha potuto confermare il salvataggio di «{name}».",
     },
-    (
-        "Add at least one trigger with Add trigger to choose how the script "
-        "starts."
-    ): {
+    ("Add at least one trigger with Add trigger to choose how the script starts."): {
         "it": (
-            "Premi Aggiungi trigger e crea almeno un trigger per scegliere come "
-            "avviare lo script."
+            "Premi Aggiungi trigger e crea almeno un trigger per scegliere come avviare lo script."
         ),
     },
-    (
-        "Add at least one action with Add action to choose what the script "
-        "does."
-    ): {
+    ("Add at least one action with Add action to choose what the script does."): {
         "it": (
-            "Premi Aggiungi azione e crea almeno un’azione per scegliere cosa deve "
-            "fare lo script."
+            "Premi Aggiungi azione e crea almeno un’azione per scegliere cosa deve fare lo script."
         ),
     },
-    (
-        "Choose a working folder with Choose folder, or select Automatic "
-        "folder."
-    ): {
+    ("Choose a working folder with Choose folder, or select Automatic folder."): {
         "it": (
             "Usa Scegli cartella per indicare una cartella di lavoro oppure "
             "seleziona Cartella automatica."
@@ -467,14 +484,8 @@ _translations: dict[str, dict[str, str]] = {
             "in Gestione variabili oppure modifica il comando."
         ),
     },
-    (
-        "Variable “{variable}” has no value. Set its value in Manage "
-        "variables."
-    ): {
-        "it": (
-            "La variabile «{variable}» non ha un valore. Impostalo in Gestione "
-            "variabili."
-        ),
+    ("Variable “{variable}” has no value. Set its value in Manage variables."): {
+        "it": ("La variabile «{variable}» non ha un valore. Impostalo in Gestione variabili."),
     },
     (
         "Node “{node}” refers to a catalogue that is unavailable on this "
@@ -514,48 +525,29 @@ _translations: dict[str, dict[str, str]] = {
         ),
     },
     "Action “{node}” is incompatible with trigger “{trigger}”. {reason}": {
-        "it": (
-            "L’azione «{node}» è incompatibile con il trigger «{trigger}». "
-            "{reason}"
-        ),
+        "it": ("L’azione «{node}» è incompatibile con il trigger «{trigger}». {reason}"),
     },
-    (
-        "Choose a snapshot installation trigger or change the file location in "
-        "the action."
-    ): {
+    ("Choose a snapshot installation trigger or change the file location in the action."): {
         "it": (
             "Scegli un trigger di installazione snapshot oppure cambia la "
             "posizione del file nell’azione."
         ),
     },
     "Use an automatic trigger or select a specific snapshot in the action.": {
-        "it": (
-            "Usa un trigger automatico oppure seleziona uno snapshot specifico "
-            "nell’azione."
-        ),
+        "it": ("Usa un trigger automatico oppure seleziona uno snapshot specifico nell’azione."),
     },
-    (
-        "Choose a trigger that provides an existing snapshot or select a "
-        "snapshot in the action."
-    ): {
+    ("Choose a trigger that provides an existing snapshot or select a snapshot in the action."): {
         "it": (
             "Scegli un trigger che fornisce uno snapshot esistente oppure "
             "seleziona uno snapshot nell’azione."
         ),
     },
-    (
-        "Set the trigger to the same catalogue as the action's selected "
-        "snapshot."
-    ): {
+    ("Set the trigger to the same catalogue as the action's selected snapshot."): {
         "it": (
-            "Configura il trigger per lo stesso catalogo dello snapshot "
-            "selezionato nell’azione."
+            "Configura il trigger per lo stesso catalogo dello snapshot selezionato nell’azione."
         ),
     },
-    (
-        "Select each unresolved item and choose Resolve selected before "
-        "continuing."
-    ): {
+    ("Select each unresolved item and choose Resolve selected before continuing."): {
         "it": (
             "Per ogni voce da sistemare, selezionala e premi Risolvi selezionato "
             "prima di continuare."
@@ -597,19 +589,12 @@ _translations: dict[str, dict[str, str]] = {
             "controlla lo script o la dipendenza interessata prima di riprovare."
         ),
     },
-    (
-        "Another operation is using the script files. Wait for it to finish, "
-        "then try again."
-    ): {
+    ("Another operation is using the script files. Wait for it to finish, then try again."): {
         "it": (
-            "Un’altra operazione sta usando i file degli script. Attendi che "
-            "finisca, poi riprova."
+            "Un’altra operazione sta usando i file degli script. Attendi che finisca, poi riprova."
         ),
     },
-    (
-        "This file is not valid JSON. Select an intact Snappy export or "
-        "correct line {line}."
-    ): {
+    ("This file is not valid JSON. Select an intact Snappy export or correct line {line}."): {
         "it": (
             "Il file JSON non è valido. Seleziona un’esportazione integra di "
             "Snappy oppure correggi la riga {line}."
@@ -624,14 +609,8 @@ _translations: dict[str, dict[str, str]] = {
             "i permessi del file o della cartella e riprova."
         ),
     },
-    (
-        "A required file could not be found. Check the selected file or folder "
-        "and try again."
-    ): {
-        "it": (
-            "Manca un file necessario. Controlla il file o la cartella selezionati "
-            "e riprova."
-        ),
+    ("A required file could not be found. Check the selected file or folder and try again."): {
+        "it": ("Manca un file necessario. Controlla il file o la cartella selezionati e riprova."),
     },
     (
         "Snappy could not confirm the save. Reopen the Scripts page to let it "
@@ -651,55 +630,33 @@ _translations: dict[str, dict[str, str]] = {
             "la posizione e lo spazio disponibile, poi riprova."
         ),
     },
-    (
-        "The file contains missing or invalid fields. Select a fresh JSON "
-        "export from Snappy."
-    ): {
+    ("The file contains missing or invalid fields. Select a fresh JSON export from Snappy."): {
         "it": (
             "Il file contiene campi mancanti o non validi. Seleziona una nuova "
             "esportazione JSON di Snappy."
         ),
     },
     "This file uses a script format this version of Snappy cannot read.": {
-        "it": (
-            "Il file usa un formato script che questa versione di Snappy non "
-            "supporta."
-        ),
+        "it": ("Il file usa un formato script che questa versione di Snappy non supporta."),
     },
     "Select a valid script or definition JSON exported by Snappy.": {
         "it": (
-            "Seleziona un file JSON valido di uno script o di una definizione "
-            "esportati da Snappy."
+            "Seleziona un file JSON valido di uno script o di una definizione esportati da Snappy."
         ),
     },
     "Select a script or definition JSON exported by Snappy.": {
-        "it": (
-            "Seleziona il file JSON di uno script o di una definizione esportati "
-            "da Snappy."
-        ),
+        "it": ("Seleziona il file JSON di uno script o di una definizione esportati da Snappy."),
     },
     "Select a regular Snappy JSON file within the import size limit.": {
-        "it": (
-            "Seleziona un normale file JSON di Snappy che rientri nel limite di "
-            "importazione."
-        ),
+        "it": ("Seleziona un normale file JSON di Snappy che rientri nel limite di importazione."),
     },
     "The selected file is too large to import.": {
         "it": "Il file selezionato è troppo grande per essere importato.",
     },
-    (
-        "The selected file changed while Snappy was reading it. Select it "
-        "again."
-    ): {
-        "it": (
-            "Il file selezionato è cambiato durante la lettura. Selezionalo di "
-            "nuovo."
-        ),
+    ("The selected file changed while Snappy was reading it. Select it again."): {
+        "it": ("Il file selezionato è cambiato durante la lettura. Selezionalo di nuovo."),
     },
-    (
-        "The import file changed after review. Import it again to review the "
-        "latest contents."
-    ): {
+    ("The import file changed after review. Import it again to review the latest contents."): {
         "it": (
             "Il file è cambiato dopo la verifica. Importalo di nuovo per "
             "controllare i contenuti aggiornati."
@@ -708,19 +665,13 @@ _translations: dict[str, dict[str, str]] = {
     "Choose a writable folder and a valid filename for the export.": {
         "it": "Per esportare, scegli una cartella scrivibile e un nome file valido.",
     },
-    (
-        "The destination file changed after confirmation. Review the export "
-        "destination again."
-    ): {
+    ("The destination file changed after confirmation. Review the export destination again."): {
         "it": (
             "Il file di destinazione è cambiato dopo la conferma. Controlla di "
             "nuovo la destinazione."
         ),
     },
-    (
-        "A command used by this script is missing. Restore it or edit the "
-        "action before exporting."
-    ): {
+    ("A command used by this script is missing. Restore it or edit the action before exporting."): {
         "it": (
             "Manca un comando usato dallo script. Ripristinalo oppure modifica "
             "l’azione prima di esportare."
@@ -735,10 +686,7 @@ _translations: dict[str, dict[str, str]] = {
             "comando prima di esportare."
         ),
     },
-    (
-        "Snappy could not read this script file. Select an intact UTF-8 JSON "
-        "export."
-    ): {
+    ("Snappy could not read this script file. Select an intact UTF-8 JSON export."): {
         "it": (
             "Snappy non ha potuto leggere lo script. Seleziona un’esportazione "
             "JSON integra in UTF-8."
@@ -753,28 +701,19 @@ _translations: dict[str, dict[str, str]] = {
             "versione di Snappy."
         ),
     },
-    (
-        "The file has an invalid list of commands or variables. Export it "
-        "again from Snappy."
-    ): {
+    ("The file has an invalid list of commands or variables. Export it again from Snappy."): {
         "it": (
             "Il file contiene un elenco di comandi o variabili non valido. "
             "Esportalo di nuovo da Snappy."
         ),
     },
-    (
-        "The file is missing required sharing information. Export it again "
-        "from Snappy."
-    ): {
+    ("The file is missing required sharing information. Export it again from Snappy."): {
         "it": (
             "Nel file mancano informazioni necessarie per la condivisione. "
             "Esportalo di nuovo da Snappy."
         ),
     },
-    (
-        "This script could not be opened. Refresh the Scripts page and check "
-        "that it still exists."
-    ): {
+    ("This script could not be opened. Refresh the Scripts page and check that it still exists."): {
         "it": (
             "Impossibile aprire lo script. Aggiorna la pagina Script e verifica "
             "che sia ancora disponibile."
@@ -840,13 +779,22 @@ _translations: dict[str, dict[str, str]] = {
     "Choose a supported encoding for the command output.": {
         "it": "Scegli una codifica supportata per l’output del comando.",
     },
-    "Use letters, numbers and underscores for the variable name. Start with a letter or underscore.": {
-        "it": "Usa lettere, numeri e trattini bassi per il nome della variabile. Inizia con una lettera o un trattino basso.",
+    (
+        "Use letters, numbers and underscores for the variable name. "
+        "Start with a letter or underscore."
+    ): {
+        "it": (
+            "Usa lettere, numeri e trattini bassi per il nome della variabile. "
+            "Inizia con una lettera o un trattino basso."
+        ),
     },
     "Keep one manual trigger and remove the duplicate.": {
         "it": "Mantieni un solo trigger manuale e rimuovi il duplicato.",
     },
-    "The connected repositories are unavailable or busy. Check Manage repositories and try again.": {
+    (
+        "The connected repositories are unavailable or busy. "
+        "Check Manage repositories and try again."
+    ): {
         "it": (
             "I repository collegati sono occupati o non disponibili. "
             "Controlla Gestione repository e riprova."
@@ -871,7 +819,10 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Lascia disattivati gli avvii automatici",
     },
     "You can enable automatic starts later in the script's execution settings.": {
-        "it": "Puoi abilitare gli avvii automatici più tardi nelle impostazioni di esecuzione dello script.",
+        "it": (
+            "Puoi abilitare gli avvii automatici più tardi nelle impostazioni di "
+            "esecuzione dello script."
+        ),
     },
     "Select command": {"it": "Seleziona comando"},
     "No command selected": {"it": "Nessun comando selezionato"},
@@ -2754,7 +2705,10 @@ _translations: dict[str, dict[str, str]] = {
     "A required command is unavailable": {"it": "Un comando richiesto è indisponibile"},
     "Unavailable definitions": {"it": "Definizioni indisponibili"},
     "Removal blocked. Dependencies of unavailable definitions cannot be checked.": {
-        "it": "Rimozione bloccata. Snappy non può verificare le dipendenze delle definizioni indisponibili."
+        "it": (
+            "Rimozione bloccata. Snappy non può verificare le dipendenze delle "
+            "definizioni indisponibili."
+        )
     },
     "Recovery copies": {"it": "Copie di recupero"},
     "No recovery copies need review.": {"it": "Nessuna copia di recupero da esaminare."},
@@ -2807,7 +2761,54 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Inserisci il percorso assoluto della cartella di lavoro."
     },
     "Execution history": {"it": "Storico esecuzioni"},
-    "Exit code": {"it": "Codice di uscita"},
+    "The selected catalogue changed while waiting": {
+        "it": "Il catalogo selezionato è cambiato durante l’attesa."
+    },
+    "The selected catalogue is unavailable": {"it": "Il catalogo selezionato non è disponibile."},
+    "The selected snapshot is unavailable": {"it": "Lo snapshot selezionato non è disponibile."},
+    "Logs are no longer available for this execution.": {
+        "it": "I log non sono più disponibili per questa esecuzione."
+    },
+    "Another catalogue operation is running.": {
+        "it": "È già in corso un’altra operazione sul catalogo."
+    },
+    "Reload the catalogue before installing.": {"it": "Ricarica il catalogo prima di installare."},
+    "The catalogue operation could not start.": {
+        "it": "Impossibile avviare l’operazione sul catalogo."
+    },
+    "Started by {name}": {"it": "Avviato da {name}"},
+    "{duration} s": {"it": "{duration} s"},
+    "Search executions…": {"it": "Cerca esecuzioni…"},
+    "All statuses": {"it": "Tutti gli stati"},
+    "Copy errors": {"it": "Copia gli errori"},
+    "Remove from history": {"it": "Rimuovi dalla cronologia"},
+    "Finishing": {"it": "Completamento"},
+    "Completed with errors": {"it": "Completata con errori"},
+    "Interrupted": {"it": "Interrotta"},
+    "Waiting": {"it": "In attesa"},
+    "Skipped": {"it": "Ignorata"},
+    "Triggered": {"it": "Avviata"},
+    "Not triggered": {"it": "Non avviata"},
+    "No recorded result": {"it": "Nessun risultato registrato"},
+    "Manual trigger": {"it": "Avvio manuale"},
+    "Automatic trigger": {"it": "Avvio automatico"},
+    "Replace regular expression": {"it": "Sostituisci con espressione regolare"},
+    "Edit INI": {"it": "Modifica INI"},
+    "Edit JSON": {"it": "Modifica JSON"},
+    "No error message was recorded.": {"it": "Non è stato registrato alcun messaggio di errore."},
+    "Output preview": {"it": "Anteprima dell’output"},
+    "Copy output": {"it": "Copia l’output"},
+    "No matching executions.": {"it": "Nessuna esecuzione corrispondente."},
+    "No executions yet.": {"it": "Non ci sono ancora esecuzioni."},
+    "Select an execution": {"it": "Seleziona un’esecuzione"},
+    "Copy error": {"it": "Copia l’errore"},
+    "Actions": {"it": "Azioni"},
+    "Options": {"it": "Opzioni"},
+    "Definition": {"it": "Definizione"},
+    "Input": {"it": "Input"},
+    "None": {"it": "Nessuno"},
+    "Message": {"it": "Messaggio"},
+    "Choose a command": {"it": "Scegli un comando"},
     "Internal script": {"it": "Script interno"},
     "Local file": {"it": "File locale"},
     "Reusable shell commands available to scripts.": {
@@ -2857,7 +2858,9 @@ _translations: dict[str, dict[str, str]] = {
     "Running “{name}”…": {"it": "Esecuzione di “{name}”…"},
     "Script": {"it": "Script"},
     "Script completed": {"it": "Script completato"},
-    "Execution history could not be saved": {"it": "Impossibile salvare lo storico dell’esecuzione"},
+    "Execution history could not be saved": {
+        "it": "Impossibile salvare lo storico dell’esecuzione"
+    },
     "Script failed": {"it": "Script fallito"},
     "Launch": {"it": "Avvio"},
     "Review": {"it": "Riepilogo"},

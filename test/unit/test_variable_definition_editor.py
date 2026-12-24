@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from PySide6.QtWidgets import QWidget
 
 from snappy.domain.script_definitions import PreviousValue, Variable, VariableType
+from snappy.view import variable_definition_editor
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
 
 
@@ -11,8 +12,7 @@ def test_create_empty_string_and_future_path(qtbot):
     qtbot.addWidget(parent)
     editor = VariableDefinitionEditor(parent)
     qtbot.addWidget(editor)
-    assert editor.suggestions.isHidden()
-    assert editor.suggestions_label.isHidden()
+    assert editor.previous_value_button.isHidden()
     editor.key.setText("TARGET")
     assert editor.validate() and editor.get_variable().value == ""
     editor.kind.setCurrentIndex(2)
@@ -20,7 +20,7 @@ def test_create_empty_string_and_future_path(qtbot):
     assert editor.get_variable().value == "/future/file"
 
 
-def test_type_change_filters_previous_values(qtbot):
+def test_type_change_filters_and_selects_previous_values(qtbot, monkeypatch):
     now = datetime(2026, 1, 1, tzinfo=UTC)
     variable = Variable(
         "ITEM",
@@ -36,9 +36,19 @@ def test_type_change_filters_previous_values(qtbot):
     editor = VariableDefinitionEditor(parent, variable)
     qtbot.addWidget(editor)
     editor.kind.setCurrentIndex(1)
-    assert editor.suggestions.count() == 2
-    assert not editor.suggestions.isHidden()
-    editor.suggestions.setCurrentIndex(1)
+
+    class PreviousValueDialog:
+        def __init__(self, _title, items, *_args, **_kwargs):
+            self.items = tuple(items)
+            self.selected = None
+
+        def exec(self):
+            self.selected = self.items[0][0]
+            return True
+
+    monkeypatch.setattr(variable_definition_editor, "ReferenceDialog", PreviousValueDialog)
+    assert not editor.previous_value_button.isHidden()
+    editor.previous_value_button.click()
     assert editor.value.text() == "3"
     assert editor.get_variable().value == 3
     editor.value.setText("wrong")
