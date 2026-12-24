@@ -8,13 +8,17 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 from pylizlib.core.os.archives.zip.extraction import extract_zip
+from pylizlib.core.os.archives.zip.validation import validate_zip_archive
 from pylizlib.core.os.filesystem.durability import rename_and_sync
 from pylizlib.core.os.filesystem.locking import FileLock
 from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical_system_path
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_file_action import FileActionCancelled
-from snappy.model.script_management.execution_tree_publication import publish_tree
+from snappy.model.script_management.execution_tree_publication import (
+    capture_destination,
+    publish_tree,
+)
 
 
 @dataclass(frozen=True)
@@ -65,23 +69,25 @@ def run_zip_extraction(action, working_directory, task, *, protected, locks):
             extracted = stage / "extracted"
             previous = stage / "previous"
             previous.mkdir()
-            extract_zip(archive, extracted)
-            _check_stop(task)
-            _check_path(destination)
             entries = []
-            for entry in sorted(extracted.iterdir()):
-                target = destination / entry.name
+            for name in sorted(validate_zip_archive(archive).bytes_by_root):
+                target = destination / name
                 _check_path(target)
                 if target == stage or any(
                     path.is_relative_to(target.resolve()) for path in protected
                 ):
-                    raise ValueError(f"ZIP entry would replace a protected path: {entry.name}")
+                    raise ValueError(f"ZIP entry would replace a protected path: {name}")
                 exists = target.exists()
                 if exists and not action.replace_contents:
-                    raise ValueError(f"ZIP extraction conflict: {entry.name} already exists")
+                    raise ValueError(f"ZIP extraction conflict: {name} already exists")
                 if exists and not (target.is_file() or target.is_dir()):
-                    raise ValueError(f"Unsupported existing ZIP target: {entry.name}")
-                entries.append((entry.name, target.stat() if exists else None))
+                    raise ValueError(f"Unsupported existing ZIP target: {name}")
+                entries.append((name, capture_destination(target, lambda: _check_stop(task))))
+            extract_zip(archive, extracted)
+            _check_stop(task)
+            _check_path(destination)
+            if {entry.name for entry in extracted.iterdir()} != {name for name, _ in entries}:
+                raise ValueError("ZIP entries changed during extraction")
             publishing = True
             publish_tree(
                 stage, "zip", entries, locks, lambda: _check_stop(task), move=rename_and_sync

@@ -17,7 +17,10 @@ from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical_system_path
 
 from snappy.model.script_management.execution_file_action import FileActionCancelled
-from snappy.model.script_management.execution_tree_publication import publish_tree
+from snappy.model.script_management.execution_tree_publication import (
+    capture_destination,
+    publish_tree,
+)
 from snappy.model.script_management.local_path_rules import relative_entry_parts
 
 
@@ -134,16 +137,6 @@ def _copy_entry(source, target, task):
         raise ValueError("The source must be a regular file or folder")
 
 
-def _check_existing_tree(target, original, task):
-    if original is None:
-        return
-    if target.is_mount():
-        raise ValueError("A mount point cannot be replaced")
-    if stat.S_ISDIR(original.st_mode):
-        for _ in _tree_entries(target, task):
-            pass
-
-
 def run_local_replacement(action, task, *, protected, locks):
     """Replace one selected entry in full, staging beside its final destination."""
     base = _absolute_path(action.source_directory)
@@ -163,7 +156,7 @@ def run_local_replacement(action, task, *, protected, locks):
         assert_no_link_components(source)
         if original and stat.S_IFMT(original.st_mode) != stat.S_IFMT(source.lstat().st_mode):
             raise ValueError("The existing destination must be the same kind as the source")
-        _check_existing_tree(target, original, task)
+        expected = capture_destination(target, lambda: _check_stop(task))
         stage = Path(mkdtemp(prefix=".snappy-copy-", dir=target.parent))
         replacement, previous = stage / "replacement", stage / "previous"
         publishing = False
@@ -172,13 +165,11 @@ def run_local_replacement(action, task, *, protected, locks):
             _copy_entry(source, replacement, task)
             _check_stop(task)
             _require_safe_destination(target, protected)
-            if not _entry_identity(target, original):
-                raise ValueError("The destination changed while preparing the copy")
             publishing = True
             retained = publish_tree(
                 stage,
                 "copy",
-                [(target.name, original)],
+                [(target.name, expected)],
                 locks,
                 lambda: _check_stop(task),
                 move=rename_and_sync,
