@@ -645,6 +645,7 @@ def validate_event_context(context: d.EventContext) -> None:
     for association in context.associations:
         _text(association.folder_id, "folder ID", required=True)
         _text(association.path, "association path", required=True)
+        _text(association.installation_id, "installation identity")
     _unique([item.folder_id for item in context.associations], "association IDs")
     if context.event is d.EventType.BACKUP_DELETED:
         _text(context.backup_id, "backup ID", required=True)

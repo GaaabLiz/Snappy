@@ -84,6 +84,7 @@ def test_installation_uses_event_path_and_checks_snapshot_identity(tmp_path):
         remote_identity=None,
         settings=SimpleNamespace(client_state_directory=None),
         get_by_id=lambda _: snapshot,
+        installation_identity=lambda *_: "generation",
     )
     target = d.FileTarget(
         d.FileLocation.SNAPSHOT_FOLDER,
@@ -95,7 +96,7 @@ def test_installation_uses_event_path_and_checks_snapshot_identity(tmp_path):
         d.EventType.SNAPSHOT_INSTALLED,
         "cat",
         d.SnapshotContext("snap", "S"),
-        associations=(d.Association("folder", str(installed)),),
+        associations=(d.Association("folder", str(installed), "generation"),),
     )
     kwargs = dict(is_cancelled=lambda: False, verify_event_snapshot=lambda *_: True)
     assert (

@@ -73,7 +73,20 @@ def run_associated_action(
         if target.association_source is d.AssociationSource.INSTALLATION:
             if event_context is None:
                 raise ValueError("The installation event is unavailable")
-            mapping = {item.folder_id: Path(item.path) for item in event_context.associations}
+            association = next(
+                (item for item in event_context.associations if item.folder_id == target.folder_id),
+                None,
+            )
+            if (
+                association is None
+                or not association.installation_id
+                or catalogue.installation_identity(
+                    snapshot_id, association.folder_id, Path(association.path)
+                )
+                != association.installation_id
+            ):
+                raise ValueError("The installation has changed or is no longer available")
+            mapping = {association.folder_id: Path(association.path)}
         elif catalogue.settings.client_state_directory is not None:
             mapping = catalogue.get_client_paths(snapshot.id)
         elif catalogue.remote_identity is None and snapshot.os_created == platform.system():

@@ -470,6 +470,7 @@ class Association:
 
     folder_id: str
     path: str
+    installation_id: str = ""
 
 
 @dataclass(frozen=True)

@@ -56,7 +56,10 @@ def build_event(
         catalogue_id,
         snapshot,
         source,
-        tuple(d.Association(folder_id, str(path)) for folder_id, path in associations),
+        tuple(
+            item if isinstance(item, d.Association) else d.Association(item[0], str(item[1]))
+            for item in associations
+        ),
         backup_id,
         associated_snapshot_id,
         str(archive_path) if archive_path is not None else "",

@@ -14,9 +14,14 @@ def test_catalogue_producer_captures_successful_event(event):
     with TemporaryDirectory(prefix=".script-producer-test-", dir=project) as temp:
         root = Path(temp)
         catalogue = SnapshotCatalogue(root / "catalogue")
+        installed = root / "installed"
+        installed.mkdir()
         if event is not d.EventType.SNAPSHOT_CREATED:
             catalogue.create_snapshot(
-                snap_id="snap", name="Original", tags=["tag"], directory_paths=[]
+                snap_id="snap",
+                name="Original",
+                tags=["tag"],
+                directory_paths=[installed] if event is d.EventType.SNAPSHOT_INSTALLED else [],
             )
         events, errors = [], []
 
@@ -32,7 +37,9 @@ def test_catalogue_producer_captures_successful_event(event):
             if event is d.EventType.SNAPSHOT_EDITED:
                 return catalogue.update_snapshot_with_result("snap", name="Edited")
             if event is d.EventType.SNAPSHOT_INSTALLED:
-                return (("folder", root),)
+                snapshot = catalogue.get_by_id("snap")
+                catalogue.install(snapshot)
+                return ((snapshot.directories[0].folder_id, installed),)
             if event is d.EventType.BACKUP_CREATED:
                 return root / "backup.zip"
             return None
@@ -58,7 +65,8 @@ def test_catalogue_producer_captures_successful_event(event):
         if event is d.EventType.SNAPSHOT_DELETED:
             assert catalogue.get_by_id("snap") is None
         if event is d.EventType.SNAPSHOT_INSTALLED:
-            assert events[0].associations[0].path == str(root)
+            assert events[0].associations[0].path == str(installed)
+            assert events[0].associations[0].installation_id
         if event is d.EventType.BACKUP_DELETED:
             assert events[0].backup_id == "backup"
 
@@ -174,3 +182,71 @@ def test_created_event_starts_one_real_backup_without_manual_recursion(qtbot):
         finally:
             delivery.pool.waitForDone(5000)
             service.pool.pool.waitForDone(5000)
+
+
+@pytest.mark.parametrize("same_snapshot", [False, True])
+@pytest.mark.parametrize("mapped", [False, True])
+def test_installation_event_rejects_replaced_generation(same_snapshot, mapped):
+    from pylizlib.core.os.snap import SnapshotSettings
+
+    from snappy.model.script_management.catalogue_associations import run_associated_action
+    from snappy.model.script_management.event_capture import verify_event_snapshot
+
+    project = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix=".script-install-generation-", dir=project) as temp:
+        root = Path(temp)
+        installed = root / "installed"
+        installed.mkdir()
+        (installed / "config.txt").write_text("first")
+        catalogue = SnapshotCatalogue(
+            root / "catalogue",
+            SnapshotSettings(client_state_directory=root / "client" if mapped else None),
+        )
+        first = catalogue.create_snapshot(
+            snap_id="first", name="First", directory_paths=[installed]
+        )
+        folder_id = first.directories[0].folder_id
+        events = []
+        produce_catalogue_event(
+            catalogue,
+            "cat",
+            d.EventType.SNAPSHOT_INSTALLED,
+            first.id,
+            lambda: catalogue.install(first),
+            events.append,
+            is_cancelled=lambda: False,
+            associations_from_result=lambda _: ((folder_id, installed),),
+        )
+        (event,) = events
+        captured = event.associations[0].installation_id
+        assert captured
+        target = d.FileTarget(
+            d.FileLocation.SNAPSHOT_FOLDER,
+            "config.txt",
+            association_source=d.AssociationSource.INSTALLATION,
+            folder_id=folder_id,
+        )
+
+        def read_event_folder():
+            return run_associated_action(
+                target,
+                event,
+                lambda _: catalogue,
+                lambda directory: (directory / "config.txt").read_text(),
+                is_cancelled=lambda: False,
+                verify_event_snapshot=verify_event_snapshot,
+            )
+
+        assert read_event_folder() == "first"
+        next_snapshot = first
+        if not same_snapshot:
+            (installed / "config.txt").write_text("second")
+            next_snapshot = catalogue.create_snapshot(
+                snap_id="second",
+                name="Second",
+                directory_paths=[installed],
+            )
+        catalogue.install(next_snapshot)
+        assert catalogue.installation_identity(first.id, folder_id, installed) != captured
+        with pytest.raises(ValueError, match="installation has changed"):
+            read_event_folder()

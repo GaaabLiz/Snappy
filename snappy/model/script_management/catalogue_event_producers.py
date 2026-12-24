@@ -80,7 +80,15 @@ def produce_catalogue_event(
         if event is d.EventType.SNAPSHOT_INSTALLED:
             if associations_from_result is None:
                 raise ValueError("Installation associations are unavailable")
-            associations = associations_from_result(result)
+            confirmed = associations_from_result(result)
+            associations = tuple(
+                d.Association(
+                    folder_id,
+                    str(path),
+                    catalogue.installation_identity(snapshot.id, folder_id, Path(path)) or "",
+                )
+                for folder_id, path in confirmed
+            )
         archive = (
             Path(result)
             if event is d.EventType.BACKUP_CREATED and isinstance(result, Path)
