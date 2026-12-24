@@ -18,9 +18,6 @@ dependencies = [
     "uvicorn>=0.35,<1",
 ]
 
-[tool.uv.sources]
-pylizlib = { path = "../../pyliz/pyliz", editable = true }
-
 [build-system]
 requires = ["setuptools", "wheel"]
 build-backend = "setuptools.build_meta"
