@@ -13,7 +13,9 @@ import json
 import stat
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
@@ -467,6 +469,48 @@ class DefinitionStore:
             (DefinitionChange(resource, expected_revision),),
             expected_dependencies=expected_dependencies,
         )[0]
+
+    def _automation_record(self, script_id: str) -> StoredDefinition | None:
+        """Read a single script under the already held definitions lock."""
+        key = DefinitionKey(DefinitionKind.SCRIPT, script_id)
+        if any(
+            entry.kind == key.kind.value and entry.identity == key.identity
+            for problem in self._journal.recover()
+            for entry in problem.entries
+        ):
+            raise DefinitionUnavailableError(f"Definition {script_id} requires recovery")
+        try:
+            data = self._read_bytes(self._path(key))
+        except FileNotFoundError:
+            return None
+        script = deserialize_resource(data)
+        if not isinstance(script, definitions.Script) or script.id != script_id:
+            raise DefinitionUnavailableError(f"Definition {script_id} has an invalid identity")
+        return StoredDefinition(key, script, _digest(data))
+
+    def disable_automation(self, script_id: str) -> None:
+        """Switch off an existing script without consulting its local references."""
+        with self._lock():
+            record = self._automation_record(script_id)
+            if record is None:
+                raise DefinitionUnavailableError("The script is no longer available.")
+            script = record.definition
+            assert isinstance(script, definitions.Script)
+            if not script.automatic_enabled:
+                return
+            disabled = replace(
+                script, automatic_enabled=False, modified_at=datetime.now(timezone.utc)
+            )
+            data = serialize_resource(disabled)
+            entry = JournalEntry(record.key.kind.value, script_id, record.revision, _digest(data))
+            self._journal.publish((entry,), (data,))
+
+    @contextmanager
+    def automatic_start_allowed(self, captured: definitions.Script):
+        """Keep publication and admission ordered across profile instances."""
+        with self._lock():
+            record = self._automation_record(captured.id)
+            yield bool(captured.automatic_enabled and record and record.definition == captured)
 
     def save_many(
         self,

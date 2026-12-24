@@ -138,7 +138,10 @@ class EventDelivery(QObject):
         for prepared in batch.runs:
             run = prepared.execution
             try:
-                self.execution_service.start(prepared)
+                with self.store.automatic_start_allowed(run.script) as allowed:
+                    if not allowed:
+                        continue
+                    self.execution_service.start(prepared)
             except Exception as failure:
                 self.failed.emit(run.script.id, run.trigger_id, str(failure))
             else:

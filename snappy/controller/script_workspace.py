@@ -376,7 +376,9 @@ class ScriptWorkspaceController(QObject):
                     variables=snapshot.content.variables,
                 )
                 if review.exec():
-                    self._show_editor(TemplateScriptSession(draft, review.resource, edits, snapshot))
+                    self._show_editor(
+                        TemplateScriptSession(draft, review.resource, edits, snapshot)
+                    )
 
             self._submit(lambda: (edits.inspect(), DefinitionDraft(self.store)), choose_template)
 
@@ -976,6 +978,9 @@ class ScriptWorkspaceController(QObject):
         """Publish the single automatic-start switch without stopping active runs."""
 
         def save():
+            if not enabled:
+                self.store.disable_automation(script_id)
+                return
             draft = DefinitionDraft(self.store)
             key = DefinitionKey(DefinitionKind.SCRIPT, script_id)
             record = draft.base.definitions.get(key)

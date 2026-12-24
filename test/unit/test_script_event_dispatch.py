@@ -334,3 +334,96 @@ def test_catalogue_snapshot_identity_is_captured_and_verified():
     assert not verify_event_snapshot(
         catalogue, snapshot, replace(context, snapshot=replace(captured, incarnation_id="other"))
     )
+
+
+def test_disable_automation_with_missing_local_snapshot(tmp_path):
+    from snappy.model.script_management.definition_store import (
+        DefinitionKey,
+        DefinitionKind,
+        LocalEnvironment,
+    )
+
+    trigger = d.AutomaticTrigger(
+        "auto",
+        "Auto",
+        event=d.EventType.SNAPSHOT_CREATED,
+        catalogue_scope=d.CatalogueScope.SELECTED,
+        catalogue_id="cat",
+        snapshot_ids=("result",),
+    )
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        NOW,
+        NOW,
+        (trigger, d.ShowAlert("alert", "Alert", message="Done")),
+        automatic_enabled=True,
+    )
+    store = DefinitionStore(
+        tmp_path, environment=LocalEnvironment(frozenset(), {"cat": {"result"}})
+    )
+    store.save(script, expected_revision=None)
+    store.environment = LocalEnvironment(frozenset(), {"cat": set()})
+
+    store.disable_automation(script.id)
+
+    record = store.get(DefinitionKey(DefinitionKind.SCRIPT, script.id))
+    assert record is not None
+    assert record.definition == replace(
+        script,
+        automatic_enabled=False,
+        modified_at=record.definition.modified_at,
+    )
+    assert not select_event_runs(store, event(trigger.event)).runs
+
+
+@pytest.mark.parametrize("reenable", [False, True])
+def test_delivery_discards_selection_after_another_store_disables_automation(
+    qtbot,
+    tmp_path,
+    monkeypatch,
+    reenable,
+):
+    from snappy.model.script_management import event_delivery
+    from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
+
+    trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        NOW,
+        NOW,
+        (trigger, d.ShowAlert("alert", "Alert", message="Done")),
+        automatic_enabled=True,
+    )
+    store = DefinitionStore(tmp_path)
+    store.save(script, expected_revision=None)
+    other_store = DefinitionStore(tmp_path)
+
+    def select_then_disable(store, context):
+        batch = select_event_runs(store, context)
+        assert len(batch.runs) == 1
+        other_store.disable_automation(script.id)
+        if reenable:
+            record = other_store.get(DefinitionKey(DefinitionKind.SCRIPT, script.id))
+            other_store.save(
+                replace(record.definition, automatic_enabled=True),
+                expected_revision=record.revision,
+            )
+        return batch
+
+    monkeypatch.setattr(event_delivery, "select_event_runs", select_then_disable)
+    started, failures = [], []
+
+    class Service:
+        start = staticmethod(started.append)
+
+    delivery = event_delivery.EventDelivery(store, Service())
+    delivery.failed.connect(lambda *args: failures.append(args))
+    delivery.publish(event(trigger.event))
+    qtbot.waitUntil(lambda: delivery.pending_count() == 0, timeout=5000)
+    assert delivery.pool.waitForDone(5000)
+    assert not started
+    assert not failures
