@@ -42,6 +42,7 @@ class ScriptWorkspace(SnappyQFrame):
     history_refresh_requested = Signal()
     history_folder_requested = Signal(str)
     history_logs_requested = Signal(str)
+    history_recovery_requested = Signal(str)
     history_terminal_requested = Signal(str, str)
     enabled_requested = Signal(str, bool)
     variables_requested = Signal()
@@ -205,6 +206,7 @@ class ScriptWorkspace(SnappyQFrame):
             dialog.dismiss_requested.connect(self.dismiss_requested)
             dialog.folder_requested.connect(self.history_folder_requested)
             dialog.logs_requested.connect(self.history_logs_requested)
+            dialog.recovery_requested.connect(self.history_recovery_requested)
             dialog.terminal_requested.connect(self.history_terminal_requested)
             dialog.refresh_requested.connect(self.history_refresh_requested)
             self.history_dialog = dialog

@@ -883,3 +883,51 @@ def test_repository_pull_does_not_start_scripts(qtbot, tmp_path):
     assert not history.entries() and not service.active_details()
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
+
+
+def test_history_reviews_previously_dismissed_publication(qtbot, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from pylizlib.core.os.filesystem.text_replacement import replace_text_files
+
+    from snappy.model.script_management.execution_publication import ExecutionPublications
+
+    store, history, service = setup_workspace(tmp_path)
+    run = prepare_execution(store, "job", "play").execution
+    journal = ExecutionPublications(history)
+    target = tmp_path / "settings.txt"
+    target.write_text("before")
+    lease = history.begin(run)
+    changes = replace_text_files(
+        [target],
+        lambda _: "after",
+        max_size=100,
+        before_publish=lambda intent: journal.begin(run.id, "node", intent),
+    )
+    lease.finish(replace(run, status=d.ExecutionStatus.SUCCEEDED))
+    assert history.dismiss_finished(run.id)
+    assert not history.entries()
+
+    opened = []
+    choices = iter([1, 2])
+    monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, labels: labels[0])
+    monkeypatch.setattr(script_workspace, "choose_three", lambda *args: next(choices))
+    monkeypatch.setattr(
+        script_workspace.QDesktopServices,
+        "openUrl",
+        lambda url: opened.append(url.toLocalFile()) or True,
+    )
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    controller.detail(run.id)
+    dialog = controller.view.history_dialog
+    qtbot.waitUntil(lambda: dialog.selected_id() == run.id and dialog.recovery.isVisible())
+    dialog.recovery.click()
+    qtbot.waitUntil(lambda: bool(opened))
+    assert opened == [str(changes[0].recovery_path.parent)]
+    dialog.recovery.click()
+    qtbot.waitUntil(lambda: not journal.has_unresolved(run.id))
+    qtbot.waitUntil(lambda: dialog.run_list.count() == 0)
+    assert changes[0].recovery_path.read_text() == "before"
+    assert target.read_text() == "after"
+    assert controller.pool.waitForDone(5000)

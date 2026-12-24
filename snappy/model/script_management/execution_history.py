@@ -145,13 +145,21 @@ class ExecutionHistory:
             raise
         return HistoryLease(self, execution.id, lock)
 
-    def entries(self, *, include_dismissed: bool = False) -> tuple[HistoryEntry, ...]:
-        """Read visible runs; maintenance can include records removed from the UI."""
+    def entries(
+        self, *, include_dismissed: bool = False, include_recovery: bool = False
+    ) -> tuple[HistoryEntry, ...]:
+        """Read visible runs; an initialized publication store can include open recoveries."""
+        recovery = (
+            " OR EXISTS (SELECT 1 FROM script_publications"
+            " WHERE run_id = script_runs.id AND state != 'resolved')"
+            if include_recovery
+            else ""
+        )
         with self._connect() as connection:
             rows = connection.execute(
                 "SELECT id, script, trigger_id, started_at, finished_at, status, "
                 "working_directory, context, results, managed_directory, log_identifier "
-                "FROM script_runs WHERE (? OR dismissed = 0) ORDER BY started_at, id",
+                f"FROM script_runs WHERE (? OR dismissed = 0{recovery}) ORDER BY started_at, id",
                 (include_dismissed,),
             ).fetchall()
         return tuple(HistoryEntry(*row) for row in rows)

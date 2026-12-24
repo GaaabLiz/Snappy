@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.filesystem.text_replacement import PublicationIntent
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
@@ -104,29 +105,59 @@ class ExecutionPublications:
 
     def acknowledge(self, run_id: str, node_id: str) -> None:
         """Mark an inspected result as reviewed; never remove its recovery copy."""
-        with self.history._connect() as connection:
-            cursor = connection.execute(
-                "UPDATE script_publications SET state = 'resolved' "
-                "WHERE run_id = ? AND node_id = ? AND state != 'pending'",
-                (run_id, node_id),
-            )
-            if cursor.rowcount != 1:
-                raise ValueError("Publication needs inspection before it can be acknowledged")
+        try:
+            with FileLock(self.history._lock_path(run_id), create_mode=None):
+                with self.history._connect() as connection:
+                    cursor = connection.execute(
+                        "UPDATE script_publications SET state = 'resolved' "
+                        "WHERE run_id = ? AND node_id = ? "
+                        "AND state IN ('published', 'not_published', 'uncertain') "
+                        "AND EXISTS (SELECT 1 FROM script_runs "
+                        "WHERE id = ? AND status != 'running')",
+                        (run_id, node_id, run_id),
+                    )
+                    if cursor.rowcount != 1:
+                        raise ValueError(
+                            "Publication needs inspection before it can be acknowledged"
+                        )
+        except (FileLockBusyError, FileNotFoundError) as error:
+            raise ValueError(
+                "The execution must finish before reviewing recovery copies"
+            ) from error
 
     def records(self, run_id: str) -> tuple[PublicationRecord, ...]:
-        """Inspect pending entries without changing or reopening any target."""
+        """Classify interrupted publications and persist their inspected state."""
+        try:
+            with FileLock(self.history._lock_path(run_id), create_mode=None):
+                return self._records(run_id, persist=True)
+        except (FileLockBusyError, FileNotFoundError):
+            return self._records(run_id, persist=False)
+
+    def _records(self, run_id, *, persist):
+        records = []
         with self.history._connect() as connection:
             rows = connection.execute(
-                "SELECT node_id, intent, state FROM script_publications WHERE run_id = ?", (run_id,)
+                "SELECT node_id, intent, state FROM script_publications "
+                "WHERE run_id = ? ORDER BY node_id",
+                (run_id,),
             ).fetchall()
-        records = []
-        for node, encoded, state in rows:
-            data = json.loads(encoded)
-            if state == "pending":
-                state = _inspect(data)
-            records.append(
-                PublicationRecord(run_id, node, Path(data["path"]), Path(data["recovery"]), state)
-            )
+            for node, encoded, state in rows:
+                data = json.loads(encoded)
+                if state == "pending":
+                    state = _inspect(data)
+                    if persist:
+                        connection.execute(
+                            "UPDATE script_publications SET state = ? "
+                            "WHERE run_id = ? AND node_id = ? AND state = 'pending' "
+                            "AND EXISTS (SELECT 1 FROM script_runs "
+                            "WHERE id = ? AND status != 'running')",
+                            (state, run_id, node, run_id),
+                        )
+                records.append(
+                    PublicationRecord(
+                        run_id, node, Path(data["path"]), Path(data["recovery"]), state
+                    )
+                )
         return tuple(records)
 
 

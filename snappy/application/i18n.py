@@ -2749,6 +2749,19 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Scegli un file esterno alle cartelle gestite da Snappy."
     },
     "Recovery copies": {"it": "Copie di recupero"},
+    "No recovery copies need review.": {"it": "Nessuna copia di recupero da esaminare."},
+    "Replacement published": {"it": "Sostituzione pubblicata"},
+    "Replacement not published": {"it": "Sostituzione non pubblicata"},
+    "Replacement outcome uncertain": {"it": "Esito della sostituzione incerto"},
+    "Marking this record as reviewed allows normal cleanup to resume.": {
+        "it": "Segnando il record come esaminato, la pulizia automatica può riprendere."
+    },
+    "Open recovery folder": {"it": "Apri cartella di recupero"},
+    "Mark as reviewed": {"it": "Segna come esaminato"},
+    "Review the recovery copies before removing this execution.": {
+        "it": "Esamina le copie di recupero prima di rimuovere questa esecuzione."
+    },
+    "Recovery copy is unavailable.": {"it": "La copia di recupero non è disponibile."},
     "Files already updated: {paths}": {"it": "File già aggiornati: {paths}"},
     "Output encoding": {"it": "Codifica dell’output"},
     "Automatic, or enter a text encoding": {"it": "Automatica, oppure indica una codifica"},

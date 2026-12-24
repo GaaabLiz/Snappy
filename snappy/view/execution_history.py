@@ -249,6 +249,7 @@ class ExecutionHistoryDialog(QDialog):
     dismiss_requested = Signal(str)
     folder_requested = Signal(str)
     logs_requested = Signal(str)
+    recovery_requested = Signal(str)
     terminal_requested = Signal(str, str)
     refresh_requested = Signal()
 
@@ -354,6 +355,7 @@ class ExecutionHistoryDialog(QDialog):
         actions.addStretch()
         self.folder = PushButton(tr("Open folder"), right, FluentIcon.FOLDER)
         self.logs = PushButton(tr("Open logs"), right, FluentIcon.DOCUMENT)
+        self.recovery = PushButton(tr("Recovery copies"), right)
         self.copy_errors = PushButton(tr("Copy errors"), right, FluentIcon.COPY)
         self.copy_errors.clicked.connect(self._copy_errors)
         actions.addWidget(self.copy_errors)
@@ -362,6 +364,7 @@ class ExecutionHistoryDialog(QDialog):
         for button, signal in (
             (self.folder, self.folder_requested),
             (self.logs, self.logs_requested),
+            (self.recovery, self.recovery_requested),
             (self.dismiss, self.dismiss_requested),
             (self.stop, self.stop_requested),
         ):
@@ -539,6 +542,7 @@ class ExecutionHistoryDialog(QDialog):
             )
         )
         self.dismiss.setVisible(bool(run and phase is None and run.status != "running"))
+        self.recovery.setVisible(bool(run and phase is None and run.status != "running"))
         self.folder.setEnabled(bool(run and run.working_directory))
         self.logs.setEnabled(bool(run and run.log_identifier))
         self.copy_errors.setVisible(

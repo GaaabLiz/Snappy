@@ -82,8 +82,15 @@ def test_forced_exit_before_and_after_atomic_exchange(tmp_path):
         history = ExecutionHistory(root / "history.sqlite")
         entry = history.entries()[0]
         assert history.recover_interrupted() == ()
-        record = ExecutionPublications(history).records(entry.id)[0]
+        journal = ExecutionPublications(history)
+        record = journal.records(entry.id)[0]
         assert record.state == expected
+        with history._connect() as connection:
+            assert connection.execute(
+                "SELECT state FROM script_publications WHERE run_id = ?", (entry.id,)
+            ).fetchone() == (expected,)
+        journal.acknowledge(entry.id, "node")
+        assert not journal.has_unresolved(entry.id)
         assert (root / "file.txt").read_text() == ("old" if phase == "before" else "new")
         if phase == "after":
             assert record.recovery_path.read_text() == "old"
@@ -107,6 +114,9 @@ def test_recovery_record_requires_review_before_cleanup(tmp_path):
         )
         assert journal.has_unresolved(execution.id)
         journal.finish(execution.id, "node", "published")
+        lease.finish(
+            d.Execution(execution.id, script, "play", now, status=d.ExecutionStatus.SUCCEEDED)
+        )
         journal.acknowledge(execution.id, "node")
         assert not journal.has_unresolved(execution.id)
         assert journal.records(execution.id)[0].recovery_path.read_text() == "old"

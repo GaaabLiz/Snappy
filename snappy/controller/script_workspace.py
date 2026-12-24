@@ -5,6 +5,7 @@ from dataclasses import fields, replace
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from pylizlib.core.os.paths.safety import assert_no_link_components
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog
@@ -30,6 +31,7 @@ from snappy.model.script_management.execution_inspection import (
     ExecutionInspection,
     inspect_execution,
 )
+from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.imported_script import ImportedScriptSession
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdits
@@ -47,6 +49,7 @@ from snappy.model.script_management.template_session import TemplateScriptSessio
 from snappy.view.common.dialogs import (
     choose_detailed_item,
     choose_item,
+    choose_three,
     confirm,
     show_message,
 )
@@ -190,6 +193,7 @@ class ScriptWorkspaceController(QObject):
         self.view.history_refresh_requested.connect(self._poll_history)
         self.view.history_folder_requested.connect(self._open_run_folder)
         self.view.history_logs_requested.connect(self._open_run_logs)
+        self.view.history_recovery_requested.connect(self._review_recovery)
         self.view.history_terminal_requested.connect(self.terminals.reopen)
         self.view.variables_requested.connect(lambda: self.manage(DefinitionKind.VARIABLE))
         self.view.commands_requested.connect(lambda: self.manage(DefinitionKind.COMMAND))
@@ -1044,7 +1048,13 @@ class ScriptWorkspaceController(QObject):
         if run_id in self.service.active_ids():
             self._error(tr("An active execution cannot be removed."))
             return
-        self._submit(lambda: self.history.dismiss_finished(run_id), self._dismissed)
+
+        def dismiss_finished():
+            if ExecutionPublications(self.history).has_unresolved(run_id):
+                raise ValueError(tr("Review the recovery copies before removing this execution."))
+            return self.history.dismiss_finished(run_id)
+
+        self._submit(dismiss_finished, self._dismissed)
 
     def _dismissed(self, removed):
         if not removed:
@@ -1052,7 +1062,55 @@ class ScriptWorkspaceController(QObject):
         self.refresh()
 
     def _read_execution_history(self):
-        return tuple(inspect_execution(entry) for entry in self.history.entries())
+        ExecutionPublications(self.history)
+        return tuple(
+            inspect_execution(entry) for entry in self.history.entries(include_recovery=True)
+        )
+
+    def _review_recovery(self, run_id):
+        def show(records):
+            parent = self.view.history_dialog
+            if parent is None:
+                return
+            pending = [record for record in records if record.state != "resolved"]
+            if not pending:
+                show_message(parent, tr("Recovery copies"), tr("No recovery copies need review."))
+                return
+            labels = [f"{record.path} — {record.node_id}" for record in pending]
+            selected = choose_item(parent, tr("Recovery copies"), labels)
+            if selected is None:
+                return
+            record = pending[labels.index(selected)]
+            outcome = {
+                "published": tr("Replacement published"),
+                "not_published": tr("Replacement not published"),
+                "uncertain": tr("Replacement outcome uncertain"),
+            }[record.state]
+            choice = choose_three(
+                parent,
+                tr("Recovery copies"),
+                f"{outcome}\n{record.path}\n{record.recovery_path}\n\n"
+                + tr("Marking this record as reviewed allows normal cleanup to resume."),
+                tr("Open recovery folder"),
+                tr("Mark as reviewed"),
+            )
+            if choice == 1:
+                path = record.recovery_path
+                try:
+                    assert_no_link_components(path)
+                    if not path.is_file():
+                        raise FileNotFoundError(path)
+                    if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent))):
+                        raise OSError("Could not open recovery folder")
+                except (OSError, ValueError):
+                    show_message(parent, tr("Recovery copies"), tr("Recovery copy is unavailable."))
+            elif choice == 2:
+                self._submit(
+                    lambda: ExecutionPublications(self.history).acknowledge(run_id, record.node_id),
+                    lambda _: self.refresh(),
+                )
+
+        self._submit(lambda: ExecutionPublications(self.history).records(run_id), show)
 
     def _poll_history(self):
         # Wait for the current refresh so polling cannot invalidate a slow read.
