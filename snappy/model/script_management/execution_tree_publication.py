@@ -231,6 +231,90 @@ def _finish(journal, stage, record):
     return retained
 
 
+def _durable_file_identity(info):
+    return (info.st_dev, info.st_ino, stat.S_IFMT(info.st_mode), info.st_size, info.st_mtime_ns)
+
+
+def _sync_staged_file(path, expected):
+    """Flush one staged file and its final metadata before publication."""
+    expected_mode = stat.S_IMODE(expected.st_mode)
+    writable_mode = expected_mode | stat.S_IWUSR
+    temporarily_writable = writable_mode != expected_mode
+    if temporarily_writable:
+        assert_no_link_components(path)
+        os.chmod(path, writable_mode)
+
+    try:
+        opened_info = path.lstat()
+        if (
+            _durable_file_identity(opened_info) != _durable_file_identity(expected)
+            or stat.S_IMODE(opened_info.st_mode) != writable_mode
+        ):
+            raise ValueError(f"Staged file changed while preparing publication: {path}")
+        descriptor = AtomicFile.open_file(
+            path,
+            os.O_WRONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0),
+        )
+        try:
+            if _version(os.fstat(descriptor)) != _version(opened_info):
+                raise ValueError(f"Staged file changed while opening it for sync: {path}")
+            os.fsync(descriptor)
+            if _version(os.fstat(descriptor)) != _version(opened_info):
+                raise ValueError(f"Staged file changed while syncing it: {path}")
+            if temporarily_writable:
+                os.chmod(path, expected_mode)
+                restored_info = path.lstat()
+                if (
+                    _durable_file_identity(restored_info) != _durable_file_identity(expected)
+                    or stat.S_IMODE(restored_info.st_mode) != expected_mode
+                ):
+                    raise ValueError(f"Staged file changed while restoring its mode: {path}")
+                os.fsync(descriptor)
+                if _version(os.fstat(descriptor)) != _version(restored_info):
+                    raise ValueError(f"Staged file changed while syncing its mode: {path}")
+        finally:
+            os.close(descriptor)
+    finally:
+        if temporarily_writable:
+            try:
+                current = path.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                if stat.S_IMODE(current.st_mode) != expected_mode:
+                    os.chmod(path, expected_mode)
+
+
+def _sync_staged_tree(stage):
+    """Flush staged file contents and directory entries from leaves upward."""
+    stage = Path(stage)
+    assert_no_link_components(stage)
+    files = []
+    directories = []
+
+    def collect(path, info):
+        if stat.S_ISDIR(info.st_mode):
+            directories.append((path, info))
+        elif stat.S_ISREG(info.st_mode):
+            files.append((path, info))
+        else:
+            raise ValueError(f"Unsupported staged entry: {path}")
+        return True
+
+    # The strict walker invokes the filter for the root as well as descendants.
+    for _ in iter_tree_entry_stats_strict(stage, entry_filter=collect):
+        pass
+    for path, info in files:
+        _sync_staged_file(path, info)
+    for path, expected in sorted(directories, key=lambda item: len(item[0].parts), reverse=True):
+        assert_no_link_components(path)
+        if _version(path.lstat()) != _version(expected):
+            raise ValueError(f"Staged directory changed while preparing publication: {path}")
+        sync_directory(path)
+        if _version(path.lstat()) != _version(expected):
+            raise ValueError(f"Staged directory changed while syncing it: {path}")
+
+
 def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_sync):
     """Own staging and roll back all uncommitted changes on failure or restart."""
     journal = locks / f"tree-publication-{uuid4().hex}.json"
@@ -272,6 +356,7 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
             _verify_stage(stage, record)
             if any(staged is None for _, _, staged in record["entries"]):
                 raise ValueError("Missing staged replacement")
+            _sync_staged_tree(stage)
             sync_directory(stage.parent)
             AtomicFile.write_bytes(journal, json.dumps(record).encode())
             try:
