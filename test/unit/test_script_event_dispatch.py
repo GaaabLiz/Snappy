@@ -184,6 +184,67 @@ def test_event_delivery_selects_in_worker_and_starts_on_gui(qtbot, tmp_path):
     delivery.pool.waitForDone(5000)
 
 
+def test_automatic_admission_waits_for_definition_lock_off_gui(qtbot, tmp_path):
+    import threading
+
+    from PySide6.QtCore import QTimer
+
+    from snappy.model.script_management.definition_store import DefinitionStore
+    from snappy.model.script_management.event_delivery import EventDelivery
+
+    trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        NOW,
+        NOW,
+        (trigger, d.ShowAlert("alert", "Alert", message="Done")),
+        automatic_enabled=True,
+    )
+    store = DefinitionStore(tmp_path)
+    store.save(script, expected_revision=None)
+    other_store = DefinitionStore(tmp_path)
+    lock_held = threading.Event()
+    lock_released = threading.Event()
+
+    def hold_definitions_lock():
+        with other_store._lock():
+            lock_held.set()
+            threading.Event().wait(0.7)
+            lock_released.set()
+
+    holder = threading.Thread(target=hold_definitions_lock, daemon=True)
+    holder.start()
+    assert lock_held.wait(1)
+
+    main_thread = threading.get_ident()
+    timer_threads = []
+    started = []
+
+    class Service:
+        def start(self, prepared):
+            started.append(threading.get_ident())
+
+    delivery = EventDelivery(store, Service())
+    timer = QTimer()
+    timer.setSingleShot(True)
+    timer.timeout.connect(lambda: timer_threads.append(threading.get_ident()))
+    timer.start(10)
+    delivery.publish(event(d.EventType.SNAPSHOT_CREATED))
+
+    qtbot.waitUntil(lambda: bool(timer_threads), timeout=250)
+    assert timer_threads == [main_thread]
+    assert not lock_released.is_set()
+    assert not started
+
+    qtbot.waitUntil(lambda: delivery.pending_count() == 0, timeout=3000)
+    holder.join(2)
+    assert lock_released.is_set()
+    assert started == [main_thread]
+    assert delivery.pool.waitForDone(5000)
+
+
 def test_missing_dependency_for_one_script_does_not_block_another(tmp_path):
     from snappy.model.script_management.definition_store import (
         DefinitionKey,
