@@ -156,6 +156,15 @@ class ExecutionHistory:
             ).fetchall()
         return tuple(HistoryEntry(*row) for row in rows)
 
+    def running_working_directories(self) -> tuple[Path, ...]:
+        """Read working directories of active records across profile instances."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT working_directory FROM script_runs WHERE status = ?",
+                (d.ExecutionStatus.RUNNING.value,),
+            ).fetchall()
+        return tuple(Path(path) for (path,) in rows if path)
+
     def dismiss_finished(self, run_id: str) -> bool:
         """Remove a finished run from the UI after checking its lock and status.
 

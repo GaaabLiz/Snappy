@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pylizlib.core.os.filesystem.atomic import AtomicFile
+from pylizlib.core.os.paths.identity import same_filesystem_entry
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -16,6 +17,13 @@ class ExecutionDirectory:
 
     path: Path
     managed: bool
+
+
+def working_directories_overlap(first: Path, second: Path) -> bool:
+    """Compare directories and their ancestors using native filesystem identity."""
+    return any(same_filesystem_entry(parent, second) for parent in (first, *first.parents)) or any(
+        same_filesystem_entry(first, parent) for parent in second.parents
+    )
 
 
 def select_working_directory(
@@ -53,6 +61,8 @@ def select_working_directory(
             or protected_path.is_relative_to(candidate)
         ):
             raise ValueError("Working directory overlaps a protected location")
+    if custom and working_directories_overlap(candidate, root):
+        raise ValueError("Custom working directory overlaps managed execution storage")
     if not custom:
         assert_no_link_components(candidate)
         candidate.mkdir(mode=0o700, exist_ok=False)

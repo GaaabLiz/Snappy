@@ -1,6 +1,10 @@
+import os
+import shutil
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
+
+import pytest
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_cleanup import clean_expired_directories
@@ -112,3 +116,42 @@ def test_new_recovery_requirement_blocks_cleanup_after_lock(tmp_path):
     )
     assert report.skipped == ((execution.id, "recovery_required"),)
     assert directory.path.exists()
+
+
+def test_cleanup_preserves_nested_directory_used_by_another_execution(tmp_path):
+    root = tmp_path / "execution"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    old = d.Execution(uuid4().hex, SCRIPT, "play", NOW)
+    directory = select_working_directory(PreparedExecution(old, (), ()), root)
+    nested = directory.path / "nested"
+    nested.mkdir()
+    old = replace(old, working_directory=str(directory.path))
+    lease = history.begin(old, managed_directory=True)
+    lease.finish(replace(old, status=d.ExecutionStatus.SUCCEEDED, finished_at=NOW))
+
+    # Model an existing execution admitted by an older version of Snappy.
+    other_history = ExecutionHistory(history.path)
+    active = d.Execution(uuid4().hex, SCRIPT, "play", NOW, working_directory=str(nested))
+    other_lease = other_history.begin(active)
+    options = dict(now=NOW + timedelta(days=31), recovery_safe=lambda *_: True)
+    try:
+        report = clean_expired_directories(history, root, **options)
+        assert not report.removed
+        assert nested.is_dir()
+    finally:
+        other_lease.finish(replace(active, status=d.ExecutionStatus.SUCCEEDED, finished_at=NOW))
+    if shutil.rmtree.avoids_symlink_attacks and hasattr(os, "O_DIRECTORY"):
+        assert clean_expired_directories(history, root, **options).removed == (old.id,)
+
+
+@pytest.mark.parametrize(
+    "relative", [".", "execution", "execution/previous", "execution/previous/nested"]
+)
+def test_custom_directory_cannot_overlap_managed_storage(tmp_path, relative):
+    root = tmp_path / "execution"
+    (root / "previous" / "nested").mkdir(parents=True)
+    script = replace(SCRIPT, working_directory=str(tmp_path / relative))
+    execution = d.Execution(uuid4().hex, script, "play", NOW)
+    with pytest.raises(ValueError, match="overlaps managed execution storage"):
+        select_working_directory(PreparedExecution(execution, (), ()), root)

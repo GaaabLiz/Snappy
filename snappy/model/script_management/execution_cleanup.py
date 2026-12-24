@@ -13,6 +13,7 @@ from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.domain.script_definitions import ExecutionStatus
+from snappy.model.script_management.execution_directory import working_directories_overlap
 from snappy.model.script_management.execution_history import ExecutionHistory
 
 
@@ -100,6 +101,12 @@ def clean_expired_directories(
                     raise ValueError("Managed directory marker changed")
                 if not recovery_safe(entry.id, candidate):
                     skipped.append((entry.id, "recovery_required"))
+                    continue
+                if any(
+                    working_directories_overlap(candidate, path)
+                    for path in history.running_working_directories()
+                ):
+                    skipped.append((entry.id, "active"))
                     continue
                 descriptor = os.open(
                     root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
