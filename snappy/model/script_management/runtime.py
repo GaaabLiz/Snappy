@@ -38,6 +38,7 @@ class ScriptRuntime(QObject):
         self.catalogue = catalogue
         self._ready = False
         self._maintenance_pending = False
+        self._unresolved_recovery = ()
         self._notification_parent = parent if isinstance(parent, QWidget) else None
         self.store = DefinitionStore(data_root)
         self.update_environment(catalogue, shells=shells, snapshots=snapshots)
@@ -112,23 +113,28 @@ class ScriptRuntime(QObject):
             self.service.protected = self._protected_paths()
 
     def _maintenance_complete(self, unresolved, report):
-        if unresolved:
-            self._maintenance_failed("Some interrupted script executions require recovery.")
-            return
+        # Maintenance already protects records and directories with unresolved recovery.
+        previously_unresolved = self._unresolved_recovery
+        self._unresolved_recovery = tuple(unresolved)
         if not self._ready:
             self._ready = True
             self.workspace.view.setEnabled(True)
             self.delivery.resume()
             self.workspace.refresh()
+        if self._unresolved_recovery and self._unresolved_recovery != previously_unresolved:
+            self.workspace._error("Some interrupted script executions require recovery.")
+        self._continue_maintenance()
+
+    def _continue_maintenance(self):
         if self._maintenance_pending:
             self._maintenance_pending = False
             self.start_maintenance()
 
     def _maintenance_failed(self, error):
-        self._maintenance_pending = False
         if not self._ready:
             self.delivery.disable(str(error))
         self.workspace._error(error)
+        self._continue_maintenance()
 
     def _request_maintenance(self, *_):
         self.start_maintenance()

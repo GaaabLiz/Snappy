@@ -76,7 +76,8 @@ class EventDelivery(QObject):
         self._paused = True
 
     def resume(self):
-        """Schedule events accumulated while startup recovery was running."""
+        """Re-enable delivery and schedule events still waiting for startup."""
+        self._disabled_reason = None
         self._paused = False
         queued, self._queued = self._queued, []
         for context in queued:

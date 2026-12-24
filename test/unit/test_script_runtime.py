@@ -232,3 +232,74 @@ def test_local_mixed_script_editor_play_and_event(qtbot):
         runtime.workspace.pool.waitForDone(5000)
         runtime.delivery.pool.waitForDone(5000)
         runtime.service.pool.pool.waitForDone(5000)
+
+
+@pytest.mark.parametrize("initial_failure", [False, True])
+def test_runtime_delivers_events_after_partial_or_retried_recovery(
+    qtbot,
+    tmp_path,
+    monkeypatch,
+    initial_failure,
+):
+    from snappy.controller.script_workspace import ScriptWorkspaceController
+    from snappy.model.script_management.definition_store import DefinitionStore
+    from snappy.model.script_management.execution_history import ExecutionHistory
+
+    errors = []
+    monkeypatch.setattr(
+        ScriptWorkspaceController, "_error", lambda self, error: errors.append(error)
+    )
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    store = DefinitionStore(profile)
+    history = ExecutionHistory(store.history_path)
+    now = datetime.now(UTC)
+    trigger = d.AutomaticTrigger("auto", "Automatic", event=d.EventType.SNAPSHOT_CREATED)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (trigger, d.ShowAlert("alert", "Alert", message="Done")),
+        automatic_enabled=True,
+    )
+    store.save(script, expected_revision=None)
+    interrupted_id = "a" * 32
+
+    if initial_failure:
+        recover = ExecutionHistory.recover_interrupted
+
+        def fail_once(self):
+            monkeypatch.setattr(ExecutionHistory, "recover_interrupted", recover)
+            raise OSError("Temporary recovery failure")
+
+        monkeypatch.setattr(ExecutionHistory, "recover_interrupted", fail_once)
+    else:
+        history.begin(d.Execution(interrupted_id, script, trigger.id, now)).close()
+        history._lock_path(interrupted_id).unlink()
+
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    runtime = ScriptRuntime(profile, catalogue)
+    qtbot.addWidget(runtime.workspace.view)
+    qtbot.waitUntil(lambda: bool(errors), timeout=5000)
+    context = d.EventContext(d.EventType.SNAPSHOT_CREATED, "cat", d.SnapshotContext("snap", "Name"))
+    if initial_failure:
+        assert not runtime.workspace.view.isEnabled()
+        with pytest.raises(ValueError, match="Temporary recovery failure"):
+            runtime.delivery.publish(context)
+        runtime.start_maintenance()
+    qtbot.waitUntil(runtime.workspace.view.isEnabled, timeout=5000)
+
+    accepted = []
+    runtime.delivery.accepted.connect(lambda *args: accepted.append(args))
+    runtime.delivery.publish(context)
+    qtbot.waitUntil(lambda: bool(accepted) and not runtime.service.active_ids(), timeout=5000)
+    assert len(accepted) == 1
+    assert runtime.delivery.pending_count() == 0
+    if not initial_failure:
+        entries = {entry.id: entry for entry in history.entries()}
+        assert entries[interrupted_id].status == "running"
+    assert runtime.workspace.pool.waitForDone(5000)
+    assert runtime.delivery.pool.waitForDone(5000)
+    assert runtime.service.pool.pool.waitForDone(5000)
