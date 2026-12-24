@@ -253,7 +253,8 @@ def test_typed_input_picker_is_in_the_node_panel(qtbot, target, field, value_typ
         assert not form.binding_buttons["path"].isVisible()
 
 
-def test_install_action_waits_for_catalogue_completion(qtbot, tmp_path):
+@pytest.mark.parametrize("stop_after_launch", [False, True])
+def test_install_action_waits_for_catalogue_completion(qtbot, tmp_path, stop_after_launch):
     root = tmp_path / "runs"
     root.mkdir()
     service = ExecutionService(ExecutionHistory(tmp_path / "history.sqlite"), root)
@@ -265,13 +266,25 @@ def test_install_action_waits_for_catalogue_completion(qtbot, tmp_path):
     service.install_snapshot = lambda action, done, active: requests.append((action, done, active))
     service.finished.connect(lambda _, execution: results.append(execution))
     run_id = "a" * 32
-    service.start(PreparedExecution(d.Execution(run_id, definition, "go", NOW), (), ()))
+    execution = d.Execution(
+        run_id,
+        definition,
+        "go",
+        NOW,
+        results=(d.ActionResult(node.id, node.name, d.ActionStatus.WAITING),),
+    )
+    service.start(PreparedExecution(execution, (), ()))
     qtbot.waitUntil(lambda: bool(requests))
     action, done, active = requests[0]
     assert action is node
     assert active()
     assert not results
+    assert json.loads(service.history.entries()[0].results)[0]["status"] == "running"
+    if stop_after_launch:
+        assert service.stop(run_id)
+        assert not active()
     done(None)
     qtbot.waitUntil(lambda: bool(results))
-    assert results[0].status is d.ExecutionStatus.SUCCEEDED
+    outcome = d.ExecutionStatus.CANCELLED if stop_after_launch else d.ExecutionStatus.SUCCEEDED
+    assert results[0].status is outcome
     assert results[0].results[0].status is d.ActionStatus.COMPLETED

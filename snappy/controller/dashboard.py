@@ -225,6 +225,7 @@ class DashboardController:
             on_result=install,
             update_dashboard=False,
             on_incomplete=lambda error: on_done(error, cancelled=error is None),
+            is_cancelled=lambda: not is_active(),
         )
 
     def __open_script_history(self):

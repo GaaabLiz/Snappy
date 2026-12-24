@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from PySide6.QtCore import QObject, QTimer
 
 from snappy.controller.dashboard import DashboardController
@@ -68,3 +70,61 @@ def test_stop_while_queued_does_not_start_install(qtbot):
     assert completed == [(None, {"cancelled": True})]
     assert not started
     assert not controller._script_install_queue
+
+
+def test_script_stop_cancels_worker_waiting_for_catalogue(qtbot, tmp_path):
+    from threading import Event, Thread
+
+    from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotOperationPhase
+    from pylizlib.core.os.snap.storage.coordination import catalogue_access
+
+    from snappy.domain.script_definitions import EventType
+    from snappy.model.script_management.event_bridge import (
+        CatalogueEventBridge,
+        CatalogueEventRequest,
+    )
+
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    bridge = CatalogueEventBridge(SimpleNamespace(publish=lambda _: None))
+    held, release, stop, waiting = Event(), Event(), Event(), Event()
+    called, incomplete = [], []
+
+    def hold_catalogue():
+        with catalogue_access(catalogue.path_catalogue):
+            held.set()
+            release.wait(5)
+
+    def update(status):
+        if status.phase is SnapshotOperationPhase.WAITING_FOR_CATALOGUE:
+            waiting.set()
+
+    model = DashboardModel.__new__(DashboardModel)
+    QObject.__init__(model)
+    model._operations = CatalogueOperationCoordinator(update)
+    model._catalogue_reload_pending = False
+    thread = Thread(target=hold_catalogue)
+    thread.start()
+    try:
+        assert held.wait(2)
+        assert model.run_heavy_operation(
+            "install",
+            "install",
+            lambda: bridge.perform(
+                catalogue,
+                CatalogueEventRequest(
+                    EventType.SNAPSHOT_INSTALLED, catalogue.path_catalogue, "snap"
+                ),
+                lambda: called.append("installed"),
+            ),
+            is_cancelled=stop.is_set,
+            update_dashboard=False,
+            on_incomplete=incomplete.append,
+        )
+        qtbot.waitUntil(waiting.is_set, timeout=3000)
+        stop.set()
+        qtbot.waitUntil(lambda: bool(incomplete), timeout=3000)
+        assert incomplete == [None]
+        assert not called
+    finally:
+        release.set()
+        thread.join(5)

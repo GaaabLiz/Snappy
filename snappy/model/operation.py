@@ -12,6 +12,7 @@ from pylizlib.core.os.snap import (
 from pylizlib.qt.handler.operation_core import Task
 
 from snappy.application.i18n import tr
+from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
 
 _PHASE_TEXT = {
     SnapshotOperationPhase.WAITING_FOR_CATALOGUE: "Waiting for the catalogue...",
@@ -48,11 +49,14 @@ class CatalogueTask(Task):
         name: str,
         action: Callable[[], object],
         on_update: Callable[[SnapshotOperationUpdate], None] | None = None,
+        *,
+        is_cancelled: Callable[[], bool] | None = None,
     ):
         super().__init__(name)
         self.action = action
         self.on_update = on_update
         self._cancel_requested = Event()
+        self._external_cancellation = is_cancelled
 
     def prepare(self):
         """Reset the request before this worker is scheduled again."""
@@ -68,7 +72,10 @@ class CatalogueTask(Task):
             return run_snapshot_operation(
                 self.action,
                 on_update=self.on_update,
-                is_cancelled=self._cancel_requested.is_set,
+                is_cancelled=lambda: (
+                    self._cancel_requested.is_set()
+                    or (self._external_cancellation is not None and self._external_cancellation())
+                ),
             )
-        except SnapshotOperationCancelled:
+        except (SnapshotOperationCancelled, CatalogueActionCancelled):
             self.cancel()

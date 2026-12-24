@@ -195,6 +195,15 @@ class ExecutionService(QObject):
 
     def _worker_finished(self, run_id, phase, result, error):
         self._workers.pop((run_id, phase), None)
+        if phase == "install_record":
+            state = self._runs[run_id]
+            if state["stop"].is_set():
+                self._advance(run_id)
+            elif error is not None:
+                self._complete_interaction(run_id, error=error)
+            else:
+                self._launch_installation(run_id)
+            return
         if phase == "snapshot_input":
             state = self._runs[run_id]
             if state["stop"].is_set():
@@ -588,20 +597,13 @@ class ExecutionService(QObject):
                 state["phase"] = "installing_snapshot"
                 self.phase_changed.emit()
 
-                def finished(error=None, *, cancelled=False):
-                    if cancelled:
-                        state["stop"].set()
-                        self._advance(run_id)
-                    else:
-                        self._complete_interaction(run_id, error=error)
-
-                if self.install_snapshot is None:
-                    finished(ValueError("Snapshot installation is unavailable"))
-                else:
-                    try:
-                        self.install_snapshot(node, finished, lambda: not state["stop"].is_set())
-                    except Exception as error:
-                        finished(error)
+                self._submit(
+                    run_id,
+                    "install_record",
+                    lambda: state["lease"].update_action(
+                        d.ActionResult(node.id, node.name, d.ActionStatus.RUNNING)
+                    ),
+                )
             else:
                 state["phase"] = "showing_alert"
                 try:
@@ -619,6 +621,25 @@ class ExecutionService(QObject):
             prepared, execution=replace(prepared.execution, script=replace(script, nodes=segment))
         )
         self.pool.start(partial, state["run_action"])
+
+    def _launch_installation(self, run_id):
+        state = self._runs[run_id]
+        node = state["interaction"]
+
+        def finished(error=None, *, cancelled=False):
+            if cancelled:
+                state["stop"].set()
+                self._advance(run_id)
+            else:
+                self._complete_interaction(run_id, error=error)
+
+        if self.install_snapshot is None:
+            finished(ValueError("Snapshot installation is unavailable"))
+        else:
+            try:
+                self.install_snapshot(node, finished, lambda: not state["stop"].is_set())
+            except Exception as error:
+                finished(error)
 
     def _segment_finished(self, run_id, execution):
         state = self._runs[run_id]

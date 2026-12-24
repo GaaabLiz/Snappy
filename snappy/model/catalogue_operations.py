@@ -53,6 +53,7 @@ class CatalogueOperationCoordinator:
         on_started: Callable[[str], None],
         on_finished: Callable[[RunnerStatistics, CatalogueTask], None],
         on_launch_error: Callable[[Exception], None],
+        is_cancelled: Callable[[], bool] | None = None,
     ) -> bool:
         """Schedule a catalogue action on a dedicated runner.
 
@@ -60,7 +61,11 @@ class CatalogueOperationCoordinator:
         to the dashboard. The dashboard releases the busy flag after feedback.
         A launch error is reported while the flag is still set.
         """
-        task = CatalogueTask(name, action, self._on_update)
+        task = (
+            CatalogueTask(name, action, self._on_update)
+            if is_cancelled is None
+            else CatalogueTask(name, action, self._on_update, is_cancelled=is_cancelled)
+        )
         info = OperationInfo(name=name, description=description)
         operation = Operation([task], info)
         runner = OperationRunner(abort_all_on_error=True)

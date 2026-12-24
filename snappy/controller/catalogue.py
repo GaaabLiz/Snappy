@@ -354,7 +354,8 @@ class CatalogueController:
 
         def confirm(confirmed: SnapshotInstallationPlan):
             if not is_active():
-                incomplete(None)
+                if incomplete:
+                    incomplete(None)
                 return
             if self.dash_model.snap_catalogue is not catalogue:
                 error = ValueError(tr("The selected catalogue changed while waiting"))
@@ -414,6 +415,7 @@ class CatalogueController:
                 error_msg_title=tr("Installation error"),
                 on_result=(lambda _: on_done(None)) if on_done else None,
                 on_incomplete=incomplete,
+                is_cancelled=(lambda: not is_active()) if on_done else None,
             )
 
         self.dash_model.run_heavy_operation(
@@ -422,6 +424,7 @@ class CatalogueController:
             lambda: get_installation_plan(catalogue, snap.id),
             on_result=confirm,
             on_incomplete=incomplete,
+            is_cancelled=(lambda: not is_active()) if on_done else None,
             update_dashboard=False,
             error_msg_title=tr("Installation error"),
             error_msg_template=tr("Check the installation destinations and try again.\n\n{error}"),

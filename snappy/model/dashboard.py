@@ -73,6 +73,7 @@ class DashboardModel(QObject):
         show_result_message: bool = False,
         on_result: Callable | None = None,
         on_incomplete: Callable | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
     ):
         """Start a catalogue action and report its outcome through dashboard signals.
 
@@ -88,6 +89,7 @@ class DashboardModel(QObject):
             show_result_message (bool): Use the task's (title, message) for success feedback.
             on_result (Callable | None): Receive a successful result on the GUI thread after
                 the worker is released. A requested refresh starts before this callback.
+            is_cancelled (Callable | None): External Stop predicate for safe catalogue checkpoints.
 
         Returns:
             bool: Whether the action was started.
@@ -154,6 +156,7 @@ class DashboardModel(QObject):
             on_started=self.signal_on_update_started.emit,
             on_finished=on_finish,
             on_launch_error=on_launch_error,
+            is_cancelled=is_cancelled,
         )
         if not started:
             self.signal_on_update_complete.emit()
