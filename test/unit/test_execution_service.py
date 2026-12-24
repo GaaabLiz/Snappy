@@ -268,7 +268,10 @@ def test_history_and_directory_io_run_outside_gui_thread(qtbot, tmp_path, monkey
 
 
 @pytest.mark.parametrize("exit_code", [0, 7])
-def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, exit_code):
+def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, monkeypatch, exit_code):
+    from snappy.model.script_management import execution_service as execution_service_module
+    from snappy.model.script_management.execution_output import FileBackedText
+
     executable = shutil.which("sh")
     if not executable:
         pytest.skip("POSIX shell is unavailable")
@@ -323,6 +326,15 @@ def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, exit_
     history = ExecutionHistory(tmp_path / "history.sqlite")
     service = ExecutionService(history, root)
     results, messages = [], []
+    linked_values = []
+    resolve = execution_service_module.resolve_action
+
+    def observe_linked_value(script, node, values):
+        if node.id == "alert":
+            linked_values.append(type(values[d.OutputReference("node", "output")]))
+        return resolve(script, node, values)
+
+    monkeypatch.setattr(execution_service_module, "resolve_action", observe_linked_value)
 
     def acknowledge(run_id, node, text):
         messages.append(text)
@@ -339,6 +351,7 @@ def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, exit_
     assert len(results[0].results[0].output) == 65536
     assert "truncated" in results[0].results[0].detail
     assert f"Exit code: {exit_code}" in results[0].results[0].detail
+    assert linked_values == [FileBackedText]
     assert messages == ["0" * 70000 + f"|{exit_code}"]
     expected = d.ExecutionStatus.COMPLETED_WITH_ERRORS if exit_code else d.ExecutionStatus.SUCCEEDED
     assert results[0].status == expected

@@ -43,6 +43,7 @@ def test_removes_only_expired_managed_and_safe_directories(tmp_path):
     )
     assert allowed.removed == (execution.id,)
     assert not directory.path.exists()
+    assert history.entry(execution.id).managed_directory == 0
 
 
 def test_custom_and_active_directories_are_preserved(tmp_path):

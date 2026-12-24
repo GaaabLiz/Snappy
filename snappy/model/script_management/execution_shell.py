@@ -9,6 +9,7 @@ from pylizlib.core.os.shells import ShellFamily
 from pylizlib.qt.processes import ShellCommand, ShellRunner
 
 from snappy.domain import script_definitions as d
+from snappy.model.script_management.execution_output import command_output_encoding
 from snappy.model.script_management.execution_snapshot import PreparedExecution
 
 
@@ -73,10 +74,7 @@ class ShellActionHandler:
 
         decoder = None
         if stdout is not None:
-            encoding = (
-                "utf-8" if os.name == "nt" and command.interactive else command.output_encoding
-            )
-            decoder = StreamTextDecoder(encoding)
+            decoder = StreamTextDecoder(command_output_encoding(command))
 
         def stream_output(stream, data):
             if self.stream_output is not None:

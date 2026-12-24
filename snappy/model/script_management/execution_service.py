@@ -42,6 +42,10 @@ from snappy.model.script_management.execution_local_copy import (
     run_local_backup,
     run_local_replacement,
 )
+from snappy.model.script_management.execution_output import (
+    FileBackedText,
+    command_output_encoding,
+)
 from snappy.model.script_management.execution_pool import ExecutionPool
 from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.execution_shell import ShellActionHandler
@@ -273,24 +277,28 @@ class ExecutionService(QObject):
                     if isinstance(action, d.RunCommand):
                         output_reference = d.OutputReference(action.id, "output")
                         code_reference = d.OutputReference(action.id, "exit_code")
-                        chunks = [] if action.id in linked_command_outputs else None
+                        linked_output = action.id in linked_command_outputs
+                        linked_text = (
+                            FileBackedText(
+                                self.logs.paths(capture.identifier, indices[action.id])["stdout"],
+                                command_output_encoding(handler.commands[action.command_id]),
+                            )
+                            if linked_output
+                            else None
+                        )
                         with capture.open_command(indices[action.id]) as stream:
                             handler.stream_output = lambda node_id, name, data: stream(name, data)
                             try:
-                                value = handler(
-                                    action,
-                                    task,
-                                    stdout=chunks.append if chunks is not None else None,
-                                )
+                                value = handler(action, task)
                             except CommandError as failure:
                                 if failure.code is not None:
                                     values[code_reference] = failure.code
-                                    if chunks is not None:
-                                        values[output_reference] = "".join(chunks)
+                                    if linked_text is not None:
+                                        values[output_reference] = linked_text
                                 raise
                         values[code_reference] = value.exit_code
-                        if chunks is not None:
-                            values[output_reference] = "".join(chunks)
+                        if linked_text is not None:
+                            values[output_reference] = linked_text
                     elif isinstance(action, d.ExtractZip):
                         value = run_zip_extraction(
                             action,

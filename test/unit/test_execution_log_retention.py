@@ -22,6 +22,7 @@ SCRIPT = d.Script(
 def test_expire_logs_preserves_history_and_active_runs(tmp_path):
     history = ExecutionHistory(tmp_path / "history.sqlite")
     logs = RunLogStore(tmp_path / "logs")
+    logs.root.mkdir()
     completed = d.Execution(uuid4().hex, SCRIPT, "play", NOW)
     active = replace(completed, id=uuid4().hex)
     with logs.capture() as capture:
@@ -48,6 +49,7 @@ def test_expire_logs_preserves_history_and_active_runs(tmp_path):
                 history, logs.root, retention_days=30, now=NOW + timedelta(days=31)
             )
             assert report.removed == (completed.id,)
+            assert report.previews_cleared == (completed.id,)
             assert not logs.paths(identifier)["stdout"].exists()
             assert logs.paths(active_capture.identifier)["stdout"].exists()
             records = {entry.id: entry for entry in history.entries()}
@@ -56,6 +58,38 @@ def test_expire_logs_preserves_history_and_active_runs(tmp_path):
             assert records[active.id].log_identifier == active_capture.identifier
         finally:
             active_lease.close()
+
+
+def test_expiration_clears_legacy_preview_without_log_identifier(tmp_path):
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    logs = RunLogStore(tmp_path / "logs")
+    logs.root.mkdir()
+    execution = d.Execution(uuid4().hex, SCRIPT, "play", NOW)
+    lease = history.begin(execution)
+    lease.finish(
+        replace(
+            execution,
+            status=d.ExecutionStatus.SUCCEEDED,
+            finished_at=NOW,
+            results=(
+                d.ActionResult("node", "Command", d.ActionStatus.COMPLETED, output="preview"),
+            ),
+        )
+    )
+
+    report = expire_execution_logs(
+        history, logs.root, retention_days=30, now=NOW + timedelta(days=31)
+    )
+
+    assert report.removed == ()
+    assert report.previews_cleared == (execution.id,)
+    assert '"output"' not in history.entry(execution.id).results
+    assert history.maintenance_entries()[0].preview_expired == 1
+    assert not tuple(
+        history.iter_maintenance_entries(
+            finished_before=NOW + timedelta(days=31), log_or_preview_pending=True
+        )
+    )
 
 
 def test_pruning_dismissed_history_removes_its_owned_logs(tmp_path):

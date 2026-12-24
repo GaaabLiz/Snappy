@@ -168,11 +168,44 @@ def test_history_page_reads_summaries_and_loads_only_requested_page(tmp_path, mo
     assert first_page[0].script_name == "Job"
     assert first_page[0].trigger_name == "Play"
     assert first_page[0].script == SCRIPT
-    assert repeated_page[0].script is first_page[0].script
-    assert len(decoded) == 4
+    assert repeated_page[0].script is SCRIPT
+    assert decoded == []
     assert history.entry(first_page[0].id).results != "[]"
     assert history.entry_offset(executions[0].id, include_recovery=True) == 4
     assert history.entry_offset("missing", include_recovery=True) is None
+
+
+def test_legacy_history_summary_is_backfilled_once(tmp_path, monkeypatch):
+    from snappy.model.script_management import execution_history
+    from snappy.model.script_management.execution_publication import ExecutionPublications
+
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    ExecutionPublications(history)
+    execution = run()
+    lease = history.begin(execution)
+    lease.finish(replace(execution, status=d.ExecutionStatus.SUCCEEDED))
+    with history._connect() as connection:
+        connection.execute(
+            "UPDATE script_runs SET summary_script_id = NULL, summary_script_name = NULL, "
+            "summary_trigger_name = NULL WHERE id = ?",
+            (execution.id,),
+        )
+    history._summary_cache.clear()
+
+    decoded = []
+    deserialize = execution_history.deserialize_resource
+    monkeypatch.setattr(
+        execution_history,
+        "deserialize_resource",
+        lambda value: (decoded.append(value), deserialize(value))[1],
+    )
+    first_page, _ = history.entries_page(include_recovery=True)
+    second_page, _ = history.entries_page(include_recovery=True)
+
+    assert first_page[0].script_name == second_page[0].script_name == "Job"
+    assert first_page[0].trigger_name == "Play"
+    assert first_page[0].script == SCRIPT
+    assert len(decoded) == 1
 
 
 def test_history_page_filters_by_script_and_status(tmp_path):
@@ -256,6 +289,72 @@ def test_dismissed_history_is_pruned_after_retention_when_recovery_is_closed(tmp
         now=NOW + timedelta(days=31),
     ) == (execution.id,)
     assert history.entries(include_dismissed=True) == ()
+
+
+def test_dismissed_payload_is_compacted_before_row_retention_expires(tmp_path):
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    execution = run()
+    lease = history.begin(execution)
+    lease.finish(
+        replace(
+            execution,
+            status=d.ExecutionStatus.SUCCEEDED,
+            finished_at=NOW,
+            results=(
+                d.ActionResult("node", "Command", d.ActionStatus.COMPLETED, output="large preview"),
+            ),
+        )
+    )
+    assert history.dismiss_finished(execution.id)
+
+    removed = history.prune_dismissed_finished(
+        retention_days=30,
+        logs_root=tmp_path / "logs",
+        recovery_safe=lambda *_: True,
+        now=NOW + timedelta(days=1),
+    )
+
+    entry = history.entry(execution.id)
+    assert removed == ()
+    assert entry.script == b""
+    assert entry.context is None
+    assert entry.results == "[]"
+    assert history.maintenance_entries()[0].payload_pruned == 1
+
+
+def test_maintenance_history_is_read_in_bounded_batches(tmp_path):
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    run_ids = tuple(f"{index:032x}" for index in range(130))
+    with history._connect() as connection:
+        connection.executemany(
+            "INSERT INTO script_runs "
+            "(id, script, trigger_id, started_at, finished_at, status, working_directory, "
+            "context, results, dismissed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+            (
+                (
+                    run_id,
+                    b"{}",
+                    "play",
+                    NOW.isoformat(),
+                    NOW.isoformat(),
+                    d.ExecutionStatus.SUCCEEDED.value,
+                    "",
+                    None,
+                    "[]",
+                )
+                for run_id in run_ids
+            ),
+        )
+
+    entries = tuple(
+        history.iter_maintenance_entries(
+            dismissed_only=True,
+            finished_before=NOW + timedelta(days=1),
+            batch_size=17,
+        )
+    )
+
+    assert tuple(entry.id for entry in entries) == run_ids
 
 
 def test_dismissed_history_waits_for_its_managed_directory_to_be_cleaned(tmp_path):

@@ -918,13 +918,14 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Scegli se chiudere il terminale interrompe o mantiene l’esecuzione."
     },
     "Keep execution directories": {"it": "Conserva le cartelle di esecuzione"},
-    "Remove expired automatic working directories. Dismissed execution records and their logs "
-    "are permanently deleted after this period once recovery is closed and any automatic "
-    "directory has been removed.": {
+    "Remove expired automatic working directories. Once recovery is closed, dismissed run "
+    "definitions and previews are cleared. Dismissed records and attached logs are permanently "
+    "deleted after this period when any automatic directory has been removed.": {
         "it": (
-            "Rimuove le cartelle di lavoro automatiche scadute. Le esecuzioni rimosse e i relativi "
-            "log vengono eliminati definitivamente dopo questo periodo, quando il recupero è "
-            "concluso e la cartella automatica è stata rimossa."
+            "Rimuove le cartelle di lavoro automatiche scadute. Quando il recupero è concluso, "
+            "le definizioni e le anteprime delle esecuzioni rimosse vengono cancellate. I record "
+            "e i log associati vengono eliminati definitivamente dopo questo periodo, quando la "
+            "cartella automatica è stata rimossa."
         )
     },
     "Automatic per execution": {"it": "Automatica per ogni esecuzione"},
@@ -2613,12 +2614,13 @@ _translations: dict[str, dict[str, str]] = {
         "it": "I log di esecuzione richiesti non sono disponibili."
     },
     "Keep script logs": {"it": "Conserva i log degli script"},
-    "Automatically delete expired console logs. Dismissed runs and their attached logs are "
-    "removed after the execution retention period when recovery is closed.": {
+    "Automatically delete expired console logs and clear their output previews from history. "
+    "Dismissed runs and attached logs are removed after the execution retention period when "
+    "recovery is closed.": {
         "it": (
-            "Elimina automaticamente i log della console scaduti. I log delle esecuzioni rimosse "
-            "vengono eliminati dopo il periodo di conservazione delle esecuzioni, quando il "
-            "recupero è concluso."
+            "Elimina automaticamente i log della console scaduti e cancella le relative anteprime "
+            "dallo storico. Le esecuzioni rimosse e i log associati vengono eliminati dopo il "
+            "periodo di conservazione delle esecuzioni, quando il recupero è concluso."
         )
     },
     "Forever": {"it": "Sempre"},

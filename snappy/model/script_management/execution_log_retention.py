@@ -1,7 +1,6 @@
 """Expire local command logs without removing execution summaries."""
 
 import json
-from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -16,10 +15,11 @@ from snappy.model.script_management.execution_history import ExecutionHistory
 
 @dataclass(frozen=True)
 class LogRetentionReport:
-    """Run IDs whose logs were removed and IDs needing attention."""
+    """Run IDs whose log files or stored previews expired and IDs needing attention."""
 
     removed: tuple[str, ...]
     skipped: tuple[str, ...]
+    previews_cleared: tuple[str, ...] = ()
 
 
 def expire_execution_logs(
@@ -40,60 +40,76 @@ def expire_execution_logs(
     root = Path(root).absolute()
     assert_no_link_components(root)
     logs = RunLogStore(root)
-    entries = history.maintenance_entries(include_dismissed=True)
-    identifier_counts = Counter(entry.log_identifier for entry in entries if entry.log_identifier)
     removed, skipped = [], []
-    for entry in entries:
-        if (
-            not entry.log_identifier
-            or not entry.finished_at
-            or entry.status == ExecutionStatus.RUNNING.value
-        ):
-            continue
+    previews_cleared = []
+    cutoff = now - timedelta(days=retention_days)
+    for entry in history.iter_maintenance_entries(
+        finished_before=cutoff, log_or_preview_pending=True
+    ):
         try:
+            if not entry.finished_at:
+                continue
             finished = datetime.fromisoformat(entry.finished_at)
             if finished.utcoffset() is None:
                 raise ValueError("Invalid completion timestamp")
-            if finished > now - timedelta(days=retention_days):
-                continue
-            # A duplicated identifier could refer to another run's data.
-            if identifier_counts[entry.log_identifier] != 1:
-                skipped.append(entry.id)
+            if finished > cutoff:
                 continue
             lock = FileLock(history._lock_path(entry.id), create_mode=None)
             with lock:
                 assert_no_link_components(root)
                 with history._connect() as connection:
                     connection.execute("BEGIN IMMEDIATE")
-                    owners = connection.execute(
-                        "SELECT id, status, results FROM script_runs WHERE log_identifier = ?",
-                        (entry.log_identifier,),
-                    ).fetchall()
+                    row = connection.execute(
+                        "SELECT status, finished_at, results, log_identifier, preview_expired "
+                        "FROM script_runs WHERE id = ?",
+                        (entry.id,),
+                    ).fetchone()
                     if (
-                        len(owners) != 1
-                        or owners[0][0] != entry.id
-                        or owners[0][1] == ExecutionStatus.RUNNING.value
+                        row is None
+                        or row[0] == ExecutionStatus.RUNNING.value
+                        or not row[1]
+                        or datetime.fromisoformat(row[1]) > cutoff
                     ):
-                        raise ValueError("Log ownership changed")
-                    results = json.loads(owners[0][2])
+                        continue
+                    results = json.loads(row[2])
                     if not isinstance(results, list):
                         raise ValueError("Invalid execution results")
+                    preview_changed = False
                     for result in results:
                         if isinstance(result, dict):
-                            result.pop("output", None)
-                    if not logs.remove(entry.log_identifier):
-                        raise ValueError("Invalid log identifier")
-                    connection.execute(
-                        "UPDATE script_runs SET log_identifier = NULL, results = ? "
-                        "WHERE id = ? AND log_identifier = ? AND status != ?",
-                        (
-                            json.dumps(results, ensure_ascii=False),
-                            entry.id,
-                            entry.log_identifier,
-                            ExecutionStatus.RUNNING.value,
-                        ),
-                    )
-            removed.append(entry.id)
-        except (FileLockBusyError, OSError, ValueError):
+                            if "output" in result:
+                                result.pop("output")
+                                preview_changed = True
+                    identifier = row[3]
+                    log_removed = False
+                    if identifier:
+                        owners = connection.execute(
+                            "SELECT COUNT(*), MIN(id) FROM script_runs WHERE log_identifier = ?",
+                            (identifier,),
+                        ).fetchone()
+                        if owners[0] == 1 and owners[1] == entry.id:
+                            if not logs.remove(identifier):
+                                raise ValueError("Invalid log identifier")
+                            identifier = None
+                            log_removed = True
+                        else:
+                            skipped.append(entry.id)
+                    if preview_changed or identifier != row[3] or not row[4]:
+                        connection.execute(
+                            "UPDATE script_runs SET log_identifier = ?, results = ?, "
+                            "preview_expired = 1 "
+                            "WHERE id = ? AND status != ?",
+                            (
+                                identifier,
+                                json.dumps(results, ensure_ascii=False),
+                                entry.id,
+                                ExecutionStatus.RUNNING.value,
+                            ),
+                        )
+                    if log_removed:
+                        removed.append(entry.id)
+                    if preview_changed:
+                        previews_cleared.append(entry.id)
+        except (FileLockBusyError, OSError, TypeError, ValueError):
             skipped.append(entry.id)
-    return LogRetentionReport(tuple(removed), tuple(skipped))
+    return LogRetentionReport(tuple(removed), tuple(skipped), tuple(previews_cleared))

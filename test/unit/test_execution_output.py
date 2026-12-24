@@ -1,0 +1,29 @@
+from snappy.model.script_management import execution_output
+from snappy.model.script_management.execution_output import FileBackedText
+
+
+def test_linked_command_output_is_decoded_from_log_in_bounded_chunks(tmp_path, monkeypatch):
+    path = tmp_path / "stdout.log"
+    expected = "a" * (1024 * 1024 - 1) + "🌿" + "record:🌿" * 250_000
+    encoded = expected.encode("utf-8")
+    path.write_bytes(encoded)
+
+    output = FileBackedText(path, "utf-8")
+    read_log_chunk = execution_output.read_log_chunk
+    reads = []
+
+    def observe_read(path, offset, limit):
+        reads.append((offset, limit))
+        return read_log_chunk(path, offset, limit)
+
+    monkeypatch.setattr(execution_output, "read_log_chunk", observe_read)
+
+    assert output.path == path
+    assert set(output.__dict__) == {"path", "encoding"}
+    assert reads == []
+    assert str(output) == expected
+    assert [offset for offset, _ in reads] == [
+        *range(0, len(encoded), 1024 * 1024),
+        len(encoded),
+    ]
+    assert all(limit == 1024 * 1024 for _, limit in reads)

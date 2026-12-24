@@ -10,6 +10,7 @@ import os
 import re
 import sqlite3
 from collections import OrderedDict
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
@@ -81,6 +82,8 @@ class MaintenanceEntry:
     managed_directory: int
     log_identifier: str | None
     dismissed: int
+    payload_pruned: int
+    preview_expired: int
 
 
 class ExecutionHistory:
@@ -92,7 +95,7 @@ class ExecutionHistory:
 
     def __init__(self, path: Path):
         self.path = Path(path).absolute()
-        self._summary_cache: OrderedDict[str, tuple[bytes, d.Script | None]] = OrderedDict()
+        self._summary_cache: OrderedDict[str, d.Script | None] = OrderedDict()
         self._summary_cache_lock = Lock()
         assert_no_link_components(self.path)
         if not self.path.parent.is_dir():
@@ -115,7 +118,11 @@ class ExecutionHistory:
                 "script BLOB NOT NULL, trigger_id TEXT NOT NULL, started_at TEXT NOT NULL, "
                 "finished_at TEXT, status TEXT NOT NULL, working_directory TEXT NOT NULL, "
                 "context TEXT, results TEXT NOT NULL, "
-                "managed_directory INTEGER NOT NULL DEFAULT 0, log_identifier TEXT)"
+                "managed_directory INTEGER NOT NULL DEFAULT 0, log_identifier TEXT, "
+                "dismissed INTEGER NOT NULL DEFAULT 0, summary_script_id TEXT, "
+                "summary_script_name TEXT, summary_trigger_name TEXT, "
+                "payload_pruned INTEGER NOT NULL DEFAULT 0, "
+                "preview_expired INTEGER NOT NULL DEFAULT 0)"
             )
             columns = {row[1] for row in connection.execute("PRAGMA table_info(script_runs)")}
             if "managed_directory" not in columns:
@@ -129,6 +136,17 @@ class ExecutionHistory:
                 connection.execute(
                     "ALTER TABLE script_runs ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0"
                 )
+            for name in ("summary_script_id", "summary_script_name", "summary_trigger_name"):
+                if name not in columns:
+                    connection.execute(f"ALTER TABLE script_runs ADD COLUMN {name} TEXT")
+            if "payload_pruned" not in columns:
+                connection.execute(
+                    "ALTER TABLE script_runs ADD COLUMN payload_pruned INTEGER NOT NULL DEFAULT 0"
+                )
+            if "preview_expired" not in columns:
+                connection.execute(
+                    "ALTER TABLE script_runs ADD COLUMN preview_expired INTEGER NOT NULL DEFAULT 0"
+                )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS script_runs_history_order "
                 "ON script_runs(dismissed, started_at DESC, id DESC)"
@@ -140,6 +158,18 @@ class ExecutionHistory:
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS script_runs_log_identifier "
                 "ON script_runs(log_identifier)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS script_runs_maintenance_dismissed "
+                "ON script_runs(dismissed, finished_at, id)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS script_runs_maintenance_managed "
+                "ON script_runs(managed_directory, finished_at, id)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS script_runs_maintenance_finished "
+                "ON script_runs(finished_at, id)"
             )
 
     @contextmanager
@@ -166,6 +196,14 @@ class ExecutionHistory:
         assert_no_link_components(path)
         return path
 
+    def _remember_summary_script(self, run_id: str, script: d.Script | None) -> None:
+        """Keep a small cache for list-row appearance without rereading each payload."""
+        with self._summary_cache_lock:
+            self._summary_cache[run_id] = script
+            self._summary_cache.move_to_end(run_id)
+            while len(self._summary_cache) > 100:
+                self._summary_cache.popitem(last=False)
+
     def begin(
         self,
         execution: d.Execution,
@@ -185,15 +223,22 @@ class ExecutionHistory:
                 else None
             )
             results = json.dumps([asdict(item) for item in execution.results], ensure_ascii=False)
+            trigger_name = next(
+                (node.name for node in execution.script.nodes if node.id == execution.trigger_id),
+                execution.trigger_id,
+            )
             with self._connect() as connection:
                 connection.execute(
-                    "INSERT INTO script_runs (id, script, trigger_id, started_at, finished_at, "
-                    "status, working_directory, context, results, managed_directory, "
-                    "log_identifier) "
-                    "VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO script_runs (id, script, summary_script_id, summary_script_name, "
+                    "summary_trigger_name, trigger_id, started_at, finished_at, status, "
+                    "working_directory, context, results, managed_directory, log_identifier) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)",
                     (
                         execution.id,
                         serialize_resource(execution.script),
+                        execution.script.id,
+                        execution.script.name,
+                        trigger_name,
                         execution.trigger_id,
                         execution.started_at.isoformat(),
                         execution.status.value,
@@ -207,6 +252,7 @@ class ExecutionHistory:
         except BaseException:
             lock.__exit__(None, None, None)
             raise
+        self._remember_summary_script(execution.id, execution.script)
         return HistoryLease(self, execution.id, lock)
 
     def entries(
@@ -255,38 +301,66 @@ class ExecutionHistory:
                 f"SELECT COUNT(*) FROM script_runs WHERE {where}", parameters
             ).fetchone()[0]
             rows = connection.execute(
-                "SELECT id, script, trigger_id, started_at, finished_at, status, "
-                "working_directory, log_identifier FROM script_runs "
+                "SELECT id, trigger_id, started_at, finished_at, status, working_directory, "
+                "log_identifier, summary_script_id, summary_script_name, summary_trigger_name "
+                "FROM script_runs "
                 f"WHERE {where} ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?",
                 (*parameters, limit, offset),
             ).fetchall()
-        summaries = []
-        for run_id, encoded, trigger_id, started, finished, state, directory, log_id in rows:
-            with self._summary_cache_lock:
-                cached = self._summary_cache.get(run_id)
-                if cached is not None and cached[0] == encoded:
-                    script = cached[1]
-                    self._summary_cache.move_to_end(run_id)
-                else:
-                    try:
-                        script = deserialize_resource(encoded)
-                        if not isinstance(script, d.Script):
-                            raise ValueError("History definition is not a script")
-                    except (TypeError, ValueError):
-                        script = None
-                    self._summary_cache[run_id] = (encoded, script)
-                    self._summary_cache.move_to_end(run_id)
-                    if len(self._summary_cache) > 100:
-                        self._summary_cache.popitem(last=False)
-            if script is not None:
-                trigger_name = next(
-                    (node.name for node in script.nodes if node.id == trigger_id), trigger_id
+        with self._summary_cache_lock:
+            scripts = {
+                run_id: self._summary_cache[run_id]
+                for run_id, *_ in rows
+                if run_id in self._summary_cache
+            }
+            for run_id in scripts:
+                self._summary_cache.move_to_end(run_id)
+        uncached = [row[0] for row in rows if row[0] not in scripts]
+        encoded_by_id = {}
+        if uncached:
+            placeholders = ", ".join("?" for _ in uncached)
+            with self._connect() as connection:
+                encoded_by_id = dict(
+                    connection.execute(
+                        f"SELECT id, script FROM script_runs WHERE id IN ({placeholders})", uncached
+                    ).fetchall()
                 )
-                script_id, script_name = script.id, script.name
-            else:
-                script = None
-                script_id = script_name = run_id
-                trigger_name = trigger_id
+        summaries = []
+        backfills = []
+        for (
+            run_id,
+            trigger_id,
+            started,
+            finished,
+            state,
+            directory,
+            log_id,
+            script_id,
+            script_name,
+            trigger_name,
+        ) in rows:
+            script = scripts.get(run_id)
+            if run_id not in scripts:
+                try:
+                    script = deserialize_resource(encoded_by_id[run_id])
+                    if not isinstance(script, d.Script):
+                        raise ValueError("History definition is not a script")
+                except (KeyError, TypeError, ValueError):
+                    script = None
+                scripts[run_id] = script
+                self._remember_summary_script(run_id, script)
+            if script_id is None or script_name is None or trigger_name is None:
+                try:
+                    if script is None:
+                        raise ValueError("History definition is unavailable")
+                    script_id, script_name = script.id, script.name
+                    trigger_name = next(
+                        (node.name for node in script.nodes if node.id == trigger_id), trigger_id
+                    )
+                except (KeyError, TypeError, ValueError):
+                    script_id = script_name = run_id
+                    trigger_name = trigger_id
+                backfills.append((script_id, script_name, trigger_name, run_id))
             summaries.append(
                 ExecutionSummary(
                     run_id,
@@ -302,6 +376,14 @@ class ExecutionHistory:
                     script,
                 )
             )
+        if backfills:
+            with self._connect() as connection:
+                connection.executemany(
+                    "UPDATE script_runs SET summary_script_id = ?, summary_script_name = ?, "
+                    "summary_trigger_name = ? WHERE id = ? AND (summary_script_id IS NULL "
+                    "OR summary_script_name IS NULL OR summary_trigger_name IS NULL)",
+                    backfills,
+                )
         return tuple(summaries), total
 
     @staticmethod
@@ -336,11 +418,15 @@ class ExecutionHistory:
                 parameters.extend(excluded_phase_ids)
         if search:
             conditions.append(
-                "(instr(snappy_casefold(CAST(script AS TEXT)), snappy_casefold(?)) > 0 "
-                "OR instr(snappy_casefold(id), snappy_casefold(?)) > 0 "
-                "OR instr(snappy_casefold(trigger_id), snappy_casefold(?)) > 0)"
+                "(instr(snappy_casefold(COALESCE(summary_script_name, CAST(script AS TEXT))), "
+                "snappy_casefold(?)) > 0 "
+                "OR instr(snappy_casefold(COALESCE(summary_script_id, id)), "
+                "snappy_casefold(?)) > 0 "
+                "OR instr(snappy_casefold(COALESCE(summary_trigger_name, trigger_id)), "
+                "snappy_casefold(?)) > 0 "
+                "OR instr(snappy_casefold(id), snappy_casefold(?)) > 0)"
             )
-            parameters.extend((search, search, search))
+            parameters.extend((search, search, search, search))
         return " AND ".join(conditions), tuple(parameters)
 
     def entry_offset(
@@ -383,17 +469,85 @@ class ExecutionHistory:
             ).fetchone()
         return HistoryEntry(*row) if row is not None else None
 
+    def iter_maintenance_entries(
+        self,
+        *,
+        include_dismissed: bool = True,
+        dismissed_only: bool = False,
+        managed_only: bool = False,
+        finished_only: bool = False,
+        finished_before: datetime | None = None,
+        status: str | None = None,
+        payload_pruned: bool | None = None,
+        log_or_preview_pending: bool = False,
+        batch_size: int = 128,
+    ) -> Iterator[MaintenanceEntry]:
+        """Stream filtered cleanup metadata in small, mutation-safe batches."""
+        if type(batch_size) is not int or not 1 <= batch_size <= 1000:
+            raise ValueError("Maintenance batch size must be from 1 to 1000")
+        if finished_before is not None:
+            if finished_before.utcoffset() is None:
+                raise ValueError("Maintenance cutoff must be timezone aware")
+            cutoff = finished_before.astimezone(timezone.utc).isoformat()
+        else:
+            cutoff = None
+
+        conditions = []
+        parameters = []
+        if not include_dismissed:
+            conditions.append("dismissed = 0")
+        if dismissed_only:
+            conditions.append("dismissed = 1")
+        if managed_only:
+            conditions.append("managed_directory = 1")
+        if status is not None:
+            conditions.append("status = ?")
+            parameters.append(status)
+        if finished_only:
+            conditions.extend(("finished_at IS NOT NULL", "status != ?"))
+            parameters.append(d.ExecutionStatus.RUNNING.value)
+        if cutoff is not None:
+            conditions.extend(("finished_at <= ?", "status != ?"))
+            parameters.extend((cutoff, d.ExecutionStatus.RUNNING.value))
+        if payload_pruned is not None:
+            conditions.append("payload_pruned = ?")
+            parameters.append(int(payload_pruned))
+        if log_or_preview_pending:
+            conditions.append("(log_identifier IS NOT NULL OR preview_expired = 0)")
+
+        order_by_finished = finished_only or cutoff is not None
+        last_finished = None
+        last_id = ""
+        while True:
+            where = " AND ".join(conditions)
+            query_parameters = list(parameters)
+            if order_by_finished and last_finished is not None:
+                where = " AND ".join((where, "(finished_at > ? OR (finished_at = ? AND id > ?))"))
+                query_parameters.extend((last_finished, last_finished, last_id))
+            elif not order_by_finished:
+                where = " AND ".join(("id > ?", where)) if where else "id > ?"
+                query_parameters.insert(0, last_id)
+            order = "finished_at, id" if order_by_finished else "id"
+            with self._connect() as connection:
+                rows = connection.execute(
+                    "SELECT id, finished_at, status, working_directory, managed_directory, "
+                    "log_identifier, dismissed, payload_pruned, preview_expired "
+                    "FROM script_runs "
+                    f"WHERE {where} ORDER BY {order} LIMIT ?",
+                    (*query_parameters, batch_size),
+                ).fetchall()
+            if not rows:
+                return
+            for row in rows:
+                yield MaintenanceEntry(*row)
+            last_finished = rows[-1][1]
+            last_id = rows[-1][0]
+
     def maintenance_entries(
         self, *, include_dismissed: bool = True
     ) -> tuple[MaintenanceEntry, ...]:
-        """Read only run metadata used for cleanup and log retention."""
-        where = "" if include_dismissed else " WHERE dismissed = 0"
-        with self._connect() as connection:
-            rows = connection.execute(
-                "SELECT id, finished_at, status, working_directory, managed_directory, "
-                f"log_identifier, dismissed FROM script_runs{where} ORDER BY started_at, id"
-            ).fetchall()
-        return tuple(MaintenanceEntry(*row) for row in rows)
+        """Read all run metadata for tests and small diagnostic callers."""
+        return tuple(self.iter_maintenance_entries(include_dismissed=include_dismissed))
 
     def prune_dismissed_finished(
         self,
@@ -403,12 +557,12 @@ class ExecutionHistory:
         recovery_safe,
         now: datetime | None = None,
     ) -> tuple[str, ...]:
-        """Purge dismissed history after retention, once recovery and owned data are safe.
+        """Compact dismissed payloads, then purge safe rows after retention.
 
-        Dismissed rows stay available to recovery and managed-directory cleanup
-        through the configured execution retention period. This method removes
-        each row and its attached run logs only after recovery is closed and any
-        managed directory has already been cleaned.
+        Once recovery is closed, serialized definitions, contexts and output
+        previews are no longer needed for a dismissed row and are cleared. Its
+        small maintenance record remains until the execution retention period
+        expires and any managed directory is cleaned.
         """
         if type(retention_days) is not int or retention_days < 1:
             raise ValueError("Retention must be a positive number of days")
@@ -423,36 +577,84 @@ class ExecutionHistory:
         log_store = None
         removed = []
         cutoff = now - timedelta(days=retention_days)
-        for entry in self.maintenance_entries(include_dismissed=True):
-            if (
-                not entry.dismissed
-                or not entry.finished_at
-                or entry.status == d.ExecutionStatus.RUNNING.value
-            ):
-                continue
+
+        def has_pending_intent(run_id):
+            intents = self.path.parent / "publication_intents" / run_id
+            assert_no_link_components(intents)
+            return intents.exists() and any(intents.glob("*.json"))
+
+        for entry in self.iter_maintenance_entries(
+            dismissed_only=True, finished_only=True, payload_pruned=False
+        ):
             try:
+                if not entry.finished_at:
+                    continue
                 finished = datetime.fromisoformat(entry.finished_at)
-                if finished.utcoffset() is None or finished > cutoff:
+                if finished.utcoffset() is None:
                     continue
                 directory = Path(entry.working_directory)
-                if entry.managed_directory and directory.exists():
-                    continue
                 if not recovery_safe(entry.id, directory) or publications.has_unresolved(entry.id):
                     continue
-                intents = self.path.parent / "publication_intents" / entry.id
-                assert_no_link_components(intents)
-                if intents.exists() and any(intents.glob("*.json")):
+                if has_pending_intent(entry.id):
                     continue
                 lock = FileLock(self._lock_path(entry.id), create_mode=None)
                 with lock:
-                    assert_no_link_components(intents)
-                    if intents.exists() and any(intents.glob("*.json")):
+                    if has_pending_intent(entry.id):
                         continue
                     with self._connect() as connection:
                         connection.execute("BEGIN IMMEDIATE")
                         row = connection.execute(
                             "SELECT finished_at, status, working_directory, managed_directory, "
-                            "log_identifier, dismissed FROM script_runs WHERE id = ?",
+                            "dismissed, payload_pruned FROM script_runs WHERE id = ?",
+                            (entry.id,),
+                        ).fetchone()
+                        unresolved_publication = connection.execute(
+                            "SELECT 1 FROM script_publications "
+                            "WHERE run_id = ? AND state != 'resolved' LIMIT 1",
+                            (entry.id,),
+                        ).fetchone()
+                        if (
+                            row is None
+                            or row[4] != 1
+                            or row[1] == d.ExecutionStatus.RUNNING.value
+                            or not row[0]
+                            or row[5] == 1
+                            or not recovery_safe(entry.id, Path(row[2]))
+                            or unresolved_publication is not None
+                        ):
+                            continue
+                        connection.execute(
+                            "UPDATE script_runs SET script = ?, summary_script_id = '', "
+                            "summary_script_name = '', summary_trigger_name = '', context = NULL, "
+                            "results = '[]', payload_pruned = 1, preview_expired = 1 "
+                            "WHERE id = ? AND dismissed = 1 "
+                            "AND payload_pruned = 0",
+                            (b"", entry.id),
+                        )
+            except (FileLockBusyError, OSError, TypeError, ValueError):
+                continue
+
+        for entry in self.iter_maintenance_entries(
+            dismissed_only=True, finished_before=cutoff, payload_pruned=True
+        ):
+            try:
+                directory = Path(entry.working_directory)
+                if entry.managed_directory and directory.exists():
+                    continue
+                if not recovery_safe(entry.id, directory) or publications.has_unresolved(entry.id):
+                    continue
+                if has_pending_intent(entry.id):
+                    continue
+                lock = FileLock(self._lock_path(entry.id), create_mode=None)
+                with lock:
+                    if has_pending_intent(entry.id):
+                        continue
+                    with self._connect() as connection:
+                        connection.execute("BEGIN IMMEDIATE")
+                        row = connection.execute(
+                            "SELECT finished_at, status, working_directory, managed_directory, "
+                            "log_identifier, dismissed, payload_pruned "
+                            "FROM script_runs WHERE id = ?",
                             (entry.id,),
                         ).fetchone()
                         unresolved_publication = connection.execute(
@@ -463,6 +665,7 @@ class ExecutionHistory:
                         if (
                             row is None
                             or row[5] != 1
+                            or row[6] != 1
                             or row[1] == d.ExecutionStatus.RUNNING.value
                             or not row[0]
                             or datetime.fromisoformat(row[0]) > cutoff
@@ -472,11 +675,12 @@ class ExecutionHistory:
                         ):
                             continue
                         if row[4]:
-                            owner_count = connection.execute(
-                                "SELECT COUNT(*) FROM script_runs WHERE log_identifier = ?",
+                            owners = connection.execute(
+                                "SELECT COUNT(*), MIN(id) FROM script_runs "
+                                "WHERE log_identifier = ?",
                                 (row[4],),
-                            ).fetchone()[0]
-                            if owner_count != 1:
+                            ).fetchone()
+                            if owners[0] != 1 or owners[1] != entry.id:
                                 continue
                             if log_store is None:
                                 log_store = RunLogStore(logs_root)
@@ -495,12 +699,26 @@ class ExecutionHistory:
 
     def running_working_directories(self) -> tuple[Path, ...]:
         """Read working directories of active records across profile instances."""
-        with self._connect() as connection:
-            rows = connection.execute(
-                "SELECT working_directory FROM script_runs WHERE status = ?",
-                (d.ExecutionStatus.RUNNING.value,),
-            ).fetchall()
-        return tuple(Path(path) for (path,) in rows if path)
+        return tuple(self.iter_running_working_directories())
+
+    def iter_running_working_directories(self, *, batch_size: int = 128) -> Iterator[Path]:
+        """Stream active working directories for cleanup overlap checks."""
+        if type(batch_size) is not int or not 1 <= batch_size <= 1000:
+            raise ValueError("Maintenance batch size must be from 1 to 1000")
+        last_id = ""
+        while True:
+            with self._connect() as connection:
+                rows = connection.execute(
+                    "SELECT id, working_directory FROM script_runs "
+                    "WHERE status = ? AND id > ? ORDER BY id LIMIT ?",
+                    (d.ExecutionStatus.RUNNING.value, last_id, batch_size),
+                ).fetchall()
+            if not rows:
+                return
+            for _, directory in rows:
+                if directory:
+                    yield Path(directory)
+            last_id = rows[-1][0]
 
     def dismiss_finished(self, run_id: str) -> bool:
         """Remove a finished run from the UI after checking its lock and status.
@@ -528,15 +746,8 @@ class ExecutionHistory:
         Missing or unsafe lock files are reported as IDs and left unchanged.
         """
         problems = []
-        with self._connect() as connection:
-            pending = [
-                row[0]
-                for row in connection.execute(
-                    "SELECT id FROM script_runs WHERE status = ?",
-                    (d.ExecutionStatus.RUNNING.value,),
-                )
-            ]
-        for run_id in pending:
+        for entry in self.iter_maintenance_entries(status=d.ExecutionStatus.RUNNING.value):
+            run_id = entry.id
             try:
                 lock = FileLock(self._lock_path(run_id), create_mode=None)
                 with lock:

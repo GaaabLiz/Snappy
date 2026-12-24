@@ -52,7 +52,9 @@ def clean_expired_directories(
         raise ValueError("Execution root must be a directory")
     protected_paths = tuple(Path(path).resolve(strict=False) for path in protected)
     removed, skipped = [], []
-    for entry in history.maintenance_entries(include_dismissed=True):
+    for entry in history.iter_maintenance_entries(
+        managed_only=True, finished_before=now - timedelta(days=retention_days)
+    ):
         if (
             not entry.managed_directory
             or entry.status == ExecutionStatus.RUNNING.value
@@ -72,6 +74,21 @@ def clean_expired_directories(
                 raise ValueError("Stored directory does not match the managed location")
             assert_no_link_components(candidate)
             if not candidate.exists():
+                lock = FileLock(history._lock_path(entry.id), create_mode=None)
+                with lock:
+                    assert_no_link_components(candidate)
+                    if not candidate.exists():
+                        with history._connect() as connection:
+                            connection.execute(
+                                "UPDATE script_runs SET managed_directory = 0 "
+                                "WHERE id = ? AND managed_directory = 1 "
+                                "AND working_directory = ? AND status != ?",
+                                (
+                                    entry.id,
+                                    str(candidate),
+                                    ExecutionStatus.RUNNING.value,
+                                ),
+                            )
                 continue
             if not candidate.is_dir():
                 raise ValueError("Managed entry is not a directory")
@@ -104,7 +121,7 @@ def clean_expired_directories(
                     continue
                 if any(
                     working_directories_overlap(candidate, path)
-                    for path in history.running_working_directories()
+                    for path in history.iter_running_working_directories()
                 ):
                     skipped.append((entry.id, "active"))
                     continue
@@ -117,6 +134,13 @@ def clean_expired_directories(
                     shutil.rmtree(entry.id, dir_fd=descriptor)
                 finally:
                     os.close(descriptor)
+                with history._connect() as connection:
+                    connection.execute(
+                        "UPDATE script_runs SET managed_directory = 0 "
+                        "WHERE id = ? AND managed_directory = 1 "
+                        "AND working_directory = ? AND status != ?",
+                        (entry.id, str(candidate), ExecutionStatus.RUNNING.value),
+                    )
             removed.append(entry.id)
         except FileLockBusyError:
             skipped.append((entry.id, "active"))
