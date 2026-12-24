@@ -32,6 +32,10 @@ from snappy.model.script_management.execution_inspection import (
     inspect_execution,
 )
 from snappy.model.script_management.execution_publication import ExecutionPublications
+from snappy.model.script_management.execution_tree_publication import (
+    pending_tree_publications,
+    recover_tree_publications,
+)
 from snappy.model.script_management.imported_script import ImportedScriptSession
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdits
@@ -194,6 +198,7 @@ class ScriptWorkspaceController(QObject):
         self.view.history_folder_requested.connect(self._open_run_folder)
         self.view.history_logs_requested.connect(self._open_run_logs)
         self.view.history_recovery_requested.connect(self._review_recovery)
+        self.view.tree_recovery_requested.connect(self._review_tree_recovery)
         self.view.history_terminal_requested.connect(self.terminals.reopen)
         self.view.variables_requested.connect(lambda: self.manage(DefinitionKind.VARIABLE))
         self.view.commands_requested.connect(lambda: self.manage(DefinitionKind.COMMAND))
@@ -1120,6 +1125,77 @@ class ScriptWorkspaceController(QObject):
                 )
 
         self._submit(lambda: ExecutionPublications(self.history).records(run_id), show)
+
+    def _review_tree_recovery(self):
+        def show(records):
+            if not records:
+                show_message(
+                    self.view,
+                    tr("Recovery copies"),
+                    tr("No recovery copies need review."),
+                )
+                return
+            labels = [
+                f"{', '.join(str(entry.destination) for entry in record.entries) or record.stage} "
+                f"— {record.journal.name}"
+                for record in records
+            ]
+            selected = choose_item(self.view, tr("Recovery copies"), labels)
+            if selected is None:
+                return
+            record = records[labels.index(selected)]
+            details = [
+                f"{record.kind.title()} publication\nJournal: {record.journal}\n"
+                f"Recovery folder: {record.stage}"
+            ]
+            for entry in record.entries:
+                details.extend(
+                    (
+                        f"\nDestination: {entry.destination}",
+                        f"Original: {entry.recovery_path}",
+                        f"Replacement: {entry.replacement_path}",
+                    )
+                )
+            choice = choose_three(
+                self.view,
+                tr("Recovery copies"),
+                "\n".join(details),
+                tr("Open recovery folder"),
+                tr("Retry"),
+            )
+            if choice == 1:
+                try:
+                    assert_no_link_components(record.stage)
+                    if not record.stage.is_dir():
+                        raise FileNotFoundError(record.stage)
+                    if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(record.stage))):
+                        raise OSError("Could not open recovery folder")
+                except (OSError, ValueError):
+                    show_message(
+                        self.view,
+                        tr("Recovery copies"),
+                        tr("Recovery copy is unavailable."),
+                    )
+            elif choice == 2:
+
+                def retry():
+                    unresolved = recover_tree_publications(self.history.locks)
+                    if unresolved:
+                        raise OSError(
+                            "Tree publication recovery still needs attention: "
+                            + ", ".join(unresolved)
+                        )
+
+                self._submit(
+                    retry,
+                    lambda _: show_message(
+                        self.view,
+                        tr("Recovery copies"),
+                        tr("No recovery copies need review."),
+                    ),
+                )
+
+        self._submit(lambda: pending_tree_publications(self.history.locks), show)
 
     def _poll_history(self):
         # Wait for the current refresh so polling cannot invalidate a slow read.

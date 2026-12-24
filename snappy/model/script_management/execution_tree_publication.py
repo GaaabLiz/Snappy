@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import stat
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,6 +16,26 @@ from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.model.script_management.repository_lock import repository_lock
+
+
+@dataclass(frozen=True)
+class TreePublicationEntry:
+    """One destination and the staged paths retained for its recovery."""
+
+    name: str
+    destination: Path
+    recovery_path: Path
+    replacement_path: Path
+
+
+@dataclass(frozen=True)
+class TreePublicationRecovery:
+    """A pending publication journal exposed to the recovery interface."""
+
+    journal: Path
+    stage: Path
+    kind: str
+    entries: tuple[TreePublicationEntry, ...]
 
 
 def _identity(path):
@@ -105,6 +126,51 @@ def _paths(stage, kind, name):
     raise ValueError("Invalid tree publication kind")
 
 
+def _pending_tree_publications(locks):
+    pending = []
+    for journal in sorted(locks.glob("tree-publication-*.json")):
+        assert_no_link_components(journal)
+        record = json.loads(AtomicFile.read_bytes(journal))
+        if record.get("done") is True:
+            continue
+        if record.get("done") is not False:
+            raise ValueError(f"Invalid tree publication journal: {journal}")
+        stage = Path(record["stage"])
+        _verify_stage(stage, record)
+        raw_entries = record["entries"]
+        if not isinstance(raw_entries, list):
+            raise ValueError(f"Invalid tree publication journal: {journal}")
+        entries = []
+        for item in raw_entries:
+            if not isinstance(item, list) or len(item) != 3:
+                raise ValueError(f"Invalid tree publication journal: {journal}")
+            name, original, staged = item
+            replacement, destination, recovery = _paths(stage, record["kind"], name)
+            if original is not None and not isinstance(original, list):
+                raise ValueError(f"Invalid tree publication journal: {journal}")
+            if not isinstance(staged, list):
+                raise ValueError(f"Invalid tree publication journal: {journal}")
+            entries.append(TreePublicationEntry(name, destination, recovery, replacement))
+        pending.append(TreePublicationRecovery(journal, stage, record["kind"], tuple(entries)))
+    return tuple(pending)
+
+
+def pending_tree_publications(locks):
+    """Return pending journals for review, serialized with active publishers."""
+    with repository_lock(locks / "tree-publication.lock", timeout=0):
+        return _pending_tree_publications(locks)
+
+
+def _paths_overlap(first, second):
+    first = os.path.normpath(os.path.abspath(first)).casefold()
+    second = os.path.normpath(os.path.abspath(second)).casefold()
+    try:
+        common = os.path.commonpath((first, second))
+    except ValueError:
+        return False
+    return common == first or common == second
+
+
 def _verify_stage(stage, record):
     if (
         not stage.is_absolute()
@@ -156,9 +222,18 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
     journal = locks / f"tree-publication-{uuid4().hex}.json"
     try:
         with repository_lock(locks / "tree-publication.lock"):
-            if next(locks.glob("tree-publication-*.json"), None) is not None:
-                raise OSError("An earlier tree publication still requires recovery")
             destinations = dict(entries)
+            pending = _pending_tree_publications(locks)
+            for name, _ in entries:
+                target = _paths(stage, kind, name)[1]
+                if any(
+                    _paths_overlap(target, entry.destination)
+                    for publication in pending
+                    for entry in publication.entries
+                ):
+                    raise OSError(
+                        f"An earlier tree publication still requires recovery for: {target}"
+                    )
             for name, expected in entries:
                 _check_destination(_paths(stage, kind, name)[1], expected, check_stop)
             record = {

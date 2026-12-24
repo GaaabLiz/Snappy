@@ -1,0 +1,166 @@
+"""Unresolved tree journals should only block the paths they can restore."""
+
+import json
+from types import SimpleNamespace
+from zipfile import ZipFile
+
+import pytest
+from pylizlib.core.os.filesystem.atomic import AtomicFile
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management.execution_local_copy import run_local_replacement
+from snappy.model.script_management.execution_tree_publication import (
+    pending_tree_publications,
+    recover_tree_publications,
+)
+from snappy.model.script_management.execution_zip import run_zip_extraction
+
+
+def _interrupted_copy(destination, locks):
+    target = destination / "one"
+    target.write_text("original")
+    original = target.lstat()
+    stage = destination / ".snappy-copy-interrupted"
+    stage.mkdir()
+    replacement = stage / "replacement"
+    replacement.write_text("staged")
+    recovery = stage / "previous"
+    target.rename(recovery)
+    target.write_text("created after interruption")
+    staged = replacement.lstat()
+    record = {
+        "stage": str(stage),
+        "stage_identity": [stage.lstat().st_dev, stage.lstat().st_ino],
+        "parent": [destination.lstat().st_dev, destination.lstat().st_ino],
+        "kind": "copy",
+        "done": False,
+        "entries": [["one", [original.st_dev, original.st_ino], [staged.st_dev, staged.st_ino]]],
+    }
+    journal = locks / "tree-publication-interrupted.json"
+    AtomicFile.write_bytes(journal, json.dumps(record).encode())
+    return journal, stage, target, recovery, replacement
+
+
+@pytest.mark.parametrize("operation", ["copy", "zip"])
+def test_unresolved_journal_allows_an_unrelated_tree_publication(tmp_path, operation):
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    journal, _, target, recovery, _ = _interrupted_copy(destination, locks)
+    assert recover_tree_publications(locks) == (str(journal),)
+
+    task = SimpleNamespace(is_cancelled=False)
+    if operation == "copy":
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "two").write_text("replacement")
+        result = run_local_replacement(
+            d.ReplaceLocalEntry(
+                "node",
+                "Copy",
+                source_directory=str(source),
+                relative_path="two",
+                destination=str(destination / "two"),
+            ),
+            task,
+            protected=(),
+            locks=locks,
+        )
+        assert result.path == destination / "two"
+    else:
+        archive = tmp_path / "two.zip"
+        with ZipFile(archive, "w") as output:
+            output.writestr("two", "replacement")
+        run_zip_extraction(
+            d.ExtractZip(
+                "node",
+                "Extract",
+                archive=str(archive),
+                destination=d.ZipDestination.CUSTOM,
+                custom_directory=str(destination),
+                replace_contents=True,
+            ),
+            tmp_path,
+            task,
+            protected=(),
+            locks=locks,
+        )
+
+    assert (destination / "two").read_text() == "replacement"
+    assert target.read_text() == "created after interruption"
+    assert recovery.read_text() == "original"
+    assert journal.exists()
+
+
+@pytest.mark.parametrize("operation", ["copy", "zip"])
+def test_unresolved_journal_blocks_an_overlapping_tree_publication(tmp_path, operation):
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    journal, _, target, recovery, _ = _interrupted_copy(destination, locks)
+    assert recover_tree_publications(locks) == (str(journal),)
+    task = SimpleNamespace(is_cancelled=False)
+
+    if operation == "copy":
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "one").write_text("replacement")
+
+        def publish():
+            return run_local_replacement(
+                d.ReplaceLocalEntry(
+                    "node",
+                    "Copy",
+                    source_directory=str(source),
+                    relative_path="one",
+                    destination=str(target),
+                ),
+                task,
+                protected=(),
+                locks=locks,
+            )
+    else:
+        archive = tmp_path / "one.zip"
+        with ZipFile(archive, "w") as output:
+            output.writestr("one", "replacement")
+
+        def publish():
+            return run_zip_extraction(
+                d.ExtractZip(
+                    "node",
+                    "Extract",
+                    archive=str(archive),
+                    destination=d.ZipDestination.CUSTOM,
+                    custom_directory=str(destination),
+                    replace_contents=True,
+                ),
+                tmp_path,
+                task,
+                protected=(),
+                locks=locks,
+            )
+
+    with pytest.raises(OSError, match="requires recovery"):
+        publish()
+    assert target.read_text() == "created after interruption"
+    assert recovery.read_text() == "original"
+    assert journal.exists()
+
+
+def test_pending_tree_publications_expose_destination_and_recovery_paths(tmp_path):
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    journal, stage, target, recovery, replacement = _interrupted_copy(destination, locks)
+
+    [record] = pending_tree_publications(locks)
+
+    assert record.journal == journal
+    assert record.stage == stage
+    [entry] = record.entries
+    assert entry.destination == target
+    assert entry.recovery_path == recovery
+    assert entry.replacement_path == replacement

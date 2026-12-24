@@ -933,6 +933,80 @@ def test_history_reviews_previously_dismissed_publication(qtbot, tmp_path, monke
     assert controller.pool.waitForDone(5000)
 
 
+def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path, monkeypatch):
+    import json
+
+    from pylizlib.core.os.filesystem.atomic import AtomicFile
+
+    store, history, service = setup_workspace(tmp_path)
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "one"
+    target.write_text("original")
+    original = target.lstat()
+    stage = destination / ".snappy-copy-interrupted"
+    stage.mkdir()
+    replacement = stage / "replacement"
+    replacement.write_text("staged")
+    recovery = stage / "previous"
+    target.rename(recovery)
+    target.write_text("created after interruption")
+    staged = replacement.lstat()
+    journal = history.locks / "tree-publication-interrupted.json"
+    AtomicFile.write_bytes(
+        journal,
+        json.dumps(
+            {
+                "stage": str(stage),
+                "stage_identity": [stage.lstat().st_dev, stage.lstat().st_ino],
+                "parent": [destination.lstat().st_dev, destination.lstat().st_ino],
+                "kind": "copy",
+                "done": False,
+                "entries": [
+                    ["one", [original.st_dev, original.st_ino], [staged.st_dev, staged.st_ino]]
+                ],
+            }
+        ).encode(),
+    )
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    opened = []
+    messages = []
+    choices = iter((1, 2))
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_item",
+        lambda parent, title, labels: labels[0],
+    )
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_three",
+        lambda *args: next(choices),
+    )
+    monkeypatch.setattr(
+        script_workspace.QDesktopServices,
+        "openUrl",
+        lambda url: opened.append(url.toLocalFile()) or True,
+    )
+    monkeypatch.setattr(
+        script_workspace,
+        "show_message",
+        lambda *args: messages.append(args[-1]),
+    )
+
+    controller.view.tree_recovery_action.trigger()
+    qtbot.waitUntil(lambda: bool(opened), timeout=5000)
+    assert opened == [str(stage)]
+
+    target.unlink()
+    controller.view.tree_recovery_action.trigger()
+    qtbot.waitUntil(lambda: not journal.exists(), timeout=5000)
+    assert target.read_text() == "original"
+    assert not stage.exists()
+    assert messages == [script_workspace.tr("No recovery copies need review.")]
+    assert controller.pool.waitForDone(5000)
+
+
 def test_workspace_shows_unavailable_definition_and_explains_blocked_removal(
     qtbot,
     tmp_path,

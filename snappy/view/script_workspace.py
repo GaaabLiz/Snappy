@@ -43,6 +43,7 @@ class ScriptWorkspace(SnappyQFrame):
     history_folder_requested = Signal(str)
     history_logs_requested = Signal(str)
     history_recovery_requested = Signal(str)
+    tree_recovery_requested = Signal()
     history_terminal_requested = Signal(str, str)
     enabled_requested = Signal(str, bool)
     variables_requested = Signal()
@@ -119,6 +120,11 @@ class ScriptWorkspace(SnappyQFrame):
             tr("Execution history"),
             triggered=lambda: self.history_requested.emit(),
         )
+        self.tree_recovery_action = Action(
+            FluentIcon.HISTORY,
+            tr("Recovery copies"),
+            triggered=lambda _: self.tree_recovery_requested.emit(),
+        )
 
         bar_container = QWidget(self)
         bar_layout = QVBoxLayout(bar_container)
@@ -132,6 +138,7 @@ class ScriptWorkspace(SnappyQFrame):
         self.bar.addActions([self.variables_action, self.commands_action, self.repositories_action])
         self.bar.addSeparator()
         self.bar.addAction(self.history_action)
+        self.bar.addAction(self.tree_recovery_action)
         self.bar.setMinimumWidth(self.bar.suitableWidth())
         bar_layout.addWidget(self.bar)
         self.master_layout.addWidget(bar_container)
