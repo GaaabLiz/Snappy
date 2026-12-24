@@ -39,6 +39,7 @@ class ScriptRuntime(QObject):
         self._ready = False
         self._maintenance_pending = False
         self._unresolved_recovery = ()
+        self._history_errors: dict[str, str] = {}
         self._notification_parent = parent if isinstance(parent, QWidget) else None
         self.store = DefinitionStore(data_root)
         self.update_environment(catalogue, shells=shells, snapshots=snapshots)
@@ -58,6 +59,7 @@ class ScriptRuntime(QObject):
         self.workspace.view.setEnabled(False)
         self.bridge = CatalogueEventBridge(self.delivery, parent=self)
         self.delivery.accepted.connect(lambda *_: self.workspace.refresh())
+        self.service.history_error.connect(self._remember_history_error)
         self.service.finished.connect(self._notify_result)
         self.delivery.failed.connect(lambda _, __, error: self.workspace._error(error))
         self.bridge.warning.connect(self.workspace._error)
@@ -139,19 +141,36 @@ class ScriptRuntime(QObject):
     def _request_maintenance(self, *_):
         self.start_maintenance()
 
+    def _remember_history_error(self, run_id, error):
+        # ExecutionService emits this before finished on the same thread.
+        self._history_errors[run_id] = error
+
     def _notify_result(self, run_id, execution):
-        if self._notification_parent is None:
-            return
+        history_error = self._history_errors.pop(run_id, None)
         if execution.status is d.ExecutionStatus.SUCCEEDED:
-            if execution.context is not None and not app_settings.get(
-                AppSettings.script_notify_automatic_success
-            ):
-                return
             icon, title, duration = InfoBarIcon.SUCCESS, tr("Script completed"), 6000
         elif execution.status is d.ExecutionStatus.CANCELLED:
             icon, title, duration = InfoBarIcon.INFORMATION, tr("Script cancelled"), 6000
         else:
             icon, title, duration = InfoBarIcon.ERROR, tr("Script completed with errors"), -1
+
+        if history_error is not None:
+            message = f"{execution.script.name} — {title}\n{history_error}"
+            title = tr("Execution history could not be saved")
+            if self._notification_parent is None:
+                self.workspace._error(f"{title}\n{message}")
+            else:
+                notify(self._notification_parent, InfoBarIcon.WARNING, title, message, duration=-1)
+            return
+
+        if self._notification_parent is None:
+            return
+        if (
+            execution.status is d.ExecutionStatus.SUCCEEDED
+            and execution.context is not None
+            and not app_settings.get(AppSettings.script_notify_automatic_success)
+        ):
+            return
         notify(self._notification_parent, icon, title, execution.script.name, duration=duration)
 
     def start_maintenance(self):

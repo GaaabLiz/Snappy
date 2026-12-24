@@ -2849,6 +2849,7 @@ _translations: dict[str, dict[str, str]] = {
     "Running “{name}”…": {"it": "Esecuzione di “{name}”…"},
     "Script": {"it": "Script"},
     "Script completed": {"it": "Script completato"},
+    "Execution history could not be saved": {"it": "Impossibile salvare lo storico dell’esecuzione"},
     "Script failed": {"it": "Script fallito"},
     "Launch": {"it": "Avvio"},
     "Review": {"it": "Riepilogo"},

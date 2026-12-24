@@ -303,3 +303,59 @@ def test_runtime_delivers_events_after_partial_or_retried_recovery(
     assert runtime.workspace.pool.waitForDone(5000)
     assert runtime.delivery.pool.waitForDone(5000)
     assert runtime.service.pool.pool.waitForDone(5000)
+
+
+def test_runtime_reports_history_write_failure_instead_of_success_notification(
+    qtbot,
+    tmp_path,
+    monkeypatch,
+):
+    from PySide6.QtWidgets import QWidget
+    from qfluentwidgets import InfoBarIcon
+
+    from snappy.application.i18n import tr
+    from snappy.model.script_management import runtime as runtime_module
+    from snappy.model.script_management.execution_history import HistoryLease
+
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    notices = []
+    monkeypatch.setattr(runtime_module, "notify", lambda *args, **kw: notices.append((args, kw)))
+    runtime = ScriptRuntime(profile, catalogue, parent=parent)
+    qtbot.addWidget(runtime.workspace.view)
+    qtbot.waitUntil(runtime.workspace.view.isEnabled, timeout=5000)
+    now = datetime.now(UTC)
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), d.ShowAlert("alert", "Alert", message="Done")),
+    )
+    runtime.store.save(script, expected_revision=None)
+
+    def fail_history(self, execution):
+        raise OSError("history is temporarily unwritable")
+
+    monkeypatch.setattr(HistoryLease, "finish", fail_history)
+    outcomes = []
+    runtime.service.finished.connect(lambda _, execution: outcomes.append(execution))
+    runtime.workspace.play(script.id)
+
+    qtbot.waitUntil(lambda: bool(outcomes), timeout=5000)
+    assert outcomes[0].status is d.ExecutionStatus.SUCCEEDED
+    assert runtime.history.entries()[0].status == "running"
+    assert len(notices) == 1
+    (_, icon, title, body), options = notices[0]
+    assert icon is InfoBarIcon.WARNING
+    assert title == tr("Execution history could not be saved")
+    assert tr("Script completed") in body
+    assert "OSError" in body
+    assert options["duration"] == -1
+    assert not runtime._history_errors
+    assert runtime.workspace.pool.waitForDone(5000)
+    assert runtime.service.pool.pool.waitForDone(5000)
