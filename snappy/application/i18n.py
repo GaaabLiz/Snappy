@@ -915,8 +915,14 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Scegli se chiudere il terminale interrompe o mantiene l’esecuzione."
     },
     "Keep execution directories": {"it": "Conserva le cartelle di esecuzione"},
-    "Remove expired automatic working directories after executions finish.": {
-        "it": "Rimuovi le cartelle di lavoro automatiche scadute dopo la fine delle esecuzioni."
+    "Remove expired automatic working directories. Dismissed execution records and their logs "
+    "are permanently deleted after this period once recovery is closed and any automatic "
+    "directory has been removed.": {
+        "it": (
+            "Rimuove le cartelle di lavoro automatiche scadute. Le esecuzioni rimosse e i relativi "
+            "log vengono eliminati definitivamente dopo questo periodo, quando il recupero è "
+            "concluso e la cartella automatica è stata rimossa."
+        )
     },
     "Automatic per execution": {"it": "Automatica per ogni esecuzione"},
     "Script cancelled": {"it": "Script annullato"},
@@ -2604,8 +2610,13 @@ _translations: dict[str, dict[str, str]] = {
         "it": "I log di esecuzione richiesti non sono disponibili."
     },
     "Keep script logs": {"it": "Conserva i log degli script"},
-    "Automatically delete expired console logs and keep execution summaries.": {
-        "it": "Elimina i log della console scaduti e conserva i riepiloghi delle esecuzioni."
+    "Automatically delete expired console logs. Dismissed runs and their attached logs are "
+    "removed after the execution retention period when recovery is closed.": {
+        "it": (
+            "Elimina automaticamente i log della console scaduti. I log delle esecuzioni rimosse "
+            "vengono eliminati dopo il periodo di conservazione delle esecuzioni, quando il "
+            "recupero è concluso."
+        )
     },
     "Forever": {"it": "Sempre"},
     "30 days": {"it": "30 giorni"},
@@ -2801,6 +2812,10 @@ _translations: dict[str, dict[str, str]] = {
     "No matching executions.": {"it": "Nessuna esecuzione corrispondente."},
     "No executions yet.": {"it": "Non ci sono ancora esecuzioni."},
     "Select an execution": {"it": "Seleziona un’esecuzione"},
+    "Previous page": {"it": "Pagina precedente"},
+    "Next page": {"it": "Pagina successiva"},
+    "Page {page} of {total}": {"it": "Pagina {page} di {total}"},
+    "Loading execution details…": {"it": "Caricamento dei dettagli dell’esecuzione…"},
     "Copy error": {"it": "Copia l’errore"},
     "Actions": {"it": "Azioni"},
     "Options": {"it": "Opzioni"},

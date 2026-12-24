@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from snappy.domain import script_definitions as d
@@ -136,3 +136,157 @@ def test_dismissal_requires_finished_run_and_keeps_maintenance_record(tmp_path):
     assert not history.dismiss_finished(execution.id)
     assert history.entries() == ()
     assert history.entries(include_dismissed=True)[0].id == execution.id
+
+
+def test_history_page_reads_summaries_and_loads_only_requested_page(tmp_path, monkeypatch):
+    from snappy.model.script_management import execution_history
+    from snappy.model.script_management.execution_publication import ExecutionPublications
+
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    ExecutionPublications(history)
+    executions = []
+    for index in range(5):
+        execution = replace(run(), id=f"{index:032x}", started_at=NOW.replace(day=index + 1))
+        lease = history.begin(execution)
+        lease.finish(replace(execution, status=d.ExecutionStatus.SUCCEEDED))
+        executions.append(execution)
+
+    decoded = []
+    deserialize = execution_history.deserialize_resource
+    monkeypatch.setattr(
+        execution_history,
+        "deserialize_resource",
+        lambda value: (decoded.append(value), deserialize(value))[1],
+    )
+    first_page, total = history.entries_page(limit=2, offset=0, include_recovery=True)
+    repeated_page, _ = history.entries_page(limit=2, offset=0, include_recovery=True)
+    second_page, second_total = history.entries_page(limit=2, offset=2, include_recovery=True)
+
+    assert total == second_total == 5
+    assert [item.id for item in first_page] == [executions[4].id, executions[3].id]
+    assert [item.id for item in second_page] == [executions[2].id, executions[1].id]
+    assert first_page[0].script_name == "Job"
+    assert first_page[0].trigger_name == "Play"
+    assert first_page[0].script == SCRIPT
+    assert repeated_page[0].script is first_page[0].script
+    assert len(decoded) == 4
+    assert history.entry(first_page[0].id).results != "[]"
+    assert history.entry_offset(executions[0].id, include_recovery=True) == 4
+    assert history.entry_offset("missing", include_recovery=True) is None
+
+
+def test_history_page_filters_by_script_and_status(tmp_path):
+    from snappy.model.script_management.execution_publication import ExecutionPublications
+
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    ExecutionPublications(history)
+    execution = run()
+    lease = history.begin(execution)
+    lease.finish(replace(execution, status=d.ExecutionStatus.FAILED))
+    accented = replace(run(), script=replace(SCRIPT, name="Équipe"))
+    accented_lease = history.begin(accented)
+    accented_lease.finish(replace(accented, status=d.ExecutionStatus.FAILED))
+
+    page, total = history.entries_page(search="Job", status="failed", include_recovery=True)
+    accented_page, accented_total = history.entries_page(
+        search="éQUIPE", status="failed", include_recovery=True
+    )
+    empty, empty_total = history.entries_page(search="other", include_recovery=True)
+    active = run()
+    active_lease = history.begin(active)
+    phase_page, phase_total = history.entries_page(
+        status="preparing", phase_ids=(active.id,), include_recovery=True
+    )
+    running = run()
+    running_lease = history.begin(running)
+    running_page, running_total = history.entries_page(
+        status="running", excluded_phase_ids=(active.id,), include_recovery=True
+    )
+    active_lease.close()
+    running_lease.close()
+
+    assert total == 2 and {item.id for item in page} == {execution.id, accented.id}
+    assert accented_total == 1 and [item.id for item in accented_page] == [accented.id]
+    assert empty == () and empty_total == 0
+    assert phase_total == 1 and [item.id for item in phase_page] == [active.id]
+    assert running_total == 1 and [item.id for item in running_page] == [running.id]
+
+
+def test_dismissed_history_is_pruned_after_retention_when_recovery_is_closed(tmp_path):
+    from snappy.model.script_management.execution_publication import ExecutionPublications
+
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    publications = ExecutionPublications(history)
+    execution = run()
+    lease = history.begin(execution)
+    lease.finish(
+        replace(
+            execution,
+            status=d.ExecutionStatus.SUCCEEDED,
+            finished_at=NOW,
+        )
+    )
+    assert history.dismiss_finished(execution.id)
+    with history._connect() as connection:
+        connection.execute(
+            "INSERT INTO script_publications VALUES (?, ?, ?, 'uncertain')",
+            (execution.id, "node", "{}"),
+        )
+
+    assert (
+        history.prune_dismissed_finished(
+            retention_days=30,
+            logs_root=tmp_path / "logs",
+            recovery_safe=lambda *_: True,
+            now=NOW + timedelta(days=31),
+        )
+        == ()
+    )
+    assert publications.has_unresolved(execution.id)
+
+    with history._connect() as connection:
+        connection.execute(
+            "UPDATE script_publications SET state = 'resolved' WHERE run_id = ?",
+            (execution.id,),
+        )
+    assert history.prune_dismissed_finished(
+        retention_days=30,
+        logs_root=tmp_path / "logs",
+        recovery_safe=lambda *_: True,
+        now=NOW + timedelta(days=31),
+    ) == (execution.id,)
+    assert history.entries(include_dismissed=True) == ()
+
+
+def test_dismissed_history_waits_for_its_managed_directory_to_be_cleaned(tmp_path):
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    working_directory = tmp_path / "managed"
+    working_directory.mkdir()
+    execution = replace(run(), working_directory=str(working_directory))
+    lease = history.begin(execution, managed_directory=True)
+    lease.finish(
+        replace(
+            execution,
+            status=d.ExecutionStatus.SUCCEEDED,
+            finished_at=NOW,
+        )
+    )
+    assert history.dismiss_finished(execution.id)
+
+    pending = history.prune_dismissed_finished(
+        retention_days=30,
+        logs_root=tmp_path / "logs",
+        recovery_safe=lambda *_: True,
+        now=NOW + timedelta(days=31),
+    )
+    assert pending == ()
+    assert history.entry(execution.id) is not None
+
+    working_directory.rmdir()
+    removed = history.prune_dismissed_finished(
+        retention_days=30,
+        logs_root=tmp_path / "logs",
+        recovery_safe=lambda *_: True,
+        now=NOW + timedelta(days=31),
+    )
+    assert removed == (execution.id,)

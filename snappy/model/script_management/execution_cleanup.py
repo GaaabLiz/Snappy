@@ -52,7 +52,7 @@ def clean_expired_directories(
         raise ValueError("Execution root must be a directory")
     protected_paths = tuple(Path(path).resolve(strict=False) for path in protected)
     removed, skipped = [], []
-    for entry in history.entries(include_dismissed=True):
+    for entry in history.maintenance_entries(include_dismissed=True):
         if (
             not entry.managed_directory
             or entry.status == ExecutionStatus.RUNNING.value

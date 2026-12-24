@@ -144,7 +144,11 @@ class ScriptsSettingsTab(SettingsTabBase):
                 retention,
                 FluentIcon.HISTORY,
                 tr("Keep script logs"),
-                tr("Automatically delete expired console logs and keep execution summaries."),
+                tr(
+                    "Automatically delete expired console logs. Dismissed runs and their attached "
+                    "logs are removed after the execution retention period when recovery is "
+                    "closed."
+                ),
                 label=lambda days: tr(retention_labels[days]),
             )
             self.add_card(None, self.card_script_log_retention)
@@ -153,7 +157,11 @@ class ScriptsSettingsTab(SettingsTabBase):
                 days,
                 FluentIcon.FOLDER,
                 tr("Keep execution directories"),
-                tr("Remove expired automatic working directories after executions finish."),
+                tr(
+                    "Remove expired automatic working directories. Dismissed execution records "
+                    "and their logs are permanently deleted after this period once recovery is "
+                    "closed and any automatic directory has been removed."
+                ),
                 label=lambda value: tr("{days} days", days=value),
             )
             self.add_card(None, self.card_execution_retention)

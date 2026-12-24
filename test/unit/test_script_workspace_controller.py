@@ -44,6 +44,8 @@ def test_workspace_plays_and_dismisses_finished_run(qtbot, tmp_path):
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
+    errors = []
+    controller._error = errors.append
     qtbot.waitUntil(lambda: len(controller.view.cards) == 1, timeout=5000)
     next(iter(controller.view.cards.values())).play_button.click()
     qtbot.waitUntil(
@@ -52,15 +54,16 @@ def test_workspace_plays_and_dismisses_finished_run(qtbot, tmp_path):
     run_id = history.entries()[0].id
     controller.detail(run_id)
     dialog = controller.view.history_dialog
-    qtbot.waitUntil(
-        lambda: dialog.selected_id() == run_id and dialog.dismiss.isVisible(), timeout=5000
-    )
+    qtbot.waitUntil(lambda: dialog.selected_id() == run_id or errors, timeout=5000)
+    assert not errors, [repr(error) for error in errors]
+    qtbot.waitUntil(lambda: dialog.dismiss.isVisible(), timeout=5000)
     assert dialog._sections["play"][0].status == "triggered"
     assert dialog._sections["node"][0].status == "completed"
     assert "hello" in dialog._sections["node"][0].output
     dialog.dismiss.click()
     qtbot.waitUntil(lambda: not history.entries(), timeout=5000)
     qtbot.waitUntil(lambda: controller.view.history_dialog.run_list.count() == 0, timeout=5000)
+    assert not errors
     controller.pool.waitForDone(5000)
     service.pool.pool.waitForDone(5000)
 

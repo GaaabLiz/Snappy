@@ -40,6 +40,8 @@ class ScriptWorkspace(SnappyQFrame):
     dismiss_requested = Signal(str)
     detail_requested = Signal(str)
     history_refresh_requested = Signal()
+    history_page_requested = Signal()
+    history_detail_requested = Signal(str)
     history_folder_requested = Signal(str)
     history_logs_requested = Signal(str)
     history_recovery_requested = Signal(str)
@@ -195,6 +197,9 @@ class ScriptWorkspace(SnappyQFrame):
         *,
         active_phases: Mapping[str, str] | None = None,
         terminals: Sequence[tuple[str, str]] = (),
+        total_count: int | None = None,
+        page_index: int | None = None,
+        detail=None,
     ) -> None:
         """Refresh execution records for cards and the separate history dialog."""
         self.runs = tuple(runs)
@@ -202,7 +207,7 @@ class ScriptWorkspace(SnappyQFrame):
         self.active_phases = dict(active_phases or {})
         self.history_terminals = set(terminals)
         self._apply_execution_state()
-        self._refresh_history()
+        self._refresh_history(total_count=total_count, page_index=page_index, detail=detail)
 
     def set_automatic_pending(self, script_id: str, pending: bool = True) -> None:
         """Disable one card's switch while its setting is being saved."""
@@ -231,6 +236,8 @@ class ScriptWorkspace(SnappyQFrame):
             dialog.recovery_requested.connect(self.history_recovery_requested)
             dialog.terminal_requested.connect(self.history_terminal_requested)
             dialog.refresh_requested.connect(self.history_refresh_requested)
+            dialog.page_requested.connect(self.history_page_requested)
+            dialog.detail_requested.connect(self.history_detail_requested)
             self.history_dialog = dialog
         dialog = self.history_dialog
         self._refresh_history()
@@ -240,9 +247,16 @@ class ScriptWorkspace(SnappyQFrame):
         dialog.raise_()
         dialog.activateWindow()
 
-    def _refresh_history(self) -> None:
+    def _refresh_history(self, *, total_count=None, page_index=None, detail=None) -> None:
         if self.history_dialog is not None:
             phases = {
                 run_id: self.active_phases.get(run_id, "running") for run_id in self.active_ids
             }
-            self.history_dialog.update_runs(self.runs, phases, self.history_terminals)
+            self.history_dialog.update_runs(
+                self.runs,
+                phases,
+                self.history_terminals,
+                total_count=total_count,
+                page_index=page_index,
+                detail=detail,
+            )

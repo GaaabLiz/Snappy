@@ -9,17 +9,31 @@ import json
 import os
 import re
 import sqlite3
+from collections import OrderedDict
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from threading import Lock
 
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.domain import script_definitions as d
-from snappy.model.script_management.serialization import serialize_resource
+from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
+
+LIVE_EXECUTION_PHASES = frozenset(
+    {
+        "preparing",
+        "installing_snapshot",
+        "stopping",
+        "finishing",
+        "waiting_input",
+        "snapshot_input",
+        "showing_alert",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -39,6 +53,36 @@ class HistoryEntry:
     log_identifier: str | None
 
 
+@dataclass(frozen=True)
+class ExecutionSummary:
+    """Small list row; action results and captured context load on selection."""
+
+    id: str
+    script_id: str
+    script_name: str
+    trigger_id: str
+    trigger_name: str
+    started_at: str
+    finished_at: str | None
+    status: str
+    working_directory: str
+    log_identifier: str | None
+    script: d.Script | None
+
+
+@dataclass(frozen=True)
+class MaintenanceEntry:
+    """Metadata needed by cleanup and log retention without loading run payloads."""
+
+    id: str
+    finished_at: str | None
+    status: str
+    working_directory: str
+    managed_directory: int
+    log_identifier: str | None
+    dismissed: int
+
+
 class ExecutionHistory:
     """Store run state in an explicitly selected local database.
 
@@ -48,6 +92,8 @@ class ExecutionHistory:
 
     def __init__(self, path: Path):
         self.path = Path(path).absolute()
+        self._summary_cache: OrderedDict[str, tuple[bytes, d.Script | None]] = OrderedDict()
+        self._summary_cache_lock = Lock()
         assert_no_link_components(self.path)
         if not self.path.parent.is_dir():
             raise ValueError("History directory must exist")
@@ -83,11 +129,29 @@ class ExecutionHistory:
                 connection.execute(
                     "ALTER TABLE script_runs ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0"
                 )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS script_runs_history_order "
+                "ON script_runs(dismissed, started_at DESC, id DESC)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS script_runs_history_status "
+                "ON script_runs(dismissed, status, started_at DESC, id DESC)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS script_runs_log_identifier "
+                "ON script_runs(log_identifier)"
+            )
 
     @contextmanager
     def _connect(self):
         assert_no_link_components(self.path)
         connection = sqlite3.connect(self.path, timeout=5)
+        connection.create_function(
+            "snappy_casefold",
+            1,
+            lambda value: value.casefold() if isinstance(value, str) else "",
+            deterministic=True,
+        )
         try:
             connection.execute("PRAGMA synchronous=FULL")
             with connection:
@@ -163,6 +227,271 @@ class ExecutionHistory:
                 (include_dismissed,),
             ).fetchall()
         return tuple(HistoryEntry(*row) for row in rows)
+
+    def entries_page(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        search: str = "",
+        status: str = "",
+        include_recovery: bool = False,
+        phase_ids: tuple[str, ...] | None = None,
+        excluded_phase_ids: tuple[str, ...] | None = None,
+    ) -> tuple[tuple[ExecutionSummary, ...], int]:
+        """Read one page of run summaries, leaving results and context in SQLite."""
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("History page size must be from 1 to 100")
+        if type(offset) is not int or offset < 0:
+            raise ValueError("History page offset must be non-negative")
+        if not isinstance(search, str) or not isinstance(status, str):
+            raise ValueError("History filters must be text")
+
+        where, parameters = self._history_filter(
+            search, status, include_recovery, phase_ids, excluded_phase_ids
+        )
+        with self._connect() as connection:
+            total = connection.execute(
+                f"SELECT COUNT(*) FROM script_runs WHERE {where}", parameters
+            ).fetchone()[0]
+            rows = connection.execute(
+                "SELECT id, script, trigger_id, started_at, finished_at, status, "
+                "working_directory, log_identifier FROM script_runs "
+                f"WHERE {where} ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?",
+                (*parameters, limit, offset),
+            ).fetchall()
+        summaries = []
+        for run_id, encoded, trigger_id, started, finished, state, directory, log_id in rows:
+            with self._summary_cache_lock:
+                cached = self._summary_cache.get(run_id)
+                if cached is not None and cached[0] == encoded:
+                    script = cached[1]
+                    self._summary_cache.move_to_end(run_id)
+                else:
+                    try:
+                        script = deserialize_resource(encoded)
+                        if not isinstance(script, d.Script):
+                            raise ValueError("History definition is not a script")
+                    except (TypeError, ValueError):
+                        script = None
+                    self._summary_cache[run_id] = (encoded, script)
+                    self._summary_cache.move_to_end(run_id)
+                    if len(self._summary_cache) > 100:
+                        self._summary_cache.popitem(last=False)
+            if script is not None:
+                trigger_name = next(
+                    (node.name for node in script.nodes if node.id == trigger_id), trigger_id
+                )
+                script_id, script_name = script.id, script.name
+            else:
+                script = None
+                script_id = script_name = run_id
+                trigger_name = trigger_id
+            summaries.append(
+                ExecutionSummary(
+                    run_id,
+                    script_id,
+                    script_name,
+                    trigger_id,
+                    trigger_name,
+                    started,
+                    finished,
+                    state,
+                    directory,
+                    log_id,
+                    script,
+                )
+            )
+        return tuple(summaries), total
+
+    @staticmethod
+    def _history_filter(
+        search: str,
+        status: str,
+        include_recovery: bool,
+        phase_ids: tuple[str, ...] | None,
+        excluded_phase_ids: tuple[str, ...] | None,
+    ):
+        search = search.strip()
+        conditions = ["dismissed = 0"]
+        parameters = []
+        if include_recovery:
+            conditions[0] = (
+                "(dismissed = 0 OR EXISTS (SELECT 1 FROM script_publications "
+                "WHERE run_id = script_runs.id AND state != 'resolved'))"
+            )
+        if status:
+            conditions.append("status = ?")
+            parameters.append("running" if status in LIVE_EXECUTION_PHASES else status)
+            if status in LIVE_EXECUTION_PHASES:
+                if phase_ids:
+                    placeholders = ", ".join("?" for _ in phase_ids)
+                    conditions.append(f"id IN ({placeholders})")
+                    parameters.extend(phase_ids)
+                else:
+                    conditions.append("0")
+            elif status == "running" and excluded_phase_ids:
+                placeholders = ", ".join("?" for _ in excluded_phase_ids)
+                conditions.append(f"id NOT IN ({placeholders})")
+                parameters.extend(excluded_phase_ids)
+        if search:
+            conditions.append(
+                "(instr(snappy_casefold(CAST(script AS TEXT)), snappy_casefold(?)) > 0 "
+                "OR instr(snappy_casefold(id), snappy_casefold(?)) > 0 "
+                "OR instr(snappy_casefold(trigger_id), snappy_casefold(?)) > 0)"
+            )
+            parameters.extend((search, search, search))
+        return " AND ".join(conditions), tuple(parameters)
+
+    def entry_offset(
+        self,
+        run_id: str,
+        *,
+        search: str = "",
+        status: str = "",
+        include_recovery: bool = False,
+        phase_ids: tuple[str, ...] | None = None,
+        excluded_phase_ids: tuple[str, ...] | None = None,
+    ) -> int | None:
+        """Return a visible run's zero-based position in the descending history order."""
+        if not isinstance(search, str) or not isinstance(status, str):
+            raise ValueError("History filters must be text")
+        where, parameters = self._history_filter(
+            search, status, include_recovery, phase_ids, excluded_phase_ids
+        )
+        with self._connect() as connection:
+            row = connection.execute(
+                f"SELECT started_at FROM script_runs WHERE id = ? AND {where}",
+                (run_id, *parameters),
+            ).fetchone()
+            if row is None:
+                return None
+            return connection.execute(
+                "SELECT COUNT(*) FROM script_runs WHERE "
+                f"{where} AND (started_at > ? OR (started_at = ? AND id > ?))",
+                (*parameters, row[0], row[0], run_id),
+            ).fetchone()[0]
+
+    def entry(self, run_id: str) -> HistoryEntry | None:
+        """Load one complete record when the user selects its history row."""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT id, script, trigger_id, started_at, finished_at, status, "
+                "working_directory, context, results, managed_directory, log_identifier "
+                "FROM script_runs WHERE id = ?",
+                (run_id,),
+            ).fetchone()
+        return HistoryEntry(*row) if row is not None else None
+
+    def maintenance_entries(
+        self, *, include_dismissed: bool = True
+    ) -> tuple[MaintenanceEntry, ...]:
+        """Read only run metadata used for cleanup and log retention."""
+        where = "" if include_dismissed else " WHERE dismissed = 0"
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT id, finished_at, status, working_directory, managed_directory, "
+                f"log_identifier, dismissed FROM script_runs{where} ORDER BY started_at, id"
+            ).fetchall()
+        return tuple(MaintenanceEntry(*row) for row in rows)
+
+    def prune_dismissed_finished(
+        self,
+        *,
+        retention_days: int,
+        logs_root: Path,
+        recovery_safe,
+        now: datetime | None = None,
+    ) -> tuple[str, ...]:
+        """Purge dismissed history after retention, once recovery and owned data are safe.
+
+        Dismissed rows stay available to recovery and managed-directory cleanup
+        through the configured execution retention period. This method removes
+        each row and its attached run logs only after recovery is closed and any
+        managed directory has already been cleaned.
+        """
+        if type(retention_days) is not int or retention_days < 1:
+            raise ValueError("Retention must be a positive number of days")
+        now = now or datetime.now(timezone.utc)
+        if now.utcoffset() is None:
+            raise ValueError("Current time must be timezone aware")
+        from pylizlib.core.log.run_logs import RunLogStore
+
+        from snappy.model.script_management.execution_publication import ExecutionPublications
+
+        publications = ExecutionPublications(self)
+        log_store = None
+        removed = []
+        cutoff = now - timedelta(days=retention_days)
+        for entry in self.maintenance_entries(include_dismissed=True):
+            if (
+                not entry.dismissed
+                or not entry.finished_at
+                or entry.status == d.ExecutionStatus.RUNNING.value
+            ):
+                continue
+            try:
+                finished = datetime.fromisoformat(entry.finished_at)
+                if finished.utcoffset() is None or finished > cutoff:
+                    continue
+                directory = Path(entry.working_directory)
+                if entry.managed_directory and directory.exists():
+                    continue
+                if not recovery_safe(entry.id, directory) or publications.has_unresolved(entry.id):
+                    continue
+                intents = self.path.parent / "publication_intents" / entry.id
+                assert_no_link_components(intents)
+                if intents.exists() and any(intents.glob("*.json")):
+                    continue
+                lock = FileLock(self._lock_path(entry.id), create_mode=None)
+                with lock:
+                    assert_no_link_components(intents)
+                    if intents.exists() and any(intents.glob("*.json")):
+                        continue
+                    with self._connect() as connection:
+                        connection.execute("BEGIN IMMEDIATE")
+                        row = connection.execute(
+                            "SELECT finished_at, status, working_directory, managed_directory, "
+                            "log_identifier, dismissed FROM script_runs WHERE id = ?",
+                            (entry.id,),
+                        ).fetchone()
+                        unresolved_publication = connection.execute(
+                            "SELECT 1 FROM script_publications "
+                            "WHERE run_id = ? AND state != 'resolved' LIMIT 1",
+                            (entry.id,),
+                        ).fetchone()
+                        if (
+                            row is None
+                            or row[5] != 1
+                            or row[1] == d.ExecutionStatus.RUNNING.value
+                            or not row[0]
+                            or datetime.fromisoformat(row[0]) > cutoff
+                            or (row[3] and Path(row[2]).exists())
+                            or not recovery_safe(entry.id, Path(row[2]))
+                            or unresolved_publication is not None
+                        ):
+                            continue
+                        if row[4]:
+                            owner_count = connection.execute(
+                                "SELECT COUNT(*) FROM script_runs WHERE log_identifier = ?",
+                                (row[4],),
+                            ).fetchone()[0]
+                            if owner_count != 1:
+                                continue
+                            if log_store is None:
+                                log_store = RunLogStore(logs_root)
+                            if not log_store.remove(row[4]):
+                                continue
+                        connection.execute(
+                            "DELETE FROM script_publications "
+                            "WHERE run_id = ? AND state = 'resolved'",
+                            (entry.id,),
+                        )
+                        connection.execute("DELETE FROM script_runs WHERE id = ?", (entry.id,))
+                removed.append(entry.id)
+            except (FileLockBusyError, OSError, TypeError, ValueError):
+                continue
+        return tuple(removed)
 
     def running_working_directories(self) -> tuple[Path, ...]:
         """Read working directories of active records across profile instances."""

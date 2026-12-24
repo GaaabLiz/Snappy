@@ -209,3 +209,36 @@ def test_history_updates_selected_node_and_copies_error(qtbot):
     assert dialog.selected_id() is None
     page.open_history(run.id)
     assert dialog.selected_id() == run.id
+
+
+def test_history_dialog_paginates_and_requests_only_selected_details(qtbot):
+    from snappy.model.script_management.execution_history import ExecutionSummary
+
+    started_at = datetime.now(UTC).isoformat()
+    page = ScriptWorkspace()
+    qtbot.addWidget(page)
+    page.open_history()
+    dialog = page.history_dialog
+    requests = []
+    pages = []
+    dialog.detail_requested.connect(requests.append)
+    dialog.page_requested.connect(lambda: pages.append(dialog.page_index))
+
+    first = ExecutionSummary(
+        "first", "job", "Build", "play", "Play", started_at, None, "succeeded", "", None, None
+    )
+    second = ExecutionSummary(
+        "second", "job", "Build", "play", "Play", started_at, None, "succeeded", "", None, None
+    )
+    dialog.update_runs((first,), (), (), total_count=51, page_index=0)
+    assert requests == ["first"]
+    assert dialog.page_label.text() == "Page 1 of 2"
+
+    dialog.next_page.click()
+    assert pages == [1]
+    assert dialog.selected_id() is None
+
+    dialog.update_runs((second,), (), (), total_count=51, page_index=1)
+    assert dialog.selected_id() == "second"
+    assert requests == ["first", "second"]
+    assert dialog.page_label.text() == "Page 2 of 2"

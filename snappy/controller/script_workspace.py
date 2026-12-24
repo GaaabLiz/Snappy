@@ -27,8 +27,11 @@ from snappy.model.script_management.exchange_file import (
     target_revision,
     verify_exchange_preview,
 )
+from snappy.model.script_management.execution_history import (
+    LIVE_EXECUTION_PHASES,
+    ExecutionSummary,
+)
 from snappy.model.script_management.execution_inspection import (
-    ExecutionInspection,
     inspect_execution,
 )
 from snappy.model.script_management.execution_publication import ExecutionPublications
@@ -195,6 +198,8 @@ class ScriptWorkspaceController(QObject):
         self.view.dismiss_requested.connect(self.dismiss)
         self.view.detail_requested.connect(self.detail)
         self.view.history_refresh_requested.connect(self._poll_history)
+        self.view.history_page_requested.connect(lambda: self.refresh(history_poll=True))
+        self.view.history_detail_requested.connect(lambda _: self.refresh(history_poll=True))
         self.view.history_folder_requested.connect(self._open_run_folder)
         self.view.history_logs_requested.connect(self._open_run_logs)
         self.view.history_recovery_requested.connect(self._review_recovery)
@@ -245,10 +250,38 @@ class ScriptWorkspaceController(QObject):
         self._refresh_pending = True
         self._refresh_version += 1
         version = self._refresh_version
+        history_dialog = self.view.history_dialog
+        page_index = history_dialog.page_index if history_dialog is not None else 0
+        search = history_dialog.search.text() if history_dialog is not None else ""
+        status = history_dialog.filter.currentData() if history_dialog is not None else ""
+        phase_ids = None
+        excluded_phase_ids = None
+        if status in LIVE_EXECUTION_PHASES:
+            active_phases = tuple(
+                (run_id, "stopping" if phase == "aborting" else phase)
+                for run_id, _, phase in self.service.active_details()
+            )
+            if status == "running":
+                excluded_phase_ids = tuple(
+                    run_id for run_id, phase in active_phases if phase != "running"
+                )
+            else:
+                phase_ids = tuple(run_id for run_id, phase in active_phases if phase == status)
+        selected_id = (
+            history_dialog.requested_selection_id() if history_dialog is not None else None
+        )
 
         def read():
+            history = self._read_execution_history(
+                page_index=page_index,
+                search=search,
+                status=status,
+                selected_id=selected_id,
+                phase_ids=phase_ids,
+                excluded_phase_ids=excluded_phase_ids,
+            )
             if history_poll:
-                return None, None, self._read_execution_history(), ()
+                return None, None, history, ()
             snapshot = self.store.snapshot()
             commands = {
                 record.definition.id: record.definition.name
@@ -273,25 +306,32 @@ class ScriptWorkspaceController(QObject):
                 for problem in snapshot.recovery
                 for path in problem.material
             )
-            return scripts, commands, self._read_execution_history(), (*unavailable, *recovery)
+            return scripts, commands, history, (*unavailable, *recovery)
 
         def display(result):
             if version != self._refresh_version:
                 return
-            scripts, commands, entries, issues = result
+            scripts, commands, history, issues = result
+            entries, total_count, selected_detail, loaded_page_index = history
             if history_poll:
                 scripts = self.view.scripts
             active = self.service.active_details()
             known = {entry.id for entry in entries}
             names = {script.id: script.name for script in scripts}
+            definitions = {script.id: script for script in scripts}
             pending = tuple(
-                ExecutionInspection(
-                    id=run_id,
-                    started_at=tr("Preparing"),
-                    status=phase,
-                    script_id=script_id,
-                    script_name=names.get(script_id, script_id),
-                    trigger_name="",
+                ExecutionSummary(
+                    run_id,
+                    script_id,
+                    names.get(script_id, script_id),
+                    "",
+                    "",
+                    tr("Preparing"),
+                    None,
+                    phase,
+                    "",
+                    None,
+                    definitions.get(script_id),
                 )
                 for run_id, script_id, phase in active
                 if run_id not in known
@@ -304,6 +344,9 @@ class ScriptWorkspaceController(QObject):
                 tuple(run_id for run_id, _, _ in active),
                 active_phases={run_id: phase for run_id, _, phase in active},
                 terminals=tuple(self.terminals.windows),
+                total_count=total_count + len(pending),
+                page_index=loaded_page_index,
+                detail=selected_detail,
             )
             self.active_changed.emit(len(active))
             if not history_poll:
@@ -1075,11 +1118,50 @@ class ScriptWorkspaceController(QObject):
             self._error(tr("This execution is active or no longer available."))
         self.refresh()
 
-    def _read_execution_history(self):
+    def _read_execution_history(
+        self,
+        *,
+        page_index=0,
+        search="",
+        status="",
+        selected_id=None,
+        phase_ids=None,
+        excluded_phase_ids=None,
+    ):
         ExecutionPublications(self.history)
-        return tuple(
-            inspect_execution(entry) for entry in self.history.entries(include_recovery=True)
+        entries, total_count = self.history.entries_page(
+            limit=50,
+            offset=page_index * 50,
+            search=search,
+            status=status,
+            include_recovery=True,
+            phase_ids=phase_ids,
+            excluded_phase_ids=excluded_phase_ids,
         )
+        if selected_id and not any(entry.id == selected_id for entry in entries):
+            offset = self.history.entry_offset(
+                selected_id,
+                search=search,
+                status=status,
+                include_recovery=True,
+                phase_ids=phase_ids,
+                excluded_phase_ids=excluded_phase_ids,
+            )
+            if offset is not None:
+                page_index = offset // 50
+                entries, total_count = self.history.entries_page(
+                    limit=50,
+                    offset=page_index * 50,
+                    search=search,
+                    status=status,
+                    include_recovery=True,
+                )
+        detail = None
+        if selected_id and any(entry.id == selected_id for entry in entries):
+            entry = self.history.entry(selected_id)
+            if entry is not None:
+                detail = inspect_execution(entry)
+        return entries, total_count, detail, page_index
 
     def _review_recovery(self, run_id):
         def show(records):

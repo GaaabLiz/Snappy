@@ -61,20 +61,29 @@ class ExecutionMaintenance(QObject):
                 )
             )
             publications = ExecutionPublications(self.history)
-            report = clean_expired_directories(
-                self.history,
-                self.root,
-                retention_days=retention_days,
-                recovery_safe=lambda run_id, path: (
+
+            def safe_to_cleanup(run_id, path):
+                return (
                     not tree_problems
                     and run_id not in unresolved
                     and not publications.has_unresolved(run_id)
                     and recovery_safe(run_id, path)
-                ),
+                )
+
+            report = clean_expired_directories(
+                self.history,
+                self.root,
+                retention_days=retention_days,
+                recovery_safe=safe_to_cleanup,
                 protected=protected,
             )
             logs = expire_execution_logs(
                 self.history, self.history.path.parent / "logs", retention_days=log_retention_days
+            )
+            self.history.prune_dismissed_finished(
+                retention_days=retention_days,
+                logs_root=self.history.path.parent / "logs",
+                recovery_safe=safe_to_cleanup,
             )
             return unresolved, report, logs
 

@@ -1,5 +1,7 @@
 """Expire local command logs without removing execution summaries."""
 
+import json
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -26,7 +28,7 @@ def expire_execution_logs(
     """Remove expired logs only after acquiring the run's native lock.
 
     Zero retains logs indefinitely. An unavailable lock or shared identifier
-    leaves the logs untouched; summaries and action previews remain in SQLite.
+    leaves the logs untouched. Expired output previews are removed with logs.
     """
     if type(retention_days) is not int or retention_days < 0:
         raise ValueError("Retention must be a non-negative number of days")
@@ -38,7 +40,8 @@ def expire_execution_logs(
     root = Path(root).absolute()
     assert_no_link_components(root)
     logs = RunLogStore(root)
-    entries = history.entries(include_dismissed=True)
+    entries = history.maintenance_entries(include_dismissed=True)
+    identifier_counts = Counter(entry.log_identifier for entry in entries if entry.log_identifier)
     removed, skipped = [], []
     for entry in entries:
         if (
@@ -54,7 +57,7 @@ def expire_execution_logs(
             if finished > now - timedelta(days=retention_days):
                 continue
             # A duplicated identifier could refer to another run's data.
-            if sum(item.log_identifier == entry.log_identifier for item in entries) != 1:
+            if identifier_counts[entry.log_identifier] != 1:
                 skipped.append(entry.id)
                 continue
             lock = FileLock(history._lock_path(entry.id), create_mode=None)
@@ -63,7 +66,7 @@ def expire_execution_logs(
                 with history._connect() as connection:
                     connection.execute("BEGIN IMMEDIATE")
                     owners = connection.execute(
-                        "SELECT id, status FROM script_runs WHERE log_identifier = ?",
+                        "SELECT id, status, results FROM script_runs WHERE log_identifier = ?",
                         (entry.log_identifier,),
                     ).fetchall()
                     if (
@@ -72,12 +75,23 @@ def expire_execution_logs(
                         or owners[0][1] == ExecutionStatus.RUNNING.value
                     ):
                         raise ValueError("Log ownership changed")
+                    results = json.loads(owners[0][2])
+                    if not isinstance(results, list):
+                        raise ValueError("Invalid execution results")
+                    for result in results:
+                        if isinstance(result, dict):
+                            result.pop("output", None)
                     if not logs.remove(entry.log_identifier):
                         raise ValueError("Invalid log identifier")
                     connection.execute(
-                        "UPDATE script_runs SET log_identifier = NULL "
+                        "UPDATE script_runs SET log_identifier = NULL, results = ? "
                         "WHERE id = ? AND log_identifier = ? AND status != ?",
-                        (entry.id, entry.log_identifier, ExecutionStatus.RUNNING.value),
+                        (
+                            json.dumps(results, ensure_ascii=False),
+                            entry.id,
+                            entry.log_identifier,
+                            ExecutionStatus.RUNNING.value,
+                        ),
                     )
             removed.append(entry.id)
         except (FileLockBusyError, OSError, ValueError):

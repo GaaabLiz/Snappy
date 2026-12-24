@@ -252,6 +252,8 @@ class ExecutionHistoryDialog(QDialog):
     recovery_requested = Signal(str)
     terminal_requested = Signal(str, str)
     refresh_requested = Signal()
+    page_requested = Signal()
+    detail_requested = Signal(str)
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -262,6 +264,11 @@ class ExecutionHistoryDialog(QDialog):
         self.runs = ()
         self.phases = {}
         self.terminals = set()
+        self.detail = None
+        self.page_index = 0
+        self.page_size = 50
+        self.total_count = 0
+        self._detail_request_id = None
         self._rows = {}
         self._preferred_id = None
         self._rendered = None
@@ -308,6 +315,14 @@ class ExecutionHistoryDialog(QDialog):
         left_layout.addWidget(self.run_list, 1)
         self.empty = CaptionLabel("", left)
         left_layout.addWidget(self.empty)
+        page_controls = QHBoxLayout()
+        self.previous_page = PushButton(tr("Previous page"), left)
+        self.page_label = CaptionLabel("", left)
+        self.next_page = PushButton(tr("Next page"), left)
+        page_controls.addWidget(self.previous_page)
+        page_controls.addWidget(self.page_label, 1, Qt.AlignmentFlag.AlignCenter)
+        page_controls.addWidget(self.next_page)
+        left_layout.addLayout(page_controls)
         split.addWidget(left)
 
         right = QWidget(split)
@@ -374,8 +389,10 @@ class ExecutionHistoryDialog(QDialog):
         split.addWidget(right)
         split.setSizes([365, 735])
 
-        self.search.textChanged.connect(self._update_list)
-        self.filter.currentIndexChanged.connect(self._update_list)
+        self.search.textChanged.connect(self._query_changed)
+        self.filter.currentIndexChanged.connect(self._query_changed)
+        self.previous_page.clicked.connect(lambda: self._change_page(-1))
+        self.next_page.clicked.connect(lambda: self._change_page(1))
         self.setTabOrder(self.filter, self.run_list)
         self.run_list.currentItemChanged.connect(self._selection_changed)
         self.clock = QTimer(self, interval=1000)
@@ -410,11 +427,74 @@ class ExecutionHistoryDialog(QDialog):
         self.filter.setCurrentIndex(0)
         self._update_list()
 
-    def update_runs(self, runs, phases, terminals):
-        self.runs = tuple(reversed(runs))
+    def update_runs(
+        self,
+        runs,
+        phases,
+        terminals,
+        *,
+        total_count=None,
+        page_index=None,
+        detail=None,
+    ):
+        self.runs = tuple(runs)
         self.phases = dict(phases)
         self.terminals = set(terminals)
+        if total_count is not None:
+            self.total_count = total_count
+        if page_index is not None:
+            self.page_index = page_index
+        selected_id = self.requested_selection_id()
+        if detail is not None and detail.id == selected_id:
+            self.detail = detail
+            self._detail_request_id = None
+        else:
+            self.detail = next(
+                (
+                    run
+                    for run in self.runs
+                    if run.id == selected_id and isinstance(run, ExecutionInspection)
+                ),
+                None,
+            )
+        self._update_page_controls()
         self._update_list()
+
+    def update_detail(self, detail):
+        if detail is not None and detail.id == self.selected_id():
+            self.detail = detail
+            self._detail_request_id = None
+            selected = next((run for run in self.runs if run.id == detail.id), detail)
+            self._show_run(selected)
+
+    def _query_changed(self, *_):
+        self.page_index = 0
+        self._update_list()
+        self.page_requested.emit()
+
+    def _change_page(self, amount):
+        count = max(1, (self.total_count + self.page_size - 1) // self.page_size)
+        page = min(count - 1, max(0, self.page_index + amount))
+        if page != self.page_index:
+            self.page_index = page
+            self._preferred_id = None
+            self.run_list.setCurrentItem(None)
+            self.page_requested.emit()
+
+    def _update_page_controls(self):
+        count = max(1, (self.total_count + self.page_size - 1) // self.page_size)
+        previous = self.page_index
+        if self.page_index >= count:
+            self.page_index = count - 1
+        self.page_label.setText(
+            tr("Page {page} of {total}", page=self.page_index + 1, total=count)
+            if self.total_count
+            else tr("No executions yet.")
+        )
+        self.previous_page.setEnabled(self.page_index > 0)
+        self.next_page.setEnabled(self.page_index + 1 < count)
+        if self.page_index != previous:
+            self.page_requested.emit()
 
     def _status(self, run):
         phase = self.phases.get(run.id)
@@ -443,7 +523,7 @@ class ExecutionHistoryDialog(QDialog):
                 reverse=True,
             )
             if (not status_filter or self._status(run) == status_filter)
-            and query in f"{run.script_name} {run.trigger_name} {run.id}".casefold()
+            and query in f"{run.script_name} {run.script_id} {run.trigger_name} {run.id}".casefold()
         }
         selected = self._preferred_id or self.selected_id()
         if tuple(visible) != tuple(self._rows):
@@ -501,22 +581,40 @@ class ExecutionHistoryDialog(QDialog):
                 badge.addWidget(label)
         self.empty.setText(tr("No matching executions.") if self.runs else tr("No executions yet."))
         self.empty.setVisible(not visible)
-        self._show_run(visible.get(self.selected_id()))
+        selected = visible.get(self.selected_id())
+        self._show_run(selected)
+        if selected is not None and not isinstance(selected, ExecutionInspection):
+            if self.detail is None or self.detail.id != selected.id:
+                self._request_detail(selected.id)
 
     def selected_id(self):
         item = self.run_list.currentItem()
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
+    def requested_selection_id(self):
+        """Include a pending deep link that is not on the currently loaded page."""
+        return self._preferred_id or self.selected_id()
+
     def _selection_changed(self, *_):
         self._preferred_id = None
-        self._show_run(next((run for run in self.runs if run.id == self.selected_id()), None))
+        run = next((run for run in self.runs if run.id == self.selected_id()), None)
+        self.detail = run if isinstance(run, ExecutionInspection) else None
+        self._show_run(run)
+        if run is not None and self.detail is None:
+            self._request_detail(run.id)
+
+    def _request_detail(self, run_id):
+        if self._detail_request_id != run_id:
+            self._detail_request_id = run_id
+            self.detail_requested.emit(run_id)
 
     def _request(self, signal):
         if run_id := self.selected_id():
             signal.emit(run_id)
 
     def _copy_errors(self):
-        run = next((run for run in self.runs if run.id == self.selected_id()), None)
+        selected = next((run for run in self.runs if run.id == self.selected_id()), None)
+        run = self.detail or (selected if isinstance(selected, ExecutionInspection) else None)
         if run:
             errors = [
                 "\n".join(filter(None, (node.name, node.detail, node.output)))
@@ -526,8 +624,15 @@ class ExecutionHistoryDialog(QDialog):
             if errors:
                 QApplication.clipboard().setText("\n\n".join((run.script_name, *errors)))
 
-    def _show_run(self, run: ExecutionInspection | None):
+    def _show_run(self, run):
         run_id = run.id if run else None
+        detail = (
+            self.detail
+            if run is not None and self.detail is not None and self.detail.id == run_id
+            else run
+            if isinstance(run, ExecutionInspection)
+            else None
+        )
         phase = self.phases.get(run_id)
         self.stop.setVisible(phase is not None)
         self.stop.setEnabled(
@@ -546,7 +651,7 @@ class ExecutionHistoryDialog(QDialog):
         self.folder.setEnabled(bool(run and run.working_directory))
         self.logs.setEnabled(bool(run and run.log_identifier))
         self.copy_errors.setVisible(
-            bool(run and any(node.status == "failed" for node in run.nodes))
+            bool(detail and any(node.status == "failed" for node in detail.nodes))
         )
         self.title.setText(run.script_name if run else tr("Select an execution"))
         self.script_tile.setVisible(run is not None)
@@ -567,11 +672,11 @@ class ExecutionHistoryDialog(QDialog):
         )
         terminals = frozenset(node_id for identity, node_id in self.terminals if identity == run_id)
         previous = self._rendered
-        if previous == (run, terminals):
+        if previous == (run, detail, terminals):
             return
-        self._rendered = (run, terminals)
+        self._rendered = (run, detail, terminals)
         same_run = bool(run and previous and previous[0] and previous[0].id == run_id)
-        if not same_run:
+        if not same_run or (detail is not None and previous[1] is None):
             while self.sections.count() > 1:
                 item = self.sections.takeAt(0)
                 item.widget().hide()
@@ -582,8 +687,21 @@ class ExecutionHistoryDialog(QDialog):
         if not run:
             return
 
-        triggers = [node for node in run.nodes if node.status in ("triggered", "not_triggered")]
-        actions = [node for node in run.nodes if node not in triggers]
+        if detail is None:
+            while self.sections.count() > 1:
+                item = self.sections.takeAt(0)
+                item.widget().hide()
+                item.widget().deleteLater()
+            self._sections.clear()
+            self.actions_heading = None
+            self.sections.insertWidget(
+                0,
+                CaptionLabel(tr("Loading execution details…"), self.scroll.widget()),
+            )
+            return
+
+        triggers = [node for node in detail.nodes if node.status in ("triggered", "not_triggered")]
+        actions = [node for node in detail.nodes if node not in triggers]
         if self.actions_heading is not None:
             self.sections.removeWidget(self.actions_heading)
         for index, node in enumerate((*triggers, *actions)):
