@@ -96,8 +96,22 @@ def test_restart_restores_tree_action(tmp_path, kind, move, rollback):
     assert result.returncode == 37
     assert recover_tree_publications(locks) == ()
     assert recover_tree_publications(locks) == ()
-    assert {path.name: path.read_text() for path in destination.iterdir()} == {
+    visible = [path for path in destination.iterdir() if not path.name.startswith(".snappy-")]
+    assert {path.name: path.read_text() for path in visible} == {
         "one": "new one" if move == 0 else "old one",
         "two": "new two" if move == 0 and kind == "zip" else "old two",
     }
+    recoveries = list(destination.glob(".snappy-*"))
+    if move == 0:
+        assert len(recoveries) == 1
+        previous = recoveries[0] / "previous"
+        if kind == "copy":
+            assert previous.read_text() == "old one"
+        else:
+            assert {path.name: path.read_text() for path in previous.iterdir()} == {
+                "one": "old one",
+                "two": "old two",
+            }
+    else:
+        assert recoveries == []
     assert not list(locks.glob("tree-publication-*.json"))

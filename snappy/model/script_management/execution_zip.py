@@ -23,7 +23,10 @@ from snappy.model.script_management.execution_tree_publication import (
 
 @dataclass(frozen=True)
 class ZipExtractionResult:
+    """Published extraction and any retained originals from replaced entries."""
+
     directory: Path
+    recovery_path: Path | None = None
 
 
 def _check_path(path):
@@ -89,10 +92,16 @@ def run_zip_extraction(action, working_directory, task, *, protected, locks):
             if {entry.name for entry in extracted.iterdir()} != {name for name, _ in entries}:
                 raise ValueError("ZIP entries changed during extraction")
             publishing = True
-            publish_tree(
+            retained = publish_tree(
                 stage, "zip", entries, locks, lambda: _check_stop(task), move=rename_and_sync
+            )
+            previous = retained / "previous" if retained else None
+            recovery_path = (
+                previous
+                if previous is not None and previous.is_dir() and any(previous.iterdir())
+                else None
             )
         finally:
             if not publishing:
                 shutil.rmtree(stage, ignore_errors=True)
-    return ZipExtractionResult(destination)
+    return ZipExtractionResult(destination, recovery_path)

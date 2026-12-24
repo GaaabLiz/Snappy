@@ -56,7 +56,18 @@ def test_custom_zip_destination_preserves_unrelated_entries(tmp_path, collision)
     assert (destination / "shared" / "sub.txt").read_text() == "updated"
     assert not (destination / "shared" / "old.txt").exists()
     assert (destination / "keep.txt").read_text() == "keep"
-    assert {item.name for item in destination.iterdir()} == {"new.txt", "shared", "keep.txt"}
+    if collision:
+        assert result.recovery_path is not None
+        assert (result.recovery_path / "shared" / "old.txt").read_text() == "old"
+        assert {item.name for item in destination.iterdir()} == {
+            "new.txt",
+            "shared",
+            "keep.txt",
+            result.recovery_path.parent.name,
+        }
+    else:
+        assert result.recovery_path is None
+        assert {item.name for item in destination.iterdir()} == {"new.txt", "shared", "keep.txt"}
 
 
 def test_zip_rolls_back_if_publication_fails(tmp_path, monkeypatch):

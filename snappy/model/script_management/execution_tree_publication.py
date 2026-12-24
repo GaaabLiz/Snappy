@@ -210,16 +210,31 @@ def _remove_journal(journal):
 
 
 def _finish(journal, stage, record):
+    retained = False
     if _identity(stage) is not None:
         _verify_stage(stage, record)
-        shutil.rmtree(stage)
-        sync_directory(stage.parent)
+        retained = record.get("retain_previous") is True and any(
+            original is not None and _identity(_paths(stage, record["kind"], name)[2]) is not None
+            for name, original, _ in record["entries"]
+        )
+        if retained:
+            extracted = stage / "extracted"
+            if extracted.is_dir():
+                try:
+                    extracted.rmdir()
+                except OSError:
+                    pass
+        else:
+            shutil.rmtree(stage)
+            sync_directory(stage.parent)
     _remove_journal(journal)
+    return retained
 
 
 def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_sync):
     """Own staging and roll back all uncommitted changes on failure or restart."""
     journal = locks / f"tree-publication-{uuid4().hex}.json"
+    preserve_stage = False
     try:
         with repository_lock(locks / "tree-publication.lock"):
             destinations = dict(entries)
@@ -251,6 +266,9 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                     for name, expected in entries
                 ],
             }
+            record["retain_previous"] = any(
+                original is not None for _, original, _ in record["entries"]
+            )
             _verify_stage(stage, record)
             if any(staged is None for _, _, staged in record["entries"]):
                 raise ValueError("Missing staged replacement")
@@ -281,13 +299,15 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                 raise
             record["done"] = True
             AtomicFile.write_bytes(journal, json.dumps(record).encode())
+            preserve_stage = record["retain_previous"]
             try:
-                _finish(journal, stage, record)
+                retained = _finish(journal, stage, record)
             except OSError:
                 # The destination is committed. Maintenance can finish cleanup.
                 return stage
+            return stage if retained else None
     finally:
-        if not journal.exists() and stage.exists():
+        if not journal.exists() and stage.exists() and not preserve_stage:
             shutil.rmtree(stage, ignore_errors=True)
     return None
 

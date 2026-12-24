@@ -437,6 +437,8 @@ class ExecutionService(QObject):
                 elif isinstance(value, ZipExtractionResult):
                     values[d.OutputReference(action.id, "directory")] = str(value.directory)
                     details[action.id] = f"Extracted to: {value.directory}"
+                    if value.recovery_path:
+                        details[action.id] += f"; previous versions: {value.recovery_path}"
                 elif isinstance(value, LocalReplacementResult):
                     details[action.id] = f"Copied to: {value.path}"
                     if value.recovery_path:

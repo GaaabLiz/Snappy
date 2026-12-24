@@ -1,0 +1,84 @@
+"""Keep the moved original available across the publication commit window."""
+
+import json
+import os
+from types import SimpleNamespace
+from zipfile import ZipFile
+
+import pytest
+from pylizlib.core.os.filesystem.atomic import AtomicFile
+
+from snappy.domain import script_definitions as d
+from snappy.model.script_management import execution_tree_publication
+from snappy.model.script_management.execution_local_copy import run_local_replacement
+from snappy.model.script_management.execution_zip import run_zip_extraction
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows sharing flags prevent this open-handle race.")
+@pytest.mark.parametrize("kind", ["copy", "zip"])
+def test_late_write_before_journal_commit_remains_in_recovery_copy(tmp_path, monkeypatch, kind):
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "entry.txt"
+    target.write_text("original", encoding="utf-8")
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    if kind == "copy":
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "entry.txt").write_text("replacement", encoding="utf-8")
+        action = d.ReplaceLocalEntry(
+            "copy",
+            "Copy",
+            source_directory=str(source),
+            relative_path="entry.txt",
+            destination=str(target),
+        )
+    else:
+        archive = tmp_path / "input.zip"
+        with ZipFile(archive, "w") as zipped:
+            zipped.writestr("entry.txt", "replacement")
+        action = d.ExtractZip(
+            "zip",
+            "Extract",
+            archive=archive.name,
+            destination=d.ZipDestination.CUSTOM,
+            custom_directory=str(destination),
+            replace_contents=True,
+        )
+
+    task = SimpleNamespace(is_cancelled=False)
+    write_record = AtomicFile.write_bytes
+    updated = False
+    with target.open("r+b") as editor:
+
+        def write_and_interleave_late_save(path, contents):
+            nonlocal updated
+            if json.loads(contents).get("done") is True:
+                assert not updated
+                editor.seek(0)
+                editor.write(b"late save")
+                editor.truncate()
+                editor.flush()
+                updated = True
+            return write_record(path, contents)
+
+        monkeypatch.setattr(
+            execution_tree_publication.AtomicFile,
+            "write_bytes",
+            staticmethod(write_and_interleave_late_save),
+        )
+        if kind == "copy":
+            result = run_local_replacement(action, task, protected=(), locks=locks)
+            recovery = result.recovery_path
+        else:
+            result = run_zip_extraction(action, tmp_path, task, protected=(), locks=locks)
+            recovery = result.recovery_path / target.name if result.recovery_path else None
+
+    assert updated
+    assert target.read_text(encoding="utf-8") == "replacement"
+    assert recovery is not None
+    assert recovery.read_text(encoding="utf-8") == "late save"
+    assert not list(locks.glob("tree-publication-*.json"))
+    stage = recovery.parent if kind == "copy" else recovery.parent.parent
+    assert {path.name for path in stage.iterdir()} == {"previous"}
