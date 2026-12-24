@@ -87,7 +87,10 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
     store = McpStore(tmp_path / "audit.db")
     token = store.issue("test-client")
     with socket(AF_INET, SOCK_STREAM) as listener:
-        listener.bind(("127.0.0.1", 0))
+        try:
+            listener.bind(("127.0.0.1", 0))
+        except PermissionError as error:
+            pytest.skip(f"The test environment forbids loopback sockets: {error}")
         port = listener.getsockname()[1]
     server = McpHttpServer(reader, store)
     server.start(port)

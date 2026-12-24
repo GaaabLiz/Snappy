@@ -79,9 +79,11 @@ class DefinitionManagerDialog(FormDialog):
         super().__init__(title, parent, translate=tr)
         self._command_choices = QButtonGroup(self) if select_command else None
         if self._card_mode:
-            original_title = self.viewLayout.takeAt(0).widget()
-            original_title.hide()
-            original_title.deleteLater()
+            title_item = self.viewLayout.takeAt(0)
+            original_title = title_item.widget() if title_item is not None else None
+            if original_title is not None:
+                original_title.hide()
+                original_title.deleteLater()
             self.widget.setMinimumWidth(940)
             self.widget.setMaximumWidth(1000)
         elif save_on_accept and not shareable:
@@ -272,15 +274,17 @@ class DefinitionManagerDialog(FormDialog):
         )
         self.count_badge.setText(self._count_text(len(self.keys)))
         if self.select_command:
+            command_choices = self._command_choices
+            assert command_choices is not None
             available_ids = {resources[key].id for key in self.keys}
             if self.selected_command_id not in available_ids:
                 self.selected_command_id = None
             self.yesButton.setEnabled(self.selected_command_id is not None)
-            for button in self._command_choices.buttons():
-                self._command_choices.removeButton(button)
+            for button in command_choices.buttons():
+                command_choices.removeButton(button)
         while self.cards_layout.count():
             item = self.cards_layout.takeAt(0)
-            if widget := item.widget():
+            if item is not None and (widget := item.widget()) is not None:
                 widget.hide()
                 widget.deleteLater()
 
@@ -356,9 +360,11 @@ class DefinitionManagerDialog(FormDialog):
         shell_badge.setToolTip(command.executable)
         layout.addWidget(shell_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         if self.select_command:
+            command_choices = self._command_choices
+            assert command_choices is not None
             selector = RadioButton(card)
             selector.setAccessibleName(command.name)
-            self._command_choices.addButton(selector)
+            command_choices.addButton(selector)
             selector.setChecked(self.selected_command_id == command.id)
             selector.toggled.connect(
                 lambda checked: self._select_command(command.id) if checked else None

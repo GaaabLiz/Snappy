@@ -2,7 +2,7 @@
 
 from math import floor
 
-from PySide6.QtCore import QLineF, QPoint, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QLineF, QPoint, QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -286,7 +286,7 @@ class ScriptCanvas(QGraphicsView):
             polygon = QPolygonF([tip, tip + QPointF(-4, -7), tip + QPointF(4, -7)])
             self.scene().addPolygon(polygon, QPen(Qt.PenStyle.NoPen), QBrush(color))
 
-    def drawBackground(self, painter, rect: QRectF):
+    def drawBackground(self, painter: QPainter, rect: QRectF | QRect) -> None:
         background = QColor("#141414") if isDarkTheme() else AppColor.DOCUMENT_BACKGROUND.color()
         painter.fillRect(rect, background)
         color = QColor(AppColor.SCRIPT_NEUTRAL.color())

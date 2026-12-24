@@ -1,5 +1,7 @@
 """Sectioned controls for the node inspector."""
 
+from typing import TypedDict
+
 from pylizlib.qtfw.ui.forms import field
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -18,6 +20,13 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
 from snappy.view.script_inspector_section import ScriptInspectorSection
+
+
+class ZipParameters(TypedDict):
+    archive: str
+    destination: d.ZipDestination
+    custom_directory: str
+    replace_contents: bool
 
 
 class ZipExtractionFields(ScriptInspectorSection):
@@ -83,8 +92,10 @@ class ZipExtractionFields(ScriptInspectorSection):
         self.custom_directory.setText(node.custom_directory)
         self.replace_contents.setChecked(node.replace_contents)
 
-    def parameters(self, *, linked_archive=False):
+    def parameters(self, *, linked_archive: bool = False) -> ZipParameters:
         destination = self.destination.currentData()
+        if not isinstance(destination, d.ZipDestination):
+            destination = d.ZipDestination.WORKING_DIRECTORY
         return dict(
             archive="" if linked_archive else self.archive.text().strip(),
             destination=destination,

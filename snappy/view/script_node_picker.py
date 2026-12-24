@@ -43,19 +43,19 @@ class ScriptNodePicker(FormDialog):
         self.search.setPlaceholderText(tr("Search nodes"))
         self.viewLayout.addWidget(self.search)
 
-        self.scroll = SingleDirectionScrollArea(self.widget)
-        self.scroll.enableTransparentBackground()
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scroll.setFixedHeight(max(180, min(430, parent.height() - 230)))
-        host = QWidget(self.scroll)
+        self.scroll_area = SingleDirectionScrollArea(self.widget)
+        self.scroll_area.enableTransparentBackground()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll_area.setFixedHeight(max(180, min(430, parent.height() - 230)))
+        host = QWidget(self.scroll_area)
         host.setObjectName("scriptNodePickerResults")
         host.setStyleSheet("QWidget#scriptNodePickerResults { background: transparent; }")
         self.results = QVBoxLayout(host)
         self.results.setContentsMargins(0, 0, 9, 0)
         self.results.setSpacing(8)
-        self.scroll.setWidget(host)
-        self.viewLayout.addWidget(self.scroll)
+        self.scroll_area.setWidget(host)
+        self.viewLayout.addWidget(self.scroll_area)
 
         self._add_group(
             "Triggers",
@@ -102,11 +102,14 @@ class ScriptNodePicker(FormDialog):
         self.search.setFocus()
 
     def _add_group(self, title, entries):
-        heading = StrongBodyLabel(tr(title), self.results.parentWidget())
+        host = self.results.parentWidget()
+        if host is None:
+            raise RuntimeError("Script node results have no container")
+        heading = StrongBodyLabel(tr(title), host)
         self.results.addWidget(heading)
         cards = []
         for kind, icon, name, description in entries:
-            card = TriggerChoiceCard(icon, tr(name), tr(description), self.results.parentWidget())
+            card = TriggerChoiceCard(icon, tr(name), tr(description), host)
             card.description.setVisible(bool(description))
             self.choices.addButton(card.radio)
             card.radio.toggled.connect(card.set_selected)
@@ -139,8 +142,10 @@ class ScriptNodePicker(FormDialog):
         self.empty.setVisible(not any_match)
         if self.selected and self.cards[self.selected[0]].isHidden():
             self.choices.setExclusive(False)
-            self.choices.checkedButton().setChecked(False)
+            checked = self.choices.checkedButton()
+            if checked is not None:
+                checked.setChecked(False)
             self.choices.setExclusive(True)
             self.selected = None
             self.yesButton.setEnabled(False)
-        self.scroll.verticalScrollBar().setValue(0)
+        self.scroll_area.verticalScrollBar().setValue(0)

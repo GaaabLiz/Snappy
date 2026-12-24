@@ -1,5 +1,6 @@
 """Inspect run history and live execution state in one modeless window."""
 
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from functools import partial
 
@@ -36,6 +37,7 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
+from snappy.model.script_management.execution_history import ExecutionSummary
 from snappy.model.script_management.execution_inspection import ExecutionInspection, ExecutionNode
 from snappy.view.common.dialogs import apply_fluent_dialog_theme
 from snappy.view.script_appearance import script_appearance
@@ -238,7 +240,10 @@ def node_section(node: ExecutionNode, parent, *, expanded, reopen=None, step=Non
     return row, section
 
 
-def run_appearance(run):
+ExecutionRecord = ExecutionSummary | ExecutionInspection
+
+
+def run_appearance(run: ExecutionRecord | None) -> tuple[FluentIcon, AppColor]:
     if run and run.script:
         return script_appearance(run.script)
     return FluentIcon.CODE, AppColor.SCRIPT_NEUTRAL
@@ -261,7 +266,7 @@ class ExecutionHistoryDialog(QDialog):
         self.setWindowTitle(tr("Execution history"))
         self.resize(1120, 680)
         self.setMinimumSize(720, 420)
-        self.runs = ()
+        self.runs: tuple[ExecutionRecord, ...] = ()
         self.phases = {}
         self.terminals = set()
         self.detail = None
@@ -333,7 +338,8 @@ class ExecutionHistoryDialog(QDialog):
         identity = QHBoxLayout(summary)
         identity.setContentsMargins(0, 4, 0, 10)
         identity.setSpacing(12)
-        self.script_tile = ScriptIconTile(*run_appearance(None), summary)
+        icon, color = run_appearance(None)
+        self.script_tile = ScriptIconTile(icon, color, summary)
         identity.addWidget(self.script_tile)
         labels = QWidget(summary)
         identity.addWidget(labels, 1)
@@ -352,20 +358,20 @@ class ExecutionHistoryDialog(QDialog):
         summary_layout.addLayout(heading)
         summary_layout.addWidget(self.metadata)
         right_layout.addWidget(summary)
-        self.scroll = SingleDirectionScrollArea(right)
-        self.scroll.setWidgetResizable(True)
-        host = QWidget(self.scroll)
+        self.scroll_area = SingleDirectionScrollArea(right)
+        self.scroll_area.setWidgetResizable(True)
+        host = QWidget(self.scroll_area)
         self.sections = QVBoxLayout(host)
         self.sections.setContentsMargins(0, 4, 8, 4)
         self.sections.setSpacing(8)
         self.sections.addStretch(1)
-        self.scroll.setWidget(host)
-        self.scroll.enableTransparentBackground()
+        self.scroll_area.setWidget(host)
+        self.scroll_area.enableTransparentBackground()
         host.setObjectName("executionHistorySections")
         host.setStyleSheet("QWidget#executionHistorySections { background: transparent; }")
-        self.scroll.viewport().setAutoFillBackground(False)
+        self.scroll_area.viewport().setAutoFillBackground(False)
         host.setAutoFillBackground(False)
-        right_layout.addWidget(self.scroll, 1)
+        right_layout.addWidget(self.scroll_area, 1)
         actions = QHBoxLayout()
         actions.addStretch()
         self.folder = PushButton(tr("Open folder"), right, FluentIcon.FOLDER)
@@ -429,7 +435,7 @@ class ExecutionHistoryDialog(QDialog):
 
     def update_runs(
         self,
-        runs,
+        runs: Sequence[ExecutionRecord],
         phases,
         terminals,
         *,
@@ -572,10 +578,15 @@ class ExecutionHistoryDialog(QDialog):
             )
             parent = name.parentWidget()
             previous = badge.itemAt(0)
-            if previous is None or previous.widget().property("runStatus") != status:
+            previous_widget = previous.widget() if previous is not None else None
+            if previous_widget is None or previous_widget.property("runStatus") != status:
                 if previous:
-                    previous.widget().hide()
-                    badge.takeAt(0).widget().deleteLater()
+                    if previous_widget is not None:
+                        previous_widget.hide()
+                    removed = badge.takeAt(0)
+                    removed_widget = removed.widget() if removed is not None else None
+                    if removed_widget is not None:
+                        removed_widget.deleteLater()
                 label = status_badge(status, parent)
                 label.setProperty("runStatus", status)
                 badge.addWidget(label)
@@ -660,8 +671,12 @@ class ExecutionHistoryDialog(QDialog):
             self.script_tile.set_appearance(*appearance)
         status = self._status(run) if run else None
         badge = self.heading_badge.itemAt(0)
-        if badge and badge.widget().property("runStatus") != status:
-            self.heading_badge.takeAt(0).widget().deleteLater()
+        badge_widget = badge.widget() if badge is not None else None
+        if badge_widget is not None and badge_widget.property("runStatus") != status:
+            removed = self.heading_badge.takeAt(0)
+            removed_widget = removed.widget() if removed is not None else None
+            if removed_widget is not None:
+                removed_widget.deleteLater()
             badge = None
         if status and badge is None:
             label = status_badge(status, self.title.parentWidget())
@@ -679,24 +694,28 @@ class ExecutionHistoryDialog(QDialog):
         if not same_run or (detail is not None and previous[1] is None):
             while self.sections.count() > 1:
                 item = self.sections.takeAt(0)
-                item.widget().hide()
-                item.widget().deleteLater()
+                widget = item.widget() if item is not None else None
+                if widget is not None:
+                    widget.hide()
+                    widget.deleteLater()
             self._sections.clear()
             self.actions_heading = None
-            self.scroll.verticalScrollBar().setValue(0)
+            self.scroll_area.verticalScrollBar().setValue(0)
         if not run:
             return
 
         if detail is None:
             while self.sections.count() > 1:
                 item = self.sections.takeAt(0)
-                item.widget().hide()
-                item.widget().deleteLater()
+                widget = item.widget() if item is not None else None
+                if widget is not None:
+                    widget.hide()
+                    widget.deleteLater()
             self._sections.clear()
             self.actions_heading = None
             self.sections.insertWidget(
                 0,
-                CaptionLabel(tr("Loading execution details…"), self.scroll.widget()),
+                CaptionLabel(tr("Loading execution details…"), self.scroll_area.widget()),
             )
             return
 
@@ -724,7 +743,7 @@ class ExecutionHistoryDialog(QDialog):
             step = index + 1 - len(triggers) if index >= len(triggers) else None
             row, section = node_section(
                 node,
-                self.scroll.widget(),
+                self.scroll_area.widget(),
                 expanded=expanded,
                 reopen=reopen,
                 step=step,
@@ -735,6 +754,6 @@ class ExecutionHistoryDialog(QDialog):
 
         if actions:
             if self.actions_heading is None:
-                self.actions_heading = StrongBodyLabel(tr("Actions"), self.scroll.widget())
+                self.actions_heading = StrongBodyLabel(tr("Actions"), self.scroll_area.widget())
                 self.actions_heading.setContentsMargins(0, 12, 0, 2)
             self.sections.insertWidget(len(triggers), self.actions_heading)

@@ -4,6 +4,7 @@ import json
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Callable, cast
 
 from pylizlib.qtfw.ui.forms import ValidationMessage
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
@@ -42,6 +43,10 @@ from snappy.view.script_choices import EVENTS
 from snappy.view.script_inspector_section import ScriptInspectorSection
 from snappy.view.script_output_picker import OutputPicker
 
+FileNodeType = type[d.ReplaceText] | type[d.ReplaceRegex] | type[d.SetIni] | type[d.SetJson]
+TargetFieldWidget = ComboBox | LineEdit
+ActionFieldWidget = LineEdit | CheckBox
+
 
 class ScriptNodeForm(QWidget):
     """Edit a fixed node type, retaining raw field values in the form."""
@@ -60,15 +65,22 @@ class ScriptNodeForm(QWidget):
         action_catalogues=(),
     ):
         super().__init__(parent)
+        if node is None:
+            raise ValueError("A node is required to edit its fields")
         self.node = node
         self.script = script
         self.action_catalogues = {item.id: item for item in action_catalogues}
-        self.identity_fields = {}
-        self.expression_fields = {}
-        self.field_layouts = {}
-        self.binding_buttons = {}
+        self.identity_fields: dict[LineEdit, tuple[str, QFormLayout]] = {}
+        self.expression_fields: dict[
+            str, tuple[LineEdit | TextEdit, dict[str, d.OutputReference], str, bool]
+        ] = {}
+        self.field_layouts: dict[QWidget, QHBoxLayout] = {}
+        self.binding_buttons: dict[str, OutputPicker] = {}
         self.catalogues = dict(catalogues or {})
-        self.file_fields = {}
+        self.file_fields: dict[
+            FileNodeType,
+            tuple[dict[str, TargetFieldWidget], dict[str, ActionFieldWidget]],
+        ] = {}
         self.root_layout = QVBoxLayout(self)
         self.root_layout.setContentsMargins(0, 0, 0, 0)
         self.root_layout.setSpacing(10)
@@ -77,7 +89,6 @@ class ScriptNodeForm(QWidget):
         scroll.setWidgetResizable(True)
         scroll.enableTransparentBackground()
         scroll.setMinimumHeight(200)
-        self.scroll = scroll
         page = QWidget(scroll)
         page.setObjectName("scriptNodeFields")
         page.setStyleSheet("QWidget#scriptNodeFields { background: transparent; }")
@@ -94,7 +105,9 @@ class ScriptNodeForm(QWidget):
         layout.addWidget(detail)
         self.pages = QStackedWidget(page)
         self.pages.hide()
-        self.page_indexes = {d.ManualTrigger: self.pages.addWidget(QWidget(self.pages))}
+        self.page_indexes: dict[type[d.Node], int] = {
+            d.ManualTrigger: self.pages.addWidget(QWidget(self.pages))
+        }
         auto = QWidget(self.pages)
         auto_layout = QVBoxLayout(auto)
         auto_layout.setContentsMargins(0, 0, 0, 0)
@@ -198,6 +211,7 @@ class ScriptNodeForm(QWidget):
         form.addRow(tr("Message"), self._field_row(self.message))
         self.page_indexes[d.ShowAlert] = self.pages.addWidget(alert)
         settings = self.pages.widget(self.page_indexes[type(node)])
+        assert settings is not None
         if not isinstance(node, d.ManualTrigger):
             self.pages.removeWidget(settings)
             layout.addWidget(settings)
@@ -226,7 +240,8 @@ class ScriptNodeForm(QWidget):
         selected = self.scope.currentData() is d.CatalogueScope.SELECTED
         for widget in (self.catalogue, self.snapshot_ids):
             row = widget.parentWidget()
-            self.identity_fields[widget][1].setRowVisible(row, selected)
+            if row is not None:
+                self.identity_fields[widget][1].setRowVisible(row, selected)
 
     def _update_backup_source(self):
         source = self.backup_source.currentData()
@@ -250,7 +265,7 @@ class ScriptNodeForm(QWidget):
                 self.command.addItem(command.name, userData=command.id)
             self._select(self.command, selected or "")
         names = aliases(script)
-        old_names = aliases(previous)
+        old_names = aliases(previous) if previous is not None else {}
         for field, picker in self.binding_buttons.items():
             editor, _, literal, was_bound = self.expression_fields[field]
             binding = next(
@@ -286,6 +301,9 @@ class ScriptNodeForm(QWidget):
         )
 
     def _build_bindings(self, node):
+        script = self.script
+        if script is None:
+            return
         if isinstance(node, d.ShowAlert):
             widgets = {"message": self.message}
         elif isinstance(node, d.ExtractZip):
@@ -299,24 +317,29 @@ class ScriptNodeForm(QWidget):
             widgets = {"path": target["path"], **fields}
         else:
             return
-        names = aliases(self.script)
-        existing = {
-            item.field: item for item in self.script.field_bindings if item.node_id == node.id
-        }
+        names = aliases(script)
+        existing = {item.field: item for item in script.field_bindings if item.node_id == node.id}
         for field, literal in widgets.items():
             layout = self.field_layouts[literal]
             row = literal.parentWidget()
-            typed = isinstance(literal, CheckBox)
-            editor = LineEdit(row) if typed else literal
+            if isinstance(literal, CheckBox):
+                editor: LineEdit | TextEdit = LineEdit(row)
+                typed = True
+                initial = ""
+            elif isinstance(literal, (LineEdit, TextEdit)):
+                editor = literal
+                typed = False
+                initial = self._field_text(literal)
+            else:
+                continue
             button = OutputPicker(editor, row)
-            button.set_source(self.script, node, field)
+            button.set_source(script, node, field)
             if typed:
                 editor.setVisible(bool(button.options))
                 layout.addWidget(editor, 1)
                 editor.setPlaceholderText(tr("Linked value"))
             layout.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
             self.binding_buttons[field] = button
-            initial = self._field_text(literal) if not typed else ""
             if field in existing:
                 expression = render_expression(existing[field], names)
                 if isinstance(editor, TextEdit):
@@ -362,14 +385,14 @@ class ScriptNodeForm(QWidget):
                 literal_values[field] = text
                 bindings.extend(
                     item
-                    for item in self.script.field_bindings
+                    for item in (self.script.field_bindings if self.script is not None else ())
                     if item.node_id == self.node.id and item.field == field
                 )
                 continue
             if any(isinstance(part, d.OutputReference) for part in parts):
                 bindings.append(d.FieldBinding(self.node.id, field, parts))
             else:
-                literal_values[field] = "".join(parts)
+                literal_values[field] = "".join(part for part in parts if isinstance(part, str))
         return tuple(bindings), literal_values
 
     def bindings(self, errors=None):
@@ -394,7 +417,7 @@ class ScriptNodeForm(QWidget):
         self.field_layouts[widget] = layout
         return row
 
-    def _line(self, form, label):
+    def _line(self, form, label) -> LineEdit:
         widget = LineEdit(self)
         form.addRow(tr(label), self._field_row(widget))
         return widget
@@ -422,7 +445,7 @@ class ScriptNodeForm(QWidget):
         button.clicked.connect(browse)
         return editor
 
-    def _identity(self, form, label, kind, *, multiple=False):
+    def _identity(self, form, label, kind, *, multiple=False) -> LineEdit:
         """Offer known catalogue or snapshot identities without hiding manual input."""
         widget = LineEdit(self)
         row = self._field_row(widget)
@@ -491,14 +514,14 @@ class ScriptNodeForm(QWidget):
                 value = ", ".join(current)
             field.setText(value)
 
-    def _enum(self, form, label, cls):
+    def _enum(self, form, label, cls) -> ComboBox:
         widget = ComboBox(self)
         for value in cls:
             widget.addItem(tr(value.value.replace("_", " ").capitalize()), userData=value)
         form.addRow(tr(label), widget)
         return widget
 
-    def _target_form(self, target_form):
+    def _target_form(self, target_form) -> dict[str, TargetFieldWidget]:
         location = self._enum(target_form, "Location", d.FileLocation)
         fields = {
             "location": location,
@@ -521,10 +544,11 @@ class ScriptNodeForm(QWidget):
             browse.setEnabled(selected is d.FileLocation.LOCAL)
             target_form.setRowVisible(fields["association_source"], associated)
             target_form.setRowVisible(fields["folder_id"].parentWidget(), associated)
-            configured = (
+            source_field = fields["association_source"]
+            configured = bool(
                 associated
-                and fields["association_source"].currentData()
-                is d.AssociationSource.CONFIGURED_SNAPSHOT
+                and isinstance(source_field, ComboBox)
+                and source_field.currentData() is d.AssociationSource.CONFIGURED_SNAPSHOT
             )
             for key in ("catalogue_id", "snapshot_id"):
                 target_form.setRowVisible(fields[key].parentWidget(), configured)
@@ -614,8 +638,8 @@ class ScriptNodeForm(QWidget):
             description=self.description.text().strip(),
         )
         bound = {item.field for item in bindings}
-        if cls is d.InputNode:
-            return cls(**common, value_type=self.node.value_type, prompt=self.prompt.text())
+        if isinstance(self.node, d.InputNode):
+            return d.InputNode(**common, value_type=self.node.value_type, prompt=self.prompt.text())
         if cls is d.ShowAlert:
             return cls(
                 **common,
@@ -650,7 +674,13 @@ class ScriptNodeForm(QWidget):
             parameters = self.zip_fields.parameters(linked_archive="archive" in bound)
             if "archive" not in bound:
                 parameters["archive"] = literal_values.get("archive", parameters["archive"]).strip()
-            return cls(**common, **parameters)
+            return d.ExtractZip(
+                **common,
+                archive=parameters["archive"],
+                destination=parameters["destination"],
+                custom_directory=parameters["custom_directory"],
+                replace_contents=parameters["replace_contents"],
+            )
         if cls is d.ReplaceLocalEntry:
             return cls(
                 **common,
@@ -679,7 +709,7 @@ class ScriptNodeForm(QWidget):
                 local_folder=self.backup_local_folder.text().strip() if local else "",
                 backup_directory=self.backup_directory.text().strip() if local else "",
             )
-        target_fields, fields = self.file_fields[cls]
+        target_fields, fields = self.file_fields[cast(FileNodeType, cls)]
         target = d.FileTarget(
             **{
                 key: widget.currentData()
@@ -692,7 +722,7 @@ class ScriptNodeForm(QWidget):
             target = d.FileTarget(target.location, target.path)
         elif target.association_source is not d.AssociationSource.CONFIGURED_SNAPSHOT:
             target = replace(target, catalogue_id="", snapshot_id="")
-        values = {
+        values: dict[str, object] = {
             key: widget.isChecked() if isinstance(widget, CheckBox) else widget.text()
             for key, widget in fields.items()
         }
@@ -701,10 +731,13 @@ class ScriptNodeForm(QWidget):
                 values[key] = value
         for key in bound.intersection(values):
             values[key] = getattr(self.node, key)
-        if cls is d.SetJson and "value" not in bound:
+        if isinstance(self.node, d.SetJson) and "value" not in bound:
             try:
+                raw_value = values["value"]
+                if not isinstance(raw_value, str):
+                    raise ValueError("Invalid JSON value")
                 values["value"] = json.loads(
-                    values["value"],
+                    raw_value,
                     parse_constant=lambda _: (_ for _ in ()).throw(
                         ValueError("Invalid JSON value")
                     ),
@@ -713,8 +746,10 @@ class ScriptNodeForm(QWidget):
                 if errors is None:
                     raise
                 errors.append(describe_script_error(error))
-                values["value"] = self.node.value
-        return cls(**common, target=None if "path" in bound else target, **values)
+                if isinstance(self.node, d.SetJson):
+                    values["value"] = self.node.value
+        constructor = cast(Callable[..., d.Node], cls)
+        return constructor(**common, target=None if "path" in bound else target, **values)
 
     def validate(self) -> bool:
         try:

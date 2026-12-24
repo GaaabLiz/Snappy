@@ -3,6 +3,7 @@
 import json
 import re
 import unicodedata
+from collections.abc import Mapping
 from dataclasses import replace
 
 from snappy.domain import script_definitions as d
@@ -93,7 +94,7 @@ def validate_graph(script):
                 raise ValueError("The output type is incompatible with the field")
 
 
-def aliases(script):
+def aliases(script: d.Script) -> dict[d.OutputReference, str]:
     """Build readable tokens with stable disambiguation for repeated names."""
     names = {}
     used = set()
@@ -115,7 +116,7 @@ def aliases(script):
     return names
 
 
-def available_outputs(script, node, field):
+def available_outputs(script: d.Script, node: d.Node, field: str) -> dict[str, d.OutputReference]:
     target = inputs(node)[field]
     names = aliases(script)
     return {
@@ -127,7 +128,12 @@ def available_outputs(script, node, field):
     }
 
 
-def parse_expression(text, options, *, allow_unknown_literals=False):
+def parse_expression(
+    text: str,
+    options: Mapping[str, d.OutputReference],
+    *,
+    allow_unknown_literals: bool = False,
+) -> tuple[str | d.OutputReference, ...]:
     parts = []
     end = 0
     for match in TOKEN.finditer(text):
@@ -148,7 +154,7 @@ def parse_expression(text, options, *, allow_unknown_literals=False):
     return tuple(parts)
 
 
-def render_expression(binding, names):
+def render_expression(binding: d.FieldBinding, names: Mapping[d.OutputReference, str]) -> str:
     return "".join(
         "{{" + names[part] + "}}"
         if isinstance(part, d.OutputReference)

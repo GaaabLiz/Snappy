@@ -16,6 +16,7 @@ from shiboken6 import isValid
 
 from snappy.application.i18n import tr
 from snappy.domain import script_definitions as d
+from snappy.model.script_management.execution_history import ExecutionSummary
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.execution_history import ExecutionHistoryDialog
 from snappy.view.script_card import ScriptCard
@@ -78,7 +79,7 @@ class ScriptWorkspace(SnappyQFrame):
         self.scripts: tuple[d.Script, ...] = ()
         self.commands: dict[str, str] = {}
         self.cards: dict[str, ScriptCard] = {}
-        self.runs: tuple[object, ...] = ()
+        self.runs: tuple[ExecutionSummary, ...] = ()
         self.active_ids: set[str] = set()
         self.active_phases: dict[str, str] = {}
         self.history_dialog: ExecutionHistoryDialog | None = None
@@ -192,7 +193,7 @@ class ScriptWorkspace(SnappyQFrame):
 
     def update_runs(
         self,
-        runs: Sequence[object],
+        runs: Sequence[ExecutionSummary],
         active_ids: Sequence[str] = (),
         *,
         active_phases: Mapping[str, str] | None = None,

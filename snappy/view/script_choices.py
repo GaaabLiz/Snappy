@@ -1,7 +1,7 @@
 """Choice cards and event labels used by the script editor."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainter, QPen
+from PySide6.QtGui import QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import (
     CaptionLabel,
@@ -116,8 +116,8 @@ class TriggerChoiceCard(SimpleCardWidget):
             self.radio.setChecked(selected)
         self.update()
 
-    def paintEvent(self, event):
-        super().paintEvent(event)
+    def paintEvent(self, e: QPaintEvent) -> None:
+        super().paintEvent(e)
         if self._selected:
             painter = QPainter(self)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)

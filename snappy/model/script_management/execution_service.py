@@ -681,15 +681,20 @@ class ExecutionService(QObject):
         if state["interaction"].value_type is d.NodeValueType.SNAPSHOT:
             state["phase"] = "snapshot_input"
             catalogue_id, snapshot_id = value
+            resolve_catalogue = self.resolve_catalogue
 
             def capture():
-                catalogue = self.resolve_catalogue(catalogue_id) if self.resolve_catalogue else None
+                catalogue = resolve_catalogue(catalogue_id) if resolve_catalogue else None
                 if catalogue is None:
                     raise ValueError("The selected catalogue is unavailable")
 
                 def read():
                     snapshot = catalogue.get_by_id(snapshot_id)
-                    if snapshot is None or self.resolve_catalogue(catalogue_id) is not catalogue:
+                    if (
+                        snapshot is None
+                        or resolve_catalogue is None
+                        or resolve_catalogue(catalogue_id) is not catalogue
+                    ):
                         raise ValueError("The selected snapshot is unavailable")
                     return d.SnapshotValue(
                         catalogue_id, capture_catalogue_snapshot(catalogue, snapshot)

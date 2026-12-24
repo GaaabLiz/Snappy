@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from pylizlib.qtfw.ui.forms import FormDialog
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPaintEvent, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
@@ -108,8 +108,8 @@ class ScriptNodeCard(CanvasCard):
             return QColor("#151515")
         return super()._normalBackgroundColor()
 
-    def paintEvent(self, event):
-        super().paintEvent(event)
+    def paintEvent(self, e: QPaintEvent) -> None:
+        super().paintEvent(e)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         color = (
@@ -168,7 +168,8 @@ class ScriptIssueCard(QPushButton):
         self.setMinimumHeight(height)
 
     def sizeHint(self):
-        return self.layout().sizeHint()
+        layout = self.layout()
+        return layout.sizeHint() if layout is not None else super().sizeHint()
 
 
 class ScriptEditor(QDialog):
@@ -980,7 +981,7 @@ class ScriptEditor(QDialog):
         self.issue_badge.setVisible(bool(self._problem_count))
         while self.issue_layout.count():
             item = self.issue_layout.takeAt(0)
-            if widget := item.widget():
+            if item is not None and (widget := item.widget()) is not None:
                 widget.hide()
                 widget.deleteLater()
         host = self.issues.widget()

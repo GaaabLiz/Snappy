@@ -24,7 +24,7 @@ class OutputPicker(ToolButton):
         self.editor = editor
         self._menu = None
         self.clicked.connect(self._show_menu)
-        self.options = {}
+        self.options: dict[str, d.OutputReference] = {}
         self.setAccessibleName(tr("Insert output"))
         self.setToolTip(tr("Insert output"))
         self.setFixedSize(36, 36)

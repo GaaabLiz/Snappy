@@ -57,6 +57,7 @@ def test_workspace_plays_and_dismisses_finished_run(qtbot, tmp_path):
     qtbot.waitUntil(lambda: dialog.selected_id() == run_id or errors, timeout=5000)
     assert not errors, [repr(error) for error in errors]
     qtbot.waitUntil(lambda: dialog.dismiss.isVisible(), timeout=5000)
+    qtbot.waitUntil(lambda: "play" in dialog._sections, timeout=5000)
     assert dialog._sections["play"][0].status == "triggered"
     assert dialog._sections["node"][0].status == "completed"
     assert "hello" in dialog._sections["node"][0].output

@@ -214,6 +214,9 @@ def run_local_backup(action, task, *, protected, locks):
             if not _unchanged(path, tree[path]):
                 raise ValueError(f"Backup source changed while archiving: {path}")
 
+        def validate_archive(zip_path):
+            validate_zip_archive(zip_path)
+
         assert_no_link_components(destination)
         stage = Path(mkdtemp(prefix=".snappy-backup-", dir=destination))
         try:
@@ -222,7 +225,7 @@ def run_local_backup(action, task, *, protected, locks):
                 staged,
                 entries,
                 message_callback=check_member,
-                validate=validate_zip_archive,
+                validate=validate_archive,
             )
             _check_stop(task)
             _require_safe_destination(archive, protected)
