@@ -127,7 +127,7 @@ def available_outputs(script, node, field):
     }
 
 
-def parse_expression(text, options):
+def parse_expression(text, options, *, allow_unknown_literals=False):
     parts = []
     end = 0
     for match in TOKEN.finditer(text):
@@ -138,6 +138,8 @@ def parse_expression(text, options):
             parts.append("{{")
         elif key in options:
             parts.append(options[key])
+        elif allow_unknown_literals:
+            parts.append(match.group(0))
         else:
             raise ValueError(f"Unknown or incompatible linked output: {key}")
         end = match.end()

@@ -103,6 +103,73 @@ def test_drag_link_and_enter_expression(qtbot, tmp_path, start_from_input_port, 
     assert editor.save()
 
 
+def test_unlinked_alert_preserves_template_braces_and_unescapes_literal(qtbot):
+    from PySide6.QtWidgets import QWidget
+
+    target = d.ShowAlert("alert", "Show message")
+    definition = replace(
+        script(),
+        nodes=(d.ManualTrigger("go", "Go"), target),
+        data_links=(),
+        field_bindings=(),
+    )
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    form = ScriptNodeForm(parent, node=target, script=definition)
+
+    form.message.setPlainText("Deploy {{project.name}}")
+    node, bindings, errors = form.draft_values()
+    assert node.message == "Deploy {{project.name}}"
+    assert bindings == ()
+    assert errors == ()
+
+    form.message.setPlainText(r"Deploy \{{project.name}}")
+    node, bindings, errors = form.draft_values()
+    assert node.message == "Deploy {{project.name}}"
+    assert bindings == ()
+    assert errors == ()
+
+
+def test_unlinked_replacement_saves_escaped_template_syntax_without_backslash(qtbot):
+    from PySide6.QtWidgets import QWidget
+
+    target = d.ReplaceText("replace", "Replace text")
+    definition = replace(
+        script(),
+        nodes=(d.ManualTrigger("go", "Go"), target),
+        data_links=(),
+        field_bindings=(),
+    )
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    form = ScriptNodeForm(parent, node=target, script=definition)
+    file_target, fields = form.file_fields[d.ReplaceText]
+    file_target["path"].setText("config.txt")
+    fields["find"].setText("old")
+
+    fields["replacement"].setText(r"Use \{{project.name}}")
+    node, bindings, errors = form.draft_values()
+    assert node.replacement == "Use {{project.name}}"
+    assert bindings == ()
+    assert errors == ()
+
+
+def test_linked_alert_escape_is_saved_as_literal(qtbot):
+    from PySide6.QtWidgets import QWidget
+
+    definition = replace(script(), field_bindings=())
+    target = definition.nodes[-1]
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    form = ScriptNodeForm(parent, node=target, script=definition)
+    form.message.setPlainText(r"Deploy \{{project.name}}")
+
+    node, bindings, errors = form.draft_values()
+    assert node.message == "Deploy {{project.name}}"
+    assert bindings == ()
+    assert errors == ()
+
+
 @pytest.mark.parametrize("automatic", [False, True])
 def test_paused_input_releases_worker_and_resumes(qtbot, tmp_path, automatic):
     shell = shutil.which("sh")

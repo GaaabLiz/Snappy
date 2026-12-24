@@ -278,8 +278,12 @@ class ScriptNodeForm(QWidget):
     def draft_values(self):
         """Return the editable definition and any fields that could not be parsed."""
         errors = []
-        bindings = self.bindings(errors)
-        return self.get_node(bindings=bindings, errors=errors), bindings, tuple(errors)
+        bindings, literals = self._parse_expressions(errors)
+        return (
+            self.get_node(bindings=bindings, literal_values=literals, errors=errors),
+            bindings,
+            tuple(errors),
+        )
 
     def _build_bindings(self, node):
         if isinstance(node, d.ShowAlert):
@@ -325,8 +329,9 @@ class ScriptNodeForm(QWidget):
     def _field_text(editor):
         return editor.toPlainText() if isinstance(editor, TextEdit) else editor.text()
 
-    def bindings(self, errors=None):
+    def _parse_expressions(self, errors=None):
         bindings = []
+        literal_values = {}
         for field, (editor, options, literal, was_bound) in self.expression_fields.items():
             if (
                 field == "snapshot"
@@ -334,10 +339,15 @@ class ScriptNodeForm(QWidget):
             ):
                 continue
             text = self._field_text(editor)
-            if text == literal and not was_bound:
+            if text == literal and not was_bound and r"\{{" not in text:
+                literal_values[field] = text
                 continue
             try:
-                parts = parse_expression(text, options)
+                parts = parse_expression(
+                    text,
+                    options,
+                    allow_unknown_literals=not options and not was_bound,
+                )
                 if (
                     field in ("first_only", "snapshot")
                     and text.strip()
@@ -349,6 +359,7 @@ class ScriptNodeForm(QWidget):
                 if errors is None:
                     raise
                 errors.append(describe_script_error(error))
+                literal_values[field] = text
                 bindings.extend(
                     item
                     for item in self.script.field_bindings
@@ -357,7 +368,12 @@ class ScriptNodeForm(QWidget):
                 continue
             if any(isinstance(part, d.OutputReference) for part in parts):
                 bindings.append(d.FieldBinding(self.node.id, field, parts))
-        return tuple(bindings)
+            else:
+                literal_values[field] = "".join(parts)
+        return tuple(bindings), literal_values
+
+    def bindings(self, errors=None):
+        return self._parse_expressions(errors)[0]
 
     def _page(self, title, icon=FluentIcon.SETTING):
         page = ScriptInspectorSection(self, tr(title), icon, expanded=True)
@@ -582,8 +598,12 @@ class ScriptNodeForm(QWidget):
             self.backup_local_folder.setText(node.local_folder)
             self.backup_directory.setText(node.backup_directory)
 
-    def get_node(self, *, bindings=None, errors=None) -> d.Node:
+    def get_node(self, *, bindings=None, literal_values=None, errors=None) -> d.Node:
         """Return the configured node; raise on invalid JSON or missing input."""
+        if bindings is None:
+            bindings, literal_values = self._parse_expressions(errors)
+        elif literal_values is None:
+            _, literal_values = self._parse_expressions(errors)
         cls = type(self.node)
         name = self.name.text().strip()
         if not name and errors is None:
@@ -593,11 +613,16 @@ class ScriptNodeForm(QWidget):
             name=name,
             description=self.description.text().strip(),
         )
-        bound = {item.field for item in (self.bindings() if bindings is None else bindings)}
+        bound = {item.field for item in bindings}
         if cls is d.InputNode:
             return cls(**common, value_type=self.node.value_type, prompt=self.prompt.text())
         if cls is d.ShowAlert:
-            return cls(**common, message="" if "message" in bound else self.message.toPlainText())
+            return cls(
+                **common,
+                message=""
+                if "message" in bound
+                else literal_values.get("message", self.message.toPlainText()),
+            )
         if cls is d.ManualTrigger:
             return cls(**common)
         if cls is d.AutomaticTrigger:
@@ -622,13 +647,16 @@ class ScriptNodeForm(QWidget):
                 raise ValueError(tr("Select a command."))
             return cls(**common, command_id=self.command.currentData() or "")
         if cls is d.ExtractZip:
-            return cls(**common, **self.zip_fields.parameters(linked_archive="archive" in bound))
+            parameters = self.zip_fields.parameters(linked_archive="archive" in bound)
+            if "archive" not in bound:
+                parameters["archive"] = literal_values.get("archive", parameters["archive"]).strip()
+            return cls(**common, **parameters)
         if cls is d.ReplaceLocalEntry:
             return cls(
                 **common,
                 source_directory=""
                 if "source_directory" in bound
-                else self.copy_source.text().strip(),
+                else literal_values.get("source_directory", self.copy_source.text()).strip(),
                 relative_path=self.copy_relative.text().strip(),
                 destination=self.copy_destination.text().strip(),
             )
@@ -654,7 +682,9 @@ class ScriptNodeForm(QWidget):
         target_fields, fields = self.file_fields[cls]
         target = d.FileTarget(
             **{
-                key: widget.currentData() if isinstance(widget, ComboBox) else widget.text().strip()
+                key: widget.currentData()
+                if isinstance(widget, ComboBox)
+                else literal_values.get(key, widget.text()).strip()
                 for key, widget in target_fields.items()
             }
         )
@@ -666,6 +696,9 @@ class ScriptNodeForm(QWidget):
             key: widget.isChecked() if isinstance(widget, CheckBox) else widget.text()
             for key, widget in fields.items()
         }
+        for key, value in literal_values.items():
+            if key in values and not isinstance(fields[key], CheckBox):
+                values[key] = value
         for key in bound.intersection(values):
             values[key] = getattr(self.node, key)
         if cls is d.SetJson and "value" not in bound:
