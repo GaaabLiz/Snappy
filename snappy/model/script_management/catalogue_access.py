@@ -13,14 +13,17 @@ class CatalogueActionCancelled(Exception):
     """Stop interrupted a script while it was waiting for catalogue access."""
 
 
-def run_catalogue_action(catalogue, action: Callable, *, is_cancelled, on_update=None):
+def run_catalogue_action(
+    catalogue, action: Callable, *, is_cancelled, on_update=None, translate_cancellation=True
+):
     """Execute on the current worker, holding the catalogue gate throughout.
 
     Capture the selected root before waiting and reject a changed selection or
     filesystem identity after acquisition. Remote identity verification uses
     the library's existing verifier on both sides of lock acquisition. The
     action must not dispatch work to a second worker or publish script history
-    while the lock is held.
+    while the lock is held. Catalogue event producers preserve the library's
+    cancellation signal for the surrounding dashboard operation.
     """
     selected = Path(catalogue.path_catalogue).absolute()
     assert_no_link_components(selected)
@@ -44,4 +47,6 @@ def run_catalogue_action(catalogue, action: Callable, *, is_cancelled, on_update
     try:
         return run_snapshot_operation(guarded, is_cancelled=is_cancelled, on_update=on_update)
     except SnapshotOperationCancelled as error:
+        if not translate_cancellation:
+            raise
         raise CatalogueActionCancelled("Catalogue wait cancelled") from error

@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import pytest
 from PySide6.QtCore import QObject, QTimer
 
 from snappy.controller.dashboard import DashboardController
@@ -72,7 +73,8 @@ def test_stop_while_queued_does_not_start_install(qtbot):
     assert not controller._script_install_queue
 
 
-def test_script_stop_cancels_worker_waiting_for_catalogue(qtbot, tmp_path):
+@pytest.mark.parametrize("script_stop", [False, True])
+def test_cancel_worker_waiting_for_catalogue(qtbot, tmp_path, script_stop):
     from threading import Event, Thread
 
     from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotOperationPhase
@@ -87,7 +89,8 @@ def test_script_stop_cancels_worker_waiting_for_catalogue(qtbot, tmp_path):
     catalogue = SnapshotCatalogue(tmp_path / "catalogue")
     bridge = CatalogueEventBridge(SimpleNamespace(publish=lambda _: None))
     held, release, stop, waiting = Event(), Event(), Event(), Event()
-    called, incomplete = [], []
+    called, incomplete, delivered, phases = [], [], [], []
+    bridge.delivery.publish = delivered.append
 
     def hold_catalogue():
         with catalogue_access(catalogue.path_catalogue):
@@ -95,6 +98,7 @@ def test_script_stop_cancels_worker_waiting_for_catalogue(qtbot, tmp_path):
             release.wait(5)
 
     def update(status):
+        phases.append(status.phase)
         if status.phase is SnapshotOperationPhase.WAITING_FOR_CATALOGUE:
             waiting.set()
 
@@ -116,15 +120,20 @@ def test_script_stop_cancels_worker_waiting_for_catalogue(qtbot, tmp_path):
                 ),
                 lambda: called.append("installed"),
             ),
-            is_cancelled=stop.is_set,
+            is_cancelled=stop.is_set if script_stop else None,
             update_dashboard=False,
             on_incomplete=incomplete.append,
         )
         qtbot.waitUntil(waiting.is_set, timeout=3000)
-        stop.set()
+        if script_stop:
+            stop.set()
+        else:
+            model.cancel_catalogue_wait()
         qtbot.waitUntil(lambda: bool(incomplete), timeout=3000)
         assert incomplete == [None]
-        assert not called
+        assert not called and not delivered
+        assert phases[-1] is SnapshotOperationPhase.CANCELLED
+        assert SnapshotOperationPhase.FAILED not in phases
     finally:
         release.set()
         thread.join(5)

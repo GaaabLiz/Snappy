@@ -48,7 +48,11 @@ def execute_catalogue_event(
 
     with defer_action_history():
         result, context, error = run_catalogue_action(
-            catalogue, under_lock, is_cancelled=is_cancelled, on_update=on_update
+            catalogue,
+            under_lock,
+            is_cancelled=is_cancelled,
+            on_update=on_update,
+            translate_cancellation=False,
         )
     if error is not None:
         logger.error("Could not capture script event: %s", type(error).__name__)
