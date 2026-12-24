@@ -4,6 +4,7 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
+from pylizlib.core.data.text.stream import StreamTextDecoder
 from pylizlib.core.os.shells import ShellFamily
 from pylizlib.qt.processes import ShellCommand, ShellRunner
 
@@ -36,7 +37,7 @@ class ShellActionHandler:
         self.stream_output = stream_output
         self.runner = runner or ShellRunner()
 
-    def __call__(self, action: d.Action, task):
+    def __call__(self, action: d.Action, task, *, stdout: Callable[[str], None] | None = None):
         if not isinstance(action, d.RunCommand):
             raise ValueError("Only command actions are supported by this handler")
         command = self.commands.get(action.command_id)
@@ -70,17 +71,36 @@ class ShellActionHandler:
             def output(text):
                 output_callback(action.id, text)
 
-        stream_output = None
-        if self.stream_output is not None:
-            stream_callback = self.stream_output
+        decoder = None
+        if stdout is not None:
+            encoding = (
+                "utf-8" if os.name == "nt" and command.interactive else command.output_encoding
+            )
+            decoder = StreamTextDecoder(encoding)
 
-            def stream_output(stream, data):
-                stream_callback(action.id, stream, data)
+        def stream_output(stream, data):
+            if self.stream_output is not None:
+                self.stream_output(action.id, stream, data)
+            if (
+                stream == "stdout"
+                and stdout is not None
+                and decoder is not None
+                and (text := decoder.decode(data))
+            ):
+                stdout(text)
 
-        return self.runner.run(
-            request,
-            output=output,
-            stream_output=stream_output,
-            is_cancelled=lambda: task.is_cancelled,
-            on_terminal=self.on_terminal,
-        )
+        try:
+            return self.runner.run(
+                request,
+                output=output,
+                stream_output=stream_output if self.stream_output or decoder is not None else None,
+                is_cancelled=lambda: task.is_cancelled,
+                on_terminal=self.on_terminal,
+            )
+        finally:
+            if (
+                stdout is not None
+                and decoder is not None
+                and (tail := decoder.decode(b"", final=True))
+            ):
+                stdout(tail)

@@ -8,7 +8,7 @@ from threading import Event
 
 from pylizlib.core.log.run_logs import RunLogStore
 from pylizlib.core.os.paths.safety import assert_no_link_components
-from pylizlib.qt.processes import CommandCancelled, CommandResult
+from pylizlib.qt.processes import CommandCancelled, CommandError, CommandResult
 from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
 from snappy.domain import script_definitions as d
@@ -229,6 +229,12 @@ class ExecutionService(QObject):
                 if isinstance(node, (d.Action, d.InputNode))
             ]
             values = {}
+            linked_command_outputs = {
+                part.node_id
+                for binding in prepared.execution.script.field_bindings
+                for part in binding.parts
+                if isinstance(part, d.OutputReference) and part.output == "output"
+            }
             outputs = {node.id: "" for node in actions}
             details = {node.id: "" for node in actions}
             truncated = {node.id: False for node in actions}
@@ -265,9 +271,26 @@ class ExecutionService(QObject):
                         prepared.execution.script, action, values
                     )
                     if isinstance(action, d.RunCommand):
+                        output_reference = d.OutputReference(action.id, "output")
+                        code_reference = d.OutputReference(action.id, "exit_code")
+                        chunks = [] if action.id in linked_command_outputs else None
                         with capture.open_command(indices[action.id]) as stream:
                             handler.stream_output = lambda node_id, name, data: stream(name, data)
-                            value = handler(action, task)
+                            try:
+                                value = handler(
+                                    action,
+                                    task,
+                                    stdout=chunks.append if chunks is not None else None,
+                                )
+                            except CommandError as failure:
+                                if failure.code is not None:
+                                    values[code_reference] = failure.code
+                                    if chunks is not None:
+                                        values[output_reference] = "".join(chunks)
+                                raise
+                        values[code_reference] = value.exit_code
+                        if chunks is not None:
+                            values[output_reference] = "".join(chunks)
                     elif isinstance(action, d.ExtractZip):
                         value = run_zip_extraction(
                             action,
@@ -397,20 +420,19 @@ class ExecutionService(QObject):
                     raise
                 except Exception as failure:
                     details[action.id] = str(failure)
+                    if isinstance(failure, CommandError) and failure.code is not None:
+                        details[action.id] += f" Exit code: {failure.code}"
                     lease.update_action(
                         d.ActionResult(
                             action.id,
                             action.name,
                             d.ActionStatus.FAILED,
-                            detail=str(failure),
+                            detail=details[action.id],
                             output=outputs[action.id],
                         )
                     )
                     raise
                 if isinstance(value, CommandResult):
-                    values[d.OutputReference(action.id, "exit_code")] = value.exit_code
-                    if not truncated[action.id]:
-                        values[d.OutputReference(action.id, "output")] = outputs[action.id]
                     details[action.id] = f"Exit code: {value.exit_code}"
                 elif isinstance(value, ZipExtractionResult):
                     values[d.OutputReference(action.id, "directory")] = str(value.directory)

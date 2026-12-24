@@ -267,13 +267,21 @@ def test_history_and_directory_io_run_outside_gui_thread(qtbot, tmp_path, monkey
     assert all(thread != main_thread for _, thread in observed)
 
 
-def test_full_output_is_kept_in_logs_with_bounded_preview(qtbot, tmp_path):
+@pytest.mark.parametrize("exit_code", [0, 7])
+def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, exit_code):
     executable = shutil.which("sh")
     if not executable:
         pytest.skip("POSIX shell is unavailable")
     now = datetime(2026, 1, 1, tzinfo=UTC)
     command = d.Command(
-        "cmd", "Echo", "Ada", now, now, "printf '%070000d' 0; printf error >&2", "sh", executable
+        "cmd",
+        "Echo",
+        "Ada",
+        now,
+        now,
+        f"printf '%070000d' 0; printf error >&2; exit {exit_code}",
+        "sh",
+        executable,
     )
     script = d.Script(
         "job",
@@ -281,20 +289,46 @@ def test_full_output_is_kept_in_logs_with_bounded_preview(qtbot, tmp_path):
         "Ada",
         now,
         now,
-        (d.ManualTrigger("play", "Play"), d.RunCommand("node", "Echo", command_id="cmd")),
+        (
+            d.ManualTrigger("play", "Play"),
+            d.RunCommand("node", "Echo", command_id="cmd"),
+            d.ShowAlert("alert", "Result"),
+        ),
+        stop_on_error=False,
+        data_links=(d.DataLink("node", "alert"),),
+        field_bindings=(
+            d.FieldBinding(
+                "alert",
+                "message",
+                (
+                    d.OutputReference("node", "output"),
+                    "|",
+                    d.OutputReference("node", "exit_code"),
+                ),
+            ),
+        ),
     )
     execution = d.Execution(
         uuid4().hex,
         script,
         "play",
         now,
-        results=(d.ActionResult("node", "Echo", d.ActionStatus.WAITING),),
+        results=(
+            d.ActionResult("node", "Echo", d.ActionStatus.WAITING),
+            d.ActionResult("alert", "Result", d.ActionStatus.WAITING),
+        ),
     )
     root = tmp_path / "execution"
     root.mkdir()
     history = ExecutionHistory(tmp_path / "history.sqlite")
     service = ExecutionService(history, root)
-    results = []
+    results, messages = [], []
+
+    def acknowledge(run_id, node, text):
+        messages.append(text)
+        service.acknowledge_alert(run_id, node.id)
+
+    service.alert_requested.connect(acknowledge)
     service.finished.connect(lambda run_id, result: results.append(result))
     service.start(PreparedExecution(execution, (command,), ()))
     qtbot.waitUntil(lambda: bool(results), timeout=8000)
@@ -304,6 +338,11 @@ def test_full_output_is_kept_in_logs_with_bounded_preview(qtbot, tmp_path):
     assert paths["stderr"].read_bytes() == b"error"
     assert len(results[0].results[0].output) == 65536
     assert "truncated" in results[0].results[0].detail
+    assert f"Exit code: {exit_code}" in results[0].results[0].detail
+    assert messages == ["0" * 70000 + f"|{exit_code}"]
+    expected = d.ExecutionStatus.COMPLETED_WITH_ERRORS if exit_code else d.ExecutionStatus.SUCCEEDED
+    assert results[0].status == expected
+    assert results[0].results[1].status == d.ActionStatus.COMPLETED
 
 
 def test_command_timeout_is_recorded_as_failure(qtbot, tmp_path):

@@ -63,6 +63,15 @@ Le preferenze `script_execution_retention_days`, `script_log_retention_days` e
 impostazioni. La nuova pagina e i relativi controlli saranno collegati nella
 fase 7; non modificano il comportamento della pagina precedente.
 
+## Porte dei comandi
+
+La porta `output` trasferisce tutto lo stdout decodificato ai nodi collegati.
+Per un comando interattivo trasferisce il flusso combinato del terminale.
+L'anteprima dello storico ha un limite separato, mentre i log conservano gli
+stream originali. Se un comando termina con un codice noto, `exit_code` lo
+rende disponibile anche quando il nodo fallisce e lo script prosegue.
+Timeout e annullamenti non producono un codice d'uscita sintetico.
+
 ## Esempi di storico
 
 - Comando riuscito: esecuzione `succeeded`, nodo `completed`, dettaglio
