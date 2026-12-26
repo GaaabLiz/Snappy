@@ -111,3 +111,22 @@ def test_long_node_form_scrolls_inside_small_editor(qtbot):
     assert target["path"].height() >= 25
     editor.close()
     qtbot.waitUntil(lambda: not editor.isVisible())
+
+
+def test_local_backup_previous_versions_setting_is_editable(qtbot):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    node = d.CreateBackup(
+        "backup",
+        "Backup",
+        source=d.TargetSource.LOCAL_FOLDER,
+        include_previous_versions=True,
+    )
+    editor = ScriptNodeForm(parent, node=node)
+
+    assert editor.backup_include_previous_versions.isChecked()
+    first = editor.get_node()
+    assert isinstance(first, d.CreateBackup) and first.include_previous_versions is True
+    editor.backup_include_previous_versions.setChecked(False)
+    second = editor.get_node()
+    assert isinstance(second, d.CreateBackup) and second.include_previous_versions is False

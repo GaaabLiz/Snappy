@@ -6,6 +6,7 @@ import os
 import shutil
 import stat
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -372,6 +373,15 @@ def _finish(journal, stage, record):
             for name, original, _ in record["entries"]
         )
         if retained:
+            retained_at = record.get("retained_at")
+            if not isinstance(retained_at, str):
+                record["retained_at"] = datetime.now(timezone.utc).isoformat()
+                AtomicFile.write_bytes(journal, json.dumps(record).encode())
+            from snappy.model.script_management.execution_tree_versions import (
+                register_retained_tree_versions,
+            )
+
+            register_retained_tree_versions(journal.parent, journal, stage, record)
             extracted = stage / "extracted"
             if extracted.is_dir():
                 try:
@@ -547,6 +557,8 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                 AtomicFile.write_bytes(journal, json.dumps(record).encode())
                 _finish(journal, stage, record)
                 raise
+            if record["retain_previous"]:
+                record["retained_at"] = datetime.now(timezone.utc).isoformat()
             record["done"] = True
             AtomicFile.write_bytes(journal, json.dumps(record).encode())
             preserve_stage = record["retain_previous"]

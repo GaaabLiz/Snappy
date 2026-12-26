@@ -3,6 +3,8 @@
 import getpass
 from dataclasses import fields, replace
 from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 from pylizlib.core.os.paths.safety import assert_no_link_components
@@ -34,10 +36,15 @@ from snappy.model.script_management.execution_history import (
 from snappy.model.script_management.execution_inspection import (
     inspect_execution,
 )
+from snappy.model.script_management.execution_local_copy import restore_retained_tree_version
 from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.execution_tree_publication import (
     pending_tree_publications,
     recover_tree_publications,
+)
+from snappy.model.script_management.execution_tree_versions import (
+    delete_retained_tree_version,
+    retained_tree_versions,
 )
 from snappy.model.script_management.imported_script import ImportedScriptSession
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
@@ -386,7 +393,6 @@ class ScriptWorkspaceController(QObject):
 
     def create_from_template(self):
         """Select a reviewed template and open an independent local draft."""
-        from pathlib import Path
 
         root = self.store.repositories_dir
 
@@ -573,7 +579,6 @@ class ScriptWorkspaceController(QObject):
         filename, _ = QFileDialog.getOpenFileName(self.view, tr("Import JSON"), "", "JSON (*.json)")
         if not filename:
             return
-        from pathlib import Path
 
         def read():
             preview = preview_exchange(Path(filename))
@@ -645,7 +650,6 @@ class ScriptWorkspaceController(QObject):
             )
             if not filename:
                 return
-            from pathlib import Path
 
             path = Path(filename)
 
@@ -677,7 +681,6 @@ class ScriptWorkspaceController(QObject):
 
     def _export_to_repository(self, parent, exchange, source_snapshot):
         """Review destination files before one transaction; never commit or push."""
-        from pathlib import Path
 
         from pylizlib.core.os.git import resolve_git
 
@@ -857,7 +860,6 @@ class ScriptWorkspaceController(QObject):
         choice = choose_item(manager, tr("Import source"), origins)
         if choice is None:
             return
-        from pathlib import Path
 
         if choice == origins[0]:
             filename, _ = QFileDialog.getOpenFileName(
@@ -1209,23 +1211,134 @@ class ScriptWorkspaceController(QObject):
         self._submit(lambda: ExecutionPublications(self.history).records(run_id), show)
 
     def _review_tree_recovery(self):
-        def show(records):
-            if not records:
+        def load():
+            return (
+                pending_tree_publications(self.history.locks),
+                retained_tree_versions(self.history.locks),
+            )
+
+        def show(result):
+            records, versions = result
+            items = []
+            for record in records:
+                destination = ", ".join(str(entry.destination) for entry in record.entries)
+                scope = destination or record.stage or record.journal
+                items.append(("publication", record, f"{scope} — {record.journal.name}"))
+            for version in versions:
+                destination = (
+                    str(version.destination)
+                    if version.destination is not None
+                    else tr("Unavailable")
+                )
+                size = (
+                    f"{version.size_bytes} bytes"
+                    if version.size_bytes is not None
+                    else tr("Unavailable")
+                )
+                items.append(
+                    (
+                        "retained",
+                        version,
+                        f"{tr('Previous version')} — {destination} — {size} — {version.id[:8]}",
+                    )
+                )
+            if not items:
                 show_message(
                     self.view,
                     tr("Recovery copies"),
                     tr("No recovery copies need review."),
                 )
                 return
-            labels = []
-            for record in records:
-                destination = ", ".join(str(entry.destination) for entry in record.entries)
-                scope = destination or record.stage or record.journal
-                labels.append(f"{scope} — {record.journal.name}")
-            selected = choose_item(self.view, tr("Recovery copies"), labels)
+            selected = choose_item(
+                self.view, tr("Recovery copies"), [label for _, _, label in items]
+            )
             if selected is None:
                 return
-            record = records[labels.index(selected)]
+            kind, record, _ = items[[label for _, _, label in items].index(selected)]
+            if kind == "retained":
+                version = record
+                size = (
+                    str(version.size_bytes) if version.size_bytes is not None else tr("Unavailable")
+                )
+                details = (
+                    f"{tr('Current destination:')} {version.destination or tr('Unavailable')}\n"
+                    f"{tr('Previous version path:')} {version.recovery_path or tr('Unavailable')}\n"
+                    f"{tr('Created:')} {version.created_at or tr('Unavailable')}\n"
+                    f"{tr('Current size:')} "
+                    f"{size} bytes\n"
+                    f"{tr('Recovery state:')} "
+                    f"{tr('Ready') if version.status == 'valid' else tr('Damaged')}"
+                )
+                if version.problem:
+                    details += f"\n{tr('Problem:')} {version.problem}"
+                if (
+                    version.status != "valid"
+                    or version.destination is None
+                    or version.recovery_path is None
+                ):
+                    show_message(self.view, tr("Recovery copies"), details)
+                    return
+                choice = choose_detailed_item(
+                    self.view,
+                    tr("Recovery copies"),
+                    details,
+                    (
+                        tr("Open previous version folder"),
+                        tr("Restore previous version"),
+                        tr("Delete previous version"),
+                    ),
+                )
+                if choice == tr("Open previous version folder"):
+                    try:
+                        path = version.recovery_path
+                        assert_no_link_components(path)
+                        folder = path if path.is_dir() else path.parent
+                        if not folder.is_dir() or not QDesktopServices.openUrl(
+                            QUrl.fromLocalFile(str(folder))
+                        ):
+                            raise OSError("Could not open previous version folder")
+                    except (OSError, ValueError):
+                        show_message(
+                            self.view,
+                            tr("Recovery copies"),
+                            tr("Recovery copy is unavailable."),
+                        )
+                elif choice == tr("Restore previous version"):
+
+                    def restore():
+                        return restore_retained_tree_version(
+                            version.id,
+                            SimpleNamespace(is_cancelled=False),
+                            protected=(
+                                *getattr(self.service, "protected", ()),
+                                *getattr(self.service, "storage_paths", ()),
+                            ),
+                            locks=self.history.locks,
+                        )
+
+                    self._submit(
+                        restore,
+                        lambda _: show_message(
+                            self.view,
+                            tr("Recovery copies"),
+                            tr("Previous version restored."),
+                        ),
+                    )
+                elif choice == tr("Delete previous version") and confirm(
+                    self.view,
+                    tr("Recovery copies"),
+                    tr("Deleting this previous version cannot be undone. Continue?"),
+                ):
+                    self._submit(
+                        lambda: delete_retained_tree_version(self.history.locks, version.id),
+                        lambda _: show_message(
+                            self.view,
+                            tr("Recovery copies"),
+                            tr("Previous version deleted."),
+                        ),
+                    )
+                return
+
             recovery_folder = record.stage if record.stage is not None else tr("Unavailable")
             status = {
                 "valid": tr("Ready"),
@@ -1285,7 +1398,7 @@ class ScriptWorkspaceController(QObject):
                     ),
                 )
 
-        self._submit(lambda: pending_tree_publications(self.history.locks), show)
+        self._submit(load, show)
 
     def _poll_history(self):
         # Wait for the current refresh so polling cannot invalidate a slow read.

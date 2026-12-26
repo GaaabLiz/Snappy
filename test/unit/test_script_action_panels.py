@@ -149,6 +149,7 @@ def test_local_backup_configuration_switches_from_snapshot_to_absolute_folders(e
     form.backup_source.setCurrentIndex(form.backup_source.findData(d.TargetSource.LOCAL_FOLDER))
     assert form.backup_type.isHidden()
     assert form.backup_local_folder.isVisible()
+    assert not form.backup_include_previous_versions.isHidden()
     form.backup_local_folder.setText(str(tmp_path / "config"))
     form.backup_directory.setText(str(tmp_path / "archives"))
     assert editor.session.script.nodes[-1].source is d.TargetSource.LOCAL_FOLDER

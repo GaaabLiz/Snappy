@@ -173,3 +173,42 @@ def test_recovery_preserves_edited_published_tree(
             previous /= "package"
         previous_file = previous / "nested" / "entry.txt" if entry_type == "directory" else previous
         assert previous_file.read_text(encoding="utf-8") == "original"
+
+
+def test_retained_version_registration_is_idempotent_after_recovery(tmp_path, monkeypatch):
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "entry.txt"
+    target.write_text("original", encoding="utf-8")
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "entry.txt").write_text("replacement", encoding="utf-8")
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    action = d.ReplaceLocalEntry(
+        "copy",
+        "Copy",
+        source_directory=str(source),
+        relative_path="entry.txt",
+        destination=str(target),
+    )
+    remove_journal = execution_tree_publication._remove_journal
+
+    def crash_before_journal_removal(_journal):
+        raise _SimulatedCrash
+
+    monkeypatch.setattr(execution_tree_publication, "_remove_journal", crash_before_journal_removal)
+    with pytest.raises(_SimulatedCrash):
+        run_local_replacement(
+            action, SimpleNamespace(is_cancelled=False), protected=(), locks=locks
+        )
+
+    [registered_before_recovery] = retained_tree_versions(locks)
+    monkeypatch.setattr(execution_tree_publication, "_remove_journal", remove_journal)
+
+    assert execution_tree_publication.recover_tree_publications(locks) == ()
+    [registered_after_recovery] = retained_tree_versions(locks)
+    assert registered_after_recovery == registered_before_recovery
+    assert target.read_text(encoding="utf-8") == "replacement"

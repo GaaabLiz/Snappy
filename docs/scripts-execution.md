@@ -70,6 +70,16 @@ Una directory personalizzata deve essere assoluta, esistente e separata dal
 deposito gestito, dai cataloghi, dai checkout e dagli altri percorsi protetti.
 Le directory personalizzate non vengono pulite da Snappy.
 
+Le azioni «Sostituisci file o cartella» e «Estrai ZIP» conservano le versioni
+precedenti quando pubblicano una destinazione già esistente. «Copie di
+recupero» elenca queste versioni registrate, ne mostra la dimensione attuale e
+permette di aprire la cartella, ripristinare una versione o eliminarla dopo una
+conferma. Snappy non elimina automaticamente le versioni precedenti. Una copia
+locale ZIP esclude per impostazione iniziale le versioni registrate; la casella
+«Includi le versioni precedenti di Snappy» del singolo nodo di backup permette
+di includerle. Cartelle non registrate non vengono riconosciute o escluse in
+base al solo nome.
+
 La pulizia riguarda solo directory gestite, scadute e con marker verificato.
 La conservazione predefinita è di 30 giorni dopo la conclusione; eventuali
 materiali di recupero, attività ancora attive, percorsi protetti o condizioni

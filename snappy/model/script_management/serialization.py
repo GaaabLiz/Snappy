@@ -64,9 +64,12 @@ def _encode(value):
             raise ValueError("Unknown node type")
         category, kind = matches[0]
         data = {field.name: _encode(getattr(value, field.name)) for field in fields(value)}
-        if isinstance(value, d.CreateBackup) and value.source is not d.TargetSource.LOCAL_FOLDER:
-            data.pop("local_folder")
-            data.pop("backup_directory")
+        if isinstance(value, d.CreateBackup):
+            if value.source is not d.TargetSource.LOCAL_FOLDER:
+                data.pop("local_folder")
+                data.pop("backup_directory")
+            if not value.include_previous_versions:
+                data.pop("include_previous_versions")
         return {
             "id": data.pop("id"),
             "name": data.pop("name"),
@@ -160,7 +163,9 @@ def _decode(value, annotation):
             annotation is d.CreateBackup
             and value.get("source") != d.TargetSource.LOCAL_FOLDER.value
         ):
-            optional = {"local_folder", "backup_directory"}
+            optional = {"local_folder", "backup_directory", "include_previous_versions"}
+        elif annotation is d.CreateBackup:
+            optional = {"include_previous_versions"}
         if annotation is d.Script:
             optional = {"icon", "color", "data_links", "field_bindings"}
         if set(value) - names or names - set(value) - optional:

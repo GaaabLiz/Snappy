@@ -285,6 +285,7 @@ class CreateBackup(Action):
     snapshot_id: str = ""
     local_folder: str = ""
     backup_directory: str = ""
+    include_previous_versions: bool = False
 
 
 @dataclass(frozen=True)

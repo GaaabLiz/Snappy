@@ -261,10 +261,14 @@ def _validate_node(resource, node, report):
         check(_text, node.catalogue_id, "catalogue", required=True)
         check(_text, node.snapshot_id, "snapshot", required=True)
     elif isinstance(node, d.CreateBackup):
-        if not isinstance(node.source, d.TargetSource) or not isinstance(
-            node.backup_type, d.BackupType
+        if (
+            not isinstance(node.source, d.TargetSource)
+            or not isinstance(node.backup_type, d.BackupType)
+            or type(node.include_previous_versions) is not bool
         ):
             report("Invalid backup settings")
+        elif node.include_previous_versions and node.source is not d.TargetSource.LOCAL_FOLDER:
+            report("Previous versions can only be included in a local folder backup")
         if node.source is d.TargetSource.LOCAL_FOLDER:
             if node.catalogue_id or node.snapshot_id or "snapshot" in bound:
                 report("A local folder backup cannot use a snapshot")

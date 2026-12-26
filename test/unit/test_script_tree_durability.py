@@ -88,8 +88,9 @@ def test_publish_syncs_staged_tree_before_journal_and_renames(tmp_path, monkeypa
         return sync_staged_tree(path)
 
     def record_journal(path, contents, opener=None):
-        record = json.loads(contents)
-        events.append("journal-done" if record["done"] else "journal-prepared")
+        if path.name.startswith("tree-publication-"):
+            record = json.loads(contents)
+            events.append("journal-done" if record["done"] else "journal-prepared")
         return write_bytes(path, contents, opener=opener)
 
     def record_rename(source, destination, **kwargs):

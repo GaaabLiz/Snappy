@@ -1,0 +1,303 @@
+"""Manage explicitly registered previous trees retained by script publication."""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+from pylizlib.core.os.filesystem.atomic import AtomicFile
+from pylizlib.core.os.filesystem.durability import sync_directory
+from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
+from pylizlib.core.os.paths.safety import assert_no_link_components
+
+from snappy.model.script_management.execution_tree_publication import (
+    _identity,
+    _paths,
+    _valid_tree_identity,
+    _verify_stage,
+)
+from snappy.model.script_management.repository_lock import repository_lock
+
+_REGISTRY_NAME = "tree-retained-versions.json"
+_REGISTRY_VERSION = 1
+
+
+@dataclass(frozen=True)
+class RetainedTreeVersion:
+    """One registered previous entry with its current size and recovery state."""
+
+    id: str
+    kind: str
+    destination: Path | None
+    recovery_path: Path | None
+    stage: Path | None
+    created_at: str | None
+    size_bytes: int | None
+    status: str
+    problem: str | None = None
+
+
+def _registry_path(locks: Path) -> Path:
+    return locks / _REGISTRY_NAME
+
+
+def _read_registry(locks: Path) -> list[object]:
+    path = _registry_path(locks)
+    assert_no_link_components(path)
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return []
+    data = json.loads(AtomicFile.read_bytes(path))
+    if (
+        not isinstance(data, dict)
+        or type(data.get("version")) is not int
+        or data.get("version") != _REGISTRY_VERSION
+        or not isinstance(data.get("versions"), list)
+    ):
+        raise ValueError(f"Invalid retained tree version registry: {path}")
+    return data["versions"]
+
+
+def _write_registry(locks: Path, records: list[object]) -> None:
+    path = _registry_path(locks)
+    assert_no_link_components(path)
+    data = {"version": _REGISTRY_VERSION, "versions": records}
+    AtomicFile.write_bytes(
+        path, json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    )
+
+
+def _version_id(transaction_id: str, name: str) -> str:
+    return hashlib.sha256(f"{transaction_id}\0{name}".encode("utf-8")).hexdigest()
+
+
+def _validate_record(record: object, *, allow_missing: bool = False):
+    if not isinstance(record, dict):
+        raise ValueError("Invalid retained tree version record")
+    transaction_id = record.get("transaction_id")
+    kind = record.get("kind")
+    name = record.get("name")
+    stage_value = record.get("stage")
+    if (
+        not isinstance(transaction_id, str)
+        or not re.fullmatch(r"tree-publication-[0-9a-f]{32}", transaction_id)
+        or kind not in {"copy", "zip"}
+        or not isinstance(name, str)
+        or not name
+        or Path(name).name != name
+        or name in {".", ".."}
+        or not isinstance(stage_value, str)
+    ):
+        raise ValueError("Invalid retained tree version identity")
+    stage = Path(stage_value)
+    stage_record = {
+        "kind": kind,
+        "parent": record.get("parent"),
+        "stage_identity": record.get("stage_identity"),
+    }
+    if (
+        not isinstance(record.get("id"), str)
+        or record["id"] != _version_id(transaction_id, name)
+        or not _valid_tree_identity(stage_record["parent"])
+        or not _valid_tree_identity(stage_record["stage_identity"])
+        or not stage.is_absolute()
+        or ".." in stage.parts
+    ):
+        raise ValueError("Invalid retained tree version path record")
+    _verify_stage(stage, stage_record)
+    _, destination, recovery = _paths(stage, kind, name)
+    if record.get("destination") != str(destination) or record.get("recovery_path") != str(
+        recovery
+    ):
+        raise ValueError("Retained tree version paths do not match its publication")
+    original = record.get("original")
+    if not _valid_tree_identity(original):
+        raise ValueError("Invalid retained original identity")
+    current = _identity(recovery)
+    if current is None and allow_missing:
+        pass
+    elif current != original:
+        raise ValueError(f"Retained original changed identity: {recovery}")
+    created_at = record.get("created_at")
+    if not isinstance(created_at, str):
+        raise ValueError("Invalid retained tree version timestamp")
+    timestamp = datetime.fromisoformat(created_at)
+    if timestamp.utcoffset() is None:
+        raise ValueError("Retained tree version timestamp must be timezone aware")
+    return stage, destination, recovery, created_at
+
+
+def _tree_size(path: Path) -> int:
+    info = path.lstat()
+    if stat.S_ISREG(info.st_mode):
+        return info.st_size
+    if not stat.S_ISDIR(info.st_mode):
+        raise ValueError(f"Unsupported retained tree entry: {path}")
+    size = 0
+    for entry, metadata in iter_tree_entry_stats_strict(path):
+        if stat.S_ISREG(metadata.st_mode):
+            size += metadata.st_size
+        elif not stat.S_ISDIR(metadata.st_mode):
+            raise ValueError(f"Unsupported retained tree entry: {entry}")
+    return size
+
+
+def _view_record(record: object) -> RetainedTreeVersion:
+    record_dict = record if isinstance(record, dict) else {}
+    version_id = record_dict.get("id")
+    identity = version_id if isinstance(version_id, str) else "unknown"
+    kind_value = record_dict.get("kind")
+    kind = kind_value if isinstance(kind_value, str) else "unknown"
+    destination = (
+        Path(record_dict["destination"])
+        if isinstance(record_dict.get("destination"), str)
+        else None
+    )
+    recovery = (
+        Path(record_dict["recovery_path"])
+        if isinstance(record_dict.get("recovery_path"), str)
+        else None
+    )
+    stage = Path(record_dict["stage"]) if isinstance(record_dict.get("stage"), str) else None
+    created_at = record_dict.get("created_at")
+    if not isinstance(created_at, str):
+        created_at = None
+    try:
+        _validate_record(record)
+        if recovery is None:
+            raise ValueError("Retained recovery path is unavailable")
+        return RetainedTreeVersion(
+            identity, kind, destination, recovery, stage, created_at, _tree_size(recovery), "valid"
+        )
+    except (OSError, TypeError, ValueError) as error:
+        return RetainedTreeVersion(
+            identity, kind, destination, recovery, stage, created_at, None, "damaged", str(error)
+        )
+
+
+def _locked_records(locks: Path) -> list[object]:
+    with repository_lock(locks / "tree-publication.lock"):
+        return _read_registry(locks)
+
+
+def retained_tree_versions(locks: Path) -> tuple[RetainedTreeVersion, ...]:
+    """List registered copies, measuring their current occupied file bytes."""
+    records = _locked_records(Path(locks))
+    versions = [_view_record(record) for record in records]
+    return tuple(
+        sorted(versions, key=lambda version: (version.created_at or "", version.id), reverse=True)
+    )
+
+
+def retained_tree_version(locks: Path, version_id: str) -> RetainedTreeVersion:
+    """Load one retained entry by its stable registry ID."""
+    for record in _locked_records(Path(locks)):
+        if isinstance(record, dict) and record.get("id") == version_id:
+            return _view_record(record)
+    raise KeyError(version_id)
+
+
+def retained_tree_exclusion_paths(locks: Path) -> tuple[Path, ...]:
+    """Return only verified previous entries that local backups may omit."""
+    records = _locked_records(Path(locks))
+    paths = []
+    for record in records:
+        try:
+            _, _, recovery, _ = _validate_record(record)
+        except (OSError, TypeError, ValueError):
+            continue
+        if recovery.exists():
+            paths.append(recovery)
+    return tuple(paths)
+
+
+def register_retained_tree_versions(
+    locks: Path, journal: Path, stage: Path, publication: dict
+) -> None:
+    """Persist every original entry retained by one committed publication."""
+    records = _read_registry(locks)
+    by_id = {record.get("id"): record for record in records if isinstance(record, dict)}
+    created_at = publication.get("retained_at")
+    if not isinstance(created_at, str):
+        created_at = datetime.now(timezone.utc).isoformat()
+    timestamp = datetime.fromisoformat(created_at)
+    if timestamp.utcoffset() is None:
+        raise ValueError("Retained tree version timestamp must be timezone aware")
+    for name, original, _ in publication.get("entries", []):
+        if original is None:
+            continue
+        _, destination, recovery = _paths(stage, publication["kind"], name)
+        if _identity(recovery) != original:
+            raise OSError(f"Retained original changed identity before registration: {recovery}")
+        version_id = _version_id(journal.stem, name)
+        record = {
+            "id": version_id,
+            "transaction_id": journal.stem,
+            "kind": publication["kind"],
+            "name": name,
+            "stage": str(stage),
+            "stage_identity": publication["stage_identity"],
+            "parent": publication["parent"],
+            "original": original,
+            "destination": str(destination),
+            "recovery_path": str(recovery),
+            "created_at": created_at,
+        }
+        existing = by_id.get(version_id)
+        if existing is not None:
+            if existing != record:
+                raise ValueError("Retained tree version ID conflicts with its registry record")
+            continue
+        records.append(record)
+        by_id[version_id] = record
+    _write_registry(locks, records)
+
+
+def _remove_entry(path: Path, expected_identity: list[int]) -> None:
+    assert_no_link_components(path)
+    if _identity(path) != expected_identity:
+        raise OSError(f"Retained original changed identity before deletion: {path}")
+    info = path.lstat()
+    if stat.S_ISDIR(info.st_mode):
+        if not shutil.rmtree.avoids_symlink_attacks or not hasattr(os, "O_DIRECTORY"):
+            raise OSError("Safe retained version cleanup is unavailable on this platform")
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+    sync_directory(path.parent)
+
+
+def _remove_empty_stage(stage: Path) -> None:
+    for directory in (stage / "previous", stage):
+        try:
+            directory.rmdir()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            break
+        sync_directory(directory.parent)
+
+
+def delete_retained_tree_version(locks: Path, version_id: str) -> None:
+    """Delete one explicitly selected, identity-verified previous entry."""
+    locks = Path(locks)
+    with repository_lock(locks / "tree-publication.lock"):
+        records = _read_registry(locks)
+        record = next(
+            (item for item in records if isinstance(item, dict) and item.get("id") == version_id),
+            None,
+        )
+        if record is None:
+            raise KeyError(version_id)
+        stage, _, recovery, _ = _validate_record(record, allow_missing=True)
+        if recovery.exists():
+            _remove_entry(recovery, record["original"])
+        records.remove(record)
+        _write_registry(locks, records)
+        _remove_empty_stage(stage)

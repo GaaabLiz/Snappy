@@ -282,3 +282,16 @@ def test_invalid_local_dependency_is_not_accepted():
     bad = replace(VAR, type=d.VariableType.NUMBER, value="not a number")
     with pytest.raises(ValueError):
         find_local_problems(SCRIPT, commands=(CMD,), variables=(bad,))
+
+
+def test_previous_versions_are_valid_only_for_local_folder_backups():
+    action = d.CreateBackup(
+        "backup",
+        "Backup",
+        source=d.TargetSource.EVENT,
+        include_previous_versions=True,
+    )
+    script = replace(SCRIPT, nodes=(d.ManualTrigger("play", "Play"), action))
+
+    with pytest.raises(ValueError, match="local folder backup"):
+        validate_structure(script)

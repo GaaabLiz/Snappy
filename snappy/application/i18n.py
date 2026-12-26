@@ -19,6 +19,10 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Crea un backup di uno snapshot o di una cartella locale."
     },
     "Backup directory": {"it": "Cartella dei backup"},
+    "Include previous Snappy versions": {"it": "Includi le versioni precedenti di Snappy"},
+    "Previous versions can only be included in a local folder backup": {
+        "it": "Le versioni precedenti si possono includere solo nel backup di una cartella locale"
+    },
     "Source folder": {"it": "Cartella sorgente"},
     "Relative path to copy": {"it": "Percorso relativo da copiare"},
     "Destination path": {"it": "Percorso di destinazione"},
@@ -2727,6 +2731,19 @@ _translations: dict[str, dict[str, str]] = {
         )
     },
     "Recovery copies": {"it": "Copie di recupero"},
+    "Previous version": {"it": "Versione precedente"},
+    "Current destination:": {"it": "Destinazione attuale:"},
+    "Previous version path:": {"it": "Percorso della versione precedente:"},
+    "Created:": {"it": "Creata:"},
+    "Current size:": {"it": "Dimensione attuale:"},
+    "Open previous version folder": {"it": "Apri cartella della versione precedente"},
+    "Restore previous version": {"it": "Ripristina versione precedente"},
+    "Delete previous version": {"it": "Elimina versione precedente"},
+    "Deleting this previous version cannot be undone. Continue?": {
+        "it": "L’eliminazione di questa versione precedente è definitiva. Continuare?"
+    },
+    "Previous version restored.": {"it": "Versione precedente ripristinata."},
+    "Previous version deleted.": {"it": "Versione precedente eliminata."},
     "Recovery state:": {"it": "Stato del recupero:"},
     "Problem:": {"it": "Problema:"},
     "Ready": {"it": "Pronto"},

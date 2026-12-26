@@ -179,6 +179,10 @@ class ScriptNodeForm(QWidget):
         self.backup_snapshot = self._identity(form, "Snapshot ID", "snapshot")
         self.backup_local_folder = self._directory_field(form, "Local folder")
         self.backup_directory = self._directory_field(form, "Backup directory")
+        self.backup_include_previous_versions = CheckBox(
+            tr("Include previous Snappy versions"), backup
+        )
+        form.addRow(self.backup_include_previous_versions)
         self.page_indexes[d.CreateBackup] = self.pages.addWidget(backup)
         copy, form = self._page("Replace file or folder", FluentIcon.COPY)
         self.copy_source = self._directory_field(form, "Source folder")
@@ -253,6 +257,7 @@ class ScriptNodeForm(QWidget):
         self.backup_form.setRowVisible(self.backup_type, not local)
         for widget in (self.backup_local_folder, self.backup_directory):
             self.backup_form.setRowVisible(widget.parentWidget(), local)
+        self.backup_form.setRowVisible(self.backup_include_previous_versions, local)
 
     def update_choices(self, script, commands):
         previous = self.script
@@ -621,6 +626,7 @@ class ScriptNodeForm(QWidget):
             self.backup_snapshot.setText(node.snapshot_id)
             self.backup_local_folder.setText(node.local_folder)
             self.backup_directory.setText(node.backup_directory)
+            self.backup_include_previous_versions.setChecked(node.include_previous_versions)
 
     def get_node(self, *, bindings=None, literal_values=None, errors=None) -> d.Node:
         """Return the configured node; raise on invalid JSON or missing input."""
@@ -708,6 +714,9 @@ class ScriptNodeForm(QWidget):
                 snapshot_id=self.backup_snapshot.text().strip() if configured else "",
                 local_folder=self.backup_local_folder.text().strip() if local else "",
                 backup_directory=self.backup_directory.text().strip() if local else "",
+                include_previous_versions=(
+                    self.backup_include_previous_versions.isChecked() if local else False
+                ),
             )
         target_fields, fields = self.file_fields[cast(FileNodeType, cls)]
         target = d.FileTarget(

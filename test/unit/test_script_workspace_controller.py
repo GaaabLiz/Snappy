@@ -942,6 +942,10 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
 
     from pylizlib.core.os.filesystem.atomic import AtomicFile
 
+    from snappy.model.script_management.execution_tree_publication import (
+        _tree_content_fingerprint,
+    )
+
     store, history, service = setup_workspace(tmp_path)
     destination = tmp_path / "destination"
     destination.mkdir()
@@ -969,6 +973,7 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
                 "entries": [
                     ["one", [original.st_dev, original.st_ino], [staged.st_dev, staged.st_ino]]
                 ],
+                "published_content": {"one": _tree_content_fingerprint(replacement, lambda: None)},
             }
         ).encode(),
     )
@@ -1044,3 +1049,164 @@ def test_workspace_shows_unavailable_definition_and_explains_blocked_removal(
     controller.refresh()
     qtbot.waitUntil(lambda: not controller.view.definition_issues.text())
     assert "job" in controller.view.cards
+
+
+def test_workspace_can_manually_delete_a_registered_previous_version(qtbot, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from snappy.model.script_management.execution_local_copy import run_local_replacement
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+
+    store, history, service = setup_workspace(tmp_path)
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "settings.txt").write_text("new", encoding="utf-8")
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "settings.txt"
+    target.write_text("old", encoding="utf-8")
+    run_local_replacement(
+        d.ReplaceLocalEntry(
+            "copy",
+            "Copy",
+            source_directory=str(source),
+            relative_path="settings.txt",
+            destination=str(target),
+        ),
+        SimpleNamespace(is_cancelled=False),
+        protected=(),
+        locks=history.locks,
+    )
+    [version] = retained_tree_versions(history.locks)
+    assert version.recovery_path is not None
+    recovery_path = version.recovery_path
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    messages = []
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_item",
+        lambda parent, title, labels: labels[0],
+    )
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_detailed_item",
+        lambda parent, title, details, choices: script_workspace.tr("Delete previous version"),
+    )
+    monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+
+    controller.view.tree_recovery_action.trigger()
+
+    qtbot.waitUntil(lambda: not recovery_path.exists(), timeout=5000)
+    qtbot.waitUntil(lambda: bool(messages), timeout=5000)
+    assert messages == [script_workspace.tr("Previous version deleted.")]
+    assert retained_tree_versions(history.locks) == ()
+    assert controller.pool.waitForDone(5000)
+
+
+def test_workspace_can_open_a_registered_previous_version_folder(qtbot, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from snappy.model.script_management.execution_local_copy import run_local_replacement
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+
+    store, history, service = setup_workspace(tmp_path)
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "settings.txt").write_text("new", encoding="utf-8")
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "settings.txt"
+    target.write_text("old", encoding="utf-8")
+    run_local_replacement(
+        d.ReplaceLocalEntry(
+            "copy",
+            "Copy",
+            source_directory=str(source),
+            relative_path="settings.txt",
+            destination=str(target),
+        ),
+        SimpleNamespace(is_cancelled=False),
+        protected=(),
+        locks=history.locks,
+    )
+    [version] = retained_tree_versions(history.locks)
+    assert version.recovery_path is not None
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    opened = []
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_item",
+        lambda parent, title, labels: labels[0],
+    )
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_detailed_item",
+        lambda parent, title, details, choices: script_workspace.tr("Open previous version folder"),
+    )
+    monkeypatch.setattr(
+        script_workspace.QDesktopServices,
+        "openUrl",
+        lambda url: opened.append(url.toLocalFile()) or True,
+    )
+
+    controller.view.tree_recovery_action.trigger()
+
+    qtbot.waitUntil(lambda: bool(opened), timeout=5000)
+    assert opened == [str(version.recovery_path.parent)]
+    assert version.recovery_path.exists()
+    assert controller.pool.waitForDone(5000)
+
+
+def test_workspace_can_restore_a_registered_previous_version(qtbot, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from snappy.model.script_management.execution_local_copy import run_local_replacement
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+
+    store, history, service = setup_workspace(tmp_path)
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "settings.txt").write_text("new", encoding="utf-8")
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "settings.txt"
+    target.write_text("old", encoding="utf-8")
+    run_local_replacement(
+        d.ReplaceLocalEntry(
+            "copy",
+            "Copy",
+            source_directory=str(source),
+            relative_path="settings.txt",
+            destination=str(target),
+        ),
+        SimpleNamespace(is_cancelled=False),
+        protected=(),
+        locks=history.locks,
+    )
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    messages = []
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_item",
+        lambda parent, title, labels: labels[0],
+    )
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_detailed_item",
+        lambda parent, title, details, choices: script_workspace.tr("Restore previous version"),
+    )
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+
+    controller.view.tree_recovery_action.trigger()
+
+    qtbot.waitUntil(
+        lambda: target.exists() and target.read_text(encoding="utf-8") == "old", timeout=5000
+    )
+    qtbot.waitUntil(lambda: len(retained_tree_versions(history.locks)) == 2, timeout=5000)
+    qtbot.waitUntil(lambda: bool(messages), timeout=5000)
+    assert messages == [script_workspace.tr("Previous version restored.")]
+    assert controller.pool.waitForDone(5000)

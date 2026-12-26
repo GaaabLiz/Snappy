@@ -9,6 +9,10 @@ from snappy.model.script_management import execution_local_copy
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution
+from snappy.model.script_management.execution_tree_versions import (
+    delete_retained_tree_version,
+    retained_tree_versions,
+)
 from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 
 
@@ -196,3 +200,173 @@ def test_replacement_rejects_traversal_and_protected_destinations(tmp_path):
                 action, task, protected=(target / "keep",), locks=lock_root
             )
     assert (target / "keep").is_file()
+
+
+def _replace_existing_entry(tmp_path, *, contents="new"):
+    source = tmp_path / "incoming"
+    source.mkdir()
+    (source / "app").mkdir()
+    (source / "app" / "state.json").write_text(contents, encoding="utf-8")
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "app"
+    target.mkdir()
+    (target / "state.json").write_text("old", encoding="utf-8")
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    action = d.ReplaceLocalEntry(
+        "copy",
+        "Copy",
+        source_directory=str(source),
+        relative_path="app",
+        destination=str(target),
+    )
+    result = execution_local_copy.run_local_replacement(
+        action, SimpleNamespace(is_cancelled=False), protected=(), locks=locks
+    )
+    return target, result, locks
+
+
+def test_previous_versions_are_registered_with_current_size(tmp_path):
+    target, result, locks = _replace_existing_entry(tmp_path)
+
+    versions = retained_tree_versions(locks)
+
+    assert len(versions) == 1
+    assert versions[0].destination == target
+    recovery_path = versions[0].recovery_path
+    assert recovery_path is not None
+    assert recovery_path == result.recovery_path
+    assert versions[0].size_bytes == len(b"old")
+    assert versions[0].status == "valid"
+    assert (recovery_path / "state.json").read_text(encoding="utf-8") == "old"
+
+
+def test_manual_restore_retains_the_current_destination(tmp_path):
+    from snappy.model.script_management.execution_local_copy import restore_retained_tree_version
+
+    target, _, locks = _replace_existing_entry(tmp_path)
+    [previous] = retained_tree_versions(locks)
+
+    restore_retained_tree_version(
+        previous.id,
+        SimpleNamespace(is_cancelled=False),
+        protected=(),
+        locks=locks,
+    )
+
+    assert (target / "state.json").read_text(encoding="utf-8") == "old"
+    versions = retained_tree_versions(locks)
+    assert len(versions) == 2
+    recovery_paths = [version.recovery_path for version in versions]
+    assert all(path is not None for path in recovery_paths)
+    retained_contents = {
+        (path / "state.json").read_text(encoding="utf-8")
+        for path in recovery_paths
+        if path is not None
+    }
+    assert retained_contents == {"old", "new"}
+
+
+def test_manual_delete_removes_only_the_selected_registered_version(tmp_path):
+    _, result, locks = _replace_existing_entry(tmp_path)
+    unrelated = result.path.parent / ".snappy-copy-unregistered"
+    unrelated.mkdir()
+    (unrelated / "keep.txt").write_text("keep", encoding="utf-8")
+    [version] = retained_tree_versions(locks)
+
+    delete_retained_tree_version(locks, version.id)
+
+    assert retained_tree_versions(locks) == ()
+    assert not result.recovery_path.exists()
+    assert (unrelated / "keep.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_local_backup_setting_controls_only_registered_previous_versions(tmp_path):
+    target, _, locks = _replace_existing_entry(tmp_path)
+    source = target.parent
+    unregistered = source / ".snappy-copy-user-data"
+    unregistered.mkdir()
+    (unregistered / "keep.txt").write_text("keep", encoding="utf-8")
+    backup_directory = tmp_path / "backups"
+    backup_directory.mkdir()
+
+    archives = []
+    for include_previous in (False, True):
+        action = d.CreateBackup(
+            "backup",
+            "Backup",
+            source=d.TargetSource.LOCAL_FOLDER,
+            local_folder=str(source),
+            backup_directory=str(backup_directory),
+            include_previous_versions=include_previous,
+        )
+        result = execution_local_copy.run_local_backup(
+            action, SimpleNamespace(is_cancelled=False), protected=(), locks=locks
+        )
+        assert result.archive is not None
+        archives.append(result.archive)
+
+    with ZipFile(archives[0]) as zipped:
+        names = set(zipped.namelist())
+        assert not any("/previous/state.json" in name for name in names)
+        assert zipped.read(f"{source.name}/.snappy-copy-user-data/keep.txt") == b"keep"
+    with ZipFile(archives[1]) as zipped:
+        names = set(zipped.namelist())
+        assert any("/previous/state.json" in name for name in names)
+        assert zipped.read(f"{source.name}/.snappy-copy-user-data/keep.txt") == b"keep"
+
+
+def test_create_backup_setting_round_trips_and_old_json_defaults_to_excluded(tmp_path):
+    import json
+
+    now = datetime.now(UTC)
+    action = d.CreateBackup(
+        "backup",
+        "Backup",
+        source=d.TargetSource.LOCAL_FOLDER,
+        local_folder=str(tmp_path / "source"),
+        backup_directory=str(tmp_path / "backups"),
+        include_previous_versions=True,
+    )
+    script = d.Script(
+        "job",
+        "Job",
+        "",
+        now,
+        now,
+        (d.ManualTrigger("go", "Go"), action),
+    )
+    encoded = serialize_resource(script)
+    assert deserialize_resource(encoded) == script
+
+    default_backup = d.CreateBackup(
+        "backup-default",
+        "Backup",
+        source=d.TargetSource.LOCAL_FOLDER,
+        local_folder=str(tmp_path / "source"),
+        backup_directory=str(tmp_path / "backups"),
+    )
+    default_script = d.Script(
+        "job-default",
+        "Job",
+        "",
+        now,
+        now,
+        (d.ManualTrigger("go", "Go"), default_backup),
+    )
+    default_document = json.loads(serialize_resource(default_script))
+    default_node = next(
+        node for node in default_document["data"]["nodes"] if node["type"] == "create_backup"
+    )
+    assert "include_previous_versions" not in default_node["parameters"]
+
+    document = json.loads(encoded)
+    backup_node = next(
+        node for node in document["data"]["nodes"] if node["type"] == "create_backup"
+    )
+    del backup_node["parameters"]["include_previous_versions"]
+
+    decoded = deserialize_resource(json.dumps(document).encode("utf-8"))
+    decoded_backup = next(node for node in decoded.nodes if isinstance(node, d.CreateBackup))
+    assert decoded_backup.include_previous_versions is False

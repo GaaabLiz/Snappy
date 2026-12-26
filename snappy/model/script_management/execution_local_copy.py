@@ -16,10 +16,15 @@ from pylizlib.core.os.filesystem.locking import FileLock
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical_system_path
 
+from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_file_action import FileActionCancelled
 from snappy.model.script_management.execution_tree_publication import (
     capture_destination,
     publish_tree,
+)
+from snappy.model.script_management.execution_tree_versions import (
+    retained_tree_exclusion_paths,
+    retained_tree_version,
 )
 from snappy.model.script_management.local_path_rules import relative_entry_parts
 
@@ -99,11 +104,15 @@ def _unchanged(path, previous):
     )
 
 
-def _tree_entries(root, task):
+def _tree_entries(root, task, *, excluded_paths=()):
     device = root.lstat().st_dev
+
+    excluded = frozenset(Path(path).absolute() for path in excluded_paths)
 
     def check(path, metadata):
         _check_stop(task)
+        if path in excluded:
+            return False
         if not (stat.S_ISDIR(metadata.st_mode) or stat.S_ISREG(metadata.st_mode)):
             raise ValueError(f"Unsupported filesystem entry: {path}")
         if path != root and (
@@ -209,6 +218,21 @@ def run_local_replacement(action, task, *, protected, locks):
     return LocalReplacementResult(target, recovery_path)
 
 
+def restore_retained_tree_version(version_id, task, *, protected, locks):
+    """Publish one selected retained entry while retaining the current destination."""
+    version = retained_tree_version(locks, version_id)
+    if version.status != "valid" or version.destination is None or version.recovery_path is None:
+        raise ValueError("The selected previous version is unavailable")
+    action = d.ReplaceLocalEntry(
+        "restore-previous-version",
+        "Restore previous version",
+        source_directory=str(version.recovery_path.parent),
+        relative_path=version.recovery_path.name,
+        destination=str(version.destination),
+    )
+    return run_local_replacement(action, task, protected=protected, locks=locks)
+
+
 def run_local_backup(action, task, *, protected, locks):
     """Store a verified ZIP with its original folder name as the root entry."""
     source = _absolute_path(action.local_folder)
@@ -230,7 +254,14 @@ def run_local_backup(action, task, *, protected, locks):
             return LocalBackupResult(source, None)
         if not stat.S_ISDIR(source_stat.st_mode):
             raise ValueError("The local backup source must be a folder")
-        tree = {source: source_stat, **dict(_tree_entries(source, task))}
+        excluded = () if action.include_previous_versions else retained_tree_exclusion_paths(locks)
+        excluded = tuple(
+            path.absolute() for path in excluded if path != source and path.is_relative_to(source)
+        )
+        tree = {
+            source: source_stat,
+            **dict(_tree_entries(source, task, excluded_paths=excluded)),
+        }
         entries = [(path, Path(source.name) / path.relative_to(source)) for path in tree]
         queued = iter(tree)
 
