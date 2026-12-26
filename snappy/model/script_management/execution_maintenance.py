@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
+from pylizlib.core.os.filesystem.locking import FileLockBusyError
 from pylizlib.qt.handler.operation_core import GenericTask, Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner
@@ -15,7 +16,11 @@ from snappy.model.script_management.execution_deferred_publication import (
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_log_retention import expire_execution_logs
 from snappy.model.script_management.execution_publication import ExecutionPublications
-from snappy.model.script_management.execution_tree_publication import recover_tree_publications
+from snappy.model.script_management.execution_tree_publication import (
+    pending_tree_publications,
+    recover_tree_publications,
+    tree_publication_affects_path,
+)
 
 
 class ExecutionMaintenance(QObject):
@@ -51,6 +56,17 @@ class ExecutionMaintenance(QObject):
 
         def work():
             tree_problems = recover_tree_publications(self.history.locks)
+            try:
+                tree_publications = pending_tree_publications(self.history.locks)
+            except FileLockBusyError:
+                tree_publications = ()
+                tree_state_known = False
+            else:
+                tree_state_known = True
+            tree_recovery_globally_unsafe = (
+                not tree_state_known
+                or str(self.history.locks / "tree-publication.lock") in tree_problems
+            )
             unresolved = tuple(
                 dict.fromkeys(
                     (
@@ -64,7 +80,11 @@ class ExecutionMaintenance(QObject):
 
             def safe_to_cleanup(run_id, path):
                 return (
-                    not tree_problems
+                    not tree_recovery_globally_unsafe
+                    and not any(
+                        tree_publication_affects_path(publication, path)
+                        for publication in tree_publications
+                    )
                     and run_id not in unresolved
                     and not publications.has_unresolved(run_id)
                     and recovery_safe(run_id, path)

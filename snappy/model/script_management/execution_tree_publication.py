@@ -302,6 +302,16 @@ def pending_tree_publications(locks):
         return _pending_tree_publications(locks)
 
 
+def tree_publication_affects_path(publication, path):
+    """Return whether a pending publication may read, replace or recover a path."""
+    if publication.block_all:
+        return True
+    scopes = [publication.stage] if publication.stage is not None else []
+    for entry in publication.entries:
+        scopes.extend((entry.destination, entry.recovery_path, entry.replacement_path))
+    return any(_paths_overlap(path, scope) for scope in scopes)
+
+
 def _paths_overlap(first, second):
     first = os.path.normpath(os.path.abspath(first)).casefold()
     second = os.path.normpath(os.path.abspath(second)).casefold()
