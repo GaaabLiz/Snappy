@@ -123,7 +123,7 @@ def test_node_picker_modal_filters_and_cancels(editor, qtbot):
         picker = editor.findChild(picker_type)
         try:
             assert picker.isVisible()
-            assert picker.scroll.verticalScrollBar().maximum() > 0
+            assert picker.scroll_area.verticalScrollBar().maximum() > 0
             picker.cards[d.NodeValueType.STRING].radio.setChecked(True)
             assert picker.yesButton.isEnabled()
             picker.search.setText("nonexistent node")
