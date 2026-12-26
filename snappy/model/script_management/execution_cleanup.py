@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import stat
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -23,6 +24,32 @@ class CleanupReport:
 
     removed: tuple[str, ...]
     skipped: tuple[tuple[str, str], ...]
+
+
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _is_reparse_point(info) -> bool:
+    """Recognize symbolic links and Windows reparse-backed directory entries."""
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    reparse_attribute = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(getattr(info, "st_file_attributes", 0) & reparse_attribute)
+
+
+def _contains_reparse_points(path: Path) -> bool:
+    """Refuse path-based cleanup when any descendant redirects filesystem access."""
+    pending = [Path(path)]
+    while pending:
+        entry = pending.pop()
+        info = entry.lstat()
+        if _is_reparse_point(info):
+            return True
+        if stat.S_ISDIR(info.st_mode):
+            with os.scandir(entry) as children:
+                pending.extend(Path(child.path) for child in children)
+    return False
 
 
 def clean_expired_directories(
@@ -51,6 +78,7 @@ def clean_expired_directories(
     if not root.is_dir():
         raise ValueError("Execution root must be a directory")
     protected_paths = tuple(Path(path).resolve(strict=False) for path in protected)
+    windows = _is_windows()
     removed, skipped = [], []
     for entry in history.iter_maintenance_entries(
         managed_only=True, finished_before=now - timedelta(days=retention_days)
@@ -73,11 +101,20 @@ def clean_expired_directories(
             if Path(entry.working_directory) != candidate:
                 raise ValueError("Stored directory does not match the managed location")
             assert_no_link_components(candidate)
-            if not candidate.exists():
+            try:
+                candidate_info = candidate.lstat()
+            except FileNotFoundError:
+                candidate_info = None
+            if windows and candidate_info is not None and _is_reparse_point(candidate_info):
+                skipped.append((entry.id, "reparse_point"))
+                continue
+            if candidate_info is None:
                 lock = FileLock(history._lock_path(entry.id), create_mode=None)
                 with lock:
                     assert_no_link_components(candidate)
-                    if not candidate.exists():
+                    try:
+                        candidate.lstat()
+                    except FileNotFoundError:
                         with history._connect() as connection:
                             connection.execute(
                                 "UPDATE script_runs SET managed_directory = 0 "
@@ -106,7 +143,9 @@ def clean_expired_directories(
             if not recovery_safe(entry.id, candidate):
                 skipped.append((entry.id, "recovery_required"))
                 continue
-            if not shutil.rmtree.avoids_symlink_attacks or not hasattr(os, "O_DIRECTORY"):
+            if not windows and (
+                not shutil.rmtree.avoids_symlink_attacks or not hasattr(os, "O_DIRECTORY")
+            ):
                 skipped.append((entry.id, "safe_cleanup_unavailable"))
                 continue
             lock = FileLock(history._lock_path(entry.id), create_mode=None)
@@ -125,15 +164,23 @@ def clean_expired_directories(
                 ):
                     skipped.append((entry.id, "active"))
                     continue
-                descriptor = os.open(
-                    root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
-                )
-                try:
-                    if not os.path.samestat(root.stat(), os.fstat(descriptor)):
-                        raise ValueError("Execution root changed")
-                    shutil.rmtree(entry.id, dir_fd=descriptor)
-                finally:
-                    os.close(descriptor)
+                if windows:
+                    if not os.path.samestat(candidate_info, candidate.lstat()):
+                        raise ValueError("Managed directory changed")
+                    if _contains_reparse_points(candidate):
+                        skipped.append((entry.id, "reparse_point"))
+                        continue
+                    shutil.rmtree(candidate)
+                else:
+                    descriptor = os.open(
+                        root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+                    )
+                    try:
+                        if not os.path.samestat(root.stat(), os.fstat(descriptor)):
+                            raise ValueError("Execution root changed")
+                        shutil.rmtree(entry.id, dir_fd=descriptor)
+                    finally:
+                        os.close(descriptor)
                 with history._connect() as connection:
                     connection.execute(
                         "UPDATE script_runs SET managed_directory = 0 "

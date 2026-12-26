@@ -1,12 +1,15 @@
 import os
 import shutil
+import stat
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from snappy.domain import script_definitions as d
+from snappy.model.script_management import execution_cleanup
 from snappy.model.script_management.execution_cleanup import clean_expired_directories
 from snappy.model.script_management.execution_directory import select_working_directory
 from snappy.model.script_management.execution_history import ExecutionHistory
@@ -117,6 +120,61 @@ def test_new_recovery_requirement_blocks_cleanup_after_lock(tmp_path):
     )
     assert report.skipped == ((execution.id, "recovery_required"),)
     assert directory.path.exists()
+
+
+def test_windows_cleanup_uses_path_based_removal_for_plain_tree(tmp_path, monkeypatch):
+    root = tmp_path / "execution"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    execution = d.Execution(uuid4().hex, SCRIPT, "play", NOW)
+    directory = select_working_directory(PreparedExecution(execution, (), ()), root)
+    execution = replace(execution, working_directory=str(directory.path))
+    lease = history.begin(execution, managed_directory=True)
+    lease.finish(replace(execution, status=d.ExecutionStatus.SUCCEEDED, finished_at=NOW))
+    (directory.path / "nested").mkdir()
+    (directory.path / "nested" / "state").write_text("managed", encoding="utf-8")
+    monkeypatch.setattr(execution_cleanup, "_is_windows", lambda: True)
+    monkeypatch.setattr(execution_cleanup.shutil.rmtree, "avoids_symlink_attacks", False)
+
+    report = clean_expired_directories(
+        history, root, now=NOW + timedelta(days=31), recovery_safe=lambda *_: True
+    )
+
+    assert report.removed == (execution.id,)
+    assert not directory.path.exists()
+
+
+def test_windows_cleanup_keeps_tree_with_reparse_point(tmp_path, monkeypatch):
+    root = tmp_path / "execution"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    execution = d.Execution(uuid4().hex, SCRIPT, "play", NOW)
+    directory = select_working_directory(PreparedExecution(execution, (), ()), root)
+    execution = replace(execution, working_directory=str(directory.path))
+    lease = history.begin(execution, managed_directory=True)
+    lease.finish(replace(execution, status=d.ExecutionStatus.SUCCEEDED, finished_at=NOW))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    sentinel = outside / "keep"
+    sentinel.write_text("external data", encoding="utf-8")
+    (directory.path / "redirect").symlink_to(outside, target_is_directory=True)
+    monkeypatch.setattr(execution_cleanup, "_is_windows", lambda: True)
+    monkeypatch.setattr(execution_cleanup.shutil.rmtree, "avoids_symlink_attacks", False)
+
+    report = clean_expired_directories(
+        history, root, now=NOW + timedelta(days=31), recovery_safe=lambda *_: True
+    )
+
+    assert report.removed == ()
+    assert report.skipped == ((execution.id, "reparse_point"),)
+    assert directory.path.exists()
+    assert sentinel.read_text(encoding="utf-8") == "external data"
+
+
+def test_windows_reparse_attribute_is_detected_without_symlink_mode():
+    info = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x400)
+
+    assert execution_cleanup._is_reparse_point(info)
 
 
 def test_cleanup_preserves_nested_directory_used_by_another_execution(tmp_path):
