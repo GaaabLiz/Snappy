@@ -1,3 +1,4 @@
+import json
 import shutil
 from datetime import UTC, datetime
 from threading import Event
@@ -45,6 +46,57 @@ def test_service_runs_shell_and_records_output(qtbot, tmp_path):
     assert results[0].results[0].output == "hello"
     assert history.entries()[0].status == "succeeded"
     assert "hello" in history.entries()[0].results
+
+
+def test_linked_command_output_can_set_a_json_string_value(qtbot, tmp_path):
+    """File-backed command output is materialized before JSON serialization."""
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    command = d.Command("cmd", "Echo", "Ada", now, now, "printf hello", "sh", executable)
+    json_path = tmp_path / "document.json"
+    json_path.write_text('{"test":"before"}', encoding="utf-8")
+    run = d.RunCommand("run", "Echo", command_id="cmd")
+    set_json = d.SetJson(
+        "json",
+        "Set JSON",
+        target=d.FileTarget(d.FileLocation.LOCAL, str(json_path)),
+        key="test",
+        value="before",
+    )
+    reference = d.OutputReference(run.id, "output")
+    definition = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (d.ManualTrigger("play", "Play"), run, set_json),
+        data_links=(d.DataLink(run.id, set_json.id),),
+        field_bindings=(d.FieldBinding(set_json.id, "value", (reference,)),),
+    )
+    execution = d.Execution(
+        uuid4().hex,
+        definition,
+        "play",
+        now,
+        results=(
+            d.ActionResult(run.id, run.name, d.ActionStatus.WAITING),
+            d.ActionResult(set_json.id, set_json.name, d.ActionStatus.WAITING),
+        ),
+    )
+    root = tmp_path / "runs"
+    root.mkdir()
+    service = ExecutionService(ExecutionHistory(tmp_path / "history.sqlite"), root)
+    results = []
+    service.finished.connect(lambda _run_id, result: results.append(result))
+
+    service.start(PreparedExecution(execution, (command,), ()))
+    qtbot.waitUntil(lambda: bool(results), timeout=5000)
+
+    assert results[0].status is d.ExecutionStatus.SUCCEEDED
+    assert json.loads(json_path.read_text(encoding="utf-8")) == {"test": "hello"}
 
 
 def test_service_stops_one_run_and_records_both(qtbot, tmp_path):
