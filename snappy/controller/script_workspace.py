@@ -40,6 +40,7 @@ from snappy.model.script_management.execution_local_copy import restore_retained
 from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.execution_tree_publication import (
     pending_tree_publications,
+    recover_tree_publication,
     recover_tree_publications,
 )
 from snappy.model.script_management.execution_tree_versions import (
@@ -1359,14 +1360,17 @@ class ScriptWorkspaceController(QObject):
                         f"Replacement: {entry.replacement_path}",
                     )
                 )
-            choice = choose_three(
+            choice = choose_detailed_item(
                 self.view,
                 tr("Recovery copies"),
                 "\n".join(details),
-                tr("Open recovery folder"),
-                tr("Retry"),
+                (
+                    tr("Open recovery folder"),
+                    tr("Retry this publication"),
+                    tr("Retry all publications"),
+                ),
             )
-            if choice == 1:
+            if choice == tr("Open recovery folder"):
                 try:
                     if record.stage is None or not record.stage.is_dir():
                         raise FileNotFoundError(record.stage)
@@ -1379,22 +1383,52 @@ class ScriptWorkspaceController(QObject):
                         tr("Recovery copies"),
                         tr("Recovery copy is unavailable."),
                     )
-            elif choice == 2:
+            elif choice == tr("Retry this publication"):
 
                 def retry():
-                    unresolved = recover_tree_publications(self.history.locks)
+                    unresolved = recover_tree_publication(self.history.locks, record.journal)
                     if unresolved:
                         raise OSError(
                             "Tree publication recovery still needs attention: "
                             + ", ".join(unresolved)
                         )
+                    return tr("Selected recovery completed.")
 
                 self._submit(
                     retry,
-                    lambda _: show_message(
+                    lambda message: show_message(
                         self.view,
                         tr("Recovery copies"),
-                        tr("No recovery copies need review."),
+                        message,
+                    ),
+                )
+            elif choice == tr("Retry all publications"):
+
+                def retry_all():
+                    pending = pending_tree_publications(self.history.locks)
+                    unresolved = set(recover_tree_publications(self.history.locks))
+                    results = []
+                    for item in pending:
+                        state = (
+                            tr("Recovery still needs attention")
+                            if str(item.journal) in unresolved
+                            else tr("Recovery completed")
+                        )
+                        results.append(f"{item.journal}: {state}")
+                    known = {str(item.journal) for item in pending}
+                    results.extend(
+                        f"{path}: {tr('Recovery still needs attention')}"
+                        for path in unresolved
+                        if path not in known
+                    )
+                    return "\n".join(results) or tr("No recovery copies need review.")
+
+                self._submit(
+                    retry_all,
+                    lambda message: show_message(
+                        self.view,
+                        tr("Recovery copies"),
+                        message,
                     ),
                 )
 

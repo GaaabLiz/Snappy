@@ -981,7 +981,12 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
     qtbot.addWidget(controller.view)
     opened = []
     messages = []
-    choices = iter((1, 2))
+    choices = iter(
+        (
+            script_workspace.tr("Open recovery folder"),
+            script_workspace.tr("Retry this publication"),
+        )
+    )
     monkeypatch.setattr(
         script_workspace,
         "choose_item",
@@ -989,8 +994,8 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
     )
     monkeypatch.setattr(
         script_workspace,
-        "choose_three",
-        lambda *args: next(choices),
+        "choose_detailed_item",
+        lambda parent, title, details, labels: next(choices),
     )
     monkeypatch.setattr(
         script_workspace.QDesktopServices,
@@ -1012,7 +1017,96 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
     qtbot.waitUntil(lambda: not journal.exists(), timeout=5000)
     assert target.read_text() == "original"
     assert not stage.exists()
-    assert messages == [script_workspace.tr("No recovery copies need review.")]
+    assert messages == [script_workspace.tr("Selected recovery completed.")]
+    assert controller.pool.waitForDone(5000)
+
+
+def test_workspace_retries_selected_tree_publication_and_offers_retry_all(
+    qtbot, tmp_path, monkeypatch
+):
+    import json
+
+    from pylizlib.core.os.filesystem.atomic import AtomicFile
+
+    from snappy.model.script_management.execution_tree_publication import (
+        _tree_content_fingerprint,
+    )
+
+    store, history, service = setup_workspace(tmp_path)
+
+    def interrupted_publication(name):
+        destination = tmp_path / f"destination-{name}"
+        destination.mkdir()
+        target = destination / "one"
+        target.write_text(f"original-{name}", encoding="utf-8")
+        original = target.lstat()
+        stage = destination / f".snappy-copy-{name}"
+        stage.mkdir()
+        replacement = stage / "replacement"
+        replacement.write_text(f"staged-{name}", encoding="utf-8")
+        recovery = stage / "previous"
+        target.rename(recovery)
+        staged = replacement.lstat()
+        journal = history.locks / f"tree-publication-{name}.json"
+        AtomicFile.write_bytes(
+            journal,
+            json.dumps(
+                {
+                    "stage": str(stage),
+                    "stage_identity": [stage.lstat().st_dev, stage.lstat().st_ino],
+                    "parent": [destination.lstat().st_dev, destination.lstat().st_ino],
+                    "kind": "copy",
+                    "done": False,
+                    "entries": [
+                        [
+                            target.name,
+                            [original.st_dev, original.st_ino],
+                            [staged.st_dev, staged.st_ino],
+                        ]
+                    ],
+                    "published_content": {
+                        target.name: _tree_content_fingerprint(replacement, lambda: None)
+                    },
+                }
+            ).encode(),
+        )
+        return target, stage, recovery, journal
+
+    selected = interrupted_publication("a")
+    other = interrupted_publication("b")
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    messages = []
+    choices = iter(
+        (
+            script_workspace.tr("Retry this publication"),
+            script_workspace.tr("Retry all publications"),
+        )
+    )
+    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_detailed_item",
+        lambda _parent, _title, _details, _labels: next(choices),
+    )
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+
+    controller.view.tree_recovery_action.trigger()
+    qtbot.waitUntil(lambda: not selected[3].exists(), timeout=5000)
+    assert selected[0].read_text(encoding="utf-8") == "original-a"
+    assert not selected[1].exists()
+    assert other[3].exists()
+    assert not other[0].exists()
+    assert other[1].exists()
+
+    controller.view.tree_recovery_action.trigger()
+    qtbot.waitUntil(lambda: not other[3].exists(), timeout=5000)
+    assert other[0].read_text(encoding="utf-8") == "original-b"
+    assert not other[1].exists()
+    assert messages == [
+        script_workspace.tr("Selected recovery completed."),
+        f"{other[3]}: {script_workspace.tr('Recovery completed')}",
+    ]
     assert controller.pool.waitForDone(5000)
 
 

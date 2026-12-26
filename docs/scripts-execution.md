@@ -132,7 +132,9 @@ All'avvio successivo il recupero marca il run `interrupted` solo quando il
 lock è libero; non ripete l'azione. Le pubblicazioni con journal vengono
 completate o ripristinate solo quando il loro esito è verificabile. In caso
 ambiguo, journal, directory e copie di recupero restano disponibili e
-l'interfaccia segnala che occorre esaminarli.
+l'interfaccia segnala che occorre esaminarli. Dalla schermata «Copie di
+recupero» si può riprovare la pubblicazione selezionata o tutte le
+pubblicazioni; il riepilogo del retry totale mostra l'esito di ciascun journal.
 
 ## Verifica
 

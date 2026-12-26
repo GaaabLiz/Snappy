@@ -595,21 +595,53 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
     return None
 
 
+def _recover_tree_publication(journal):
+    assert_no_link_components(journal)
+    record = json.loads(AtomicFile.read_bytes(journal))
+    if not isinstance(record, dict) or type(record.get("done")) is not bool:
+        raise ValueError("Invalid tree publication decision")
+    stage = Path(record["stage"])
+    if record["done"] is False:
+        _rollback(stage, record, rename_and_sync)
+        record["done"] = True
+        AtomicFile.write_bytes(journal, json.dumps(record).encode())
+    _finish(journal, stage, record)
+
+
+def recover_tree_publication(locks, journal):
+    """Retry one selected tree-publication journal and leave other journals alone."""
+    locks = Path(locks).absolute()
+    journal = Path(journal).absolute()
+    if (
+        journal.parent != locks
+        or not journal.name.startswith("tree-publication-")
+        or journal.suffix != ".json"
+    ):
+        raise ValueError("Invalid tree publication journal path")
+    lock = locks / "tree-publication.lock"
+    try:
+        with repository_lock(lock, timeout=0):
+            try:
+                journal.lstat()
+            except FileNotFoundError:
+                return ()
+            try:
+                _recover_tree_publication(journal)
+            except (OSError, ValueError, KeyError, TypeError):
+                return (str(journal),)
+    except FileLockBusyError:
+        return (str(lock),)
+    return ()
+
+
 def recover_tree_publications(locks):
-    """Restore originals for abandoned transactions; retain ambiguous workspaces."""
+    """Retry all abandoned tree publications; retain ambiguous workspaces."""
     unresolved = []
     try:
         with repository_lock(locks / "tree-publication.lock", timeout=0):
             for journal in sorted(locks.glob("tree-publication-*.json")):
                 try:
-                    assert_no_link_components(journal)
-                    record = json.loads(AtomicFile.read_bytes(journal))
-                    stage = Path(record["stage"])
-                    if record["done"] is not True:
-                        _rollback(stage, record, rename_and_sync)
-                        record["done"] = True
-                        AtomicFile.write_bytes(journal, json.dumps(record).encode())
-                    _finish(journal, stage, record)
+                    _recover_tree_publication(journal)
                 except (OSError, ValueError, KeyError, TypeError):
                     unresolved.append(str(journal))
     except FileLockBusyError:
