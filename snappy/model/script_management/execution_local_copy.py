@@ -115,6 +115,31 @@ def _tree_entries(root, task):
     return iter_tree_entry_stats_strict(root, entry_filter=check)
 
 
+def _source_inventory(root, task):
+    """Record every source entry before copying so later versions can be compared."""
+    root_info = root.lstat()
+    if not (stat.S_ISDIR(root_info.st_mode) or stat.S_ISREG(root_info.st_mode)):
+        raise ValueError("The source must be a regular file or folder")
+    inventory = {Path("."): root_info}
+    if stat.S_ISDIR(root_info.st_mode):
+        for path, metadata in _tree_entries(root, task):
+            inventory[path.relative_to(root)] = metadata
+    return inventory
+
+
+def _require_source_unchanged(root, expected, task):
+    """Reject publication when the complete source inventory changed mid-copy."""
+    current = _source_inventory(root, task)
+    if current.keys() != expected.keys():
+        raise ValueError(f"Local replacement source changed while copying: {root}")
+    for relative, before in expected.items():
+        path = root if relative == Path(".") else root / relative
+        _check_stop(task)
+        assert_no_link_components(path)
+        if not _unchanged(path, before):
+            raise ValueError(f"Local replacement source changed while copying: {path}")
+
+
 def _copy_entry(source, target, task):
     assert_no_link_components(source)
     mode = source.lstat().st_mode
@@ -154,6 +179,7 @@ def run_local_replacement(action, task, *, protected, locks):
         _require_safe_destination(target, protected)
         original = _stat(target)
         assert_no_link_components(source)
+        source_inventory = _source_inventory(source, task)
         if original and stat.S_IFMT(original.st_mode) != stat.S_IFMT(source.lstat().st_mode):
             raise ValueError("The existing destination must be the same kind as the source")
         expected = capture_destination(target, lambda: _check_stop(task))
@@ -163,6 +189,7 @@ def run_local_replacement(action, task, *, protected, locks):
         recovery_path = None
         try:
             _copy_entry(source, replacement, task)
+            _require_source_unchanged(source, source_inventory, task)
             _check_stop(task)
             _require_safe_destination(target, protected)
             publishing = True

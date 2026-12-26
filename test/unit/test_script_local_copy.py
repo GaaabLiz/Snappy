@@ -125,6 +125,54 @@ def test_replacement_restores_old_entry_if_publication_fails(tmp_path, monkeypat
     assert (source_dir / "config").read_text() == "new"
 
 
+def test_replacement_rejects_a_source_tree_changed_during_copy(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source_tree = source / "tree"
+    source_tree.mkdir(parents=True)
+    (source_tree / "a").write_text("v1")
+    (source_tree / "b").write_text("v1")
+    destination = tmp_path / "destination"
+    target = destination / "tree"
+    target.mkdir(parents=True)
+    (target / "keep").write_text("original")
+    locks = tmp_path / "locks"
+    locks.mkdir()
+
+    copy2 = execution_local_copy.shutil.copy2
+    changed = False
+
+    def mutate_source_after_first_file(path, output, **kwargs):
+        nonlocal changed
+        result = copy2(path, output, **kwargs)
+        if not changed:
+            changed = True
+            (source_tree / "a").write_text("v2")
+            (source_tree / "b").write_text("v2")
+        return result
+
+    monkeypatch.setattr(execution_local_copy.shutil, "copy2", mutate_source_after_first_file)
+    action = d.ReplaceLocalEntry(
+        "copy",
+        "Copy",
+        source_directory=str(source),
+        relative_path="tree",
+        destination=str(target),
+    )
+
+    with pytest.raises(ValueError, match="source changed while copying"):
+        execution_local_copy.run_local_replacement(
+            action, SimpleNamespace(is_cancelled=False), protected=(), locks=locks
+        )
+
+    assert changed
+    assert (target / "keep").read_text() == "original"
+    assert {path.name for path in target.iterdir()} == {"keep"}
+    assert (source_tree / "a").read_text() == "v2"
+    assert (source_tree / "b").read_text() == "v2"
+    assert not list(destination.glob(".snappy-copy-*"))
+    assert not list(locks.glob("tree-publication-*.json"))
+
+
 def test_replacement_rejects_traversal_and_protected_destinations(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
