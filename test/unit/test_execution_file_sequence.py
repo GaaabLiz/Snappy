@@ -1,3 +1,4 @@
+import json
 import shlex
 import shutil
 from datetime import UTC, datetime
@@ -101,6 +102,68 @@ def test_command_generates_file_before_edit(
     assert (Path(result.working_directory) / filename).read_text() == expected
     assert "recovery copy:" in result.results[1].detail
     assert "recovery copy:" in history.entries()[0].results
+
+
+def test_linked_command_output_sets_json_string_value(qtbot, tmp_path):
+    shell = shutil.which("sh")
+    if not shell:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime.now(UTC)
+    initial_json = '{"test":"before"}'
+    command = d.Command(
+        "cmd",
+        "Generate",
+        "Ada",
+        now,
+        now,
+        f"printf %s {shlex.quote(initial_json)} > config.json; printf hello",
+        "sh",
+        shell,
+    )
+    action = d.SetJson(
+        "json",
+        "Set value",
+        target=d.FileTarget(d.FileLocation.WORKING_DIRECTORY, "config.json"),
+        key="test",
+        value="before",
+    )
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (
+            d.ManualTrigger("play", "Play"),
+            d.RunCommand("run", "Generate", command_id="cmd"),
+            action,
+        ),
+        data_links=(d.DataLink("run", "json"),),
+        field_bindings=(d.FieldBinding("json", "value", (d.OutputReference("run", "output"),)),),
+    )
+    execution = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        results=(
+            d.ActionResult("run", "Generate", d.ActionStatus.WAITING),
+            d.ActionResult("json", "Set value", d.ActionStatus.WAITING),
+        ),
+    )
+    root = tmp_path / "execution"
+    root.mkdir()
+    service = ExecutionService(ExecutionHistory(tmp_path / "history.sqlite"), root)
+    results = []
+    service.finished.connect(lambda run_id, result: results.append(result))
+    service.start(PreparedExecution(execution, (command,), ()))
+
+    qtbot.waitUntil(lambda: bool(results), timeout=8000)
+
+    assert results[0].status is d.ExecutionStatus.SUCCEEDED
+    config = Path(results[0].working_directory) / "config.json"
+    assert json.loads(config.read_text()) == {"test": "hello"}
+    assert results[0].results[1].status is d.ActionStatus.COMPLETED
 
 
 def test_service_passes_captured_event_to_association_scope(qtbot, tmp_path):

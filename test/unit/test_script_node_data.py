@@ -16,7 +16,7 @@ from snappy.model.script_management.definition_store import (
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution
-from snappy.model.script_management.node_data import available_outputs
+from snappy.model.script_management.node_data import available_outputs, resolve_action
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 from snappy.view.script_editor import ScriptEditor
@@ -220,6 +220,32 @@ def test_paused_input_releases_worker_and_resumes(qtbot, tmp_path, automatic):
     assert results[first].status is d.ExecutionStatus.SUCCEEDED
     assert all(result.status is d.ActionStatus.COMPLETED for result in results[first].results)
     assert "42" not in next(item for item in history.entries() if item.id == first).results
+
+
+@pytest.mark.parametrize(
+    ("value", "value_type"),
+    [
+        (17, d.NodeValueType.NUMBER),
+        (True, d.NodeValueType.BOOLEAN),
+        (False, d.NodeValueType.BOOLEAN),
+    ],
+)
+def test_resolve_action_preserves_native_json_scalar_types(value, value_type):
+    source = d.InputNode("source", "Source", value_type=value_type)
+    target = d.SetJson("json", "JSON", key="value")
+    reference = d.OutputReference(source.id, "value")
+    definition = replace(
+        script(),
+        nodes=(d.ManualTrigger("go", "Go"), source, target),
+        data_links=(d.DataLink(source.id, target.id),),
+        field_bindings=(d.FieldBinding(target.id, "value", (reference,)),),
+    )
+
+    resolved, snapshot = resolve_action(definition, target, {reference: value})
+
+    assert resolved.value == value
+    assert type(resolved.value) is type(value)
+    assert snapshot is None
 
 
 def test_import_remaps_missing_snapshot_and_preserves_links(qtbot, tmp_path, monkeypatch):

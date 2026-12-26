@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from snappy.domain import script_definitions as d
+from snappy.model.script_management.execution_output import FileBackedText
 
 T = d.NodeValueType
 FILE_ACTIONS = (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)
@@ -186,6 +187,8 @@ def resolve_action(script, node, values):
                         f"for {binding.field}"
                     )
                 part = values[part]
+                if isinstance(part, FileBackedText):
+                    part = part.read()
             resolved.append(part)
         target = inputs(node)[binding.field]
         value = "".join(map(display_value, resolved)) if target is T.STRING else resolved[0]
