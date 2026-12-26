@@ -33,9 +33,12 @@ class TreePublicationRecovery:
     """A pending publication journal exposed to the recovery interface."""
 
     journal: Path
-    stage: Path
+    stage: Path | None
     kind: str
     entries: tuple[TreePublicationEntry, ...]
+    status: str = "valid"
+    problem: str | None = None
+    block_all: bool = False
 
 
 def _identity(path):
@@ -164,32 +167,131 @@ def _paths(stage, kind, name):
     raise ValueError("Invalid tree publication kind")
 
 
+def _valid_tree_identity(value):
+    """Check the two persisted identity fields for a tree publication entry."""
+    return (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(type(part) is int for part in value)
+        and value[1] > 0
+    )
+
+
+def _stage_scope_is_identifiable(stage, record):
+    """Check whether a journal still identifies its original destination parent."""
+    try:
+        return (
+            stage.is_absolute()
+            and ".." not in stage.parts
+            and stage.name.startswith(f".snappy-{record['kind']}-")
+            and _identity(stage.parent) == record["parent"]
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def _publication_conflict(stage, record):
+    """Return a reason when entry identities do not match any safe recovery state."""
+    for name, original, staged in record["entries"]:
+        replacement, destination, recovery = _paths(stage, record["kind"], name)
+        current, saved, pending = map(_identity, (destination, recovery, replacement))
+        if original is None:
+            safe = (current is None and saved is None and pending == staged) or (
+                current == staged and saved is None and pending is None
+            )
+        else:
+            safe = (
+                (current == original and saved is None and pending == staged)
+                or (current is None and saved == original and pending == staged)
+                or (current == staged and saved == original and pending is None)
+            )
+        if not safe:
+            return f"Publication entries conflict at {destination}"
+    return None
+
+
+def _damaged_publication(
+    journal, problem, *, stage=None, kind="unknown", entries=(), block_all=True
+):
+    """Build an inspectable journal record when its recovery data is incomplete."""
+    return TreePublicationRecovery(
+        journal,
+        stage,
+        kind,
+        tuple(entries),
+        status="damaged",
+        problem=str(problem),
+        block_all=block_all,
+    )
+
+
 def _pending_tree_publications(locks):
     pending = []
     for journal in sorted(locks.glob("tree-publication-*.json")):
-        assert_no_link_components(journal)
-        record = json.loads(AtomicFile.read_bytes(journal))
+        try:
+            assert_no_link_components(journal)
+            record = json.loads(AtomicFile.read_bytes(journal))
+            if not isinstance(record, dict):
+                raise ValueError("Journal root is not an object")
+        except (OSError, ValueError, TypeError) as error:
+            pending.append(_damaged_publication(journal, error))
+            continue
         if record.get("done") is True:
             continue
         if record.get("done") is not False:
-            raise ValueError(f"Invalid tree publication journal: {journal}")
-        stage = Path(record["stage"])
-        _verify_stage(stage, record)
-        raw_entries = record["entries"]
-        if not isinstance(raw_entries, list):
-            raise ValueError(f"Invalid tree publication journal: {journal}")
-        entries = []
-        for item in raw_entries:
-            if not isinstance(item, list) or len(item) != 3:
-                raise ValueError(f"Invalid tree publication journal: {journal}")
-            name, original, staged = item
-            replacement, destination, recovery = _paths(stage, record["kind"], name)
-            if original is not None and not isinstance(original, list):
-                raise ValueError(f"Invalid tree publication journal: {journal}")
-            if not isinstance(staged, list):
-                raise ValueError(f"Invalid tree publication journal: {journal}")
-            entries.append(TreePublicationEntry(name, destination, recovery, replacement))
-        pending.append(TreePublicationRecovery(journal, stage, record["kind"], tuple(entries)))
+            pending.append(_damaged_publication(journal, "Invalid tree publication decision"))
+            continue
+        try:
+            stage = Path(record["stage"])
+            kind = record["kind"]
+            raw_entries = record["entries"]
+            if kind not in {"copy", "zip"} or not isinstance(raw_entries, list):
+                raise ValueError("Invalid tree publication journal")
+            entries = []
+            validated_entries = []
+            for item in raw_entries:
+                if not isinstance(item, list) or len(item) != 3:
+                    raise ValueError("Invalid tree publication entry")
+                name, original, staged = item
+                replacement, destination, recovery = _paths(stage, kind, name)
+                if original is not None and not _valid_tree_identity(original):
+                    raise ValueError("Invalid original tree identity")
+                if not _valid_tree_identity(staged):
+                    raise ValueError("Invalid staged tree identity")
+                entries.append(TreePublicationEntry(name, destination, recovery, replacement))
+                validated_entries.append((name, original, staged))
+        except (KeyError, OSError, TypeError, ValueError) as error:
+            pending.append(_damaged_publication(journal, error, block_all=True))
+            continue
+
+        try:
+            _verify_stage(stage, record)
+        except (OSError, ValueError) as error:
+            pending.append(
+                _damaged_publication(
+                    journal,
+                    error,
+                    stage=stage,
+                    kind=kind,
+                    entries=entries,
+                    block_all=not _stage_scope_is_identifiable(stage, record),
+                )
+            )
+            continue
+        try:
+            conflict = _publication_conflict(stage, {**record, "entries": validated_entries})
+        except (OSError, ValueError, TypeError) as error:
+            conflict = str(error)
+        pending.append(
+            TreePublicationRecovery(
+                journal,
+                stage,
+                kind,
+                tuple(entries),
+                status="conflict" if conflict else "valid",
+                problem=conflict,
+            )
+        )
     return tuple(pending)
 
 
@@ -375,6 +477,10 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
         with repository_lock(locks / "tree-publication.lock"):
             destinations = dict(entries)
             pending = _pending_tree_publications(locks)
+            if any(publication.block_all for publication in pending):
+                raise OSError(
+                    "An earlier tree publication cannot be scoped safely; recovery is required"
+                )
             for name, _ in entries:
                 target = _paths(stage, kind, name)[1]
                 if any(

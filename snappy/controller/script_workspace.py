@@ -1217,19 +1217,27 @@ class ScriptWorkspaceController(QObject):
                     tr("No recovery copies need review."),
                 )
                 return
-            labels = [
-                f"{', '.join(str(entry.destination) for entry in record.entries) or record.stage} "
-                f"— {record.journal.name}"
-                for record in records
-            ]
+            labels = []
+            for record in records:
+                destination = ", ".join(str(entry.destination) for entry in record.entries)
+                scope = destination or record.stage or record.journal
+                labels.append(f"{scope} — {record.journal.name}")
             selected = choose_item(self.view, tr("Recovery copies"), labels)
             if selected is None:
                 return
             record = records[labels.index(selected)]
+            recovery_folder = record.stage if record.stage is not None else tr("Unavailable")
+            status = {
+                "valid": tr("Ready"),
+                "conflict": tr("Conflict"),
+                "damaged": tr("Damaged"),
+            }.get(record.status, tr("Unavailable"))
             details = [
                 f"{record.kind.title()} publication\nJournal: {record.journal}\n"
-                f"Recovery folder: {record.stage}"
+                f"Recovery folder: {recovery_folder}\n{tr('Recovery state:')} {status}"
             ]
+            if record.problem:
+                details.append(f"{tr('Problem:')} {record.problem}")
             for entry in record.entries:
                 details.extend(
                     (
@@ -1247,9 +1255,9 @@ class ScriptWorkspaceController(QObject):
             )
             if choice == 1:
                 try:
-                    assert_no_link_components(record.stage)
-                    if not record.stage.is_dir():
+                    if record.stage is None or not record.stage.is_dir():
                         raise FileNotFoundError(record.stage)
+                    assert_no_link_components(record.stage)
                     if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(record.stage))):
                         raise OSError("Could not open recovery folder")
                 except (OSError, ValueError):

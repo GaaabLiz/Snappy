@@ -2727,6 +2727,10 @@ _translations: dict[str, dict[str, str]] = {
         )
     },
     "Recovery copies": {"it": "Copie di recupero"},
+    "Recovery state:": {"it": "Stato del recupero:"},
+    "Problem:": {"it": "Problema:"},
+    "Ready": {"it": "Pronto"},
+    "Damaged": {"it": "Danneggiato"},
     "No recovery copies need review.": {"it": "Nessuna copia di recupero da esaminare."},
     "Replacement published": {"it": "Sostituzione pubblicata"},
     "Replacement not published": {"it": "Sostituzione non pubblicata"},
