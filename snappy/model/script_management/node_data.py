@@ -26,7 +26,7 @@ INPUTS = {
     d.ExtractZip: {"archive": T.PATH},
     d.ReplaceLocalEntry: {"source_directory": T.PATH},
 }
-TOKEN = re.compile(r"\\\{\{|\{\{\s*([\w.]+)\s*\}\}")
+REFERENCE_TOKEN = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
 
 
 def inputs(node):
@@ -135,33 +135,110 @@ def parse_expression(
     *,
     allow_unknown_literals: bool = False,
 ) -> tuple[str | d.OutputReference, ...]:
-    parts = []
-    end = 0
-    for match in TOKEN.finditer(text):
-        if match.start() > end:
-            parts.append(text[end : match.start()])
+    """Parse link tokens, using backslash pairs to preserve literal separators.
+
+    Before ``{{``, each pair of backslashes represents one literal backslash.
+    An odd final backslash escapes the opening braces; an even run leaves a
+    link token active. Backslashes elsewhere remain unchanged.
+    """
+    parts: list[str | d.OutputReference] = []
+    literal: list[str] = []
+    index = 0
+
+    def append_reference(match):
         key = match.group(1)
-        if key is None:
-            parts.append("{{")
-        elif key in options:
+        if key in options:
+            if literal:
+                parts.append("".join(literal))
+                literal.clear()
             parts.append(options[key])
         elif allow_unknown_literals:
-            parts.append(match.group(0))
+            literal.append(match.group(0))
         else:
             raise ValueError(f"Unknown or incompatible linked output: {key}")
-        end = match.end()
-    if end < len(text):
-        parts.append(text[end:])
+
+    while index < len(text):
+        if text[index] == "\\":
+            end = index
+            while end < len(text) and text[end] == "\\":
+                end += 1
+            count = end - index
+            if not text.startswith("{{", end):
+                literal.append("\\" * count)
+                index = end
+                continue
+            literal.append("\\" * (count // 2))
+            if count % 2:
+                literal.append("{{")
+                index = end + 2
+                continue
+            index = end
+
+        if text.startswith("{{", index):
+            match = REFERENCE_TOKEN.match(text, index)
+            if match is None:
+                literal.append("{{")
+                index += 2
+                continue
+            append_reference(match)
+            index = match.end()
+            continue
+
+        literal.append(text[index])
+        index += 1
+
+    if literal:
+        parts.append("".join(literal))
     return tuple(parts)
 
 
+def _render_literal(text: str, *, before_reference: bool) -> str:
+    """Escape literal expression openers and trailing backslashes for one link."""
+    rendered: list[str] = []
+    index = 0
+    while index < len(text):
+        if text[index] == "\\":
+            end = index
+            while end < len(text) and text[end] == "\\":
+                end += 1
+            count = end - index
+            if text.startswith("{{", end):
+                rendered.append("\\" * (count * 2 + 1))
+                rendered.append("{{")
+                index = end + 2
+                continue
+            rendered.append("\\" * count)
+            index = end
+            continue
+        if text.startswith("{{", index):
+            rendered.append(r"\{{")
+            index += 2
+            continue
+        rendered.append(text[index])
+        index += 1
+
+    value = "".join(rendered)
+    if before_reference:
+        trailing = re.search(r"\\+$", value)
+        if trailing is not None:
+            count = trailing.end() - trailing.start()
+            value = value[: trailing.start()] + "\\" * (count * 2)
+    return value
+
+
 def render_expression(binding: d.FieldBinding, names: Mapping[d.OutputReference, str]) -> str:
-    return "".join(
-        "{{" + names[part] + "}}"
-        if isinstance(part, d.OutputReference)
-        else part.replace("{{", r"\{{")
-        for part in binding.parts
-    )
+    """Render a binding so parsing it again preserves every literal and link."""
+    rendered: list[str] = []
+    literal: list[str] = []
+    for part in binding.parts:
+        if isinstance(part, d.OutputReference):
+            rendered.append(_render_literal("".join(literal), before_reference=True))
+            literal.clear()
+            rendered.append("{{" + names[part] + "}}")
+        else:
+            literal.append(part)
+    rendered.append(_render_literal("".join(literal), before_reference=False))
+    return "".join(rendered)
 
 
 def display_value(value):

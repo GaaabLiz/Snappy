@@ -102,6 +102,13 @@ stream originali. Se un comando termina con un codice noto, `exit_code` lo
 rende disponibile anche quando il nodo fallisce e lo script prosegue.
 Timeout e annullamenti non producono un codice d'uscita sintetico.
 
+Nei campi collegabili, `{{nome.output}}` indica un riferimento. Prima di `{{`,
+una coppia di backslash rappresenta un backslash letterale e mantiene attivo il
+riferimento; un backslash dispari finale rende letterale l'apertura. Per
+esempio, `C:\build\\{{comando.output}}` rappresenta un percorso con un
+separatore prima del riferimento. Il renderer dell'editor usa questa regola
+per conservare i collegamenti quando salva il nodo.
+
 ## Stop e recupero
 
 Stop è una richiesta asincrona per una sola esecuzione. La scheda resta in

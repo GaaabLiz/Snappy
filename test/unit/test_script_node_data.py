@@ -16,7 +16,12 @@ from snappy.model.script_management.definition_store import (
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution
-from snappy.model.script_management.node_data import available_outputs, resolve_action
+from snappy.model.script_management.node_data import (
+    available_outputs,
+    parse_expression,
+    render_expression,
+    resolve_action,
+)
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 from snappy.view.script_editor import ScriptEditor
@@ -381,3 +386,56 @@ def test_install_action_waits_for_catalogue_completion(qtbot, tmp_path, stop_aft
     outcome = d.ExecutionStatus.CANCELLED if stop_after_launch else d.ExecutionStatus.SUCCEEDED
     assert results[0].status is outcome
     assert results[0].results[0].status is d.ActionStatus.COMPLETED
+
+
+@pytest.mark.parametrize("slash_count", [1, 2, 3, 4])
+def test_rendered_link_round_trips_backslashes_before_reference(slash_count):
+    literal = "C:\\build" + "\\" * slash_count
+    binding = d.FieldBinding(ALERT.id, "message", (literal, REF))
+    names = {REF: "fragola.value"}
+    options = {"fragola.value": REF}
+
+    rendered = render_expression(binding, names)
+
+    assert parse_expression(rendered, options) == binding.parts
+
+
+@pytest.mark.parametrize("slash_count", [1, 2, 3, 4])
+def test_rendered_literal_braces_round_trip_backslashes(slash_count):
+    literal = "\\" * slash_count + "{{project.name}}"
+    binding = d.FieldBinding(ALERT.id, "message", (literal, REF))
+    names = {REF: "fragola.value"}
+    options = {"fragola.value": REF}
+
+    rendered = render_expression(binding, names)
+
+    assert parse_expression(rendered, options) == binding.parts
+
+
+def test_consecutive_rendered_references_and_literal_escape_round_trip():
+    second = d.OutputReference("second", "output")
+    binding = d.FieldBinding(ALERT.id, "message", (REF, " then ", second))
+    names = {REF: "first.value", second: "second.output"}
+    options = {name: reference for reference, name in names.items()}
+
+    rendered = render_expression(binding, names)
+
+    assert parse_expression(rendered, options) == binding.parts
+    assert parse_expression(r"literal \{{first.value}}", options) == ("literal {{first.value}}",)
+
+
+def test_node_form_keeps_windows_path_before_link_when_saved(qtbot):
+    from PySide6.QtWidgets import QWidget
+
+    binding = d.FieldBinding(ALERT.id, "message", ("C:\\build\\", REF))
+    definition = replace(script(), field_bindings=(binding,))
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    form = ScriptNodeForm(parent, node=ALERT, script=definition)
+
+    node, bindings, errors = form.draft_values()
+
+    assert node.message == ""
+    assert bindings == (binding,)
+    assert errors == ()
+    assert form.message.toPlainText() == r"C:\build\\{{fragola}}"
