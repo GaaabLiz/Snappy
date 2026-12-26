@@ -101,6 +101,10 @@ def capture_destination(path, check_stop):
     if stat.S_ISDIR(root.st_mode):
         for entry, info in iter_tree_entry_stats_strict(path, entry_filter=inspect):
             entries[entry.relative_to(path)] = capture(entry, info)
+        for relative, (version, _) in entries.items():
+            if relative != Path(".") and stat.S_ISDIR(version[2]):
+                if _version((path / relative).lstat()) != version:
+                    raise ValueError(f"Destination changed: {path / relative}")
         if _version(path.lstat()) != _version(root):
             raise ValueError(f"Destination changed: {path}")
     return entries
@@ -114,6 +118,40 @@ def _check_destination(path, expected, check_stop, *, moved=False):
         current[Path(".")] = (version[:-1] + expected[Path(".")][0][-1:], digest)
     if current != expected:
         raise ValueError(f"Destination changed while preparing publication: {path}")
+
+
+def _tree_content_fingerprint(path, check_stop):
+    """Return a stable digest of entry names, types, permissions and file bytes."""
+    contents = capture_destination(path, check_stop)
+    if not contents:
+        return None
+    digest = hashlib.sha256()
+    for relative, (version, file_digest) in sorted(
+        contents.items(), key=lambda item: item[0].as_posix()
+    ):
+        check_stop()
+        name = os.fsencode(relative.as_posix())
+        digest.update(len(name).to_bytes(8, "big"))
+        digest.update(name)
+        digest.update(version[0].to_bytes(16, "big"))
+        digest.update(version[1].to_bytes(16, "big"))
+        digest.update(stat.S_IFMT(version[2]).to_bytes(4, "big"))
+        digest.update(stat.S_IMODE(version[2]).to_bytes(4, "big"))
+        digest.update(version[3].to_bytes(8, "big"))
+        digest.update(version[4].to_bytes(16, "big", signed=True))
+        if relative != Path("."):
+            digest.update(version[5].to_bytes(16, "big", signed=True))
+        if file_digest is not None:
+            digest.update(file_digest)
+    return digest.hexdigest()
+
+
+def _require_published_content(path, expected, check_stop=lambda: None):
+    """Reject rollback when a published tree no longer matches its journal proof."""
+    if not isinstance(expected, str) or not expected:
+        raise OSError(f"Published content proof is unavailable; recovery files: {path}")
+    if _tree_content_fingerprint(path, check_stop) != expected:
+        raise OSError(f"Published content changed; recovery files: {path}")
 
 
 def _paths(stage, kind, name):
@@ -185,20 +223,34 @@ def _verify_stage(stage, record):
 def _rollback(stage, record, move):
     _verify_stage(stage, record)
     conflicts = []
+    published_content = record.get("published_content")
+    if not isinstance(published_content, dict):
+        published_content = {}
     for name, original, staged in reversed(record["entries"]):
         try:
             replacement, target, previous = _paths(stage, record["kind"], name)
             current, saved, pending = map(_identity, (target, previous, replacement))
             if current == staged and pending is None and saved == original:
+                _require_published_content(target, published_content.get(name))
                 move(target, replacement, exclusive=True)
+                _require_published_content(replacement, published_content.get(name))
                 current, pending = None, staged
             if current is None and original is not None and saved == original and pending == staged:
+                _require_published_content(replacement, published_content.get(name))
                 move(previous, target, exclusive=True)
                 current, saved = original, None
             if current != original or saved is not None or pending != staged:
                 raise OSError(f"Cannot safely restore {target}; recovery files: {stage}")
         except (OSError, ValueError) as error:
             conflicts.append(error)
+    if not conflicts:
+        for name, _, staged in record["entries"]:
+            try:
+                replacement = _paths(stage, record["kind"], name)[0]
+                if _identity(replacement) == staged:
+                    _require_published_content(replacement, published_content.get(name))
+            except (OSError, ValueError) as error:
+                conflicts.append(error)
     if conflicts:
         raise OSError(f"Could not finish rollback; recovery files: {stage}") from conflicts[0]
 
@@ -358,6 +410,11 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                 raise ValueError("Missing staged replacement")
             _sync_staged_tree(stage)
             sync_directory(stage.parent)
+            published_content = {
+                name: _tree_content_fingerprint(_paths(stage, kind, name)[0], check_stop)
+                for name, _ in entries
+            }
+            record["published_content"] = published_content
             AtomicFile.write_bytes(journal, json.dumps(record).encode())
             try:
                 for name, original, staged in record["entries"]:
@@ -373,6 +430,8 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                         _check_destination(previous, expected, check_stop, moved=True)
                     move(replacement, target, exclusive=True)
                 for name, original, _ in record["entries"]:
+                    target = _paths(stage, kind, name)[1]
+                    _require_published_content(target, published_content.get(name), check_stop)
                     if original is not None:
                         previous = _paths(stage, kind, name)[2]
                         _check_destination(previous, destinations[name], check_stop, moved=True)

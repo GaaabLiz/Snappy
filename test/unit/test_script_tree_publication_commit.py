@@ -2,6 +2,7 @@
 
 import json
 import os
+from pathlib import Path
 from types import SimpleNamespace
 from zipfile import ZipFile
 
@@ -12,6 +13,10 @@ from snappy.domain import script_definitions as d
 from snappy.model.script_management import execution_tree_publication
 from snappy.model.script_management.execution_local_copy import run_local_replacement
 from snappy.model.script_management.execution_zip import run_zip_extraction
+
+
+class _SimulatedCrash(BaseException):
+    """Stop publication after a replacement is visible but before journal commit."""
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows sharing flags prevent this open-handle race.")
@@ -82,3 +87,89 @@ def test_late_write_before_journal_commit_remains_in_recovery_copy(tmp_path, mon
     assert not list(locks.glob("tree-publication-*.json"))
     stage = recovery.parent if kind == "copy" else recovery.parent.parent
     assert {path.name for path in stage.iterdir()} == {"previous"}
+
+
+@pytest.mark.parametrize("kind", ["copy", "zip"])
+@pytest.mark.parametrize("has_original", [False, True])
+@pytest.mark.parametrize("entry_type", ["file", "directory"])
+def test_recovery_preserves_edited_published_tree(
+    tmp_path, monkeypatch, kind, has_original, entry_type
+):
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "package"
+    source = tmp_path / "source"
+    source_entry = source / "package"
+    if entry_type == "directory":
+        target_file = target / "nested" / "entry.txt"
+        source_file = source_entry / "nested" / "entry.txt"
+        source_file.parent.mkdir(parents=True)
+    else:
+        target_file = target
+        source_file = source_entry
+        source.mkdir()
+    if has_original and entry_type == "directory":
+        target_file.parent.mkdir(parents=True)
+    if has_original:
+        target_file.write_text("original", encoding="utf-8")
+
+    source_file.write_text("replacement", encoding="utf-8")
+    archive = tmp_path / "input.zip"
+    with ZipFile(archive, "w") as zipped:
+        archive_name = "package/nested/entry.txt" if entry_type == "directory" else "package"
+        zipped.write(source_file, archive_name)
+
+    if kind == "copy":
+        action = d.ReplaceLocalEntry(
+            "copy",
+            "Copy",
+            source_directory=str(source),
+            relative_path="package",
+            destination=str(target),
+        )
+    else:
+        action = d.ExtractZip(
+            "zip",
+            "Extract",
+            archive=archive.name,
+            destination=d.ZipDestination.CUSTOM,
+            custom_directory=str(destination),
+            replace_contents=True,
+        )
+
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    write_record = AtomicFile.write_bytes
+
+    def interrupt_before_commit(path, contents):
+        if json.loads(contents).get("done") is True:
+            raise _SimulatedCrash
+        return write_record(path, contents)
+
+    monkeypatch.setattr(AtomicFile, "write_bytes", staticmethod(interrupt_before_commit))
+    task = SimpleNamespace(is_cancelled=False)
+    with pytest.raises(_SimulatedCrash):
+        if kind == "copy":
+            run_local_replacement(action, task, protected=(), locks=locks)
+        else:
+            run_zip_extraction(action, tmp_path, task, protected=(), locks=locks)
+
+    [journal] = locks.glob("tree-publication-*.json")
+    record = json.loads(AtomicFile.read_bytes(journal))
+    stage = Path(record["stage"])
+    published_identity = target_file.stat()
+    target_file.write_text("edited after crash", encoding="utf-8")
+    assert os.path.samestat(published_identity, target_file.stat())
+
+    unresolved = execution_tree_publication.recover_tree_publications(locks)
+
+    assert unresolved == (str(journal),)
+    assert target_file.read_text(encoding="utf-8") == "edited after crash"
+    assert journal.exists()
+    assert stage.exists()
+    if has_original:
+        previous = stage / "previous"
+        if kind == "zip":
+            previous /= "package"
+        previous_file = previous / "nested" / "entry.txt" if entry_type == "directory" else previous
+        assert previous_file.read_text(encoding="utf-8") == "original"
