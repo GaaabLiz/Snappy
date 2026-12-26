@@ -254,6 +254,81 @@ def test_resolve_action_preserves_native_json_scalar_types(value, value_type):
     assert snapshot is None
 
 
+def test_resolve_action_limits_repeated_linked_output_expansion(tmp_path, monkeypatch):
+    from snappy.model.script_management import execution_output, node_data
+
+    monkeypatch.setattr(node_data, "MAX_LINKED_OUTPUT_BYTES", 5)
+    path = tmp_path / "stdout.log"
+    path.write_text("abc", encoding="utf-8")
+    output = execution_output.FileBackedText(path, "utf-8")
+    command = d.RunCommand("command", "Command")
+    alert = d.ShowAlert("alert", "Alert")
+    reference = d.OutputReference(command.id, "output")
+    definition = replace(
+        script(),
+        nodes=(d.ManualTrigger("go", "Go"), command, alert),
+        data_links=(d.DataLink(command.id, alert.id),),
+        field_bindings=(d.FieldBinding(alert.id, "message", (reference, reference)),),
+    )
+    read_log_chunk = execution_output.read_log_chunk
+    reads = []
+
+    def observe_read(*args):
+        reads.append(args)
+        return read_log_chunk(*args)
+
+    monkeypatch.setattr(execution_output, "read_log_chunk", observe_read)
+
+    with pytest.raises(ValueError, match="8 MiB in-memory limit"):
+        node_data.resolve_action(definition, alert, {reference: output})
+
+    assert len(reads) == 2  # one data chunk and the end-of-file check
+
+
+def test_resolve_action_limits_distinct_linked_outputs_per_action(tmp_path, monkeypatch):
+    from snappy.model.script_management import execution_output, node_data
+
+    monkeypatch.setattr(node_data, "MAX_LINKED_OUTPUT_BYTES", 5)
+    first_path = tmp_path / "first.log"
+    second_path = tmp_path / "second.log"
+    first_path.write_text("abc", encoding="utf-8")
+    second_path.write_text("def", encoding="utf-8")
+    first_command = d.RunCommand("first", "First")
+    second_command = d.RunCommand("second", "Second")
+    alert = d.ShowAlert("alert", "Alert")
+    first_reference = d.OutputReference(first_command.id, "output")
+    second_reference = d.OutputReference(second_command.id, "output")
+    definition = replace(
+        script(),
+        nodes=(d.ManualTrigger("go", "Go"), first_command, second_command, alert),
+        data_links=(
+            d.DataLink(first_command.id, alert.id),
+            d.DataLink(second_command.id, alert.id),
+        ),
+        field_bindings=(d.FieldBinding(alert.id, "message", (first_reference, second_reference)),),
+    )
+    reads = []
+    read_log_chunk = execution_output.read_log_chunk
+
+    def observe_read(path, *args):
+        reads.append(path)
+        return read_log_chunk(path, *args)
+
+    monkeypatch.setattr(execution_output, "read_log_chunk", observe_read)
+
+    with pytest.raises(ValueError, match="8 MiB in-memory limit"):
+        node_data.resolve_action(
+            definition,
+            alert,
+            {
+                first_reference: execution_output.FileBackedText(first_path, "utf-8"),
+                second_reference: execution_output.FileBackedText(second_path, "utf-8"),
+            },
+        )
+
+    assert reads == [first_path, first_path]
+
+
 def test_import_remaps_missing_snapshot_and_preserves_links(qtbot, tmp_path, monkeypatch):
     from snappy.controller import script_workspace as workspace
 

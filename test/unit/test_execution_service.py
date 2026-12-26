@@ -425,6 +425,63 @@ def test_stop_during_large_alert_output_resolution_does_not_block_ui(qtbot, tmp_
     assert results[0].status == d.ExecutionStatus.CANCELLED
 
 
+def test_large_linked_command_output_fails_with_file_guidance(qtbot, tmp_path, monkeypatch):
+    from snappy.model.script_management import node_data
+
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    monkeypatch.setattr(node_data, "MAX_LINKED_OUTPUT_BYTES", 16)
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    command = d.Command(
+        "cmd", "Output", "Ada", now, now, "printf 12345678901234567", "sh", executable
+    )
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (
+            d.ManualTrigger("play", "Play"),
+            d.RunCommand("node", "Output", command_id="cmd"),
+            d.ShowAlert("alert", "Result"),
+        ),
+        data_links=(d.DataLink("node", "alert"),),
+        field_bindings=(
+            d.FieldBinding("alert", "message", (d.OutputReference("node", "output"),)),
+        ),
+    )
+    execution = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        results=(
+            d.ActionResult("node", "Output", d.ActionStatus.WAITING),
+            d.ActionResult("alert", "Result", d.ActionStatus.WAITING),
+        ),
+    )
+    root = tmp_path / "execution"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    service = ExecutionService(history, root)
+    results, messages = [], []
+    service.alert_requested.connect(lambda _run, _node, text: messages.append(text))
+    service.finished.connect(lambda _run, result: results.append(result))
+    service.start(PreparedExecution(execution, (command,), ()))
+    qtbot.waitUntil(lambda: bool(results), timeout=8000)
+
+    alert_result = next(item for item in results[0].results if item.node_id == "alert")
+    assert results[0].status is d.ExecutionStatus.FAILED
+    assert alert_result.status is d.ActionStatus.FAILED
+    assert "8 MiB in-memory limit" in alert_result.detail
+    assert "link its path instead" in alert_result.detail
+    assert messages == []
+    entry = history.entries()[0]
+    assert service.logs.paths(entry.log_identifier, 0)["stdout"].read_text() == "12345678901234567"
+
+
 def test_command_timeout_is_recorded_as_failure(qtbot, tmp_path):
     executable = shutil.which("sh")
     if not executable:

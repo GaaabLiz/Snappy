@@ -102,6 +102,13 @@ stream originali. Se un comando termina con un codice noto, `exit_code` lo
 rende disponibile anche quando il nodo fallisce e lo script prosegue.
 Timeout e annullamenti non producono un codice d'uscita sintetico.
 
+Ogni azione può materializzare al massimo 8 MiB di testo collegato. Il limite
+comprende i diversi output usati dall'azione e le ripetizioni nella stringa
+risultante; l'output ripetuto viene letto dal log una sola volta. Se il limite
+viene superato, l'azione mostra una diagnosi e i log completi restano
+disponibili. Per risultati grandi, il comando può scriverli in un file e
+trasferire ai nodi il percorso del file.
+
 Nei campi collegabili, `{{nome.output}}` indica un riferimento. Prima di `{{`,
 una coppia di backslash rappresenta un backslash letterale e mantiene attivo il
 riferimento; un backslash dispari finale rende letterale l'apertura. Per

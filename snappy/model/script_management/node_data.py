@@ -7,7 +7,11 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from snappy.domain import script_definitions as d
-from snappy.model.script_management.execution_output import FileBackedText
+from snappy.model.script_management.execution_output import (
+    LINKED_OUTPUT_LIMIT_MESSAGE,
+    MAX_LINKED_OUTPUT_BYTES,
+    FileBackedText,
+)
 
 T = d.NodeValueType
 FILE_ACTIONS = (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)
@@ -258,11 +262,15 @@ def resolve_action(script, node, values, *, check_stop=None):
         check_stop = _noop
     changes = {}
     snapshot = None
+    materialized_outputs = {}
+    materialized_output_bytes = 0
+    resolved_linked_text_characters = 0
     for binding in script.field_bindings:
         check_stop()
         if binding.node_id != node.id:
             continue
         resolved = []
+        binding_uses_linked_text = False
         for part in binding.parts:
             check_stop()
             if isinstance(part, d.OutputReference):
@@ -273,10 +281,32 @@ def resolve_action(script, node, values, *, check_stop=None):
                     )
                 part = values[part]
                 if isinstance(part, FileBackedText):
-                    part = part.read(check_stop)
+                    binding_uses_linked_text = True
+                    if part not in materialized_outputs:
+                        remaining_bytes = MAX_LINKED_OUTPUT_BYTES - materialized_output_bytes
+                        if part.path.stat().st_size > remaining_bytes:
+                            raise ValueError(LINKED_OUTPUT_LIMIT_MESSAGE)
+                        materialized_outputs[part] = part.read(
+                            check_stop, max_bytes=remaining_bytes
+                        )
+                        materialized_output_bytes += part.path.stat().st_size
+                    part = materialized_outputs[part]
             resolved.append(part)
         target = inputs(node)[binding.field]
-        value = "".join(map(display_value, resolved)) if target is T.STRING else resolved[0]
+        text_parts = (
+            tuple(map(display_value, resolved))
+            if target is T.STRING or binding_uses_linked_text
+            else ()
+        )
+        if binding_uses_linked_text:
+            resolved_characters = sum(map(len, text_parts))
+            if resolved_linked_text_characters + resolved_characters > MAX_LINKED_OUTPUT_BYTES:
+                raise ValueError(LINKED_OUTPUT_LIMIT_MESSAGE)
+            resolved_linked_text_characters += resolved_characters
+        if target is T.STRING:
+            value = "".join(text_parts)
+        else:
+            value = resolved[0]
         if binding.field == "path":
             changes["target"] = d.FileTarget(d.FileLocation.LOCAL, str(value))
         elif binding.field == "snapshot":

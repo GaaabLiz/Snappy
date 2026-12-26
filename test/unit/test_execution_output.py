@@ -48,7 +48,7 @@ def test_file_backed_text_checks_stop_between_log_chunks(tmp_path, monkeypatch):
     def stop_after_two_chunks():
         nonlocal checks
         checks += 1
-        if checks == 3:
+        if checks == 4:
             raise FileActionCancelled("Script action cancelled")
 
     monkeypatch.setattr(execution_output, "read_log_chunk", observe_read)
@@ -57,4 +57,21 @@ def test_file_backed_text_checks_stop_between_log_chunks(tmp_path, monkeypatch):
         output.read(stop_after_two_chunks)
 
     assert reads == [0, 1024 * 1024]
-    assert checks == 3
+    assert checks == 4
+
+
+def test_linked_command_output_rejects_data_over_the_materialization_limit(tmp_path, monkeypatch):
+    path = tmp_path / "stdout.log"
+    path.write_bytes(b"x" * (execution_output.MAX_LINKED_OUTPUT_BYTES + 1))
+    output = FileBackedText(path, "utf-8")
+    reads = []
+    monkeypatch.setattr(
+        execution_output,
+        "read_log_chunk",
+        lambda *args: reads.append(args) or b"unexpected",
+    )
+
+    with pytest.raises(ValueError, match="8 MiB in-memory limit"):
+        output.read()
+
+    assert reads == []
