@@ -142,19 +142,19 @@ def test_replacement_rejects_a_source_tree_changed_during_copy(tmp_path, monkeyp
     locks = tmp_path / "locks"
     locks.mkdir()
 
-    copy2 = execution_local_copy.shutil.copy2
+    copy_file = execution_local_copy._copy_regular_file
     changed = False
 
-    def mutate_source_after_first_file(path, output, **kwargs):
+    def mutate_source_after_first_file(path, output, check_stop):
         nonlocal changed
-        result = copy2(path, output, **kwargs)
+        result = copy_file(path, output, check_stop)
         if not changed:
             changed = True
             (source_tree / "a").write_text("v2")
             (source_tree / "b").write_text("v2")
         return result
 
-    monkeypatch.setattr(execution_local_copy.shutil, "copy2", mutate_source_after_first_file)
+    monkeypatch.setattr(execution_local_copy, "_copy_regular_file", mutate_source_after_first_file)
     action = d.ReplaceLocalEntry(
         "copy",
         "Copy",
@@ -174,6 +174,52 @@ def test_replacement_rejects_a_source_tree_changed_during_copy(tmp_path, monkeyp
     assert (source_tree / "a").read_text() == "v2"
     assert (source_tree / "b").read_text() == "v2"
     assert not list(destination.glob(".snappy-copy-*"))
+    assert not list(locks.glob("tree-publication-*.json"))
+
+
+def test_replacement_stop_during_large_file_copy_keeps_old_target(tmp_path, monkeypatch):
+    from snappy.model.script_management.execution_file_action import FileActionCancelled
+
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+    (source_dir / "config").write_bytes(b"new" * (1024 * 1024))
+    target = tmp_path / "config"
+    target.write_text("original", encoding="utf-8")
+    locks = tmp_path / "locks"
+    locks.mkdir()
+
+    copy_file = execution_local_copy._copy_regular_file
+    checks = 0
+
+    def stop_after_chunk(source, output, check_stop):
+        nonlocal checks
+
+        def cancel_after_first_chunk():
+            nonlocal checks
+            checks += 1
+            if checks == 3:
+                raise FileActionCancelled("Local file action cancelled before publication")
+            check_stop()
+
+        return copy_file(source, output, cancel_after_first_chunk)
+
+    monkeypatch.setattr(execution_local_copy, "_copy_regular_file", stop_after_chunk)
+    action = d.ReplaceLocalEntry(
+        "copy",
+        "Copy",
+        source_directory=str(source_dir),
+        relative_path="config",
+        destination=str(target),
+    )
+
+    with pytest.raises(FileActionCancelled):
+        execution_local_copy.run_local_replacement(
+            action, SimpleNamespace(is_cancelled=False), protected=(), locks=locks
+        )
+
+    assert checks == 3
+    assert target.read_text(encoding="utf-8") == "original"
+    assert not list(tmp_path.glob(".snappy-copy-*"))
     assert not list(locks.glob("tree-publication-*.json"))
 
 

@@ -29,6 +29,10 @@ INPUTS = {
 REFERENCE_TOKEN = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
 
 
+def _noop():
+    return None
+
+
 def inputs(node):
     return INPUTS.get(type(node), {})
 
@@ -249,14 +253,18 @@ def display_value(value):
     return str(value)
 
 
-def resolve_action(script, node, values):
+def resolve_action(script, node, values, *, check_stop=None):
+    if check_stop is None:
+        check_stop = _noop
     changes = {}
     snapshot = None
     for binding in script.field_bindings:
+        check_stop()
         if binding.node_id != node.id:
             continue
         resolved = []
         for part in binding.parts:
+            check_stop()
             if isinstance(part, d.OutputReference):
                 if part not in values:
                     raise ValueError(
@@ -265,7 +273,7 @@ def resolve_action(script, node, values):
                     )
                 part = values[part]
                 if isinstance(part, FileBackedText):
-                    part = part.read()
+                    part = part.read(check_stop)
             resolved.append(part)
         target = inputs(node)[binding.field]
         value = "".join(map(display_value, resolved)) if target is T.STRING else resolved[0]

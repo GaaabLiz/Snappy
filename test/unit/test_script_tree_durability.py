@@ -7,6 +7,7 @@ import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
 from snappy.model.script_management import execution_tree_publication as publication
+from snappy.model.script_management.execution_file_action import FileActionCancelled
 
 
 def test_staged_tree_flushes_files_before_directories_bottom_up(tmp_path, monkeypatch):
@@ -83,9 +84,9 @@ def test_publish_syncs_staged_tree_before_journal_and_renames(tmp_path, monkeypa
     write_bytes = AtomicFile.write_bytes
     rename = publication.rename_and_sync
 
-    def record_sync(path):
+    def record_sync(path, check_stop):
         events.append("stage-sync")
-        return sync_staged_tree(path)
+        return sync_staged_tree(path, check_stop)
 
     def record_journal(path, contents, opener=None):
         if path.name.startswith("tree-publication-"):
@@ -132,6 +133,29 @@ def test_stage_sync_failure_keeps_original_and_does_not_journal(tmp_path, monkey
 
     with pytest.raises(OSError, match="content flush failed"):
         publication.publish_tree(stage, "copy", [(target.name, expected)], locks, lambda: None)
+
+    assert target.read_text(encoding="utf-8") == "original"
+    assert not list(locks.glob("tree-publication-*.json"))
+    assert not stage.exists()
+
+
+def test_stop_during_stage_sync_keeps_original_and_removes_unpublished_stage(tmp_path, monkeypatch):
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    target = tmp_path / "target.txt"
+    target.write_text("original", encoding="utf-8")
+    stage = tmp_path / ".snappy-copy-cancelled-sync"
+    stage.mkdir()
+    (stage / "replacement").write_text("replacement", encoding="utf-8")
+    expected = publication.capture_destination(target, lambda: None)
+
+    monkeypatch.setattr(publication, "_check_destination", lambda *args, **kwargs: None)
+
+    def stop():
+        raise FileActionCancelled("Script action cancelled")
+
+    with pytest.raises(FileActionCancelled):
+        publication.publish_tree(stage, "copy", [(target.name, expected)], locks, stop)
 
     assert target.read_text(encoding="utf-8") == "original"
     assert not list(locks.glob("tree-publication-*.json"))

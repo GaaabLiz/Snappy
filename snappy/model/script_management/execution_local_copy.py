@@ -149,13 +149,62 @@ def _require_source_unchanged(root, expected, task):
             raise ValueError(f"Local replacement source changed while copying: {path}")
 
 
+def _copy_regular_file(source, target, check_stop):
+    """Copy one regular file in cancellable chunks, then preserve its metadata."""
+    check_stop()
+    assert_no_link_components(source)
+    expected = source.lstat()
+    if not stat.S_ISREG(expected.st_mode):
+        raise ValueError(f"Unsupported filesystem entry: {source}")
+
+    source_flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    source_descriptor = os.open(source, source_flags)
+    try:
+        opened = os.fstat(source_descriptor)
+        if not os.path.samestat(opened, expected) or not _unchanged(source, opened):
+            raise ValueError(f"Local replacement source changed while copying: {source}")
+        target_flags = (
+            os.O_WRONLY
+            | os.O_CREAT
+            | os.O_EXCL
+            | getattr(os, "O_BINARY", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+        )
+        target_descriptor = os.open(target, target_flags, 0o600)
+        try:
+            with os.fdopen(source_descriptor, "rb", closefd=False) as source_stream:
+                with os.fdopen(target_descriptor, "wb", closefd=False) as target_stream:
+                    while True:
+                        check_stop()
+                        chunk = source_stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        target_stream.write(chunk)
+                    target_stream.flush()
+            check_stop()
+            if not _unchanged(source, opened) or not os.path.samestat(
+                os.fstat(source_descriptor), opened
+            ):
+                raise ValueError(f"Local replacement source changed while copying: {source}")
+        finally:
+            os.close(target_descriptor)
+    finally:
+        os.close(source_descriptor)
+
+    check_stop()
+    assert_no_link_components(source)
+    shutil.copystat(source, target, follow_symlinks=False)
+    assert_no_link_components(target)
+    if not _unchanged(source, expected):
+        raise ValueError(f"Local replacement source changed while copying: {source}")
+    check_stop()
+
+
 def _copy_entry(source, target, task):
     assert_no_link_components(source)
     mode = source.lstat().st_mode
     if stat.S_ISREG(mode):
-        _check_stop(task)
-        shutil.copy2(source, target, follow_symlinks=False)
-        assert_no_link_components(target)
+        _copy_regular_file(source, target, lambda: _check_stop(task))
     elif stat.S_ISDIR(mode):
         target.mkdir()
         for path, metadata in _tree_entries(source, task):
@@ -165,8 +214,7 @@ def _copy_entry(source, target, task):
             if stat.S_ISDIR(metadata.st_mode):
                 output.mkdir()
             else:
-                shutil.copy2(path, output, follow_symlinks=False)
-                assert_no_link_components(output)
+                _copy_regular_file(path, output, lambda: _check_stop(task))
     else:
         raise ValueError("The source must be a regular file or folder")
 

@@ -199,6 +199,19 @@ class ExecutionService(QObject):
 
     def _worker_finished(self, run_id, phase, result, error):
         self._workers.pop((run_id, phase), None)
+        if phase == "resolve_alert":
+            state = self._runs[run_id]
+            if state["stop"].is_set():
+                self._advance(run_id)
+            elif error is not None:
+                self._complete_interaction(run_id, error=error)
+            elif not result.message.strip():
+                self._complete_interaction(run_id, error=ValueError("The alert message is empty"))
+            else:
+                state["phase"] = "showing_alert"
+                self.phase_changed.emit()
+                self.alert_requested.emit(run_id, state["interaction"], result.message)
+            return
         if phase == "install_record":
             state = self._runs[run_id]
             if state["stop"].is_set():
@@ -262,6 +275,10 @@ class ExecutionService(QObject):
             handler = ShellActionHandler(prepared, directory.path, output=emit_output)
 
             def run_action(action, task):
+                def check_stop():
+                    if task.is_cancelled:
+                        raise FileActionCancelled("Script action cancelled")
+
                 lease.update_action(
                     d.ActionResult(
                         action.id, action.name, d.ActionStatus.RUNNING, output=outputs[action.id]
@@ -272,7 +289,7 @@ class ExecutionService(QObject):
                 )
                 try:
                     action, snapshot_value = resolve_action(
-                        prepared.execution.script, action, values
+                        prepared.execution.script, action, values, check_stop=check_stop
                     )
                     if isinstance(action, d.RunCommand):
                         output_reference = d.OutputReference(action.id, "output")
@@ -637,15 +654,17 @@ class ExecutionService(QObject):
                     ),
                 )
             else:
-                state["phase"] = "showing_alert"
-                try:
-                    resolved, _ = resolve_action(script, node, state["values"])
-                    if not resolved.message.strip():
-                        raise ValueError("The alert message is empty")
-                except ValueError as error:
-                    self._complete_interaction(run_id, error=error)
-                else:
-                    self.alert_requested.emit(run_id, node, resolved.message)
+                state["phase"] = "resolving_alert"
+                self.phase_changed.emit()
+
+                def resolve_alert():
+                    def check_stop():
+                        if state["stop"].is_set():
+                            raise FileActionCancelled("Alert message resolution cancelled")
+
+                    return resolve_action(script, node, state["values"], check_stop=check_stop)[0]
+
+                self._submit(run_id, "resolve_alert", resolve_alert)
             return
         state["phase"] = "running"
         self.phase_changed.emit()

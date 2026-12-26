@@ -1,4 +1,7 @@
+import pytest
+
 from snappy.model.script_management import execution_output
+from snappy.model.script_management.execution_file_action import FileActionCancelled
 from snappy.model.script_management.execution_output import FileBackedText
 
 
@@ -27,3 +30,31 @@ def test_linked_command_output_is_decoded_from_log_in_bounded_chunks(tmp_path, m
         len(encoded),
     ]
     assert all(limit == 1024 * 1024 for _, limit in reads)
+
+
+def test_file_backed_text_checks_stop_between_log_chunks(tmp_path, monkeypatch):
+    path = tmp_path / "stdout.log"
+    path.write_bytes(b"x" * (3 * 1024 * 1024))
+    output = FileBackedText(path, "utf-8")
+    read_log_chunk = execution_output.read_log_chunk
+    reads = []
+
+    def observe_read(path, offset, limit):
+        reads.append(offset)
+        return read_log_chunk(path, offset, limit)
+
+    checks = 0
+
+    def stop_after_two_chunks():
+        nonlocal checks
+        checks += 1
+        if checks == 3:
+            raise FileActionCancelled("Script action cancelled")
+
+    monkeypatch.setattr(execution_output, "read_log_chunk", observe_read)
+
+    with pytest.raises(FileActionCancelled):
+        output.read(stop_after_two_chunks)
+
+    assert reads == [0, 1024 * 1024]
+    assert checks == 3

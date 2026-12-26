@@ -1,5 +1,6 @@
 import shutil
 from datetime import UTC, datetime
+from threading import Event
 from uuid import uuid4
 
 import pytest
@@ -329,10 +330,10 @@ def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, monke
     linked_values = []
     resolve = execution_service_module.resolve_action
 
-    def observe_linked_value(script, node, values):
+    def observe_linked_value(script, node, values, **kwargs):
         if node.id == "alert":
             linked_values.append(type(values[d.OutputReference("node", "output")]))
-        return resolve(script, node, values)
+        return resolve(script, node, values, **kwargs)
 
     monkeypatch.setattr(execution_service_module, "resolve_action", observe_linked_value)
 
@@ -356,6 +357,72 @@ def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, monke
     expected = d.ExecutionStatus.COMPLETED_WITH_ERRORS if exit_code else d.ExecutionStatus.SUCCEEDED
     assert results[0].status == expected
     assert results[0].results[1].status == d.ActionStatus.COMPLETED
+
+
+def test_stop_during_large_alert_output_resolution_does_not_block_ui(qtbot, tmp_path, monkeypatch):
+    from snappy.model.script_management import execution_output
+
+    executable = shutil.which("sh")
+    if not executable:
+        pytest.skip("POSIX shell is unavailable")
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    command = d.Command(
+        "cmd", "Large output", "Ada", now, now, "printf '%2097152s' x", "sh", executable
+    )
+    script = d.Script(
+        "job",
+        "Job",
+        "Ada",
+        now,
+        now,
+        (
+            d.ManualTrigger("play", "Play"),
+            d.RunCommand("node", "Large output", command_id="cmd"),
+            d.ShowAlert("alert", "Result"),
+        ),
+        data_links=(d.DataLink("node", "alert"),),
+        field_bindings=(
+            d.FieldBinding("alert", "message", (d.OutputReference("node", "output"),)),
+        ),
+    )
+    execution = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        results=(
+            d.ActionResult("node", "Large output", d.ActionStatus.WAITING),
+            d.ActionResult("alert", "Result", d.ActionStatus.WAITING),
+        ),
+    )
+    root = tmp_path / "execution"
+    root.mkdir()
+    service = ExecutionService(ExecutionHistory(tmp_path / "history.sqlite"), root)
+    results, messages = [], []
+    started_reading = Event()
+    release_read = Event()
+    read_log_chunk = execution_output.read_log_chunk
+
+    def block_first_read(path, offset, limit):
+        if offset == 0:
+            started_reading.set()
+            assert release_read.wait(timeout=5)
+        return read_log_chunk(path, offset, limit)
+
+    monkeypatch.setattr(execution_output, "read_log_chunk", block_first_read)
+    service.alert_requested.connect(lambda _run, _node, text: messages.append(text))
+    service.finished.connect(lambda _run, result: results.append(result))
+    service.start(PreparedExecution(execution, (command,), ()))
+    try:
+        qtbot.waitUntil(started_reading.is_set, timeout=8000)
+        assert service.active_details()[0][2] == "resolving_alert"
+        assert service.stop(execution.id)
+    finally:
+        release_read.set()
+
+    qtbot.waitUntil(lambda: bool(results), timeout=8000)
+    assert messages == []
+    assert results[0].status == d.ExecutionStatus.CANCELLED
 
 
 def test_command_timeout_is_recorded_as_failure(qtbot, tmp_path):

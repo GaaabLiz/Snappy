@@ -399,7 +399,7 @@ def _durable_file_identity(info):
     return (info.st_dev, info.st_ino, stat.S_IFMT(info.st_mode), info.st_size, info.st_mtime_ns)
 
 
-def _sync_staged_file(path, expected):
+def _sync_staged_file(path, expected, check_stop=lambda: None):
     """Flush one staged file and its final metadata before publication."""
     expected_mode = stat.S_IMODE(expected.st_mode)
     writable_mode = expected_mode | stat.S_IWUSR
@@ -409,6 +409,7 @@ def _sync_staged_file(path, expected):
         os.chmod(path, writable_mode)
 
     try:
+        check_stop()
         opened_info = path.lstat()
         if (
             _durable_file_identity(opened_info) != _durable_file_identity(expected)
@@ -422,7 +423,9 @@ def _sync_staged_file(path, expected):
         try:
             if _version(os.fstat(descriptor)) != _version(opened_info):
                 raise ValueError(f"Staged file changed while opening it for sync: {path}")
+            check_stop()
             os.fsync(descriptor)
+            check_stop()
             if _version(os.fstat(descriptor)) != _version(opened_info):
                 raise ValueError(f"Staged file changed while syncing it: {path}")
             if temporarily_writable:
@@ -433,7 +436,9 @@ def _sync_staged_file(path, expected):
                     or stat.S_IMODE(restored_info.st_mode) != expected_mode
                 ):
                     raise ValueError(f"Staged file changed while restoring its mode: {path}")
+                check_stop()
                 os.fsync(descriptor)
+                check_stop()
                 if _version(os.fstat(descriptor)) != _version(restored_info):
                     raise ValueError(f"Staged file changed while syncing its mode: {path}")
         finally:
@@ -449,7 +454,7 @@ def _sync_staged_file(path, expected):
                     os.chmod(path, expected_mode)
 
 
-def _sync_staged_tree(stage):
+def _sync_staged_tree(stage, check_stop=lambda: None):
     """Flush staged file contents and directory entries from leaves upward."""
     stage = Path(stage)
     assert_no_link_components(stage)
@@ -457,6 +462,7 @@ def _sync_staged_tree(stage):
     directories = []
 
     def collect(path, info):
+        check_stop()
         if stat.S_ISDIR(info.st_mode):
             directories.append((path, info))
         elif stat.S_ISREG(info.st_mode):
@@ -469,12 +475,15 @@ def _sync_staged_tree(stage):
     for _ in iter_tree_entry_stats_strict(stage, entry_filter=collect):
         pass
     for path, info in files:
-        _sync_staged_file(path, info)
+        check_stop()
+        _sync_staged_file(path, info, check_stop)
     for path, expected in sorted(directories, key=lambda item: len(item[0].parts), reverse=True):
+        check_stop()
         assert_no_link_components(path)
         if _version(path.lstat()) != _version(expected):
             raise ValueError(f"Staged directory changed while preparing publication: {path}")
         sync_directory(path)
+        check_stop()
         if _version(path.lstat()) != _version(expected):
             raise ValueError(f"Staged directory changed while syncing it: {path}")
 
@@ -524,8 +533,10 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
             _verify_stage(stage, record)
             if any(staged is None for _, _, staged in record["entries"]):
                 raise ValueError("Missing staged replacement")
-            _sync_staged_tree(stage)
+            _sync_staged_tree(stage, check_stop)
+            check_stop()
             sync_directory(stage.parent)
+            check_stop()
             published_content = {
                 name: _tree_content_fingerprint(_paths(stage, kind, name)[0], check_stop)
                 for name, _ in entries

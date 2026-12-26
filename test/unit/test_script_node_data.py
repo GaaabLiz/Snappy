@@ -219,6 +219,7 @@ def test_paused_input_releases_worker_and_resumes(qtbot, tmp_path, automatic):
     qtbot.waitUntil(lambda: second in results)
     assert results[second].status is d.ExecutionStatus.SUCCEEDED
     service.respond_to_input(first, "source", 42)
+    qtbot.waitUntil(lambda: bool(messages))
     assert messages == ["Hai inserito 42"]
     service.acknowledge_alert(first, "alert")
     qtbot.waitUntil(lambda: first in results)
