@@ -1457,7 +1457,8 @@ def test_workspace_can_open_and_manually_delete_a_rollback_copy(qtbot, tmp_path,
     assert script_workspace.tr("Restore previous version") not in choices_seen[0]
 
     controller.view.tree_recovery_action.trigger()
-    qtbot.waitUntil(lambda: not recovery_path.exists(), timeout=5000)
+    qtbot.waitUntil(lambda: bool(messages), timeout=5000)
+    assert not recovery_path.exists()
     assert choices_seen[1][-1] == script_workspace.tr("Delete retained copy")
     assert messages == [script_workspace.tr("Retained copy deleted.")]
     assert retained_tree_versions(history.locks) == ()
