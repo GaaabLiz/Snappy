@@ -15,6 +15,7 @@ from pylizlib.core.os.filesystem.durability import rename_and_sync
 from pylizlib.core.os.filesystem.locking import FileLock
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical_system_path
+from pylizlib.core.os.snap.storage.retained_originals import RetainedOriginalRegistry
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_file_action import FileActionCancelled
@@ -273,9 +274,11 @@ def run_local_replacement(action, task, *, protected, locks, allow_kind_change=F
         _require_safe_destination(target, protected)
         original = _stat(target)
         assert_no_link_components(source)
-        excluded_identities = frozenset(
-            (device, inode) for _, device, inode in retained_tree_exclusion_entries(locks)
-        )
+        source_entries = retained_tree_exclusion_entries(locks)
+        if source.is_dir():
+            library_entries = RetainedOriginalRegistry(locks).active_source_entries()
+            source_entries += _verified_retained_original_entries(source, library_entries)
+        excluded_identities = frozenset((device, inode) for _, device, inode in source_entries)
         source_inventory = _source_inventory(source, task, excluded_identities)
         if (
             original
