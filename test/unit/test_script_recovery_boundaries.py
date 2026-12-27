@@ -15,6 +15,7 @@ from snappy.model.script_management.execution_local_copy import (
     run_local_replacement,
 )
 from snappy.model.script_management.execution_tree_versions import (
+    delete_catalogue_retained_original,
     delete_retained_tree_version,
     retained_tree_exclusion_entries,
     retained_tree_versions,
@@ -189,3 +190,42 @@ def test_local_backup_excludes_pylizlib_original(layout):
         assert not any(name.endswith(record.retained_path.name) for name in archive.namelist())
         [current] = [name for name in archive.namelist() if name.endswith("/a")]
         assert archive.read(current) == b"original"
+
+
+def test_catalogue_original_removal_preserves_moved_script_recovery(layout):
+    (layout.source / "a").write_text("unique local data")
+    replace(layout.incoming / "a", layout.source / "a", layout.locks)
+    [inner] = retained_tree_versions(layout.locks)
+    relative = inner.recovery_path.relative_to(layout.source)
+    layout.catalogue.install(layout.snapshot, clear_destination=True)
+    [outer] = layout.catalogue.list_retained_originals()
+
+    with pytest.raises(ValueError, match=inner.id):
+        delete_catalogue_retained_original(layout.catalogue, outer.record_id, locks=layout.locks)
+    assert (outer.retained_path / relative).read_text() == "unique local data"
+    assert (layout.source / "a").read_text() == "original"
+
+
+def test_recursive_copy_and_zip_omit_library_original(layout):
+    (layout.source / "a").write_text("displaced")
+    layout.catalogue.install(layout.snapshot, clear_destination=False)
+    [original] = layout.catalogue.list_retained_originals()
+    clone = layout.root / "clone"
+    replace(layout.source, clone, layout.locks)
+
+    result = run_local_backup(
+        d.CreateBackup(
+            "backup",
+            "Backup",
+            source=d.TargetSource.LOCAL_FOLDER,
+            local_folder=str(clone),
+            backup_directory=str(layout.backups),
+        ),
+        TASK,
+        protected=(),
+        locks=layout.locks,
+    )
+    with ZipFile(result.archive) as archive:
+        assert archive.read("clone/a") == b"original"
+        assert not any(b"displaced" == archive.read(name) for name in archive.namelist())
+    assert original.retained_path.read_text() == "displaced"
