@@ -314,6 +314,70 @@ def test_manual_restore_retains_the_current_destination(tmp_path):
     assert retained_contents == {"old", "new"}
 
 
+@pytest.mark.parametrize("previous_is_directory", [False, True])
+def test_restore_zip_previous_version_allows_entry_kind_changes(tmp_path, previous_is_directory):
+    from snappy.model.script_management.execution_local_copy import (
+        restore_retained_tree_version,
+    )
+    from snappy.model.script_management.execution_zip import run_zip_extraction
+
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "entry"
+    if previous_is_directory:
+        target.mkdir()
+        (target / "old.txt").write_text("old directory", encoding="utf-8")
+        zip_entries = {"entry": "new file"}
+    else:
+        target.write_text("old file", encoding="utf-8")
+        zip_entries = {"entry/new.txt": "new directory"}
+    archive = tmp_path / "replacement.zip"
+    with ZipFile(archive, "w") as zipped:
+        for name, contents in zip_entries.items():
+            zipped.writestr(name, contents)
+    locks = tmp_path / "locks"
+    locks.mkdir()
+
+    run_zip_extraction(
+        d.ExtractZip(
+            "zip",
+            "Unzip",
+            archive=str(archive),
+            destination=d.ZipDestination.CUSTOM,
+            custom_directory=str(destination),
+            replace_contents=True,
+        ),
+        tmp_path,
+        SimpleNamespace(is_cancelled=False),
+        protected=(),
+        locks=locks,
+    )
+    [previous] = retained_tree_versions(locks)
+    assert previous.recovery_path is not None
+
+    restore_retained_tree_version(
+        previous.id,
+        SimpleNamespace(is_cancelled=False),
+        protected=(),
+        locks=locks,
+    )
+
+    assert target.is_dir() is previous_is_directory
+    if previous_is_directory:
+        assert (target / "old.txt").read_text(encoding="utf-8") == "old directory"
+        assert previous.recovery_path.is_dir()
+    else:
+        assert target.read_text(encoding="utf-8") == "old file"
+        assert previous.recovery_path.is_file()
+    [current] = [version for version in retained_tree_versions(locks) if version.id != previous.id]
+    assert current.recovery_path is not None
+    assert current.recovery_path.is_dir() is (not previous_is_directory)
+    if previous_is_directory:
+        assert current.recovery_path.read_text(encoding="utf-8") == "new file"
+    else:
+        assert (current.recovery_path / "new.txt").read_text(encoding="utf-8") == "new directory"
+
+
 def test_manual_delete_removes_only_the_selected_registered_version(tmp_path):
     _, result, locks = _replace_existing_entry(tmp_path)
     unrelated = result.path.parent / ".snappy-copy-unregistered"

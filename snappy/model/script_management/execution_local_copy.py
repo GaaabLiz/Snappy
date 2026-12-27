@@ -219,7 +219,7 @@ def _copy_entry(source, target, task):
         raise ValueError("The source must be a regular file or folder")
 
 
-def run_local_replacement(action, task, *, protected, locks):
+def run_local_replacement(action, task, *, protected, locks, allow_kind_change=False):
     """Replace one selected entry in full, staging beside its final destination."""
     base = _absolute_path(action.source_directory)
     source = _absolute_path(base.joinpath(*relative_entry_parts(action.relative_path)))
@@ -237,7 +237,11 @@ def run_local_replacement(action, task, *, protected, locks):
         original = _stat(target)
         assert_no_link_components(source)
         source_inventory = _source_inventory(source, task)
-        if original and stat.S_IFMT(original.st_mode) != stat.S_IFMT(source.lstat().st_mode):
+        if (
+            original
+            and not allow_kind_change
+            and stat.S_IFMT(original.st_mode) != stat.S_IFMT(source.lstat().st_mode)
+        ):
             raise ValueError("The existing destination must be the same kind as the source")
         expected = capture_destination(target, lambda: _check_stop(task))
         stage = Path(mkdtemp(prefix=".snappy-copy-", dir=target.parent))
@@ -283,7 +287,9 @@ def restore_retained_tree_version(version_id, task, *, protected, locks):
         relative_path=version.recovery_path.name,
         destination=str(version.destination),
     )
-    return run_local_replacement(action, task, protected=protected, locks=locks)
+    return run_local_replacement(
+        action, task, protected=protected, locks=locks, allow_kind_change=True
+    )
 
 
 def run_local_backup(action, task, *, protected, locks):
