@@ -66,6 +66,17 @@ def _version(info):
     )
 
 
+def _descriptor_matches(path_info, descriptor_info):
+    if os.name != "nt":
+        return _version(path_info) == _version(descriptor_info)
+    return (
+        os.path.samestat(path_info, descriptor_info)
+        and stat.S_IFMT(path_info.st_mode) == stat.S_IFMT(descriptor_info.st_mode)
+        and path_info.st_size == descriptor_info.st_size
+        and path_info.st_mtime_ns == descriptor_info.st_mtime_ns
+    )
+
+
 def capture_destination(path, check_stop):
     """Capture identities, metadata and contents before staging a replacement."""
     check_stop()
@@ -92,13 +103,13 @@ def capture_destination(path, check_stop):
             flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
             descriptor = AtomicFile.open_file(entry, flags)
             with os.fdopen(descriptor, "rb") as stream:
-                if _version(os.fstat(stream.fileno())) != _version(info):
+                if not _descriptor_matches(info, os.fstat(stream.fileno())):
                     raise ValueError(f"Destination changed: {entry}")
                 checksum = hashlib.sha256()
                 while chunk := stream.read(1024 * 1024):
                     check_stop()
                     checksum.update(chunk)
-                if _version(os.fstat(stream.fileno())) != _version(info):
+                if not _descriptor_matches(info, os.fstat(stream.fileno())):
                     raise ValueError(f"Destination changed: {entry}")
                 digest = checksum.digest()
         if _version(entry.lstat()) != _version(info):
@@ -855,12 +866,12 @@ def _sync_staged_file(path, expected, check_stop=lambda: None):
             os.O_WRONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0),
         )
         try:
-            if _version(os.fstat(descriptor)) != _version(opened_info):
+            if not _descriptor_matches(opened_info, os.fstat(descriptor)):
                 raise ValueError(f"Staged file changed while opening it for sync: {path}")
             check_stop()
             os.fsync(descriptor)
             check_stop()
-            if _version(os.fstat(descriptor)) != _version(opened_info):
+            if not _descriptor_matches(opened_info, os.fstat(descriptor)):
                 raise ValueError(f"Staged file changed while syncing it: {path}")
             if temporarily_writable:
                 os.chmod(path, expected_mode)
@@ -873,7 +884,7 @@ def _sync_staged_file(path, expected, check_stop=lambda: None):
                 check_stop()
                 os.fsync(descriptor)
                 check_stop()
-                if _version(os.fstat(descriptor)) != _version(restored_info):
+                if not _descriptor_matches(restored_info, os.fstat(descriptor)):
                     raise ValueError(f"Staged file changed while syncing its mode: {path}")
         finally:
             os.close(descriptor)
