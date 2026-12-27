@@ -284,5 +284,4 @@ cython_debug/
 Output
 .vscode/
 /temp/*
-!/temp/screenshot/
 .build/
