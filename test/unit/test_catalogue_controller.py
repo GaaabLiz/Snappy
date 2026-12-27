@@ -868,7 +868,6 @@ def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tm
     )
     catalogue = types.SimpleNamespace(
         inspect_retained_originals=Mock(side_effect=[(record,), (), ()]),
-        delete_retained_original=Mock(),
     )
     opened = []
     dialogs = []
@@ -900,6 +899,9 @@ def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tm
     controller = catalogue_module.CatalogueController.__new__(catalogue_module.CatalogueController)
     controller.view = object()
     controller.dash_model = Dashboard()
+    controller.retained_tree_locks = tmp_path / "locks"
+    delete_original = Mock()
+    monkeypatch.setattr(catalogue_module, "delete_catalogue_retained_original", delete_original)
     controller._CatalogueController__open_directory = opened.append
     monkeypatch.setattr(catalogue_module, "RetainedOriginalsDialog", Dialog)
     monkeypatch.setattr(catalogue_module, "confirm_operation", lambda *args: True)
@@ -913,7 +915,7 @@ def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tm
     assert opened == [record.retained_path.parent]
     dialog.signal_delete_requested.emit(record)
 
-    catalogue.delete_retained_original.assert_called_once_with(record.record_id)
+    delete_original.assert_called_once_with(catalogue, record.record_id, locks=tmp_path / "locks")
     assert catalogue.inspect_retained_originals.call_count == 2
     assert dialog.records == ()
     assert operations[1][3]["update_dashboard"] is False
