@@ -844,6 +844,12 @@ def _durable_file_identity(info):
     return (info.st_dev, info.st_ino, stat.S_IFMT(info.st_mode), info.st_size, info.st_mtime_ns)
 
 
+def _staged_mode_matches(observed, expected):
+    if os.name == "nt":
+        return bool(observed & stat.S_IWUSR) == bool(expected & stat.S_IWUSR)
+    return observed == expected
+
+
 def _sync_staged_file(path, expected, check_stop=lambda: None):
     """Flush one staged file and its final metadata before publication."""
     expected_mode = stat.S_IMODE(expected.st_mode)
@@ -856,10 +862,9 @@ def _sync_staged_file(path, expected, check_stop=lambda: None):
     try:
         check_stop()
         opened_info = path.lstat()
-        if (
-            _durable_file_identity(opened_info) != _durable_file_identity(expected)
-            or stat.S_IMODE(opened_info.st_mode) != writable_mode
-        ):
+        if _durable_file_identity(opened_info) != _durable_file_identity(
+            expected
+        ) or not _staged_mode_matches(stat.S_IMODE(opened_info.st_mode), writable_mode):
             raise ValueError(f"Staged file changed while preparing publication: {path}")
         descriptor = AtomicFile.open_file(
             path,
@@ -876,10 +881,9 @@ def _sync_staged_file(path, expected, check_stop=lambda: None):
             if temporarily_writable:
                 os.chmod(path, expected_mode)
                 restored_info = path.lstat()
-                if (
-                    _durable_file_identity(restored_info) != _durable_file_identity(expected)
-                    or stat.S_IMODE(restored_info.st_mode) != expected_mode
-                ):
+                if _durable_file_identity(restored_info) != _durable_file_identity(
+                    expected
+                ) or not _staged_mode_matches(stat.S_IMODE(restored_info.st_mode), expected_mode):
                     raise ValueError(f"Staged file changed while restoring its mode: {path}")
                 check_stop()
                 os.fsync(descriptor)
