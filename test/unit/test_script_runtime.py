@@ -1,3 +1,4 @@
+import os
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,23 +15,31 @@ from snappy.model.script_management.event_bridge import CatalogueEventRequest
 from snappy.model.script_management.runtime import ScriptRuntime
 
 
+def _echo_shell():
+    if os.name == "nt":
+        executable, family, text = shutil.which("cmd.exe"), Shell.CMD, "echo hello"
+    else:
+        executable, family, text = shutil.which("sh"), Shell.POSIX, "printf hello"
+    if not executable:
+        pytest.skip(f"{family.value} is unavailable")
+    return ShellProfile("Test", executable, family), text
+
+
 def test_fresh_profile_runs_event_once_and_updates_workspace(qtbot):
-    shell = shutil.which("sh")
-    if not shell:
-        pytest.skip("POSIX shell is unavailable")
+    shell, command_text = _echo_shell()
     project = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(prefix=".script-runtime-test-", dir=project) as temp:
         root = Path(temp)
         profile = root / "profile"
         profile.mkdir()
         catalogue = SnapshotCatalogue(root / "catalogue")
-        runtime = ScriptRuntime(
-            profile, catalogue, shells=(ShellProfile("Test", shell, Shell.POSIX),)
-        )
+        runtime = ScriptRuntime(profile, catalogue, shells=(shell,))
         assert runtime.service.current_catalogue is catalogue
         qtbot.addWidget(runtime.workspace.view)
         now = datetime.now(UTC)
-        command = d.Command("cmd", "Echo", "Ada", now, now, "printf hello", "sh", shell)
+        command = d.Command(
+            "cmd", "Echo", "Ada", now, now, command_text, shell.family.value, shell.executable
+        )
         trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
         script = d.Script(
             "job",
@@ -69,7 +78,7 @@ def test_fresh_profile_runs_event_once_and_updates_workspace(qtbot):
         worker.join(5)
         assert not errors
         assert len(results) == 1 and results[0].status == d.ExecutionStatus.SUCCEEDED
-        assert results[0].results[0].output == "hello"
+        assert results[0].results[0].output.strip() == "hello"
         assert len(runtime.history.entries()) == 1
         runtime.delivery.pool.waitForDone(5000)
         runtime.workspace.pool.waitForDone(5000)
@@ -161,27 +170,28 @@ def test_fresh_runtime_recovers_unfinished_run_without_replaying(qtbot, tmp_path
     runtime.service.pool.pool.waitForDone(5000)
 
 
-def test_local_mixed_script_editor_play_and_event(qtbot):
+def test_local_mixed_script_editor_play_and_event(qtbot, monkeypatch):
     from snappy.model.script_management.definition_draft import DefinitionDraft
     from snappy.model.script_management.script_editing import ScriptEditingSession
+    from snappy.view import script_editor
     from snappy.view.script_editor import ScriptEditor
 
-    shell = shutil.which("sh")
-    if not shell:
-        pytest.skip("POSIX shell is unavailable")
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+    monkeypatch.setattr(script_editor, "show_message", lambda *args: pytest.fail(str(args[-1])))
+    shell, command_text = _echo_shell()
     project = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(prefix=".script-workflow-test-", dir=project) as temp:
         root = Path(temp)
         profile = root / "profile"
         profile.mkdir()
         catalogue = SnapshotCatalogue(root / "catalogue")
-        runtime = ScriptRuntime(
-            profile, catalogue, shells=(ShellProfile("Test", shell, Shell.POSIX),)
-        )
+        runtime = ScriptRuntime(profile, catalogue, shells=(shell,))
         qtbot.addWidget(runtime.workspace.view)
         qtbot.waitUntil(runtime.workspace.view.isEnabled, timeout=5000)
         now = datetime.now(UTC)
-        command = d.Command("cmd", "Echo", "Ada", now, now, "printf hello", "sh", shell)
+        command = d.Command(
+            "cmd", "Echo", "Ada", now, now, command_text, shell.family.value, shell.executable
+        )
         runtime.store.save_many((DefinitionChange(command, None),))
         script = d.Script("job", "", "Ada", now, now, (), automatic_enabled=True)
         session = ScriptEditingSession(DefinitionDraft(runtime.store), script)
