@@ -209,10 +209,28 @@ def test_service_stops_one_run_and_records_both(qtbot, tmp_path):
         service.pool.pool.waitForDone(7000)
 
 
-def test_interactive_terminal_receives_input(qtbot, tmp_path):
-    executable = shutil.which("sh")
+def _interactive_shell():
+    import os
+
+    if os.name == "nt":
+        executable = shutil.which("powershell.exe")
+        family = "powershell"
+        command = (
+            '[Console]::WriteLine("ready"); [Console]::WriteLine("answer:" + [Console]::ReadLine())'
+        )
+        newline = "\r"
+    else:
+        executable = shutil.which("sh")
+        family = "sh"
+        command = 'printf "ready\\n"; read answer; printf "answer:%s\\n" "$answer"'
+        newline = "\n"
     if not executable:
-        pytest.skip("POSIX shell is unavailable")
+        pytest.skip(f"{family} is unavailable")
+    return executable, family, command, newline
+
+
+def test_interactive_terminal_receives_input(qtbot, tmp_path):
+    executable, family, command_text, newline = _interactive_shell()
     now = datetime(2026, 1, 1, tzinfo=UTC)
     command = d.Command(
         "cmd",
@@ -220,8 +238,8 @@ def test_interactive_terminal_receives_input(qtbot, tmp_path):
         "Ada",
         now,
         now,
-        'printf "ready\\n"; read answer; printf "answer:%s\\n" "$answer"',
-        "sh",
+        command_text,
+        family,
         executable,
         interactive=True,
     )
@@ -252,7 +270,7 @@ def test_interactive_terminal_receives_input(qtbot, tmp_path):
     try:
         qtbot.waitUntil(lambda: bool(sessions), timeout=5000)
         assert sessions[0][:2] == (execution.id, "node")
-        sessions[0][2].send("example\n")
+        sessions[0][2].send("example" + newline)
         qtbot.waitUntil(lambda: bool(results), timeout=5000)
         assert results[0].status == d.ExecutionStatus.SUCCEEDED
         assert "answer:example" in results[0].results[0].output
@@ -674,9 +692,7 @@ def test_forced_process_exit_marks_actual_running_command_interrupted(tmp_path):
 def test_two_interactive_sessions_keep_input_separate(qtbot, tmp_path):
     from dataclasses import replace
 
-    executable = shutil.which("sh")
-    if not executable:
-        pytest.skip("POSIX shell is unavailable")
+    executable, family, command_text, newline = _interactive_shell()
     now = datetime.now(UTC)
     command = d.Command(
         "cmd",
@@ -684,8 +700,8 @@ def test_two_interactive_sessions_keep_input_separate(qtbot, tmp_path):
         "Ada",
         now,
         now,
-        'read answer; printf "answer:%s\\n" "$answer"',
-        "sh",
+        command_text,
+        family,
         executable,
         interactive=True,
     )
@@ -717,8 +733,8 @@ def test_two_interactive_sessions_keep_input_separate(qtbot, tmp_path):
     service.start(PreparedExecution(second, (command,), ()))
     try:
         qtbot.waitUntil(lambda: len(sessions) == 2, timeout=5000)
-        sessions[first.id].send("first\n")
-        sessions[second.id].send("second\n")
+        sessions[first.id].send("first" + newline)
+        sessions[second.id].send("second" + newline)
         qtbot.waitUntil(lambda: len(results) == 2, timeout=5000)
         assert "answer:first" in results[first.id].results[0].output
         assert "answer:second" in results[second.id].results[0].output
