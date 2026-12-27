@@ -2731,6 +2731,25 @@ _translations: dict[str, dict[str, str]] = {
         )
     },
     "Recovery copies": {"it": "Copie di recupero"},
+    "Retained original copies": {"it": "Copie originali conservate"},
+    "These copies were kept after snapshot operations so later saves can be reviewed. "
+    "They are never deleted automatically.": {
+        "it": (
+            "Queste copie sono state conservate dopo operazioni sugli snapshot per poter "
+            "recuperare eventuali salvataggi successivi. Non vengono mai eliminate automaticamente."
+        )
+    },
+    "No retained original copies were found.": {
+        "it": "Non sono state trovate copie originali conservate."
+    },
+    "Operation": {"it": "Operazione"},
+    "Loading retained copies...": {"it": "Caricamento delle copie conservate..."},
+    "Could not read retained copies": {"it": "Impossibile leggere le copie conservate"},
+    "Deleting retained copy...": {"it": "Eliminazione della copia conservata..."},
+    "Could not delete retained copy": {"it": "Impossibile eliminare la copia conservata"},
+    "The retained copy was kept. Error: {error}": {
+        "it": "La copia conservata è stata mantenuta. Errore: {error}"
+    },
     "Previous version": {"it": "Versione precedente"},
     "Rollback copy": {"it": "Copia del rollback"},
     "Current destination:": {"it": "Destinazione attuale:"},

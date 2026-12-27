@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from pylizlib.core.os.snap import SnapshotSortKey
+from pylizlib.core.os.snap import RetainedOriginal, SnapshotSortKey
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QDialog, QWidget
 from qfluentwidgets import (
@@ -14,7 +14,11 @@ from qfluentwidgets import (
     setTheme,
 )
 
-from snappy.view.catalogue import SnapshotCatalogueWidget, UnreadableSnapshotsDialog
+from snappy.view.catalogue import (
+    RetainedOriginalsDialog,
+    SnapshotCatalogueWidget,
+    UnreadableSnapshotsDialog,
+)
 from snappy.view.util.confirmation import ConfirmationSection, OperationConfirmationDialog
 
 
@@ -34,6 +38,15 @@ def test_catalogue_view(qtbot, monkeypatch):
     qtbot.addWidget(view)
 
     assert view.load_warning.isHidden()
+    retained_requested = []
+    view.signal_retained_originals_requested.connect(lambda: retained_requested.append(True))
+    options_menu = view._SnapshotCatalogueWidget__get_catalogue_options_menu()
+    retained_action = next(
+        action for action in options_menu.actions() if action.text() == "Retained original copies"
+    )
+    retained_action.trigger()
+    assert retained_requested == [True]
+
     issues = (
         (Path("/catalogue/broken"), "Invalid JSON"),
         (Path("/catalogue/missing"), "Missing JSON"),
@@ -64,6 +77,47 @@ def test_catalogue_view(qtbot, monkeypatch):
     view.table.clearSelection()
     view._on_item_selection_changed()
     assert view.action_edit.isEnabled() is False
+
+
+def test_retained_originals_dialog_selects_paths_and_emits_manual_actions(qtbot, tmp_path):
+    record = RetainedOriginal(
+        record_id="retained-1",
+        snapshot_id="snapshot-1",
+        operation_id="operation-1",
+        operation="restore_ad",
+        original_path=tmp_path / "game",
+        retained_path=tmp_path / "game_bck_ABC123",
+        device=1,
+        inode=2,
+        owner="client-1",
+        entry_type="directory",
+        created_at="2026-12-27T10:00:00+00:00",
+    )
+    dialog = RetainedOriginalsDialog((record,), None)
+    qtbot.addWidget(dialog)
+    opened = []
+    deleted = []
+    dialog.signal_open_requested.connect(opened.append)
+    dialog.signal_delete_requested.connect(deleted.append)
+
+    assert dialog.table.rowCount() == 1
+    assert dialog.table.item(0, 0).text() == record.snapshot_id
+    assert dialog.table.item(0, 1).text() == "Restore Ad"
+    assert dialog.table.item(0, 2).text() == str(record.original_path)
+    assert dialog.table.item(0, 3).text() == str(record.retained_path)
+    assert not dialog.delete_button.isEnabled()
+
+    dialog.table.selectRow(0)
+    assert dialog.open_button.isEnabled()
+    dialog.open_button.click()
+    dialog.delete_button.click()
+
+    assert opened == [record]
+    assert deleted == [record]
+    dialog.set_records(())
+    assert dialog.table.rowCount() == 0
+    assert not dialog.empty_label.isHidden()
+    assert not dialog.delete_button.isEnabled()
 
 
 @pytest.mark.parametrize("theme", [Theme.LIGHT, Theme.DARK])

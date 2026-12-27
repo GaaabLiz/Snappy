@@ -1,7 +1,7 @@
 from html import escape
 from pathlib import Path
 
-from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotSortKey
+from pylizlib.core.os.snap import BackupType, RetainedOriginal, Snapshot, SnapshotSortKey
 from pylizlib.qt.widget.table import (
     apply_column_visibility,
     current_column_order,
@@ -77,6 +77,107 @@ class UnreadableSnapshotsDialog(QDialog):
         layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
 
 
+class RetainedOriginalsDialog(QDialog):
+    """Review PylizLib copies preserved after snapshot operations."""
+
+    signal_open_requested = Signal(object)
+    signal_delete_requested = Signal(object)
+
+    def __init__(self, records: tuple[RetainedOriginal, ...], parent: QWidget):
+        super().__init__(parent)
+        title = tr("Retained original copies")
+        self.setWindowTitle(title)
+        self.resize(1120, 480)
+        FluentStyleSheet.DIALOG.apply(self)
+
+        self.description = BodyLabel(
+            tr(
+                "These copies were kept after snapshot operations so later saves can be reviewed. "
+                "They are never deleted automatically."
+            ),
+            self,
+        )
+        self.description.setWordWrap(True)
+        self.empty_label = BodyLabel(tr("No retained original copies were found."), self)
+        self.table = SnappyTableWidget(self, column_weights=(0.8, 0.9, 2.2, 2.2, 1.2))
+        self.table.setColumnCount(5)
+        self.table.setHorizontalHeaderLabels(
+            [
+                tr("Snapshot"),
+                tr("Operation"),
+                tr("Current destination:"),
+                tr("Retained copy path:"),
+                tr("Created:"),
+            ]
+        )
+        self.table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.table.itemSelectionChanged.connect(self._selection_changed)
+
+        self.open_button = PushButton(tr("Open folder"), self)
+        self.delete_button = PushButton(tr("Delete retained copy"), self)
+        close_button = PushButton(tr("Close"), self)
+        self.open_button.clicked.connect(self._open_selected)
+        self.delete_button.clicked.connect(self._delete_selected)
+        close_button.clicked.connect(self.accept)
+
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.open_button)
+        buttons.addWidget(self.delete_button)
+        buttons.addStretch(1)
+        buttons.addWidget(close_button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.addWidget(TitleLabel(title, self))
+        layout.addWidget(self.description)
+        layout.addWidget(self.empty_label)
+        layout.addWidget(self.table, 1)
+        layout.addLayout(buttons)
+        self.set_records(records)
+
+    def set_records(self, records: tuple[RetainedOriginal, ...]):
+        """Refresh visible records after a deletion or retry completes."""
+        self.table.setRowCount(len(records))
+        for row, record in enumerate(records):
+            values = (
+                record.snapshot_id,
+                record.operation.replace("_", " ").title(),
+                str(record.original_path),
+                str(record.retained_path),
+                record.created_at,
+            )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                item.setToolTip(f"<qt>{escape(value)}</qt>")
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, record)
+                self.table.setItem(row, column, item)
+        self.empty_label.setVisible(not records)
+        self.table.setVisible(bool(records))
+        self._selection_changed()
+
+    def _selected_record(self) -> RetainedOriginal | None:
+        row = self.table.currentRow()
+        if row < 0:
+            return None
+        item = self.table.item(row, 0)
+        return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+
+    def _selection_changed(self):
+        selected = self._selected_record() is not None
+        self.open_button.setEnabled(selected)
+        self.delete_button.setEnabled(selected)
+
+    def _open_selected(self):
+        record = self._selected_record()
+        if record is not None:
+            self.signal_open_requested.emit(record)
+
+    def _delete_selected(self):
+        record = self._selected_record()
+        if record is not None:
+            self.signal_delete_requested.emit(record)
+
+
 class ClickablePathLabel(BodyLabel):
     """Show a catalogue path with a subtle hover state and click signal."""
 
@@ -146,6 +247,7 @@ class SnapshotCatalogueWidget(SnappyQFrame):
     signal_manual_backup_requested = Signal(Snapshot, object)
     signal_verify_integrity_requested = Signal(Snapshot)
     signal_review_local_requested = Signal(Snapshot)
+    signal_retained_originals_requested = Signal()
 
     def __init__(self, model: CatalogueModel, parent=None):
         """
@@ -279,6 +381,13 @@ class SnapshotCatalogueWidget(SnappyQFrame):
 
         menu.addMenu(import_menu)
         menu.addMenu(export_menu)
+        menu.addAction(
+            Action(
+                FluentIcon.FOLDER,
+                tr("Retained original copies"),
+                triggered=lambda checked=False: self.signal_retained_originals_requested.emit(),
+            )
+        )
         menu.addAction(
             Action(
                 FluentIcon.FOLDER,

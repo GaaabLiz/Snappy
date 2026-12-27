@@ -33,7 +33,7 @@ from snappy.model.script_management.event_bridge import (
 from snappy.model.script_management.event_bridge import (
     with_catalogue_event as with_script_event,
 )
-from snappy.view.catalogue import SnapshotCatalogueWidget
+from snappy.view.catalogue import RetainedOriginalsDialog, SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig
 from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
 from snappy.view.common.dialogs import choose_item
@@ -92,6 +92,7 @@ class CatalogueController:
         self.view.signal_export_request_assoc_folders.connect(self.__export_snapshot_folders)
         self.view.signal_manual_backup_requested.connect(self.create_manual_backup)
         self.view.signal_verify_integrity_requested.connect(self.__verify_snapshot_integrity)
+        self.view.signal_retained_originals_requested.connect(self.__manage_retained_originals)
         self.view.signal_delete_installed_folders_requested.connect(
             self.__delete_snap_installed_dirs
         )
@@ -530,6 +531,64 @@ class CatalogueController:
             on_result=open_folder,
             update_dashboard=False,
             error_msg_title=tr("Warning"),
+        )
+
+    def __manage_retained_originals(self):
+        """Load preserved PylizLib originals away from the GUI thread."""
+
+        def show_dialog(records):
+            dialog = RetainedOriginalsDialog(records, self.view)
+            dialog.signal_open_requested.connect(self.__open_retained_original)
+            dialog.signal_delete_requested.connect(partial(self.__delete_retained_original, dialog))
+            dialog.exec()
+
+        self.dash_model.run_heavy_operation(
+            tr("Retained original copies"),
+            tr("Loading retained copies..."),
+            self.dash_model.snap_catalogue.list_retained_originals,
+            update_dashboard=False,
+            error_msg_title=tr("Could not read retained copies"),
+            on_result=show_dialog,
+        )
+
+    def __open_retained_original(self, record):
+        """Open the containing directory of one selected preserved copy."""
+        self.__open_directory(record.retained_path.parent)
+
+    def __delete_retained_original(self, dialog, record):
+        """Confirm and remove one selected copy, then refresh the open dialog."""
+        retained_path = record.retained_path
+        if not confirm_operation(
+            self.view,
+            tr("Delete retained copy"),
+            tr("Deleting this retained copy cannot be undone. Continue?"),
+            tr("Delete retained copy"),
+            [
+                ConfirmationSection(
+                    tr("Retained copy path:"),
+                    [retained_path],
+                ),
+                ConfirmationSection(tr("Current destination:"), [record.original_path]),
+            ],
+        ):
+            return
+
+        catalogue = self.dash_model.snap_catalogue
+
+        def delete_and_refresh():
+            catalogue.delete_retained_original(record.record_id)
+            return catalogue.list_retained_originals()
+
+        self.dash_model.run_heavy_operation(
+            tr("Delete retained copy"),
+            tr("Deleting retained copy..."),
+            delete_and_refresh,
+            success_msg_title=tr("Retained copy deleted."),
+            success_msg=tr("Retained copy deleted."),
+            update_dashboard=False,
+            error_msg_title=tr("Could not delete retained copy"),
+            error_msg_template=tr("The retained copy was kept. Error: {error}"),
+            on_result=dialog.set_records,
         )
 
     def __edit_duplicate_form(

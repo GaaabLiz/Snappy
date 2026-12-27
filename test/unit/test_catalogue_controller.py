@@ -168,6 +168,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             self.signal_export_request_assoc_folders = FakeSignal()
             self.signal_manual_backup_requested = FakeSignal()
             self.signal_verify_integrity_requested = FakeSignal()
+            self.signal_retained_originals_requested = FakeSignal()
             self.signal_delete_installed_folders_requested = FakeSignal()
             self.signal_open_assoc_folder_requested = FakeSignal()
             self.sort_calls = 0
@@ -182,6 +183,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             pass
 
     view_mod.SnapshotCatalogueWidget = FakeView
+    view_mod.RetainedOriginalsDialog = object
     monkeypatch.setitem(sys.modules, "snappy.view.catalogue", view_mod)
 
     model_mod = types.ModuleType("snappy.model.catalogue")
@@ -822,3 +824,75 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_verify_integrity_requested.emit(snap)
     assert "Snap1" in msgs[-1]
     assert "payload hash mismatch" in msgs[-1]
+
+
+def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tmp_path):
+    from snappy.controller import catalogue as catalogue_module
+
+    class Signal:
+        def __init__(self):
+            self.callback = None
+
+        def connect(self, callback):
+            self.callback = callback
+
+        def emit(self, value):
+            self.callback(value)
+
+    record = types.SimpleNamespace(
+        record_id="retained-1",
+        snapshot_id="snapshot-1",
+        operation="install",
+        original_path=tmp_path / "game",
+        retained_path=tmp_path / "game_bck_ABC123",
+        created_at="2026-12-27T10:00:00+00:00",
+    )
+    catalogue = types.SimpleNamespace(
+        list_retained_originals=Mock(side_effect=[(record,), ()]),
+        delete_retained_original=Mock(),
+    )
+    opened = []
+    dialogs = []
+    operations = []
+
+    class Dialog:
+        def __init__(self, records, parent):
+            self.records = records
+            self.parent = parent
+            self.signal_open_requested = Signal()
+            self.signal_delete_requested = Signal()
+            dialogs.append(self)
+
+        def set_records(self, records):
+            self.records = records
+
+        def exec(self):
+            return 0
+
+    class Dashboard:
+        snap_catalogue = catalogue
+
+        def run_heavy_operation(self, title, description, func, *, on_result, **kwargs):
+            operations.append((title, description, func, kwargs))
+            on_result(func())
+
+    controller = catalogue_module.CatalogueController.__new__(catalogue_module.CatalogueController)
+    controller.view = object()
+    controller.dash_model = Dashboard()
+    controller._CatalogueController__open_directory = opened.append
+    monkeypatch.setattr(catalogue_module, "RetainedOriginalsDialog", Dialog)
+    monkeypatch.setattr(catalogue_module, "confirm_operation", lambda *args: True)
+
+    controller._CatalogueController__manage_retained_originals()
+
+    [dialog] = dialogs
+    assert dialog.records == (record,)
+    assert operations[0][3]["update_dashboard"] is False
+    dialog.signal_open_requested.emit(record)
+    assert opened == [record.retained_path.parent]
+    dialog.signal_delete_requested.emit(record)
+
+    catalogue.delete_retained_original.assert_called_once_with(record.record_id)
+    assert catalogue.list_retained_originals.call_count == 2
+    assert dialog.records == ()
+    assert operations[1][3]["update_dashboard"] is False
