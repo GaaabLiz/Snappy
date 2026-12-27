@@ -13,6 +13,8 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
+from pylizlib.core.os.snap import SnapshotCatalogue
+from pylizlib.core.os.snap.storage.coordination import catalogue_access
 from pylizlib.core.os.snap.storage.retained_originals import RetainedOriginalRegistry
 
 from snappy.model.script_management.execution_tree_cleanup import remove_directory_tree
@@ -426,7 +428,7 @@ def _remove_empty_stage(stage: Path) -> None:
 
 
 def _nested_registered_versions(
-    records: list[object], selected_id: str, recovery: Path
+    records: list[object], selected_id: str | None, recovery: Path
 ) -> tuple[str, ...]:
     """Find other registered retained resources physically inside a directory."""
     try:
@@ -438,7 +440,9 @@ def _nested_registered_versions(
 
     registered: dict[tuple[int, int], set[str]] = {}
     for index, record in enumerate(records):
-        if not isinstance(record, dict) or record.get("id") == selected_id:
+        if not isinstance(record, dict) or (
+            selected_id is not None and record.get("id") == selected_id
+        ):
             continue
         record_id = record.get("id")
         label = (
@@ -459,10 +463,32 @@ def _nested_registered_versions(
     if not registered:
         return ()
 
-    nested: set[str] = set()
+    nested = set(registered.get((root.st_dev, root.st_ino), ()))
     for _entry, metadata in iter_tree_entry_stats_strict(recovery):
         nested.update(registered.get((metadata.st_dev, metadata.st_ino), ()))
     return tuple(sorted(nested))
+
+
+def delete_catalogue_retained_original(
+    catalogue: SnapshotCatalogue, record_id: str, *, locks: Path
+) -> None:
+    """Keep independently registered script versions safe during catalogue deletion."""
+    verify_root = (
+        catalogue.remote_identity.verify if catalogue.remote_identity is not None else None
+    )
+    with catalogue_access(catalogue.path_catalogue, verify_root=verify_root):
+        with repository_lock(locks / "tree-publication.lock"):
+            records = _read_registry(locks)
+
+            def validate_removal(path: Path) -> None:
+                nested = _nested_registered_versions(records, None, path)
+                if nested:
+                    raise ValueError(
+                        "The retained original contains separately registered script versions: "
+                        + ", ".join(nested)
+                    )
+
+            catalogue.delete_retained_original(record_id, validate_removal=validate_removal)
 
 
 def delete_retained_tree_version(locks: Path, version_id: str) -> None:

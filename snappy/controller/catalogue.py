@@ -34,6 +34,7 @@ from snappy.model.script_management.event_bridge import (
     with_catalogue_event as with_script_event,
 )
 from snappy.model.script_management.execution_tree_versions import (
+    delete_catalogue_retained_original,
     retained_tree_exclusion_entries,
 )
 from snappy.view.catalogue import RetainedOriginalsDialog, SnapshotCatalogueWidget
@@ -589,8 +590,13 @@ class CatalogueController:
 
         catalogue = self.dash_model.snap_catalogue
 
+        locks = self.retained_tree_locks
+
         def delete_and_refresh():
-            catalogue.delete_retained_original(record.record_id)
+            if locks is None:
+                catalogue.delete_retained_original(record.record_id)
+            else:
+                delete_catalogue_retained_original(catalogue, record.record_id, locks=locks)
             return catalogue.inspect_retained_originals()
 
         self.dash_model.run_heavy_operation(
