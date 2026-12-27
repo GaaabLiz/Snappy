@@ -649,7 +649,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue.export_catalogue.assert_called_once_with(Path("/some"), "catalogue.zip")
     assert ctrl.dash_model.result_messages[-1] == (
         "Export complete",
-        "Catalogue exported to /some/catalogue.zip.",
+        f"Catalogue exported to {Path('/some/catalogue.zip')}.",
     )
     assert ctrl.dash_model.refresh_requests[-1] is False
 
