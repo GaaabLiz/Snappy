@@ -617,7 +617,9 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     seed = FakeDialogConfig.duplicate_seed
     assert seed is not None
     assert seed.id != snap.id
-    assert seed.directories == snap.directories
+    assert [
+        (item.index, item.folder_id, Path(item.original_path)) for item in seed.directories
+    ] == [(item.index, item.folder_id, Path(item.original_path)) for item in snap.directories]
     manual = catalogue.create_snapshot.call_args.kwargs
     assert manual["snap_id"] == seed.id
     assert manual["name"] == "Manual copy"

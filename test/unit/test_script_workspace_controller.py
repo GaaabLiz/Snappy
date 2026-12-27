@@ -1,5 +1,6 @@
 import shutil
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -971,7 +972,7 @@ def test_history_reviews_previously_dismissed_publication(qtbot, tmp_path, monke
     qtbot.waitUntil(lambda: dialog.selected_id() == run.id and dialog.recovery.isVisible())
     dialog.recovery.click()
     qtbot.waitUntil(lambda: bool(opened))
-    assert opened == [str(changes[0].recovery_path.parent)]
+    assert [Path(path) for path in opened] == [changes[0].recovery_path.parent]
     dialog.recovery.click()
     qtbot.waitUntil(lambda: not journal.has_unresolved(run.id))
     qtbot.waitUntil(lambda: dialog.run_list.count() == 0)
@@ -1054,7 +1055,7 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
 
     controller.view.tree_recovery_action.trigger()
     qtbot.waitUntil(lambda: bool(opened), timeout=5000)
-    assert opened == [str(stage)]
+    assert [Path(path) for path in opened] == [stage]
 
     target.unlink()
     controller.view.tree_recovery_action.trigger()
@@ -1152,7 +1153,8 @@ def test_workspace_retries_selected_tree_publication_and_offers_retry_all(
     assert other[1].exists()
 
     controller.view.tree_recovery_action.trigger()
-    qtbot.waitUntil(lambda: not other[3].exists(), timeout=5000)
+    qtbot.waitUntil(lambda: len(messages) == 2, timeout=5000)
+    assert not other[3].exists()
     assert other[0].read_text(encoding="utf-8") == "original-b"
     assert other[1].exists()
     versions = retained_tree_versions(history.locks)
@@ -1298,7 +1300,7 @@ def test_workspace_can_reverify_a_retained_copy_after_its_path_returns(
 
     qtbot.waitUntil(lambda: len(details_seen) == 2, timeout=5000)
     assert script_workspace.tr("Ready") in details_seen[1][0]
-    assert opened == [str(recovery)]
+    assert [Path(path) for path in opened] == [recovery]
     assert retained_tree_versions(history.locks)[0].status == "valid"
     assert controller.pool.waitForDone(5000)
 
@@ -1394,7 +1396,7 @@ def test_workspace_can_open_a_registered_previous_version_folder(qtbot, tmp_path
     controller.view.tree_recovery_action.trigger()
 
     qtbot.waitUntil(lambda: bool(opened), timeout=5000)
-    assert opened == [str(version.recovery_path.parent)]
+    assert [Path(path) for path in opened] == [version.recovery_path.parent]
     assert version.recovery_path.exists()
     assert controller.pool.waitForDone(5000)
 
@@ -1452,7 +1454,7 @@ def test_workspace_can_open_and_manually_delete_a_rollback_copy(qtbot, tmp_path,
 
     controller.view.tree_recovery_action.trigger()
     qtbot.waitUntil(lambda: bool(opened), timeout=5000)
-    assert opened == [str(recovery_path.parent)]
+    assert [Path(path) for path in opened] == [recovery_path.parent]
     assert script_workspace.tr("Open retained copy folder") in choices_seen[0]
     assert script_workspace.tr("Restore previous version") not in choices_seen[0]
 

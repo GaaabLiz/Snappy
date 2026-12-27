@@ -55,7 +55,7 @@ def test_save_keeps_editor_open_and_refreshes_base(qtbot, tmp_path):
     editor.show()
     card = editor.canvas.cards["play"].widget()
     assert any(
-        label.text() == script_editor.tr("Manual start")
+        label.toolTip() == script_editor.tr("Manual start")
         for label in card.findChildren(StrongBodyLabel)
     )
     assert editor.canvas.cards["play"].y() == 0

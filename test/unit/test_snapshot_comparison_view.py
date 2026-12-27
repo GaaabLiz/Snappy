@@ -47,7 +47,9 @@ def test_comparison_dialog_displays_changes_and_opens_selected_file(qtbot):
     assert pages.count() == 3
     assert pages.currentWidget().findChild(SnappyTableWidget).item(0, 1).text() == "added.txt"
     summary = next(
-        label.text() for label in dialog.findChildren(BodyLabel) if "/local/folder" in label.text()
+        label.text()
+        for label in dialog.findChildren(BodyLabel)
+        if str(Path("/local/folder")) in label.text()
     )
     assert tr("{path} (local path)", path=Path("/local/folder")) in summary
     assert tr("{path} (snapshot path)", path=snapshot_path) in summary
