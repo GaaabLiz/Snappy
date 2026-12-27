@@ -26,6 +26,7 @@ from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.script_management.execution_tree_versions import (
     retained_tree_exclusion_entries,
 )
+from snappy.model.script_management.recovery_sources import exclude_script_recovery
 
 if TYPE_CHECKING:
     from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
@@ -53,23 +54,31 @@ def create_snapshot(
     catalogue: SnapshotCatalogue,
     form: SnapshotFormData,
     *,
+    retained_tree_locks: Path | None = None,
     action_type: ActionType = ActionType.CATALOGUE_SNAPSHOT_CREATED,
 ) -> Snapshot:
     """Capture the selected folders and record the name of the saved snapshot."""
-    snapshot = catalogue.create_snapshot(
-        snap_id=form["id"],
-        name=form["name"],
-        desc=form["desc"],
-        author=get_system_username(),
-        tags=form["tags"],
-        directory_paths=form["directories"],
-        data=form["custom_data"],
-    )
+    with exclude_script_recovery(form["directories"], retained_tree_locks):
+        snapshot = catalogue.create_snapshot(
+            snap_id=form["id"],
+            name=form["name"],
+            desc=form["desc"],
+            author=get_system_username(),
+            tags=form["tags"],
+            directory_paths=form["directories"],
+            data=form["custom_data"],
+        )
     log_action(ActionCategory.CATALOGUE, action_type, snapshot.name)
     return snapshot
 
 
-def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: SnapshotFormData) -> None:
+def edit_snapshot(
+    catalogue: SnapshotCatalogue,
+    original: Snapshot,
+    form: SnapshotFormData,
+    *,
+    retained_tree_locks: Path | None = None,
+) -> None:
     """Send only edited values and let the catalogue verify the original snapshot."""
     fields: _SnapshotFieldChanges = {}
     if form["name"] != original.name:
@@ -85,14 +94,15 @@ def edit_snapshot(catalogue: SnapshotCatalogue, original: Snapshot, form: Snapsh
     directories = form["directories"] if form["directories_changed"] else None
     if custom_removals := form.get("custom_data_remove"):
         fields["data_remove"] = custom_removals
-    result = catalogue.update_snapshot_with_result(
-        original.id,
-        **fields,
-        tags=tags,
-        directory_paths=directories,
-        data_updates=custom or None,
-        expected_snapshot=original,
-    )
+    with exclude_script_recovery(directories or (), retained_tree_locks):
+        result = catalogue.update_snapshot_with_result(
+            original.id,
+            **fields,
+            tags=tags,
+            directory_paths=directories,
+            data_updates=custom or None,
+            expected_snapshot=original,
+        )
     if directories is not None and catalogue.settings.client_state_directory is not None:
         catalogue.set_client_paths(
             original.id,
@@ -200,12 +210,19 @@ def local_duplicate_form(
 
 
 def duplicate_snapshot(
-    catalogue: SnapshotCatalogue, snap: Snapshot, *, local_form: SnapshotFormData | None = None
+    catalogue: SnapshotCatalogue,
+    snap: Snapshot,
+    *,
+    local_form: SnapshotFormData | None = None,
+    retained_tree_locks: Path | None = None,
 ) -> Snapshot | None:
     """Duplicate the selected catalogue entry and record the source name."""
     if local_form is not None:
         return create_snapshot(
-            catalogue, local_form, action_type=ActionType.CATALOGUE_SNAPSHOT_DUPLICATED
+            catalogue,
+            local_form,
+            retained_tree_locks=retained_tree_locks,
+            action_type=ActionType.CATALOGUE_SNAPSHOT_DUPLICATED,
         )
     catalogue.duplicate_by_id(snap.id)
     logger.info(f"Configuration duplication {snap.name} completed.")

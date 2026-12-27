@@ -231,7 +231,9 @@ class CatalogueController:
                 button = tr("Save")
 
                 def action():
-                    catalogue_commands.edit_snapshot(catalogue, snap, form)
+                    catalogue_commands.edit_snapshot(
+                        catalogue, snap, form, retained_tree_locks=self.retained_tree_locks
+                    )
 
                 success_title = tr("Configuration modified")
                 success_message = tr("The configuration has been modified successfully.")
@@ -249,7 +251,9 @@ class CatalogueController:
                 button = tr("Create")
 
                 def action():
-                    catalogue_commands.create_snapshot(catalogue, form)
+                    catalogue_commands.create_snapshot(
+                        catalogue, form, retained_tree_locks=self.retained_tree_locks
+                    )
 
                 success_title = tr("Snapshot created")
                 success_message = tr("The snapshot has been created successfully.")
@@ -817,7 +821,13 @@ class CatalogueController:
                     form["name"] if form else snap.name,
                     source_snapshot_id=snap.id,
                 ),
-                partial(catalogue_commands.duplicate_snapshot, catalogue, snap, local_form=form),
+                partial(
+                    catalogue_commands.duplicate_snapshot,
+                    catalogue,
+                    snap,
+                    local_form=form,
+                    retained_tree_locks=self.retained_tree_locks,
+                ),
             ),
             success_msg_title=tr("Configuration duplicated"),
             success_msg=tr("The configuration has been duplicated successfully."),
