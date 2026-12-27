@@ -40,6 +40,49 @@ def setup_workspace(tmp_path):
     return store, history, service
 
 
+def register_previous_tree(history, tmp_path):
+    from snappy.model.script_management.execution_tree_versions import (
+        register_retained_tree_versions,
+        retained_tree_versions,
+    )
+
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    stage = destination / ".snappy-copy-recovery"
+    stage.mkdir()
+    recovery = stage / "previous"
+    recovery.mkdir()
+    (recovery / "state.json").write_text("old", encoding="utf-8")
+    replacement = stage / "replacement"
+    replacement.mkdir()
+    (replacement / "state.json").write_text("new", encoding="utf-8")
+    stage_info = stage.lstat()
+    destination_info = destination.lstat()
+    recovery_info = recovery.lstat()
+    replacement_info = replacement.lstat()
+    transaction = "tree-publication-" + "b" * 32
+    register_retained_tree_versions(
+        history.locks,
+        history.locks / f"{transaction}.json",
+        stage,
+        {
+            "kind": "copy",
+            "stage_identity": [stage_info.st_dev, stage_info.st_ino],
+            "parent": [destination_info.st_dev, destination_info.st_ino],
+            "retained_at": datetime.now(UTC).isoformat(),
+            "entries": [
+                [
+                    "app",
+                    [recovery_info.st_dev, recovery_info.st_ino],
+                    [replacement_info.st_dev, replacement_info.st_ino],
+                ]
+            ],
+        },
+    )
+    [version] = retained_tree_versions(history.locks)
+    return version
+
+
 def test_workspace_plays_and_dismisses_finished_run(qtbot, tmp_path):
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -1210,6 +1253,94 @@ def test_workspace_can_manually_delete_a_registered_previous_version(qtbot, tmp_
     qtbot.waitUntil(lambda: bool(messages), timeout=5000)
     assert messages == [script_workspace.tr("Previous version deleted.")]
     assert retained_tree_versions(history.locks) == ()
+    assert controller.pool.waitForDone(5000)
+
+
+def test_workspace_can_reverify_a_retained_copy_after_its_path_returns(
+    qtbot, tmp_path, monkeypatch
+):
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+
+    store, history, service = setup_workspace(tmp_path)
+    version = register_previous_tree(history, tmp_path)
+    recovery = version.recovery_path
+    assert recovery is not None
+    disconnected = recovery.with_name("detached-previous-copy")
+    recovery.rename(disconnected)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    messages = []
+    details_seen = []
+    opened = []
+    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
+
+    def choose_action(_parent, _title, details, choices):
+        details_seen.append((details, choices))
+        if script_workspace.tr("Verify retained copy again") in choices:
+            return script_workspace.tr("Verify retained copy again")
+        return choices[0]
+
+    monkeypatch.setattr(script_workspace, "choose_detailed_item", choose_action)
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+    monkeypatch.setattr(
+        script_workspace.QDesktopServices,
+        "openUrl",
+        lambda url: opened.append(url.toLocalFile()) or True,
+    )
+
+    controller.view.tree_recovery_action.trigger()
+
+    qtbot.waitUntil(lambda: len(messages) == 1, timeout=5000)
+    assert script_workspace.tr("Damaged") in messages[0]
+    disconnected.rename(recovery)
+
+    controller.view.tree_recovery_action.trigger()
+
+    qtbot.waitUntil(lambda: len(details_seen) == 2, timeout=5000)
+    assert script_workspace.tr("Ready") in details_seen[1][0]
+    assert opened == [str(recovery)]
+    assert retained_tree_versions(history.locks)[0].status == "valid"
+    assert controller.pool.waitForDone(5000)
+
+
+def test_workspace_can_remove_damaged_registry_reference_without_deleting_files(
+    qtbot, tmp_path, monkeypatch
+):
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+
+    store, history, service = setup_workspace(tmp_path)
+    version = register_previous_tree(history, tmp_path)
+    recovery = version.recovery_path
+    assert recovery is not None
+    detached = recovery.with_name("detached-previous-copy")
+    recovery.rename(detached)
+    recovery.mkdir()
+    user_data = recovery / "user-data.txt"
+    user_data.write_text("keep", encoding="utf-8")
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    messages = []
+    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
+    monkeypatch.setattr(
+        script_workspace,
+        "choose_detailed_item",
+        lambda _parent, _title, _details, _choices: script_workspace.tr(
+            "Remove registry reference"
+        ),
+    )
+    monkeypatch.setattr(script_workspace, "confirm", lambda *_: True)
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+
+    controller.view.tree_recovery_action.trigger()
+
+    qtbot.waitUntil(lambda: bool(messages), timeout=5000)
+    assert retained_tree_versions(history.locks) == ()
+    assert user_data.read_text(encoding="utf-8") == "keep"
+    assert (detached / "state.json").read_text(encoding="utf-8") == "old"
+    assert version.stage is not None and version.stage.exists()
+    assert messages == [
+        script_workspace.tr("Registry reference removed. The files on disk were left unchanged.")
+    ]
     assert controller.pool.waitForDone(5000)
 
 

@@ -16,6 +16,7 @@ from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution
 from snappy.model.script_management.execution_tree_versions import (
     delete_retained_tree_version,
+    remove_retained_tree_version_reference,
     retained_tree_versions,
 )
 from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
@@ -395,6 +396,28 @@ def test_manual_delete_removes_only_the_selected_registered_version(tmp_path):
     assert retained_tree_versions(locks) == ()
     assert not result.recovery_path.exists()
     assert (unrelated / "keep.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_removing_damaged_version_reference_leaves_every_filesystem_entry_untouched(
+    tmp_path,
+):
+    _, result, locks = _replace_existing_entry(tmp_path)
+    [version] = retained_tree_versions(locks)
+    assert result.recovery_path is not None
+    detached = result.recovery_path.with_name("manually-moved-copy")
+    result.recovery_path.rename(detached)
+    result.recovery_path.mkdir()
+    user_data = result.recovery_path / "user-data.txt"
+    user_data.write_text("keep", encoding="utf-8")
+    [damaged] = retained_tree_versions(locks)
+    assert damaged.status == "damaged"
+
+    remove_retained_tree_version_reference(locks, version.id)
+
+    assert retained_tree_versions(locks) == ()
+    assert user_data.read_text(encoding="utf-8") == "keep"
+    assert (detached / "state.json").read_text(encoding="utf-8") == "old"
+    assert version.stage is not None and version.stage.exists()
 
 
 def test_windows_manual_delete_removes_retained_directory_without_posix_primitives(

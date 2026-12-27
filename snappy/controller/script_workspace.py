@@ -45,6 +45,8 @@ from snappy.model.script_management.execution_tree_publication import (
 )
 from snappy.model.script_management.execution_tree_versions import (
     delete_retained_tree_version,
+    remove_retained_tree_version_reference,
+    retained_tree_version,
     retained_tree_versions,
 )
 from snappy.model.script_management.imported_script import ImportedScriptSession
@@ -1279,11 +1281,63 @@ class ScriptWorkspaceController(QObject):
                 )
                 if version.problem:
                     details += f"\n{tr('Problem:')} {version.problem}"
+                if version.status != "valid":
+                    verify_label = tr("Verify retained copy again")
+                    remove_reference_label = tr("Remove registry reference")
+                    choices = (
+                        (verify_label, remove_reference_label) if version.id != "unknown" else ()
+                    )
+                    choice = (
+                        choose_detailed_item(
+                            self.view,
+                            tr("Recovery copies"),
+                            details,
+                            choices,
+                        )
+                        if choices
+                        else None
+                    )
+                    if not choices:
+                        show_message(self.view, tr("Recovery copies"), details)
+                    elif choice == verify_label:
+
+                        def verify_again():
+                            return retained_tree_version(self.history.locks, version.id)
+
+                        def show_verification(updated):
+                            state = tr("Ready") if updated.status == "valid" else tr("Damaged")
+                            result = (
+                                f"{tr('Verification result:')} {state}\n"
+                                f"{updated.recovery_path or tr('Unavailable')}"
+                            )
+                            if updated.problem:
+                                result += f"\n{tr('Problem:')} {updated.problem}"
+                            show_message(self.view, tr("Recovery copies"), result)
+
+                        self._submit(verify_again, show_verification)
+                    elif choice == remove_reference_label:
+                        if confirm(
+                            self.view,
+                            tr("Recovery copies"),
+                            tr("Removing this reference leaves files untouched. Continue?"),
+                        ):
+                            self._submit(
+                                lambda: remove_retained_tree_version_reference(
+                                    self.history.locks, version.id
+                                ),
+                                lambda _: show_message(
+                                    self.view,
+                                    tr("Recovery copies"),
+                                    tr(
+                                        "Registry reference removed. "
+                                        "The files on disk were left unchanged."
+                                    ),
+                                ),
+                            )
+                    return
                 if (
-                    version.status != "valid"
-                    or (not rollback_copy and version.destination is None)
-                    or version.recovery_path is None
-                ):
+                    not rollback_copy and version.destination is None
+                ) or version.recovery_path is None:
                     show_message(self.view, tr("Recovery copies"), details)
                     return
                 open_label = (

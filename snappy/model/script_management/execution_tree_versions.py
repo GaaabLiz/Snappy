@@ -344,3 +344,42 @@ def delete_retained_tree_version(locks: Path, version_id: str) -> None:
         records.remove(record)
         _write_registry(locks, records)
         _remove_empty_stage(stage)
+
+
+def remove_retained_tree_version_reference(locks: Path, version_id: str) -> None:
+    """Remove a selected registry entry without changing any filesystem data.
+
+    This is the safe way to dismiss a record whose retained path is missing,
+    unavailable or has been replaced. The recorded files and publication stage
+    are deliberately left in place for manual inspection.
+
+    Args:
+        locks (Path): Script profile lock and registry directory.
+        version_id (str): Stable ID shown in the retained-version review UI.
+
+    Returns:
+        None: After only the selected ID's registry references are removed.
+
+    Raises:
+        KeyError: The registry does not contain the selected ID.
+        OSError: Reading or atomically updating the registry fails.
+        ValueError: The registry is malformed or redirected through a link.
+    """
+    locks = Path(locks)
+    with repository_lock(locks / "tree-publication.lock"):
+        records = _read_registry(locks)
+        matching = [
+            record
+            for record in records
+            if isinstance(record, dict) and record.get("id") == version_id
+        ]
+        if not matching:
+            raise KeyError(version_id)
+        _write_registry(
+            locks,
+            [
+                record
+                for record in records
+                if not (isinstance(record, dict) and record.get("id") == version_id)
+            ],
+        )

@@ -2731,6 +2731,15 @@ _translations: dict[str, dict[str, str]] = {
         )
     },
     "Recovery copies": {"it": "Copie di recupero"},
+    "Verify retained copy again": {"it": "Verifica di nuovo la copia conservata"},
+    "Remove registry reference": {"it": "Rimuovi il riferimento dal registro"},
+    "Removing this reference leaves files untouched. Continue?": {
+        "it": "La rimozione del riferimento lascia intatti i file. Continuare?"
+    },
+    "Verification result:": {"it": "Esito della verifica:"},
+    "Registry reference removed. The files on disk were left unchanged.": {
+        "it": "Riferimento rimosso dal registro. I file sul disco non sono stati modificati."
+    },
     "Retained original copies": {"it": "Copie originali conservate"},
     "These copies were kept after snapshot operations so later saves can be reviewed. "
     "They are never deleted automatically.": {
