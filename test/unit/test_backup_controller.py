@@ -233,7 +233,7 @@ def test_backup_controller(monkeypatch):
     assert confirmations[-1][1] == "Recover"
     assert confirmations[-1][2][1].title == "Destinations to create"
     assert confirmations[-1][2][1].entries == [
-        f"{Path('/local/folder')} → {Path('/recovery/1-folder')}"
+        f"/local/folder → {Path('/recovery/1-folder')}"
     ]
     dash.finish_next()
     assert cat.restore_calls == [b1.path, b1.path]
