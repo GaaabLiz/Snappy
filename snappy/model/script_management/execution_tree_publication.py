@@ -16,6 +16,7 @@ from pylizlib.core.os.filesystem.locking import FileLockBusyError
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
+from snappy.model.script_management.execution_tree_cleanup import remove_directory_tree
 from snappy.model.script_management.repository_lock import repository_lock
 
 TREE_PUBLICATION_SCHEMA_VERSION = 1
@@ -490,6 +491,41 @@ def _publication_conflict(stage, record):
     return None
 
 
+def _rollback_retained_names(stage, record):
+    """Return only replacements whose publication intent reached the journal."""
+    states = _publication_states(stage, record)
+    if not isinstance(states, dict):
+        # Older journals lack progress information. Preserve their entire stage.
+        return [name for name, _, _ in record["entries"]]
+    return [
+        name for name, _, _ in record["entries"] if states.get(name) in {"publishing", "published"}
+    ]
+
+
+def _remove_unretained_rollback_entries(stage, record, retained_names):
+    """Discard staged roots that were never exposed to the destination."""
+    retained = set(retained_names)
+    for name, _, staged in record["entries"]:
+        if name in retained:
+            continue
+        replacement = _paths(stage, record["kind"], name)[0]
+        current = _identity(replacement)
+        if current is None:
+            continue
+        if current != staged:
+            raise OSError(
+                f"Unpublished replacement changed identity; recovery files: {replacement}"
+            )
+        info = replacement.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            remove_directory_tree(replacement, windows=os.name == "nt")
+        elif stat.S_ISREG(info.st_mode):
+            replacement.unlink()
+        else:
+            raise OSError(f"Unsupported unpublished replacement: {replacement}")
+        sync_directory(replacement.parent)
+
+
 def _infer_completed_outcome(stage, record):
     """Infer the decision of an older completed journal from its filesystem state."""
     rollback = True
@@ -706,16 +742,7 @@ def _rollback(stage, record, move):
                 conflicts.append(error)
     if conflicts:
         raise OSError(f"Could not finish rollback; recovery files: {stage}") from conflicts[0]
-    states = _publication_states(stage, record)
-    if isinstance(states, dict):
-        exposed = any(
-            states.get(name) in {"publishing", "published"} for name, _, _ in record["entries"]
-        )
-    else:
-        # Older journals did not record publication progress, so their staged
-        # replacements must be kept conservatively after a successful rollback.
-        exposed = True
-    record["rollback_retained"] = [name for name, _, _ in record["entries"]] if exposed else []
+    record["rollback_retained"] = _rollback_retained_names(stage, record)
 
 
 def _remove_journal(journal):
@@ -755,6 +782,7 @@ def _finish(journal, stage, record):
                 {name for name, _, _ in record["entries"]}
             ):
                 raise ValueError("Invalid retained rollback entry list")
+            _remove_unretained_rollback_entries(stage, record, rollback_names)
         if outcome == "rollback" and rollback_names:
             for name, _, staged in record["entries"]:
                 if (
@@ -1018,19 +1046,10 @@ def _recover_tree_publication(journal):
     elif record.get("outcome") is None:
         record["outcome"] = _infer_completed_outcome(stage, record)
         if record["outcome"] == "rollback":
-            record["rollback_retained"] = [name for name, _, _ in record["entries"]]
+            record["rollback_retained"] = _rollback_retained_names(stage, record)
         AtomicFile.write_bytes(journal, json.dumps(record).encode())
     elif record.get("outcome") == "rollback" and "rollback_retained" not in record:
-        states = _publication_states(stage, record)
-        if isinstance(states, dict):
-            exposed = any(
-                states.get(name) in {"publishing", "published"} for name, _, _ in record["entries"]
-            )
-            record["rollback_retained"] = (
-                [name for name, _, _ in record["entries"]] if exposed else []
-            )
-        else:
-            record["rollback_retained"] = [name for name, _, _ in record["entries"]]
+        record["rollback_retained"] = _rollback_retained_names(stage, record)
         AtomicFile.write_bytes(journal, json.dumps(record).encode())
     _finish(journal, stage, record)
 

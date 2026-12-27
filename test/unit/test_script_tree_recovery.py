@@ -118,11 +118,20 @@ def test_restart_restores_tree_action(tmp_path, kind, move, rollback):
             }
     else:
         assert all(version.role == "rollback" for version in versions)
-        assert len(versions) == (1 if kind == "copy" else 2)
+        expected_names = {"one"} if kind == "copy" or rollback or move <= 2 else {"one", "two"}
+        assert len(versions) == len(expected_names)
+        if kind == "zip":
+            assert {version.recovery_path.name for version in versions} == expected_names
         retained = {
             version.recovery_path.name: version.recovery_path.read_text() for version in versions
         }
         assert retained == (
-            {"replacement": "new one"} if kind == "copy" else {"one": "new one", "two": "new two"}
+            {"replacement": "new one"}
+            if kind == "copy"
+            else (
+                {"one": "new one"}
+                if rollback or move <= 2
+                else {"one": "new one", "two": "new two"}
+            )
         )
     assert not list(locks.glob("tree-publication-*.json"))

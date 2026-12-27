@@ -377,3 +377,53 @@ def test_retained_version_registration_is_idempotent_after_recovery(tmp_path, mo
     [registered_after_recovery] = retained_tree_versions(locks)
     assert registered_after_recovery == registered_before_recovery
     assert target.read_text(encoding="utf-8") == "replacement"
+
+
+def test_partial_zip_rollback_retains_only_an_entry_that_reached_publication(tmp_path, monkeypatch):
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    stage = tmp_path / ".snappy-zip-partial-publication"
+    extracted = stage / "extracted"
+    (stage / "previous").mkdir(parents=True)
+    extracted.mkdir()
+    (extracted / "first.txt").write_text("published", encoding="utf-8")
+    unpublished = extracted / "unpublished"
+    unpublished.mkdir()
+    (unpublished / "large.bin").write_bytes(b"not published" * 1024)
+
+    append_progress = execution_tree_publication._append_publication_progress
+    rollback = execution_tree_publication._rollback
+
+    def interrupt_before_second_entry(path, record, name, *, known_names=None):
+        if name == "unpublished":
+            raise _SimulatedCrash
+        return append_progress(path, record, name, known_names=known_names)
+
+    def interrupt_rollback(*_args, **_kwargs):
+        raise _SimulatedCrash
+
+    monkeypatch.setattr(
+        execution_tree_publication, "_append_publication_progress", interrupt_before_second_entry
+    )
+    monkeypatch.setattr(execution_tree_publication, "_rollback", interrupt_rollback)
+    with pytest.raises(_SimulatedCrash):
+        execution_tree_publication.publish_tree(
+            stage,
+            "zip",
+            [("first.txt", {}), ("unpublished", {})],
+            locks,
+            lambda: None,
+        )
+
+    assert (tmp_path / "first.txt").read_text(encoding="utf-8") == "published"
+    monkeypatch.setattr(execution_tree_publication, "_rollback", rollback)
+
+    assert execution_tree_publication.recover_tree_publications(locks) == ()
+    [version] = retained_tree_versions(locks)
+    assert version.role == "rollback"
+    assert version.recovery_path is not None
+    assert version.recovery_path.name == "first.txt"
+    assert version.recovery_path.read_text(encoding="utf-8") == "published"
+    assert not (extracted / "unpublished").exists()

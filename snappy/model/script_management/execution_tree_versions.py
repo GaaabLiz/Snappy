@@ -324,6 +324,14 @@ def register_retained_tree_versions(
     """Persist explicitly retained entries from a completed tree publication."""
     if role not in {"previous", "rollback"}:
         raise ValueError("Invalid retained tree copy role")
+    retained_names = publication.get("rollback_retained") if role == "rollback" else None
+    if retained_names is not None and (
+        not isinstance(retained_names, list)
+        or any(not isinstance(name, str) for name in retained_names)
+        or len(set(retained_names)) != len(retained_names)
+    ):
+        raise ValueError("Invalid retained rollback entry list")
+    retained_names = set(retained_names) if retained_names is not None else None
     records = _read_registry(locks)
     by_id = {record.get("id"): record for record in records if isinstance(record, dict)}
     created_at = publication.get("retained_at")
@@ -333,6 +341,8 @@ def register_retained_tree_versions(
     if timestamp.utcoffset() is None:
         raise ValueError("Retained tree version timestamp must be timezone aware")
     for name, original, staged in publication.get("entries", []):
+        if retained_names is not None and name not in retained_names:
+            continue
         retained_identity = original if role == "previous" else staged
         if retained_identity is None:
             continue
