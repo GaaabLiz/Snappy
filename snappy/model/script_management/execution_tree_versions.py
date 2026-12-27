@@ -13,6 +13,7 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
+from pylizlib.core.os.snap.storage.retained_originals import RetainedOriginalRegistry
 
 from snappy.model.script_management.execution_tree_cleanup import remove_directory_tree
 from snappy.model.script_management.execution_tree_publication import (
@@ -478,10 +479,12 @@ def delete_retained_tree_version(locks: Path, version_id: str) -> None:
         stage, _, recovery, _ = _validate_record(record, allow_missing=True)
         if recovery.exists():
             nested = _nested_registered_versions(records, version_id, recovery)
-            if nested:
+            library_registry = RetainedOriginalRegistry(locks)
+            library_nested = library_registry.nested_record_ids(recovery)
+            if nested or library_nested:
                 raise ValueError(
                     "Cannot delete this retained tree because it contains separately "
-                    f"registered retained versions: {', '.join(nested)}"
+                    f"registered retained versions: {', '.join((*nested, *library_nested))}"
                 )
             expected = record.get("identity", record.get("original"))
             _remove_entry(recovery, expected)
