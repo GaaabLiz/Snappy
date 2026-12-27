@@ -403,6 +403,46 @@ def _remove_empty_stage(stage: Path) -> None:
         sync_directory(directory.parent)
 
 
+def _nested_registered_versions(
+    records: list[object], selected_id: str, recovery: Path
+) -> tuple[str, ...]:
+    """Find other registered retained resources physically inside a directory."""
+    try:
+        root = recovery.lstat()
+    except FileNotFoundError:
+        return ()
+    if not stat.S_ISDIR(root.st_mode):
+        return ()
+
+    registered: dict[tuple[int, int], set[str]] = {}
+    for index, record in enumerate(records):
+        if not isinstance(record, dict) or record.get("id") == selected_id:
+            continue
+        record_id = record.get("id")
+        label = (
+            record_id
+            if isinstance(record_id, str) and record_id
+            else f"unidentified record {index + 1}"
+        )
+        for field in ("stage_identity", "identity", "original"):
+            identity = record.get(field)
+            if (
+                isinstance(identity, list)
+                and _valid_tree_identity(identity)
+                and type(identity[0]) is int
+                and type(identity[1]) is int
+            ):
+                registered.setdefault((identity[0], identity[1]), set()).add(label)
+
+    if not registered:
+        return ()
+
+    nested: set[str] = set()
+    for _entry, metadata in iter_tree_entry_stats_strict(recovery):
+        nested.update(registered.get((metadata.st_dev, metadata.st_ino), ()))
+    return tuple(sorted(nested))
+
+
 def delete_retained_tree_version(locks: Path, version_id: str) -> None:
     """Delete one explicitly selected, identity-verified previous entry."""
     locks = Path(locks)
@@ -416,6 +456,12 @@ def delete_retained_tree_version(locks: Path, version_id: str) -> None:
             raise KeyError(version_id)
         stage, _, recovery, _ = _validate_record(record, allow_missing=True)
         if recovery.exists():
+            nested = _nested_registered_versions(records, version_id, recovery)
+            if nested:
+                raise ValueError(
+                    "Cannot delete this retained tree because it contains separately "
+                    f"registered retained versions: {', '.join(nested)}"
+                )
             expected = record.get("identity", record.get("original"))
             _remove_entry(recovery, expected)
         records.remove(record)

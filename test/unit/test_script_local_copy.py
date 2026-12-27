@@ -430,6 +430,41 @@ def test_restore_zip_previous_version_allows_entry_kind_changes(tmp_path, previo
         assert (current.recovery_path / "new.txt").read_text(encoding="utf-8") == "new directory"
 
 
+def test_deleting_parent_retained_version_preserves_nested_registered_version(tmp_path):
+    target, inner_result, locks = _replace_existing_entry(tmp_path)
+    [inner] = retained_tree_versions(locks)
+    assert inner_result.recovery_path is not None
+
+    outer_source = tmp_path / "outer-source"
+    outer_source.mkdir()
+    (outer_source / "new.txt").write_text("replacement", encoding="utf-8")
+    outer_action = d.ReplaceLocalEntry(
+        "outer-copy",
+        "Replace folder",
+        source_directory=str(tmp_path),
+        relative_path="outer-source",
+        destination=str(target.parent),
+    )
+    execution_local_copy.run_local_replacement(
+        outer_action,
+        SimpleNamespace(is_cancelled=False),
+        protected=(),
+        locks=locks,
+    )
+    versions = retained_tree_versions(locks)
+    outer = next(version for version in versions if version.id != inner.id)
+    assert outer.recovery_path is not None
+    nested_recovery = outer.recovery_path / inner_result.recovery_path.relative_to(target.parent)
+    assert (nested_recovery / "state.json").read_text(encoding="utf-8") == "old"
+
+    with pytest.raises(ValueError, match="separately registered retained versions"):
+        delete_retained_tree_version(locks, outer.id)
+
+    assert outer.recovery_path.is_dir()
+    assert (nested_recovery / "state.json").read_text(encoding="utf-8") == "old"
+    assert {version.id for version in retained_tree_versions(locks)} == {inner.id, outer.id}
+
+
 def test_manual_delete_removes_only_the_selected_registered_version(tmp_path):
     _, result, locks = _replace_existing_entry(tmp_path)
     unrelated = result.path.parent / ".snappy-copy-unregistered"
