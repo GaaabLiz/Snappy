@@ -445,7 +445,6 @@ class ExecutionService(QObject):
                                     edit_associated,
                                     is_cancelled=lambda: task.is_cancelled,
                                     verify_event_snapshot=self.verify_event_snapshot,
-                                    retained_tree_locks=self.history.locks,
                                     on_update=lambda update: self.catalogue_update.emit(
                                         run_id, action.id, update
                                     ),
