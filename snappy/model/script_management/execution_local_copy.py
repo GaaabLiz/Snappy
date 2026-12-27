@@ -124,6 +124,40 @@ def _tree_entries(root, task, *, excluded_paths=()):
     return iter_tree_entry_stats_strict(root, entry_filter=check)
 
 
+def _verified_retained_original_entries(
+    source: Path, entries: tuple[tuple[Path, int, int], ...]
+) -> tuple[tuple[Path, int, int], ...]:
+    """Keep exact PylizLib retained paths below a local backup source."""
+    verified = []
+    for entry in entries:
+        if not isinstance(entry, tuple) or len(entry) != 3:
+            raise ValueError("A retained original must contain a path, device and inode")
+        path, device, inode = entry
+        path = Path(path)
+        if not path.is_absolute() or ".." in path.parts:
+            raise ValueError("A retained original path must be absolute and normalized")
+        if type(device) is not int or device < 0 or type(inode) is not int or inode <= 0:
+            raise ValueError("A retained original has an invalid filesystem identity")
+        path = path.absolute()
+        if path == source or not path.is_relative_to(source):
+            continue
+        info = _stat(path)
+        if info is None or not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
+            continue
+        assert_no_link_components(path)
+        if (info.st_dev, info.st_ino) == (device, inode):
+            verified.append((path, device, inode))
+    return tuple(verified)
+
+
+def _check_retained_original_entries(entries: tuple[tuple[Path, int, int], ...]) -> None:
+    """Reject publication if an excluded path was replaced during archiving."""
+    for path, device, inode in entries:
+        info = _stat(path)
+        if info is not None and (info.st_dev, info.st_ino) != (device, inode):
+            raise ValueError(f"A retained original changed while archiving: {path}")
+
+
 def _source_inventory(root, task):
     """Record every source entry before copying so later versions can be compared."""
     root_info = root.lstat()
@@ -292,7 +326,14 @@ def restore_retained_tree_version(version_id, task, *, protected, locks):
     )
 
 
-def run_local_backup(action, task, *, protected, locks):
+def run_local_backup(
+    action,
+    task,
+    *,
+    protected,
+    locks,
+    retained_original_entries: tuple[tuple[Path, int, int], ...] = (),
+):
     """Store a verified ZIP with its original folder name as the root entry."""
     source = _absolute_path(action.local_folder)
     destination = _absolute_path(action.backup_directory)
@@ -313,7 +354,17 @@ def run_local_backup(action, task, *, protected, locks):
             return LocalBackupResult(source, None)
         if not stat.S_ISDIR(source_stat.st_mode):
             raise ValueError("The local backup source must be a folder")
-        excluded = () if action.include_previous_versions else retained_tree_exclusion_paths(locks)
+        if action.include_previous_versions:
+            excluded = ()
+            verified_retained_originals = ()
+        else:
+            verified_retained_originals = _verified_retained_original_entries(
+                source, retained_original_entries
+            )
+            excluded = (
+                *retained_tree_exclusion_paths(locks),
+                *(path for path, _device, _inode in verified_retained_originals),
+            )
         excluded = tuple(
             path.absolute() for path in excluded if path != source and path.is_relative_to(source)
         )
@@ -346,6 +397,7 @@ def run_local_backup(action, task, *, protected, locks):
             )
             _check_stop(task)
             _require_safe_destination(archive, protected)
+            _check_retained_original_entries(verified_retained_originals)
             for path, before in tree.items():
                 _check_stop(task)
                 assert_no_link_components(path)

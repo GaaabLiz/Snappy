@@ -589,6 +589,10 @@ def test_local_backup_setting_controls_only_registered_previous_versions(tmp_pat
     unregistered = source / ".snappy-copy-user-data"
     unregistered.mkdir()
     (unregistered / "keep.txt").write_text("keep", encoding="utf-8")
+    pyliz_original = source / "config_bck_j0Z9wv"
+    pyliz_original.write_text("pyliz old", encoding="utf-8")
+    identity = pyliz_original.lstat()
+    retained_original_entries = ((pyliz_original, identity.st_dev, identity.st_ino),)
     backup_directory = tmp_path / "backups"
     backup_directory.mkdir()
 
@@ -603,7 +607,11 @@ def test_local_backup_setting_controls_only_registered_previous_versions(tmp_pat
             include_previous_versions=include_previous,
         )
         result = execution_local_copy.run_local_backup(
-            action, SimpleNamespace(is_cancelled=False), protected=(), locks=locks
+            action,
+            SimpleNamespace(is_cancelled=False),
+            protected=(),
+            locks=locks,
+            retained_original_entries=retained_original_entries,
         )
         assert result.archive is not None
         archives.append(result.archive)
@@ -611,11 +619,93 @@ def test_local_backup_setting_controls_only_registered_previous_versions(tmp_pat
     with ZipFile(archives[0]) as zipped:
         names = set(zipped.namelist())
         assert not any("/previous/state.json" in name for name in names)
+        assert not any("/config_bck_j0Z9wv" in name for name in names)
         assert zipped.read(f"{source.name}/.snappy-copy-user-data/keep.txt") == b"keep"
     with ZipFile(archives[1]) as zipped:
         names = set(zipped.namelist())
         assert any("/previous/state.json" in name for name in names)
+        assert zipped.read(f"{source.name}/config_bck_j0Z9wv") == b"pyliz old"
         assert zipped.read(f"{source.name}/.snappy-copy-user-data/keep.txt") == b"keep"
+
+
+def test_local_backup_does_not_exclude_a_reused_pyliz_retained_path(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    backup_directory = tmp_path / "backups"
+    backup_directory.mkdir()
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    retained = source / "managed-copy"
+    retained.mkdir()
+    (retained / "old.txt").write_text("old", encoding="utf-8")
+    previous_identity = retained.lstat()
+    retired = source / "renamed-old-copy"
+    retained.rename(retired)
+    retained.mkdir()
+    (retained / "user.txt").write_text("user data", encoding="utf-8")
+    action = d.CreateBackup(
+        "backup",
+        "Backup",
+        source=d.TargetSource.LOCAL_FOLDER,
+        local_folder=str(source),
+        backup_directory=str(backup_directory),
+    )
+
+    result = execution_local_copy.run_local_backup(
+        action,
+        SimpleNamespace(is_cancelled=False),
+        protected=(),
+        locks=locks,
+        retained_original_entries=((retained, previous_identity.st_dev, previous_identity.st_ino),),
+    )
+
+    assert result.archive is not None
+    with ZipFile(result.archive) as zipped:
+        assert zipped.read(f"{source.name}/managed-copy/user.txt") == b"user data"
+        assert zipped.read(f"{source.name}/renamed-old-copy/old.txt") == b"old"
+
+
+def test_local_backup_aborts_if_pyliz_retained_path_changes_while_archiving(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    backup_directory = tmp_path / "backups"
+    backup_directory.mkdir()
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    retained = source / "managed-copy"
+    retained.mkdir()
+    (retained / "old.txt").write_text("old", encoding="utf-8")
+    identity = retained.lstat()
+    retired = source / "renamed-old-copy"
+    write_verified_zip = execution_local_copy.write_verified_zip
+
+    def replace_retained_path(*args, **kwargs):
+        result = write_verified_zip(*args, **kwargs)
+        retained.rename(retired)
+        retained.mkdir()
+        (retained / "user.txt").write_text("user data", encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(execution_local_copy, "write_verified_zip", replace_retained_path)
+    action = d.CreateBackup(
+        "backup",
+        "Backup",
+        source=d.TargetSource.LOCAL_FOLDER,
+        local_folder=str(source),
+        backup_directory=str(backup_directory),
+    )
+
+    with pytest.raises(ValueError, match="A retained original changed while archiving"):
+        execution_local_copy.run_local_backup(
+            action,
+            SimpleNamespace(is_cancelled=False),
+            protected=(),
+            locks=locks,
+            retained_original_entries=((retained, identity.st_dev, identity.st_ino),),
+        )
+
+    assert not list(backup_directory.glob("*.zip"))
+    assert (retained / "user.txt").read_text(encoding="utf-8") == "user data"
 
 
 def test_create_backup_setting_round_trips_and_old_json_defaults_to_excluded(tmp_path):

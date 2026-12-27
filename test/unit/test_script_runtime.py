@@ -27,6 +27,7 @@ def test_fresh_profile_runs_event_once_and_updates_workspace(qtbot):
         runtime = ScriptRuntime(
             profile, catalogue, shells=(ShellProfile("Test", shell, Shell.POSIX),)
         )
+        assert runtime.service.current_catalogue is catalogue
         qtbot.addWidget(runtime.workspace.view)
         now = datetime.now(UTC)
         command = d.Command("cmd", "Echo", "Ada", now, now, "printf hello", "sh", shell)
@@ -73,6 +74,9 @@ def test_fresh_profile_runs_event_once_and_updates_workspace(qtbot):
         runtime.delivery.pool.waitForDone(5000)
         runtime.workspace.pool.waitForDone(5000)
         runtime.service.pool.pool.waitForDone(5000)
+        replacement_catalogue = SnapshotCatalogue(root / "replacement-catalogue")
+        runtime.update_environment(replacement_catalogue, shells=(), snapshots=())
+        assert runtime.service.current_catalogue is replacement_catalogue
 
 
 def test_event_delivery_waits_for_startup_recovery(qtbot, tmp_path):

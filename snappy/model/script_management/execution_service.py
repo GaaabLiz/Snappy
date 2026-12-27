@@ -106,6 +106,7 @@ class ExecutionService(QObject):
         max_threads: int = 4,
         association_scope=None,
         resolve_catalogue=None,
+        current_catalogue=None,
         verify_event_snapshot=None,
         parent: QObject | None = None,
     ):
@@ -115,6 +116,7 @@ class ExecutionService(QObject):
         self.protected = protected
         self.association_scope = association_scope
         self.resolve_catalogue = resolve_catalogue
+        self.current_catalogue = current_catalogue
         self.install_snapshot = None
         self.verify_event_snapshot = verify_event_snapshot or verify_captured_snapshot
         self.logs = RunLogStore(history.path.parent / "logs")
@@ -164,6 +166,7 @@ class ExecutionService(QObject):
             "phase": "preparing",
             "confirmed_targets": confirmed_targets,
             "script_id": prepared.execution.script.id,
+            "current_catalogue": self.current_catalogue,
         }
 
         def prepare():
@@ -328,21 +331,38 @@ class ExecutionService(QObject):
                         isinstance(action, d.CreateBackup)
                         and action.source is d.TargetSource.LOCAL_FOLDER
                     ):
-                        operation = (
-                            run_local_replacement
-                            if isinstance(action, d.ReplaceLocalEntry)
-                            else run_local_backup
-                        )
-                        value = operation(
-                            action,
-                            task,
-                            locks=self.history.locks,
-                            protected=(
+                        operation_arguments = {
+                            "locks": self.history.locks,
+                            "protected": (
                                 *self.protected,
                                 *self.storage_paths,
                                 directory.path / ".snappy-execution",
                             ),
-                        )
+                        }
+                        if isinstance(action, d.ReplaceLocalEntry):
+                            value = run_local_replacement(action, task, **operation_arguments)
+                        else:
+                            retained_original_entries = ()
+                            catalogue = state["current_catalogue"]
+                            if not action.include_previous_versions and catalogue is not None:
+                                retained_originals = run_catalogue_action(
+                                    catalogue,
+                                    catalogue.list_retained_originals,
+                                    is_cancelled=lambda: task.is_cancelled,
+                                    on_update=lambda update: self.catalogue_update.emit(
+                                        run_id, action.id, update
+                                    ),
+                                )
+                                retained_original_entries = tuple(
+                                    (record.retained_path, record.device, record.inode)
+                                    for record in retained_originals
+                                )
+                            value = run_local_backup(
+                                action,
+                                task,
+                                **operation_arguments,
+                                retained_original_entries=retained_original_entries,
+                            )
                     elif isinstance(action, d.CreateBackup):
                         if self.resolve_catalogue is None:
                             raise ValueError("Catalogue service is unavailable")

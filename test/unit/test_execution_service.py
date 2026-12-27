@@ -3,8 +3,10 @@ import shutil
 from datetime import UTC, datetime
 from threading import Event
 from uuid import uuid4
+from zipfile import ZipFile
 
 import pytest
+from pylizlib.core.os.snap import SnapshotCatalogue
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_history import ExecutionHistory
@@ -97,6 +99,57 @@ def test_linked_command_output_can_set_a_json_string_value(qtbot, tmp_path):
 
     assert results[0].status is d.ExecutionStatus.SUCCEEDED
     assert json.loads(json_path.read_text(encoding="utf-8")) == {"test": "hello"}
+
+
+@pytest.mark.parametrize("include_previous", [False, True])
+def test_service_local_backup_respects_pyliz_retained_originals(qtbot, tmp_path, include_previous):
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "current.txt").write_text("current", encoding="utf-8")
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    snapshot = catalogue.create_snapshot(
+        snap_id="snapshot", name="Snapshot", directory_paths=[source]
+    )
+    (source / "current.txt").write_text("user version", encoding="utf-8")
+    catalogue.install(snapshot, clear_destination=False)
+    [retained] = catalogue.list_retained_originals()
+    retained_member = f"{source.name}/{retained.retained_path.relative_to(source).as_posix()}"
+    backup_directory = tmp_path / "backups"
+    backup_directory.mkdir()
+    backup = d.CreateBackup(
+        "backup",
+        "Backup",
+        source=d.TargetSource.LOCAL_FOLDER,
+        local_folder=str(source),
+        backup_directory=str(backup_directory),
+        include_previous_versions=include_previous,
+    )
+    script = d.Script("job", "Job", "", now, now, (d.ManualTrigger("play", "Play"), backup))
+    execution = d.Execution(
+        uuid4().hex,
+        script,
+        "play",
+        now,
+        results=(d.ActionResult(backup.id, backup.name, d.ActionStatus.WAITING),),
+    )
+    root = tmp_path / "runs"
+    root.mkdir()
+    service = ExecutionService(
+        ExecutionHistory(tmp_path / "history.sqlite"), root, current_catalogue=catalogue
+    )
+    results = []
+    service.finished.connect(lambda _run_id, result: results.append(result))
+
+    service.start(PreparedExecution(execution, (), ()))
+    qtbot.waitUntil(lambda: bool(results), timeout=5000)
+
+    assert results[0].status is d.ExecutionStatus.SUCCEEDED
+    [archive] = backup_directory.glob("*.zip")
+    with ZipFile(archive) as zipped:
+        names = set(zipped.namelist())
+        assert (retained_member in names) is include_previous
+        assert zipped.read(f"{source.name}/current.txt") == b"current"
 
 
 def test_service_stops_one_run_and_records_both(qtbot, tmp_path):

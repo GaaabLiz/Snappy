@@ -49,6 +49,7 @@ class ScriptRuntime(QObject):
             self.store.execution_dir,
             protected=self._protected_paths(),
             resolve_catalogue=self.resolve_catalogue,
+            current_catalogue=catalogue,
             parent=self,
         )
         self.workspace = ScriptWorkspaceController(
@@ -113,6 +114,7 @@ class ScriptRuntime(QObject):
         )
         if hasattr(self, "service"):
             self.service.protected = self._protected_paths()
+            self.service.current_catalogue = catalogue
 
     def _maintenance_complete(self, unresolved, report):
         # Maintenance already protects records and directories with unresolved recovery.
