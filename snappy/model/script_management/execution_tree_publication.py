@@ -222,6 +222,10 @@ def _validate_publication_metadata(record, names):
             raise ValueError("Invalid retained rollback entry list")
     if "retained_at" in record and not isinstance(record["retained_at"], str):
         raise ValueError("Invalid retained-tree timestamp")
+    if "registration_error" in record and (
+        not isinstance(record["registration_error"], str) or not record["registration_error"]
+    ):
+        raise ValueError("Invalid retained-tree registration error")
 
 
 def _validate_tree_publication_record(record):
@@ -413,10 +417,13 @@ def _pending_tree_publications(locks):
                     stage,
                     kind,
                     tuple(entries),
-                    status="cleanup_pending",
-                    problem=(
-                        "The completed publication still has recovery data to register or clean up."
+                    status=(
+                        "registration_pending"
+                        if record.get("registration_error")
+                        else "cleanup_pending"
                     ),
+                    problem=record.get("registration_error")
+                    or "The completed publication still has recovery data to register or clean up.",
                 )
             )
             continue
@@ -525,6 +532,25 @@ def _remove_journal(journal):
     sync_directory(journal.parent)
 
 
+def _register_retained_versions(journal, stage, record, *, role="previous"):
+    """Record retained trees and persist any failure for the recovery UI."""
+    from snappy.model.script_management.execution_tree_versions import (
+        register_retained_tree_versions,
+    )
+
+    try:
+        register_retained_tree_versions(journal.parent, journal, stage, record, role=role)
+    except Exception as error:
+        record["registration_error"] = f"{type(error).__name__}: {error}"
+        try:
+            AtomicFile.write_bytes(journal, json.dumps(record).encode())
+        except Exception as persist_error:
+            error.add_note(f"Could not persist retained-tree registration error: {persist_error}")
+        raise OSError(f"Could not register retained tree versions: {error}") from error
+    if record.pop("registration_error", None) is not None:
+        AtomicFile.write_bytes(journal, json.dumps(record).encode())
+
+
 def _finish(journal, stage, record):
     retained = False
     if _identity(stage) is not None:
@@ -549,11 +575,7 @@ def _finish(journal, stage, record):
             if not isinstance(retained_at, str):
                 record["retained_at"] = datetime.now(timezone.utc).isoformat()
                 AtomicFile.write_bytes(journal, json.dumps(record).encode())
-            from snappy.model.script_management.execution_tree_versions import (
-                register_retained_tree_versions,
-            )
-
-            register_retained_tree_versions(journal.parent, journal, stage, record, role="rollback")
+            _register_retained_versions(journal, stage, record, role="rollback")
             retained = True
             try:
                 (stage / "previous").rmdir()
@@ -570,11 +592,7 @@ def _finish(journal, stage, record):
             if not isinstance(retained_at, str):
                 record["retained_at"] = datetime.now(timezone.utc).isoformat()
                 AtomicFile.write_bytes(journal, json.dumps(record).encode())
-            from snappy.model.script_management.execution_tree_versions import (
-                register_retained_tree_versions,
-            )
-
-            register_retained_tree_versions(journal.parent, journal, stage, record)
+            _register_retained_versions(journal, stage, record)
             extracted = stage / "extracted"
             if extracted.is_dir():
                 try:
@@ -779,7 +797,7 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
             preserve_stage = record["retain_previous"]
             try:
                 retained = _finish(journal, stage, record)
-            except OSError:
+            except (OSError, ValueError):
                 # The destination is committed. Maintenance can finish cleanup.
                 return stage
             return stage if retained else None

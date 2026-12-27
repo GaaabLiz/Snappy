@@ -1369,6 +1369,7 @@ class ScriptWorkspaceController(QObject):
                 "conflict": tr("Conflict"),
                 "damaged": tr("Damaged"),
                 "cleanup_pending": tr("Cleanup pending"),
+                "registration_pending": tr("Registration pending"),
             }.get(record.status, tr("Unavailable"))
             details = [
                 f"{record.kind.title()} publication\nJournal: {record.journal}\n"

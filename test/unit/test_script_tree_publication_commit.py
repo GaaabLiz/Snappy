@@ -182,6 +182,79 @@ def test_rollback_cleanup_keeps_late_write_in_registered_recovery_copy(tmp_path,
 
 
 @pytest.mark.parametrize("kind", ["copy", "zip"])
+def test_retained_version_registration_failure_remains_visible_and_retryable(
+    tmp_path, monkeypatch, kind
+):
+    from snappy.model.script_management import execution_tree_versions
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "entry.txt"
+    target.write_text("original", encoding="utf-8")
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    task = SimpleNamespace(is_cancelled=False)
+
+    if kind == "copy":
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / target.name).write_text("replacement", encoding="utf-8")
+        action = d.ReplaceLocalEntry(
+            "copy",
+            "Copy",
+            source_directory=str(source),
+            relative_path=target.name,
+            destination=str(target),
+        )
+    else:
+        archive = tmp_path / "replacement.zip"
+        with ZipFile(archive, "w") as zipped:
+            zipped.writestr(target.name, "replacement")
+        action = d.ExtractZip(
+            "zip",
+            "Extract",
+            archive=archive.name,
+            destination=d.ZipDestination.CUSTOM,
+            custom_directory=str(destination),
+            replace_contents=True,
+        )
+
+    def publish():
+        if kind == "copy":
+            return run_local_replacement(action, task, protected=(), locks=locks)
+        return run_zip_extraction(action, tmp_path, task, protected=(), locks=locks)
+
+    def fail_registration(*_args, **_kwargs):
+        raise OSError("retained registry is not writable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution_tree_versions, "register_retained_tree_versions", fail_registration)
+        publish()
+
+    assert target.read_text(encoding="utf-8") == "replacement"
+    assert retained_tree_versions(locks) == ()
+    [pending] = execution_tree_publication.pending_tree_publications(locks)
+    assert pending.status == "registration_pending"
+    assert pending.problem is not None
+    assert "retained registry is not writable" in pending.problem
+    journal_record = json.loads(pending.journal.read_text(encoding="utf-8"))
+    assert journal_record["done"] is True
+    assert journal_record["outcome"] == "published"
+    assert "retained registry is not writable" in journal_record["registration_error"]
+    [entry] = pending.entries
+    assert entry.destination == target
+    assert entry.recovery_path.read_text(encoding="utf-8") == "original"
+
+    assert execution_tree_publication.recover_tree_publication(locks, pending.journal) == ()
+    assert execution_tree_publication.pending_tree_publications(locks) == ()
+    [version] = retained_tree_versions(locks)
+    assert version.status == "valid"
+    assert version.recovery_path == entry.recovery_path
+    assert version.recovery_path.read_text(encoding="utf-8") == "original"
+
+
+@pytest.mark.parametrize("kind", ["copy", "zip"])
 @pytest.mark.parametrize("has_original", [False, True])
 @pytest.mark.parametrize("entry_type", ["file", "directory"])
 def test_recovery_preserves_edited_published_tree(

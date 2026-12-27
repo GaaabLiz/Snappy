@@ -2754,6 +2754,7 @@ _translations: dict[str, dict[str, str]] = {
     "Retained copy deleted.": {"it": "Copia conservata eliminata."},
     "Recovery state:": {"it": "Stato del recupero:"},
     "Cleanup pending": {"it": "Pulizia in sospeso"},
+    "Registration pending": {"it": "Registrazione in sospeso"},
     "Retry this publication": {"it": "Riprova questa pubblicazione"},
     "Retry all publications": {"it": "Riprova tutte le pubblicazioni"},
     "Selected recovery completed.": {"it": "Recupero selezionato completato."},
