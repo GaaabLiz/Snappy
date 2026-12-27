@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import stat
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -15,6 +14,7 @@ from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
+from snappy.model.script_management.execution_tree_cleanup import remove_directory_tree
 from snappy.model.script_management.execution_tree_publication import (
     _identity,
     _paths,
@@ -45,6 +45,11 @@ class RetainedTreeVersion:
 
 def _registry_path(locks: Path) -> Path:
     return locks / _REGISTRY_NAME
+
+
+def _is_windows() -> bool:
+    """Return whether retained directory removal needs Windows reparse checks."""
+    return os.name == "nt"
 
 
 def _read_registry(locks: Path) -> list[object]:
@@ -299,9 +304,7 @@ def _remove_entry(path: Path, expected_identity: list[int]) -> None:
         raise OSError(f"Retained original changed identity before deletion: {path}")
     info = path.lstat()
     if stat.S_ISDIR(info.st_mode):
-        if not shutil.rmtree.avoids_symlink_attacks or not hasattr(os, "O_DIRECTORY"):
-            raise OSError("Safe retained version cleanup is unavailable on this platform")
-        shutil.rmtree(path)
+        remove_directory_tree(path, windows=_is_windows())
     else:
         path.unlink()
     sync_directory(path.parent)

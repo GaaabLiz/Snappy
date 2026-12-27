@@ -1,3 +1,4 @@
+import shutil
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from zipfile import ZipFile
@@ -5,7 +6,11 @@ from zipfile import ZipFile
 import pytest
 
 from snappy.domain import script_definitions as d
-from snappy.model.script_management import execution_local_copy
+from snappy.model.script_management import (
+    execution_local_copy,
+    execution_tree_cleanup,
+    execution_tree_versions,
+)
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -390,6 +395,40 @@ def test_manual_delete_removes_only_the_selected_registered_version(tmp_path):
     assert retained_tree_versions(locks) == ()
     assert not result.recovery_path.exists()
     assert (unrelated / "keep.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_windows_manual_delete_removes_retained_directory_without_posix_primitives(
+    tmp_path, monkeypatch
+):
+    _, result, locks = _replace_existing_entry(tmp_path)
+    [version] = retained_tree_versions(locks)
+    assert result.recovery_path.is_dir()
+    monkeypatch.setattr(execution_tree_versions, "_is_windows", lambda: True)
+    monkeypatch.setattr(shutil.rmtree, "avoids_symlink_attacks", False)
+
+    delete_retained_tree_version(locks, version.id)
+
+    assert not result.recovery_path.exists()
+    assert retained_tree_versions(locks) == ()
+
+
+def test_windows_manual_delete_preserves_retained_tree_with_reparse_point(tmp_path, monkeypatch):
+    _, result, locks = _replace_existing_entry(tmp_path)
+    [version] = retained_tree_versions(locks)
+    assert result.recovery_path.is_dir()
+    sentinel = result.recovery_path / "state.json"
+    monkeypatch.setattr(execution_tree_cleanup, "contains_reparse_points", lambda _path: True)
+    monkeypatch.setattr(execution_tree_versions, "_is_windows", lambda: True)
+    monkeypatch.setattr(shutil.rmtree, "avoids_symlink_attacks", False)
+
+    with pytest.raises(ValueError, match="reparse point"):
+        delete_retained_tree_version(locks, version.id)
+
+    [pending] = retained_tree_versions(locks)
+    assert pending.id == version.id
+    assert pending.status == "valid"
+    assert result.recovery_path.is_dir()
+    assert sentinel.read_text(encoding="utf-8") == "old"
 
 
 def test_local_backup_setting_controls_only_registered_previous_versions(tmp_path):

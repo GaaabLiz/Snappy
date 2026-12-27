@@ -3,7 +3,6 @@
 import os
 import re
 import shutil
-import stat
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -16,6 +15,13 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 from snappy.domain.script_definitions import ExecutionStatus
 from snappy.model.script_management.execution_directory import working_directories_overlap
 from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.model.script_management.execution_tree_cleanup import (
+    ReparsePointError,
+    remove_directory_tree,
+)
+from snappy.model.script_management.execution_tree_cleanup import (
+    is_reparse_point as _is_reparse_point,
+)
 
 
 @dataclass(frozen=True)
@@ -28,28 +34,6 @@ class CleanupReport:
 
 def _is_windows() -> bool:
     return os.name == "nt"
-
-
-def _is_reparse_point(info) -> bool:
-    """Recognize symbolic links and Windows reparse-backed directory entries."""
-    if stat.S_ISLNK(info.st_mode):
-        return True
-    reparse_attribute = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-    return bool(getattr(info, "st_file_attributes", 0) & reparse_attribute)
-
-
-def _contains_reparse_points(path: Path) -> bool:
-    """Refuse path-based cleanup when any descendant redirects filesystem access."""
-    pending = [Path(path)]
-    while pending:
-        entry = pending.pop()
-        info = entry.lstat()
-        if _is_reparse_point(info):
-            return True
-        if stat.S_ISDIR(info.st_mode):
-            with os.scandir(entry) as children:
-                pending.extend(Path(child.path) for child in children)
-    return False
 
 
 def clean_expired_directories(
@@ -167,10 +151,7 @@ def clean_expired_directories(
                 if windows:
                     if not os.path.samestat(candidate_info, candidate.lstat()):
                         raise ValueError("Managed directory changed")
-                    if _contains_reparse_points(candidate):
-                        skipped.append((entry.id, "reparse_point"))
-                        continue
-                    shutil.rmtree(candidate)
+                    remove_directory_tree(candidate, windows=True)
                 else:
                     descriptor = os.open(
                         root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
@@ -191,6 +172,8 @@ def clean_expired_directories(
             removed.append(entry.id)
         except FileLockBusyError:
             skipped.append((entry.id, "active"))
+        except ReparsePointError:
+            skipped.append((entry.id, "reparse_point"))
         except (OSError, ValueError) as error:
             skipped.append((entry.id, type(error).__name__))
     return CleanupReport(tuple(removed), tuple(skipped))
