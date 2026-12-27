@@ -228,6 +228,7 @@ class RepositoryCheckout:
 
         def setup(stage):
             self._git("init", "--quiet", "--", stage)
+            self._git("-C", stage, "config", "--local", "core.autocrlf", "false")
             if remote:
                 self._git("-C", stage, "remote", "add", "--", "origin", remote)
             with (stage / "repo.json").open("xb") as output:
@@ -247,7 +248,7 @@ class RepositoryCheckout:
             raise ValueError("A remote is required")
 
         def setup(stage):
-            self._git("clone", "--quiet", "--", remote, stage)
+            self._git("clone", "--quiet", "--config", "core.autocrlf=false", "--", remote, stage)
             remote_refs = self._git(
                 "-C",
                 stage,
