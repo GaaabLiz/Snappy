@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import QApplication
@@ -18,6 +19,12 @@ from snappy.view import script_editor
 from snappy.view.script_editor import ScriptEditor
 
 
+@pytest.fixture(autouse=True)
+def discard_unsaved_editor_on_teardown(monkeypatch):
+    """Keep cleanup noninteractive even if an assertion fails before closing."""
+    monkeypatch.setattr(script_editor, "choose_three", lambda *args: 2)
+
+
 def make_session(tmp_path):
     now = datetime.now(UTC)
     script = d.Script(
@@ -31,7 +38,7 @@ def make_session(tmp_path):
             d.ReplaceText(
                 "edit",
                 "Edit",
-                target=d.FileTarget(d.FileLocation.LOCAL, "/tmp/a.txt"),
+                target=d.FileTarget(d.FileLocation.LOCAL, str(tmp_path / "a.txt")),
                 find="old",
                 replacement="new",
             ),
