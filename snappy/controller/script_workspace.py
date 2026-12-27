@@ -4,13 +4,14 @@ import getpass
 from dataclasses import fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from uuid import uuid4
 
 from pylizlib.core.os.paths.safety import assert_no_link_components
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QUrl, Signal
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QFileDialog, QProgressDialog
 from shiboken6 import isValid
 
 from snappy.application.app import AppSettings, app_settings
@@ -44,7 +45,9 @@ from snappy.model.script_management.execution_tree_publication import (
     recover_tree_publications,
 )
 from snappy.model.script_management.execution_tree_versions import (
+    RetainedTreeSizeCancelled,
     delete_retained_tree_version,
+    measure_retained_tree_version_size,
     remove_retained_tree_version_reference,
     retained_tree_version,
     retained_tree_versions,
@@ -1234,7 +1237,7 @@ class ScriptWorkspaceController(QObject):
                     else tr("Unavailable")
                 )
                 size = (
-                    f"{version.size_bytes} bytes"
+                    f"{tr('Recorded size:')} {version.size_bytes} bytes"
                     if version.size_bytes is not None
                     else tr("Unavailable")
                 )
@@ -1274,7 +1277,7 @@ class ScriptWorkspaceController(QObject):
                     f"{tr('Current destination:')} {version.destination or tr('Unavailable')}\n"
                     f"{path_label} {version.recovery_path or tr('Unavailable')}\n"
                     f"{tr('Created:')} {version.created_at or tr('Unavailable')}\n"
-                    f"{tr('Current size:')} "
+                    f"{tr('Recorded size:')} "
                     f"{size} bytes\n"
                     f"{tr('Recovery state:')} "
                     f"{tr('Ready') if version.status == 'valid' else tr('Damaged')}"
@@ -1345,10 +1348,11 @@ class ScriptWorkspaceController(QObject):
                     if rollback_copy
                     else tr("Open previous version folder")
                 )
+                measure_label = tr("Calculate current size")
                 delete_label = (
                     tr("Delete retained copy") if rollback_copy else tr("Delete previous version")
                 )
-                choices = [open_label]
+                choices = [open_label, measure_label]
                 if not rollback_copy:
                     choices.append(tr("Restore previous version"))
                 choices.append(delete_label)
@@ -1373,6 +1377,58 @@ class ScriptWorkspaceController(QObject):
                             tr("Recovery copies"),
                             tr("Recovery copy is unavailable."),
                         )
+                elif choice == measure_label:
+                    cancelled = Event()
+                    scanned_entries = [0]
+                    progress = QProgressDialog(
+                        tr("Scanning retained copy..."),
+                        tr("Cancel"),
+                        0,
+                        0,
+                        self.view,
+                    )
+                    progress.setWindowModality(Qt.WindowModality.WindowModal)
+                    progress.setMinimumDuration(0)
+                    progress.canceled.connect(cancelled.set)
+                    timer = QTimer(progress)
+                    timer.setInterval(100)
+                    timer.timeout.connect(
+                        lambda: progress.setLabelText(
+                            tr("Scanned {count} entries").format(count=scanned_entries[0])
+                        )
+                    )
+                    timer.start()
+                    progress.show()
+
+                    def measure_size():
+                        return measure_retained_tree_version_size(
+                            self.history.locks,
+                            version.id,
+                            is_cancelled=cancelled.is_set,
+                            on_entry=lambda: scanned_entries.__setitem__(0, scanned_entries[0] + 1),
+                        )
+
+                    def show_measured_size(size):
+                        show_message(
+                            self.view,
+                            tr("Recovery copies"),
+                            f"{tr('Measured size:')} {size} bytes",
+                        )
+
+                    def close_progress():
+                        timer.stop()
+                        progress.close()
+
+                    def show_measure_error(error):
+                        if not isinstance(error, RetainedTreeSizeCancelled):
+                            self._error(error)
+
+                    self._submit(
+                        measure_size,
+                        show_measured_size,
+                        finally_call=close_progress,
+                        on_error=show_measure_error,
+                    )
                 elif not rollback_copy and choice == tr("Restore previous version"):
 
                     def restore():

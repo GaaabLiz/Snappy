@@ -29,7 +29,7 @@ _REGISTRY_VERSION = 1
 
 @dataclass(frozen=True)
 class RetainedTreeVersion:
-    """One registered tree copy with its current size and recovery state."""
+    """One registered tree copy with its recorded size and recovery state."""
 
     id: str
     kind: str
@@ -41,6 +41,10 @@ class RetainedTreeVersion:
     size_bytes: int | None
     status: str
     problem: str | None = None
+
+
+class RetainedTreeSizeCancelled(Exception):
+    """A user cancelled an on-demand scan of a retained tree's current size."""
 
 
 def _registry_path(locks: Path) -> Path:
@@ -129,6 +133,9 @@ def _validate_record(record: object, *, allow_missing: bool = False):
     retained_identity = record.get("identity", record.get("original"))
     if not _valid_tree_identity(retained_identity):
         raise ValueError("Invalid retained tree identity")
+    size_bytes = record.get("size_bytes")
+    if size_bytes is not None and (type(size_bytes) is not int or size_bytes < 0):
+        raise ValueError("Invalid retained tree size")
     current = _identity(recovery)
     if current is None and allow_missing:
         pass
@@ -143,18 +150,30 @@ def _validate_record(record: object, *, allow_missing: bool = False):
     return stage, destination, recovery, created_at
 
 
-def _tree_size(path: Path) -> int:
+def _tree_size(path: Path, check_stop=lambda: None, on_entry=None) -> int:
+    check_stop()
     info = path.lstat()
     if stat.S_ISREG(info.st_mode):
+        if on_entry is not None:
+            on_entry()
+        check_stop()
         return info.st_size
     if not stat.S_ISDIR(info.st_mode):
         raise ValueError(f"Unsupported retained tree entry: {path}")
     size = 0
-    for entry, metadata in iter_tree_entry_stats_strict(path):
+
+    def inspect(_entry, _metadata):
+        check_stop()
+        if on_entry is not None:
+            on_entry()
+        return True
+
+    for entry, metadata in iter_tree_entry_stats_strict(path, entry_filter=inspect):
         if stat.S_ISREG(metadata.st_mode):
             size += metadata.st_size
         elif not stat.S_ISDIR(metadata.st_mode):
             raise ValueError(f"Unsupported retained tree entry: {entry}")
+    check_stop()
     return size
 
 
@@ -190,7 +209,7 @@ def _view_record(record: object) -> RetainedTreeVersion:
             recovery,
             stage,
             created_at,
-            _tree_size(recovery),
+            record_dict.get("size_bytes"),
             "valid",
         )
     except (OSError, TypeError, ValueError) as error:
@@ -214,7 +233,7 @@ def _locked_records(locks: Path) -> list[object]:
 
 
 def retained_tree_versions(locks: Path) -> tuple[RetainedTreeVersion, ...]:
-    """List registered copies, measuring their current occupied file bytes."""
+    """List registered copies using persisted metadata without scanning their contents."""
     records = _locked_records(Path(locks))
     versions = [_view_record(record) for record in records]
     return tuple(
@@ -228,6 +247,50 @@ def retained_tree_version(locks: Path, version_id: str) -> RetainedTreeVersion:
         if isinstance(record, dict) and record.get("id") == version_id:
             return _view_record(record)
     raise KeyError(version_id)
+
+
+def measure_retained_tree_version_size(
+    locks: Path,
+    version_id: str,
+    *,
+    is_cancelled=lambda: False,
+    on_entry=None,
+) -> int:
+    """Measure one retained tree on demand, allowing the caller to cancel the scan.
+
+    Args:
+        locks (Path): Script profile lock and registry directory.
+        version_id (str): Stable ID shown in the retained-version review UI.
+        is_cancelled (Callable): Returns True when the user has cancelled the scan.
+        on_entry (Callable | None): Called as each validated tree entry is visited.
+
+    Returns:
+        int: Current regular-file bytes below the retained path.
+
+    Raises:
+        KeyError: The registry does not contain the selected ID.
+        RetainedTreeSizeCancelled: The caller requested cancellation.
+        OSError: The retained tree cannot be read.
+        ValueError: The retained tree is damaged or no longer has its registered identity.
+    """
+    records = _locked_records(Path(locks))
+    record = next(
+        (item for item in records if isinstance(item, dict) and item.get("id") == version_id),
+        None,
+    )
+    if record is None:
+        raise KeyError(version_id)
+    _, _, recovery, _ = _validate_record(record)
+
+    def check_stop():
+        if is_cancelled():
+            raise RetainedTreeSizeCancelled("Retained tree size scan cancelled")
+
+    size = _tree_size(recovery, check_stop, on_entry)
+    check_stop()
+    if _identity(recovery) != record.get("identity", record.get("original")):
+        raise ValueError(f"Retained tree copy changed identity while measuring: {recovery}")
+    return size
 
 
 def retained_tree_exclusion_paths(locks: Path) -> tuple[Path, ...]:
@@ -266,6 +329,11 @@ def register_retained_tree_versions(
         recovery = previous if role == "previous" else replacement
         if _identity(recovery) != retained_identity:
             raise OSError(f"Retained tree copy changed identity before registration: {recovery}")
+        sizes_key = "previous_sizes" if role == "previous" else "published_sizes"
+        sizes = publication.get(sizes_key)
+        size_bytes = sizes.get(name) if isinstance(sizes, dict) else None
+        if size_bytes is not None and (type(size_bytes) is not int or size_bytes < 0):
+            raise ValueError("Invalid retained tree size from publication")
         version_id = _version_id(journal.stem, name, role)
         record = {
             "id": version_id,
@@ -280,18 +348,27 @@ def register_retained_tree_versions(
             "destination": str(destination),
             "recovery_path": str(recovery),
             "created_at": created_at,
+            "size_bytes": size_bytes,
         }
         existing = by_id.get(version_id)
         if existing is not None:
-            if existing != record:
-                normalized = dict(existing) if isinstance(existing, dict) else {}
-                if "role" not in normalized:
-                    normalized["role"] = "previous"
-                if "identity" not in normalized and "original" in normalized:
-                    normalized["identity"] = normalized["original"]
-                normalized.pop("original", None)
-                if normalized != record:
-                    raise ValueError("Retained tree version ID conflicts with its registry record")
+            normalized = dict(existing) if isinstance(existing, dict) else {}
+            if "role" not in normalized:
+                normalized["role"] = "previous"
+            if "identity" not in normalized and "original" in normalized:
+                normalized["identity"] = normalized["original"]
+            normalized.pop("original", None)
+            normalized.pop("size_bytes", None)
+            comparable = dict(record)
+            comparable.pop("size_bytes", None)
+            if normalized != comparable:
+                raise ValueError("Retained tree version ID conflicts with its registry record")
+            if (
+                isinstance(existing, dict)
+                and "size_bytes" not in existing
+                and size_bytes is not None
+            ):
+                existing["size_bytes"] = size_bytes
             continue
         records.append(record)
         by_id[version_id] = record

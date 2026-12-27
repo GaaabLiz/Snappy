@@ -128,10 +128,16 @@ def _check_destination(path, expected, check_stop, *, moved=False):
 
 def _tree_content_fingerprint(path, check_stop):
     """Return a stable digest of entry names, types, permissions and file bytes."""
+    return _tree_content_snapshot(path, check_stop)[0]
+
+
+def _tree_content_snapshot(path, check_stop):
+    """Capture a content digest and the total regular-file size in one walk."""
     contents = capture_destination(path, check_stop)
     if not contents:
-        return None
+        return None, 0
     digest = hashlib.sha256()
+    size = 0
     for relative, (version, file_digest) in sorted(
         contents.items(), key=lambda item: item[0].as_posix()
     ):
@@ -149,7 +155,18 @@ def _tree_content_fingerprint(path, check_stop):
             digest.update(version[5].to_bytes(16, "big", signed=True))
         if file_digest is not None:
             digest.update(file_digest)
-    return digest.hexdigest()
+            size += version[3]
+    return digest.hexdigest(), size
+
+
+def _captured_tree_size(contents, check_stop):
+    """Return regular-file bytes from a previously verified destination inventory."""
+    size = 0
+    for version, _ in contents.values():
+        check_stop()
+        if stat.S_ISREG(version[2]):
+            size += version[3]
+    return size
 
 
 def _require_published_content(path, expected, check_stop=lambda: None):
@@ -754,6 +771,10 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                     )
                     for name, expected in entries
                 ],
+                "previous_sizes": {
+                    name: _captured_tree_size(expected, check_stop) if expected else None
+                    for name, expected in entries
+                },
             }
             record["retain_previous"] = any(
                 original is not None for _, original, _ in record["entries"]
@@ -765,11 +786,14 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
             check_stop()
             sync_directory(stage.parent)
             check_stop()
-            published_content = {
-                name: _tree_content_fingerprint(_paths(stage, kind, name)[0], check_stop)
-                for name, _ in entries
-            }
+            published_content = {}
+            published_sizes = {}
+            for name, _ in entries:
+                published_content[name], published_sizes[name] = _tree_content_snapshot(
+                    _paths(stage, kind, name)[0], check_stop
+                )
             record["published_content"] = published_content
+            record["published_sizes"] = published_sizes
             AtomicFile.write_bytes(journal, json.dumps(record).encode())
             try:
                 for name, original, staged in record["entries"]:

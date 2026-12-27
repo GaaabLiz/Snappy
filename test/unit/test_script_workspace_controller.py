@@ -1514,3 +1514,36 @@ def test_workspace_can_restore_a_registered_previous_version(qtbot, tmp_path, mo
     qtbot.waitUntil(lambda: bool(messages), timeout=5000)
     assert messages == [script_workspace.tr("Previous version restored.")]
     assert controller.pool.waitForDone(5000)
+
+
+def test_workspace_measures_retained_tree_size_on_request(qtbot, tmp_path, monkeypatch):
+    store, history, service = setup_workspace(tmp_path)
+    version = register_previous_tree(history, tmp_path)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    messages = []
+    choices_seen = []
+    measured = []
+
+    def choose_action(_parent, _title, _details, choices):
+        choices_seen.extend(choices)
+        return script_workspace.tr("Calculate current size")
+
+    def measure(_locks, version_id, *, is_cancelled, on_entry):
+        measured.append((version_id, is_cancelled(), on_entry))
+        on_entry()
+        return 37
+
+    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
+    monkeypatch.setattr(script_workspace, "choose_detailed_item", choose_action)
+    monkeypatch.setattr(script_workspace, "measure_retained_tree_version_size", measure)
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+
+    controller.view.tree_recovery_action.trigger()
+
+    qtbot.waitUntil(lambda: bool(messages), timeout=5000)
+    assert script_workspace.tr("Calculate current size") in choices_seen
+    assert measured[0][0] == version.id
+    assert measured[0][1] is False
+    assert messages == [f"{script_workspace.tr('Measured size:')} 37 bytes"]
+    assert controller.pool.waitForDone(5000)

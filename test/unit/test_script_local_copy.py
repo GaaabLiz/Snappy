@@ -15,7 +15,9 @@ from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution
 from snappy.model.script_management.execution_tree_versions import (
+    RetainedTreeSizeCancelled,
     delete_retained_tree_version,
+    measure_retained_tree_version_size,
     remove_retained_tree_version_reference,
     retained_tree_versions,
 )
@@ -279,9 +281,14 @@ def _replace_existing_entry(tmp_path, *, contents="new"):
     return target, result, locks
 
 
-def test_previous_versions_are_registered_with_current_size(tmp_path):
+def test_previous_versions_are_registered_with_size_without_scanning_on_list(tmp_path, monkeypatch):
     target, result, locks = _replace_existing_entry(tmp_path)
 
+    monkeypatch.setattr(
+        execution_tree_versions,
+        "_tree_size",
+        lambda *_args, **_kwargs: pytest.fail("listing must not scan retained tree contents"),
+    )
     versions = retained_tree_versions(locks)
 
     assert len(versions) == 1
@@ -292,6 +299,45 @@ def test_previous_versions_are_registered_with_current_size(tmp_path):
     assert versions[0].size_bytes == len(b"old")
     assert versions[0].status == "valid"
     assert (recovery_path / "state.json").read_text(encoding="utf-8") == "old"
+
+
+def test_retained_tree_size_is_recalculated_only_on_request(tmp_path):
+    _, _, locks = _replace_existing_entry(tmp_path)
+    [version] = retained_tree_versions(locks)
+    assert version.recovery_path is not None
+    with (version.recovery_path / "state.json").open("a", encoding="utf-8") as stream:
+        stream.write(" update")
+
+    [listed] = retained_tree_versions(locks)
+    current_size = measure_retained_tree_version_size(locks, version.id)
+
+    assert listed.size_bytes == len(b"old")
+    assert current_size == len(b"old update")
+
+
+def test_retained_tree_size_scan_can_be_cancelled(tmp_path):
+    _, _, locks = _replace_existing_entry(tmp_path)
+    [version] = retained_tree_versions(locks)
+    cancelled = False
+    visited = 0
+
+    def is_cancelled():
+        return cancelled
+
+    def on_entry():
+        nonlocal cancelled, visited
+        visited += 1
+        cancelled = True
+
+    with pytest.raises(RetainedTreeSizeCancelled):
+        measure_retained_tree_version_size(
+            locks,
+            version.id,
+            is_cancelled=is_cancelled,
+            on_entry=on_entry,
+        )
+
+    assert visited == 1
 
 
 def test_manual_restore_retains_the_current_destination(tmp_path):
