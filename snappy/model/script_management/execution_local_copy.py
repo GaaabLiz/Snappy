@@ -20,6 +20,7 @@ from pylizlib.core.os.snap.storage.retained_originals import RetainedOriginalReg
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_file_action import FileActionCancelled
 from snappy.model.script_management.execution_tree_publication import (
+    _descriptor_matches,
     capture_destination,
     publish_tree,
 )
@@ -199,7 +200,7 @@ def _copy_regular_file(source, target, check_stop):
     source_descriptor = os.open(source, source_flags)
     try:
         opened = os.fstat(source_descriptor)
-        if not os.path.samestat(opened, expected) or not _unchanged(source, opened):
+        if not _descriptor_matches(expected, opened) or not _unchanged(source, expected):
             raise ValueError(f"Local replacement source changed while copying: {source}")
         target_flags = (
             os.O_WRONLY
@@ -220,8 +221,8 @@ def _copy_regular_file(source, target, check_stop):
                         target_stream.write(chunk)
                     target_stream.flush()
             check_stop()
-            if not _unchanged(source, opened) or not os.path.samestat(
-                os.fstat(source_descriptor), opened
+            if not _unchanged(source, expected) or not _descriptor_matches(
+                expected, os.fstat(source_descriptor)
             ):
                 raise ValueError(f"Local replacement source changed while copying: {source}")
         finally:
