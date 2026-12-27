@@ -1,7 +1,9 @@
 # Collaudo Scripts: fase 10 su macOS
 
-Data: 19 dicembre 2026  
-Piattaforma: macOS 27.0.1, arm64.  
+Data: 19 dicembre 2026
+
+Piattaforma: macOS 27.0.1, arm64.
+
 Worktree: `feature/scripts-v2` in Snappy e PylizLib.
 
 ## Esito dei controlli eseguibili
