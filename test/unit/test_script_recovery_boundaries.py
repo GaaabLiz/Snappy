@@ -51,7 +51,11 @@ def replace(source, target, locks):
 
 
 @pytest.fixture
-def layout(workspace):
+def layout(workspace, monkeypatch):
+    home = workspace / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     source = workspace / "source"
     source.mkdir()
     (source / "a").write_text("original")
