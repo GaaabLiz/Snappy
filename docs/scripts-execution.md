@@ -71,11 +71,14 @@ deposito gestito, dai cataloghi, dai checkout e dagli altri percorsi protetti.
 Le directory personalizzate non vengono pulite da Snappy.
 
 Le azioni «Sostituisci file o cartella» e «Estrai ZIP» conservano le versioni
-precedenti quando pubblicano una destinazione già esistente. «Copie di
-recupero» elenca queste versioni registrate, ne mostra la dimensione attuale e
-permette di aprire la cartella, ripristinare una versione o eliminarla dopo una
-conferma. Snappy non elimina automaticamente le versioni precedenti. Una copia
-locale ZIP esclude per impostazione iniziale le versioni registrate; la casella
+precedenti quando pubblicano una destinazione già esistente. Se una pubblicazione
+viene annullata dopo essere diventata visibile, Snappy conserva anche la copia
+ritirata: un'applicazione potrebbe ancora avere aperto quel file e salvarvi in
+seguito. «Copie di recupero» elenca entrambe le categorie, ne mostra la
+dimensione attuale e permette di aprirle o eliminarle dopo una conferma; le
+versioni precedenti delle destinazioni si possono anche ripristinare. Snappy non
+elimina automaticamente queste copie. Una copia locale ZIP esclude per
+impostazione iniziale le versioni registrate; la casella
 «Includi le versioni precedenti di Snappy» del singolo nodo di backup permette
 di includerle. Cartelle non registrate non vengono riconosciute o escluse in
 base al solo nome.

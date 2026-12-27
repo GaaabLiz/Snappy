@@ -102,8 +102,12 @@ def test_restart_restores_tree_action(tmp_path, kind, move, rollback):
         "two": "new two" if move == 0 and kind == "zip" else "old two",
     }
     recoveries = list(destination.glob(".snappy-*"))
+    assert len(recoveries) == 1
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+
+    versions = retained_tree_versions(locks)
     if move == 0:
-        assert len(recoveries) == 1
+        assert all(version.role == "previous" for version in versions)
         previous = recoveries[0] / "previous"
         if kind == "copy":
             assert previous.read_text() == "old one"
@@ -113,5 +117,12 @@ def test_restart_restores_tree_action(tmp_path, kind, move, rollback):
                 "two": "old two",
             }
     else:
-        assert recoveries == []
+        assert all(version.role == "rollback" for version in versions)
+        assert len(versions) == (1 if kind == "copy" else 2)
+        retained = {
+            version.recovery_path.name: version.recovery_path.read_text() for version in versions
+        }
+        assert retained == (
+            {"replacement": "new one"} if kind == "copy" else {"one": "new one", "two": "new two"}
+        )
     assert not list(locks.glob("tree-publication-*.json"))

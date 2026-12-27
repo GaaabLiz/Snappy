@@ -1236,11 +1236,14 @@ class ScriptWorkspaceController(QObject):
                     if version.size_bytes is not None
                     else tr("Unavailable")
                 )
+                version_label = (
+                    tr("Rollback copy") if version.role == "rollback" else tr("Previous version")
+                )
                 items.append(
                     (
                         "retained",
                         version,
-                        f"{tr('Previous version')} — {destination} — {size} — {version.id[:8]}",
+                        f"{version_label} — {destination} — {size} — {version.id[:8]}",
                     )
                 )
             if not items:
@@ -1258,12 +1261,16 @@ class ScriptWorkspaceController(QObject):
             kind, record, _ = items[[label for _, _, label in items].index(selected)]
             if kind == "retained":
                 version = record
+                rollback_copy = version.role == "rollback"
                 size = (
                     str(version.size_bytes) if version.size_bytes is not None else tr("Unavailable")
                 )
+                path_label = (
+                    tr("Retained copy path:") if rollback_copy else tr("Previous version path:")
+                )
                 details = (
                     f"{tr('Current destination:')} {version.destination or tr('Unavailable')}\n"
-                    f"{tr('Previous version path:')} {version.recovery_path or tr('Unavailable')}\n"
+                    f"{path_label} {version.recovery_path or tr('Unavailable')}\n"
                     f"{tr('Created:')} {version.created_at or tr('Unavailable')}\n"
                     f"{tr('Current size:')} "
                     f"{size} bytes\n"
@@ -1274,22 +1281,30 @@ class ScriptWorkspaceController(QObject):
                     details += f"\n{tr('Problem:')} {version.problem}"
                 if (
                     version.status != "valid"
-                    or version.destination is None
+                    or (not rollback_copy and version.destination is None)
                     or version.recovery_path is None
                 ):
                     show_message(self.view, tr("Recovery copies"), details)
                     return
+                open_label = (
+                    tr("Open retained copy folder")
+                    if rollback_copy
+                    else tr("Open previous version folder")
+                )
+                delete_label = (
+                    tr("Delete retained copy") if rollback_copy else tr("Delete previous version")
+                )
+                choices = [open_label]
+                if not rollback_copy:
+                    choices.append(tr("Restore previous version"))
+                choices.append(delete_label)
                 choice = choose_detailed_item(
                     self.view,
                     tr("Recovery copies"),
                     details,
-                    (
-                        tr("Open previous version folder"),
-                        tr("Restore previous version"),
-                        tr("Delete previous version"),
-                    ),
+                    tuple(choices),
                 )
-                if choice == tr("Open previous version folder"):
+                if choice == open_label:
                     try:
                         path = version.recovery_path
                         assert_no_link_components(path)
@@ -1304,7 +1319,7 @@ class ScriptWorkspaceController(QObject):
                             tr("Recovery copies"),
                             tr("Recovery copy is unavailable."),
                         )
-                elif choice == tr("Restore previous version"):
+                elif not rollback_copy and choice == tr("Restore previous version"):
 
                     def restore():
                         return restore_retained_tree_version(
@@ -1325,17 +1340,25 @@ class ScriptWorkspaceController(QObject):
                             tr("Previous version restored."),
                         ),
                     )
-                elif choice == tr("Delete previous version") and confirm(
+                elif choice == delete_label and confirm(
                     self.view,
                     tr("Recovery copies"),
-                    tr("Deleting this previous version cannot be undone. Continue?"),
+                    tr(
+                        "Deleting this retained copy cannot be undone. Continue?"
+                        if rollback_copy
+                        else "Deleting this previous version cannot be undone. Continue?"
+                    ),
                 ):
                     self._submit(
                         lambda: delete_retained_tree_version(self.history.locks, version.id),
                         lambda _: show_message(
                             self.view,
                             tr("Recovery copies"),
-                            tr("Previous version deleted."),
+                            tr(
+                                "Retained copy deleted."
+                                if rollback_copy
+                                else "Previous version deleted."
+                            ),
                         ),
                     )
                 return
@@ -1345,6 +1368,7 @@ class ScriptWorkspaceController(QObject):
                 "valid": tr("Ready"),
                 "conflict": tr("Conflict"),
                 "damaged": tr("Damaged"),
+                "cleanup_pending": tr("Cleanup pending"),
             }.get(record.status, tr("Unavailable"))
             details = [
                 f"{record.kind.title()} publication\nJournal: {record.journal}\n"

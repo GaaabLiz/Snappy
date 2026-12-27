@@ -211,6 +211,22 @@ def _publication_conflict(stage, record):
     return None
 
 
+def _infer_completed_outcome(stage, record):
+    """Infer the decision of an older completed journal from its filesystem state."""
+    rollback = True
+    published = True
+    for name, original, staged in record["entries"]:
+        replacement, destination, recovery = _paths(stage, record["kind"], name)
+        current, saved, pending = map(_identity, (destination, recovery, replacement))
+        rollback = rollback and current == original and saved is None and pending == staged
+        published = published and current == staged and pending is None and saved == original
+    if rollback:
+        return "rollback"
+    if published:
+        return "published"
+    raise ValueError(f"Cannot determine completed tree publication outcome: {stage}")
+
+
 def _damaged_publication(
     journal, problem, *, stage=None, kind="unknown", entries=(), block_all=True
 ):
@@ -237,9 +253,8 @@ def _pending_tree_publications(locks):
         except (OSError, ValueError, TypeError) as error:
             pending.append(_damaged_publication(journal, error))
             continue
-        if record.get("done") is True:
-            continue
-        if record.get("done") is not False:
+        done = record.get("done")
+        if type(done) is not bool:
             pending.append(_damaged_publication(journal, "Invalid tree publication decision"))
             continue
         try:
@@ -276,6 +291,36 @@ def _pending_tree_publications(locks):
                     kind=kind,
                     entries=entries,
                     block_all=not _stage_scope_is_identifiable(stage, record),
+                )
+            )
+            continue
+        if done:
+            try:
+                outcome = record.get("outcome") or _infer_completed_outcome(stage, record)
+                if outcome not in {"rollback", "published"}:
+                    raise ValueError("Invalid completed tree publication outcome")
+            except (OSError, KeyError, TypeError, ValueError) as error:
+                pending.append(
+                    _damaged_publication(
+                        journal,
+                        error,
+                        stage=stage,
+                        kind=kind,
+                        entries=entries,
+                        block_all=not _stage_scope_is_identifiable(stage, record),
+                    )
+                )
+                continue
+            pending.append(
+                TreePublicationRecovery(
+                    journal,
+                    stage,
+                    kind,
+                    tuple(entries),
+                    status="cleanup_pending",
+                    problem=(
+                        "The completed publication still has recovery data to register or clean up."
+                    ),
                 )
             )
             continue
@@ -366,6 +411,16 @@ def _rollback(stage, record, move):
                 conflicts.append(error)
     if conflicts:
         raise OSError(f"Could not finish rollback; recovery files: {stage}") from conflicts[0]
+    states = record.get("publication_states")
+    if isinstance(states, dict):
+        exposed = any(
+            states.get(name) in {"publishing", "published"} for name, _, _ in record["entries"]
+        )
+    else:
+        # Older journals did not record publication progress, so their staged
+        # replacements must be kept conservatively after a successful rollback.
+        exposed = True
+    record["rollback_retained"] = [name for name, _, _ in record["entries"]] if exposed else []
 
 
 def _remove_journal(journal):
@@ -378,11 +433,43 @@ def _finish(journal, stage, record):
     retained = False
     if _identity(stage) is not None:
         _verify_stage(stage, record)
-        retained = record.get("retain_previous") is True and any(
-            original is not None and _identity(_paths(stage, record["kind"], name)[2]) is not None
-            for name, original, _ in record["entries"]
-        )
-        if retained:
+        outcome = record.get("outcome")
+        rollback_names = record.get("rollback_retained", [])
+        if outcome == "rollback":
+            if not isinstance(rollback_names, list) or not set(rollback_names).issubset(
+                {name for name, _, _ in record["entries"]}
+            ):
+                raise ValueError("Invalid retained rollback entry list")
+        if outcome == "rollback" and rollback_names:
+            for name, _, staged in record["entries"]:
+                if (
+                    name in rollback_names
+                    and _identity(_paths(stage, record["kind"], name)[0]) != staged
+                ):
+                    raise OSError(
+                        f"Rolled-back replacement changed identity; recovery files: {stage}"
+                    )
+            retained_at = record.get("retained_at")
+            if not isinstance(retained_at, str):
+                record["retained_at"] = datetime.now(timezone.utc).isoformat()
+                AtomicFile.write_bytes(journal, json.dumps(record).encode())
+            from snappy.model.script_management.execution_tree_versions import (
+                register_retained_tree_versions,
+            )
+
+            register_retained_tree_versions(journal.parent, journal, stage, record, role="rollback")
+            retained = True
+            try:
+                (stage / "previous").rmdir()
+            except OSError:
+                pass
+        else:
+            retained = record.get("retain_previous") is True and any(
+                original is not None
+                and _identity(_paths(stage, record["kind"], name)[2]) is not None
+                for name, original, _ in record["entries"]
+            )
+        if retained and not (outcome == "rollback" and rollback_names):
             retained_at = record.get("retained_at")
             if not isinstance(retained_at, str):
                 record["retained_at"] = datetime.now(timezone.utc).isoformat()
@@ -398,9 +485,11 @@ def _finish(journal, stage, record):
                     extracted.rmdir()
                 except OSError:
                     pass
-        else:
+        elif not retained:
             shutil.rmtree(stage)
             sync_directory(stage.parent)
+    elif record.get("outcome") == "rollback" and record.get("rollback_retained"):
+        raise OSError(f"Retained rollback workspace is missing: {stage}")
     _remove_journal(journal)
     return retained
 
@@ -528,6 +617,7 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                 "parent": _identity(stage.parent),
                 "kind": kind,
                 "done": False,
+                "publication_states": {name: "staged" for name, _ in entries},
                 "entries": [
                     (
                         name,
@@ -562,10 +652,14 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                         raise ValueError(f"Tree publication entry changed: {target}")
                     expected = destinations[name]
                     _check_destination(target, expected, check_stop)
+                    record["publication_states"][name] = "publishing"
+                    AtomicFile.write_bytes(journal, json.dumps(record).encode())
                     if original is not None:
                         move(target, previous, exclusive=True)
                         _check_destination(previous, expected, check_stop, moved=True)
                     move(replacement, target, exclusive=True)
+                    record["publication_states"][name] = "published"
+                    AtomicFile.write_bytes(journal, json.dumps(record).encode())
                 for name, original, _ in record["entries"]:
                     target = _paths(stage, kind, name)[1]
                     _require_published_content(target, published_content.get(name), check_stop)
@@ -574,12 +668,15 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                         _check_destination(previous, destinations[name], check_stop, moved=True)
             except BaseException:
                 _rollback(stage, record, move)
+                record["outcome"] = "rollback"
                 record["done"] = True
                 AtomicFile.write_bytes(journal, json.dumps(record).encode())
+                preserve_stage = bool(record.get("rollback_retained"))
                 _finish(journal, stage, record)
                 raise
             if record["retain_previous"]:
                 record["retained_at"] = datetime.now(timezone.utc).isoformat()
+            record["outcome"] = "published"
             record["done"] = True
             AtomicFile.write_bytes(journal, json.dumps(record).encode())
             preserve_stage = record["retain_previous"]
@@ -603,7 +700,25 @@ def _recover_tree_publication(journal):
     stage = Path(record["stage"])
     if record["done"] is False:
         _rollback(stage, record, rename_and_sync)
+        record["outcome"] = "rollback"
         record["done"] = True
+        AtomicFile.write_bytes(journal, json.dumps(record).encode())
+    elif record.get("outcome") is None:
+        record["outcome"] = _infer_completed_outcome(stage, record)
+        if record["outcome"] == "rollback":
+            record["rollback_retained"] = [name for name, _, _ in record["entries"]]
+        AtomicFile.write_bytes(journal, json.dumps(record).encode())
+    elif record.get("outcome") == "rollback" and "rollback_retained" not in record:
+        states = record.get("publication_states")
+        if isinstance(states, dict):
+            exposed = any(
+                states.get(name) in {"publishing", "published"} for name, _, _ in record["entries"]
+            )
+            record["rollback_retained"] = (
+                [name for name, _, _ in record["entries"]] if exposed else []
+            )
+        else:
+            record["rollback_retained"] = [name for name, _, _ in record["entries"]]
         AtomicFile.write_bytes(journal, json.dumps(record).encode())
     _finish(journal, stage, record)
 

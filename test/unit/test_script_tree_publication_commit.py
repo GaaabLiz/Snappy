@@ -89,6 +89,98 @@ def test_late_write_before_journal_commit_remains_in_recovery_copy(tmp_path, mon
     assert {path.name for path in stage.iterdir()} == {"previous"}
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows sharing flags prevent this open-handle race.")
+@pytest.mark.parametrize("kind", ["copy", "zip"])
+def test_rollback_cleanup_keeps_late_write_in_registered_recovery_copy(tmp_path, monkeypatch, kind):
+    from snappy.model.script_management import execution_local_copy, execution_zip
+    from snappy.model.script_management.execution_tree_versions import (
+        delete_retained_tree_version,
+        retained_tree_versions,
+    )
+
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    target = destination / "entry.txt"
+    target.write_text("original", encoding="utf-8")
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "entry.txt").write_text("replacement", encoding="utf-8")
+    archive = tmp_path / "input.zip"
+    with ZipFile(archive, "w") as zipped:
+        zipped.writestr("entry.txt", "replacement")
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    task = SimpleNamespace(is_cancelled=False)
+    action = (
+        d.ReplaceLocalEntry(
+            "copy",
+            "Copy",
+            source_directory=str(source),
+            relative_path="entry.txt",
+            destination=str(target),
+        )
+        if kind == "copy"
+        else d.ExtractZip(
+            "zip",
+            "Extract",
+            archive=archive.name,
+            destination=d.ZipDestination.CUSTOM,
+            custom_directory=str(destination),
+            replace_contents=True,
+        )
+    )
+
+    real_move = execution_tree_publication.rename_and_sync
+    editor = None
+    published = False
+
+    def publish_then_fail(source_path, destination_path, **kwargs):
+        nonlocal editor, published
+        result = real_move(source_path, destination_path, **kwargs)
+        if destination_path == target and not published:
+            published = True
+            editor = target.open("r+b")
+            raise OSError("force rollback after publication")
+        return result
+
+    module = execution_local_copy if kind == "copy" else execution_zip
+    monkeypatch.setattr(module, "rename_and_sync", publish_then_fail)
+    real_remove_journal = execution_tree_publication._remove_journal
+
+    def interrupt_cleanup(_journal):
+        raise _SimulatedCrash
+
+    monkeypatch.setattr(execution_tree_publication, "_remove_journal", interrupt_cleanup)
+    with pytest.raises(_SimulatedCrash):
+        if kind == "copy":
+            run_local_replacement(action, task, protected=(), locks=locks)
+        else:
+            run_zip_extraction(action, tmp_path, task, protected=(), locks=locks)
+
+    assert published and editor is not None
+    assert target.read_text(encoding="utf-8") == "original"
+    [pending] = execution_tree_publication.pending_tree_publications(locks)
+    assert pending.status == "cleanup_pending"
+    editor.seek(0)
+    editor.write(b"late save")
+    editor.truncate()
+    editor.flush()
+    editor.close()
+
+    monkeypatch.setattr(execution_tree_publication, "_remove_journal", real_remove_journal)
+    assert execution_tree_publication.recover_tree_publications(locks) == ()
+    [version] = retained_tree_versions(locks)
+    assert version.role == "rollback"
+    assert version.status == "valid"
+    assert version.recovery_path is not None
+    assert version.recovery_path.read_text(encoding="utf-8") == "late save"
+    assert target.read_text(encoding="utf-8") == "original"
+    assert not list(locks.glob("tree-publication-*.json"))
+
+    delete_retained_tree_version(locks, version.id)
+    assert retained_tree_versions(locks) == ()
+
+
 @pytest.mark.parametrize("kind", ["copy", "zip"])
 @pytest.mark.parametrize("has_original", [False, True])
 @pytest.mark.parametrize("entry_type", ["file", "directory"])

@@ -8,6 +8,7 @@ import pytest
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management import execution_local_copy, execution_zip
+from snappy.model.script_management.execution_tree_versions import retained_tree_versions
 
 
 @pytest.mark.parametrize("kind", ["copy", "zip"])
@@ -73,5 +74,14 @@ def test_concurrent_destination_edit_survives(tmp_path, monkeypatch, kind, neste
     with pytest.raises(ValueError, match="Destination changed"):
         operation(*args, protected=(), locks=locks)
     assert (target / relative).read_text() == "user edit"
-    assert not list(root.glob(".snappy-*"))
     assert not list(locks.glob("tree-publication-*.json"))
+    if during_move:
+        [version] = retained_tree_versions(locks)
+        assert version.role == "rollback"
+        assert version.recovery_path is not None
+        retained = version.recovery_path / relative if nested else version.recovery_path
+        assert retained.read_text() == "new"
+        assert list(root.glob(".snappy-*")) == [version.stage]
+    else:
+        assert retained_tree_versions(locks) == ()
+        assert not list(root.glob(".snappy-*"))

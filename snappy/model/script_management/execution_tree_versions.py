@@ -29,10 +29,11 @@ _REGISTRY_VERSION = 1
 
 @dataclass(frozen=True)
 class RetainedTreeVersion:
-    """One registered previous entry with its current size and recovery state."""
+    """One registered tree copy with its current size and recovery state."""
 
     id: str
     kind: str
+    role: str
     destination: Path | None
     recovery_path: Path | None
     stage: Path | None
@@ -73,8 +74,9 @@ def _write_registry(locks: Path, records: list[object]) -> None:
     )
 
 
-def _version_id(transaction_id: str, name: str) -> str:
-    return hashlib.sha256(f"{transaction_id}\0{name}".encode("utf-8")).hexdigest()
+def _version_id(transaction_id: str, name: str, role: str = "previous") -> str:
+    suffix = "" if role == "previous" else f"\0{role}"
+    return hashlib.sha256(f"{transaction_id}\0{name}{suffix}".encode("utf-8")).hexdigest()
 
 
 def _validate_record(record: object, *, allow_missing: bool = False):
@@ -82,12 +84,14 @@ def _validate_record(record: object, *, allow_missing: bool = False):
         raise ValueError("Invalid retained tree version record")
     transaction_id = record.get("transaction_id")
     kind = record.get("kind")
+    role = record.get("role", "previous")
     name = record.get("name")
     stage_value = record.get("stage")
     if (
         not isinstance(transaction_id, str)
         or not re.fullmatch(r"tree-publication-[0-9a-f]{32}", transaction_id)
         or kind not in {"copy", "zip"}
+        or role not in {"previous", "rollback"}
         or not isinstance(name, str)
         or not name
         or Path(name).name != name
@@ -103,7 +107,7 @@ def _validate_record(record: object, *, allow_missing: bool = False):
     }
     if (
         not isinstance(record.get("id"), str)
-        or record["id"] != _version_id(transaction_id, name)
+        or record["id"] != _version_id(transaction_id, name, role)
         or not _valid_tree_identity(stage_record["parent"])
         or not _valid_tree_identity(stage_record["stage_identity"])
         or not stage.is_absolute()
@@ -111,19 +115,20 @@ def _validate_record(record: object, *, allow_missing: bool = False):
     ):
         raise ValueError("Invalid retained tree version path record")
     _verify_stage(stage, stage_record)
-    _, destination, recovery = _paths(stage, kind, name)
+    replacement, destination, previous = _paths(stage, kind, name)
+    recovery = previous if role == "previous" else replacement
     if record.get("destination") != str(destination) or record.get("recovery_path") != str(
         recovery
     ):
         raise ValueError("Retained tree version paths do not match its publication")
-    original = record.get("original")
-    if not _valid_tree_identity(original):
-        raise ValueError("Invalid retained original identity")
+    retained_identity = record.get("identity", record.get("original"))
+    if not _valid_tree_identity(retained_identity):
+        raise ValueError("Invalid retained tree identity")
     current = _identity(recovery)
     if current is None and allow_missing:
         pass
-    elif current != original:
-        raise ValueError(f"Retained original changed identity: {recovery}")
+    elif current != retained_identity:
+        raise ValueError(f"Retained tree copy changed identity: {recovery}")
     created_at = record.get("created_at")
     if not isinstance(created_at, str):
         raise ValueError("Invalid retained tree version timestamp")
@@ -173,11 +178,28 @@ def _view_record(record: object) -> RetainedTreeVersion:
         if recovery is None:
             raise ValueError("Retained recovery path is unavailable")
         return RetainedTreeVersion(
-            identity, kind, destination, recovery, stage, created_at, _tree_size(recovery), "valid"
+            identity,
+            kind,
+            record_dict.get("role", "previous"),
+            destination,
+            recovery,
+            stage,
+            created_at,
+            _tree_size(recovery),
+            "valid",
         )
     except (OSError, TypeError, ValueError) as error:
         return RetainedTreeVersion(
-            identity, kind, destination, recovery, stage, created_at, None, "damaged", str(error)
+            identity,
+            kind,
+            record_dict.get("role", "previous"),
+            destination,
+            recovery,
+            stage,
+            created_at,
+            None,
+            "damaged",
+            str(error),
         )
 
 
@@ -218,9 +240,11 @@ def retained_tree_exclusion_paths(locks: Path) -> tuple[Path, ...]:
 
 
 def register_retained_tree_versions(
-    locks: Path, journal: Path, stage: Path, publication: dict
+    locks: Path, journal: Path, stage: Path, publication: dict, *, role: str = "previous"
 ) -> None:
-    """Persist every original entry retained by one committed publication."""
+    """Persist explicitly retained entries from a completed tree publication."""
+    if role not in {"previous", "rollback"}:
+        raise ValueError("Invalid retained tree copy role")
     records = _read_registry(locks)
     by_id = {record.get("id"): record for record in records if isinstance(record, dict)}
     created_at = publication.get("retained_at")
@@ -229,22 +253,25 @@ def register_retained_tree_versions(
     timestamp = datetime.fromisoformat(created_at)
     if timestamp.utcoffset() is None:
         raise ValueError("Retained tree version timestamp must be timezone aware")
-    for name, original, _ in publication.get("entries", []):
-        if original is None:
+    for name, original, staged in publication.get("entries", []):
+        retained_identity = original if role == "previous" else staged
+        if retained_identity is None:
             continue
-        _, destination, recovery = _paths(stage, publication["kind"], name)
-        if _identity(recovery) != original:
-            raise OSError(f"Retained original changed identity before registration: {recovery}")
-        version_id = _version_id(journal.stem, name)
+        replacement, destination, previous = _paths(stage, publication["kind"], name)
+        recovery = previous if role == "previous" else replacement
+        if _identity(recovery) != retained_identity:
+            raise OSError(f"Retained tree copy changed identity before registration: {recovery}")
+        version_id = _version_id(journal.stem, name, role)
         record = {
             "id": version_id,
             "transaction_id": journal.stem,
             "kind": publication["kind"],
+            "role": role,
             "name": name,
             "stage": str(stage),
             "stage_identity": publication["stage_identity"],
             "parent": publication["parent"],
-            "original": original,
+            "identity": retained_identity,
             "destination": str(destination),
             "recovery_path": str(recovery),
             "created_at": created_at,
@@ -252,7 +279,14 @@ def register_retained_tree_versions(
         existing = by_id.get(version_id)
         if existing is not None:
             if existing != record:
-                raise ValueError("Retained tree version ID conflicts with its registry record")
+                normalized = dict(existing) if isinstance(existing, dict) else {}
+                if "role" not in normalized:
+                    normalized["role"] = "previous"
+                if "identity" not in normalized and "original" in normalized:
+                    normalized["identity"] = normalized["original"]
+                normalized.pop("original", None)
+                if normalized != record:
+                    raise ValueError("Retained tree version ID conflicts with its registry record")
             continue
         records.append(record)
         by_id[version_id] = record
@@ -274,7 +308,12 @@ def _remove_entry(path: Path, expected_identity: list[int]) -> None:
 
 
 def _remove_empty_stage(stage: Path) -> None:
-    for directory in (stage / "previous", stage):
+    for directory in (
+        stage / "previous",
+        stage / "extracted",
+        stage / "replacement",
+        stage,
+    ):
         try:
             directory.rmdir()
         except FileNotFoundError:
@@ -297,7 +336,8 @@ def delete_retained_tree_version(locks: Path, version_id: str) -> None:
             raise KeyError(version_id)
         stage, _, recovery, _ = _validate_record(record, allow_missing=True)
         if recovery.exists():
-            _remove_entry(recovery, record["original"])
+            expected = record.get("identity", record.get("original"))
+            _remove_entry(recovery, expected)
         records.remove(record)
         _write_registry(locks, records)
         _remove_empty_stage(stage)

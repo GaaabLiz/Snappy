@@ -945,6 +945,7 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
     from snappy.model.script_management.execution_tree_publication import (
         _tree_content_fingerprint,
     )
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
 
     store, history, service = setup_workspace(tmp_path)
     destination = tmp_path / "destination"
@@ -1016,7 +1017,11 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
     controller.view.tree_recovery_action.trigger()
     qtbot.waitUntil(lambda: not journal.exists(), timeout=5000)
     assert target.read_text() == "original"
-    assert not stage.exists()
+    assert stage.exists()
+    [version] = retained_tree_versions(history.locks)
+    assert version.role == "rollback"
+    assert version.recovery_path == replacement
+    assert replacement.read_text() == "staged"
     assert messages == [script_workspace.tr("Selected recovery completed.")]
     assert controller.pool.waitForDone(5000)
 
@@ -1031,6 +1036,7 @@ def test_workspace_retries_selected_tree_publication_and_offers_retry_all(
     from snappy.model.script_management.execution_tree_publication import (
         _tree_content_fingerprint,
     )
+    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
 
     store, history, service = setup_workspace(tmp_path)
 
@@ -1094,7 +1100,10 @@ def test_workspace_retries_selected_tree_publication_and_offers_retry_all(
     controller.view.tree_recovery_action.trigger()
     qtbot.waitUntil(lambda: not selected[3].exists(), timeout=5000)
     assert selected[0].read_text(encoding="utf-8") == "original-a"
-    assert not selected[1].exists()
+    assert selected[1].exists()
+    [selected_version] = retained_tree_versions(history.locks)
+    assert selected_version.role == "rollback"
+    assert selected_version.recovery_path.read_text(encoding="utf-8") == "staged-a"
     assert other[3].exists()
     assert not other[0].exists()
     assert other[1].exists()
@@ -1102,7 +1111,12 @@ def test_workspace_retries_selected_tree_publication_and_offers_retry_all(
     controller.view.tree_recovery_action.trigger()
     qtbot.waitUntil(lambda: not other[3].exists(), timeout=5000)
     assert other[0].read_text(encoding="utf-8") == "original-b"
-    assert not other[1].exists()
+    assert other[1].exists()
+    versions = retained_tree_versions(history.locks)
+    assert {version.recovery_path.read_text(encoding="utf-8") for version in versions} == {
+        "staged-a",
+        "staged-b",
+    }
     assert messages == [
         script_workspace.tr("Selected recovery completed."),
         f"{other[3]}: {script_workspace.tr('Recovery completed')}",
@@ -1251,6 +1265,71 @@ def test_workspace_can_open_a_registered_previous_version_folder(qtbot, tmp_path
     qtbot.waitUntil(lambda: bool(opened), timeout=5000)
     assert opened == [str(version.recovery_path.parent)]
     assert version.recovery_path.exists()
+    assert controller.pool.waitForDone(5000)
+
+
+def test_workspace_can_open_and_manually_delete_a_rollback_copy(qtbot, tmp_path, monkeypatch):
+    from snappy.model.script_management.execution_tree_versions import (
+        register_retained_tree_versions,
+        retained_tree_versions,
+    )
+
+    store, history, service = setup_workspace(tmp_path)
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    stage = destination / ".snappy-copy-rollback"
+    stage.mkdir()
+    recovery_path = stage / "replacement"
+    recovery_path.write_text("late save", encoding="utf-8")
+    stage_info = stage.lstat()
+    destination_info = destination.lstat()
+    replacement_info = recovery_path.lstat()
+    transaction = "tree-publication-" + "a" * 32
+    register_retained_tree_versions(
+        history.locks,
+        history.locks / f"{transaction}.json",
+        stage,
+        {
+            "kind": "copy",
+            "stage_identity": [stage_info.st_dev, stage_info.st_ino],
+            "parent": [destination_info.st_dev, destination_info.st_ino],
+            "retained_at": datetime.now(UTC).isoformat(),
+            "entries": [["entry", None, [replacement_info.st_dev, replacement_info.st_ino]]],
+        },
+        role="rollback",
+    )
+    [version] = retained_tree_versions(history.locks)
+    controller = ScriptWorkspaceController(store, history, service)
+    qtbot.addWidget(controller.view)
+    opened = []
+    messages = []
+    choices_seen = []
+
+    def choose_action(_parent, _title, _details, choices):
+        choices_seen.append(choices)
+        return choices[0] if len(choices_seen) == 1 else choices[-1]
+
+    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
+    monkeypatch.setattr(script_workspace, "choose_detailed_item", choose_action)
+    monkeypatch.setattr(script_workspace, "confirm", lambda *_: True)
+    monkeypatch.setattr(
+        script_workspace.QDesktopServices,
+        "openUrl",
+        lambda url: opened.append(url.toLocalFile()) or True,
+    )
+    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+
+    controller.view.tree_recovery_action.trigger()
+    qtbot.waitUntil(lambda: bool(opened), timeout=5000)
+    assert opened == [str(recovery_path.parent)]
+    assert script_workspace.tr("Open retained copy folder") in choices_seen[0]
+    assert script_workspace.tr("Restore previous version") not in choices_seen[0]
+
+    controller.view.tree_recovery_action.trigger()
+    qtbot.waitUntil(lambda: not recovery_path.exists(), timeout=5000)
+    assert choices_seen[1][-1] == script_workspace.tr("Delete retained copy")
+    assert messages == [script_workspace.tr("Retained copy deleted.")]
+    assert retained_tree_versions(history.locks) == ()
     assert controller.pool.waitForDone(5000)
 
 

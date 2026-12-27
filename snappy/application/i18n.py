@@ -2732,19 +2732,28 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Recovery copies": {"it": "Copie di recupero"},
     "Previous version": {"it": "Versione precedente"},
+    "Rollback copy": {"it": "Copia del rollback"},
     "Current destination:": {"it": "Destinazione attuale:"},
     "Previous version path:": {"it": "Percorso della versione precedente:"},
+    "Retained copy path:": {"it": "Percorso della copia conservata:"},
     "Created:": {"it": "Creata:"},
     "Current size:": {"it": "Dimensione attuale:"},
     "Open previous version folder": {"it": "Apri cartella della versione precedente"},
+    "Open retained copy folder": {"it": "Apri cartella della copia conservata"},
     "Restore previous version": {"it": "Ripristina versione precedente"},
     "Delete previous version": {"it": "Elimina versione precedente"},
+    "Delete retained copy": {"it": "Elimina copia conservata"},
     "Deleting this previous version cannot be undone. Continue?": {
         "it": "L’eliminazione di questa versione precedente è definitiva. Continuare?"
     },
     "Previous version restored.": {"it": "Versione precedente ripristinata."},
     "Previous version deleted.": {"it": "Versione precedente eliminata."},
+    "Deleting this retained copy cannot be undone. Continue?": {
+        "it": "L’eliminazione di questa copia conservata è definitiva. Continuare?"
+    },
+    "Retained copy deleted.": {"it": "Copia conservata eliminata."},
     "Recovery state:": {"it": "Stato del recupero:"},
+    "Cleanup pending": {"it": "Pulizia in sospeso"},
     "Retry this publication": {"it": "Riprova questa pubblicazione"},
     "Retry all publications": {"it": "Riprova tutte le pubblicazioni"},
     "Selected recovery completed.": {"it": "Recupero selezionato completato."},

@@ -269,7 +269,12 @@ def run_local_replacement(action, task, *, protected, locks):
 def restore_retained_tree_version(version_id, task, *, protected, locks):
     """Publish one selected retained entry while retaining the current destination."""
     version = retained_tree_version(locks, version_id)
-    if version.status != "valid" or version.destination is None or version.recovery_path is None:
+    if (
+        version.status != "valid"
+        or version.role != "previous"
+        or version.destination is None
+        or version.recovery_path is None
+    ):
         raise ValueError("The selected previous version is unavailable")
     action = d.ReplaceLocalEntry(
         "restore-previous-version",
