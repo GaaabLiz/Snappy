@@ -606,8 +606,8 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.LOCAL)
     captured = catalogue.create_snapshot.call_args.kwargs
     assert captured["snap_id"] != snap.id
-    assert captured["directory_paths"] == [
-        association.original_path for association in snap.directories
+    assert [Path(path) for path in captured["directory_paths"]] == [
+        Path(association.original_path) for association in snap.directories
     ]
     assert captured["data"] == snap.data
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DUPLICATED
