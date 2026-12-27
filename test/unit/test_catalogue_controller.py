@@ -714,6 +714,19 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     # Update is available from the comparison dialog, with a freshly checked plan.
     comparison_dialog.return_value.exec.return_value = 1
+    retained_entries = ((tmp_path / "local folder" / ".snappy-copy-test", 4, 17),)
+    locks = tmp_path / "script-history-locks"
+    ctrl.retained_tree_locks = locks
+    monkeypatch.setattr(
+        catalogue_module,
+        "retained_tree_exclusion_entries",
+        lambda actual_locks: retained_entries if actual_locks == locks else (),
+    )
+    monkeypatch.setattr(
+        catalogue_module.catalogue_commands,
+        "retained_tree_exclusion_entries",
+        lambda actual_locks: retained_entries if actual_locks == locks else (),
+    )
     # Missing local paths stop the update before the confirmation.
     catalogue.get_sync_plan.side_effect = FileNotFoundError("Original path does not exist")
     ctrl.view.signal_review_local_requested.emit(snap)
@@ -736,8 +749,14 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     FakeMessageBox.res = True
     ctrl.view.signal_review_local_requested.emit(snap)
     catalogue.sync_with_result.assert_called_once_with(
-        "s1", expected_plan=plan, backup_before_update=True
+        "s1",
+        expected_plan=plan,
+        backup_before_update=True,
+        additional_excluded_source_entries=retained_entries,
     )
+    assert catalogue.get_sync_plan.call_args_list[-1].kwargs == {
+        "additional_excluded_source_entries": retained_entries
+    }
     assert events[-1].trigger == catalogue_module.Trigger.LOCAL_FOLDERS_UPDATED
     assert catalogue.get_sync_plan.call_count == 3
     assert actions[-1][1] == ActionType.CATALOGUE_ASSOCIATED_FOLDERS_UPDATED

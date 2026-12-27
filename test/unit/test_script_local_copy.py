@@ -4,8 +4,10 @@ from types import SimpleNamespace
 from zipfile import ZipFile
 
 import pytest
+from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
 
 from snappy.domain import script_definitions as d
+from snappy.model.catalogue_commands import sync_snapshot
 from snappy.model.script_management import (
     execution_local_copy,
     execution_tree_cleanup,
@@ -533,6 +535,52 @@ def test_windows_manual_delete_preserves_retained_tree_with_reparse_point(tmp_pa
     assert pending.status == "valid"
     assert result.recovery_path.is_dir()
     assert sentinel.read_text(encoding="utf-8") == "old"
+
+
+def test_catalogue_sync_excludes_registered_snappy_previous_versions(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    target = source / "app"
+    target.mkdir()
+    (target / "config.json").write_text("old", encoding="utf-8")
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue", SnapshotSettings())
+    snapshot = catalogue.create_snapshot(
+        snap_id="snapshot", name="Snapshot", directory_paths=[source]
+    )
+
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    replacement = incoming / "app"
+    replacement.mkdir()
+    (replacement / "config.json").write_text("new", encoding="utf-8")
+    locks = tmp_path / "script-locks"
+    locks.mkdir()
+    action = d.ReplaceLocalEntry(
+        "replace",
+        "Replace",
+        source_directory=str(incoming),
+        relative_path="app",
+        destination=str(target),
+    )
+    execution_local_copy.run_local_replacement(
+        action, SimpleNamespace(is_cancelled=False), protected=(), locks=locks
+    )
+
+    entries = execution_tree_versions.retained_tree_exclusion_entries(locks)
+    assert len(entries) == 1
+    plan = catalogue.get_sync_plan(snapshot.id, additional_excluded_source_entries=entries)
+    monkeypatch.setattr("snappy.model.catalogue_commands.log_action", lambda *_args: None)
+    sync_snapshot(catalogue, snapshot, plan, retained_tree_locks=locks)
+
+    updated = catalogue.get_by_id(snapshot.id)
+    assert updated is not None
+    assert set(updated.directories[0].integrity_manifest) == {
+        ".",
+        "app",
+        "app/config.json",
+    }
+    assert entries[0][0].is_dir()
+    assert (entries[0][0] / "previous" / "config.json").read_text(encoding="utf-8") == "old"
 
 
 def test_local_backup_setting_controls_only_registered_previous_versions(tmp_path):

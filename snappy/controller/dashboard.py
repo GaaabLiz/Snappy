@@ -71,6 +71,7 @@ class DashboardController:
         self.script_runtime.service.install_snapshot = self._install_script_snapshot
         self.scripts = self.script_runtime.workspace
         self.catalogue.scripts = self.script_runtime.bridge
+        self.catalogue.retained_tree_locks = self.script_runtime.history.locks
         self.backup.scripts = self.script_runtime.bridge
         self.home.view.set_script_counts(0, 0)
         self.home.view.set_running_scripts(0)

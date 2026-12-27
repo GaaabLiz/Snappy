@@ -293,18 +293,29 @@ def measure_retained_tree_version_size(
     return size
 
 
-def retained_tree_exclusion_paths(locks: Path) -> tuple[Path, ...]:
-    """Return only verified previous entries that local backups may omit."""
+def retained_tree_exclusion_entries(
+    locks: Path,
+) -> tuple[tuple[Path, int, int], ...]:
+    """Return verified retained paths with the device and inode that identify each copy."""
     records = _locked_records(Path(locks))
-    paths = []
+    entries = []
     for record in records:
+        if not isinstance(record, dict):
+            continue
         try:
-            _, _, recovery, _ = _validate_record(record)
+            stage, _, _, _ = _validate_record(record)
+            identity = _identity(stage)
         except (OSError, TypeError, ValueError):
             continue
-        if recovery.exists():
-            paths.append(recovery)
-    return tuple(paths)
+        if identity is None or identity != record.get("stage_identity"):
+            continue
+        entries.append((stage, identity[0], identity[1]))
+    return tuple(dict.fromkeys(entries))
+
+
+def retained_tree_exclusion_paths(locks: Path) -> tuple[Path, ...]:
+    """Return verified retained paths that local backups may omit."""
+    return tuple(path for path, _device, _inode in retained_tree_exclusion_entries(locks))
 
 
 def register_retained_tree_versions(

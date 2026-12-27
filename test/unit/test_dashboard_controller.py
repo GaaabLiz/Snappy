@@ -161,6 +161,7 @@ def _import_dashboard_module(monkeypatch):
             self.workspace = FakeScriptsController()
             self.bridge = object()
             self.service = SimpleNamespace(install_snapshot=None)
+            self.history = SimpleNamespace(locks=Path("script-history-locks"))
             self.environments = []
 
         def has_active_work(self):
@@ -377,6 +378,7 @@ def _import_dashboard_module(monkeypatch):
 def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
     dashboard_module, actions = _import_dashboard_module(monkeypatch)
     controller = dashboard_module.DashboardController()
+    assert controller.catalogue.retained_tree_locks == Path("script-history-locks")
 
     assert len(controller.view.added_sub_interfaces) == 9
 

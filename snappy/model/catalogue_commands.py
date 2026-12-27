@@ -23,6 +23,9 @@ from snappy.application.i18n import tr
 from snappy.domain.data import SnapshotFormData
 from snappy.model.associated_folders import delete_associated_folders, install_confirmed_snapshot
 from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.model.script_management.execution_tree_versions import (
+    retained_tree_exclusion_entries,
+)
 
 if TYPE_CHECKING:
     from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
@@ -246,12 +249,20 @@ def sync_snapshot(
     plan: SnapshotSyncPlan,
     *,
     backup_before_update: bool = False,
+    retained_tree_locks: Path | None = None,
 ) -> None:
-    """Recapture local folders and record both pre-update archives when requested."""
-    if backup_before_update:
-        result = catalogue.sync_with_result(snap.id, expected_plan=plan, backup_before_update=True)
-    else:
-        result = catalogue.sync_with_result(snap.id, expected_plan=plan)
+    """Recapture local folders while omitting verified Snappy retained copies."""
+    retained_entries = (
+        retained_tree_exclusion_entries(retained_tree_locks)
+        if retained_tree_locks is not None
+        else ()
+    )
+    result = catalogue.sync_with_result(
+        snap.id,
+        expected_plan=plan,
+        backup_before_update=backup_before_update,
+        additional_excluded_source_entries=retained_entries,
+    )
     logger.info(f"Associated folders update for {snap.name} completed.")
     _log_automatic_backup(snap, result.backup_path, "update with local")
     _log_automatic_backup(

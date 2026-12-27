@@ -1325,7 +1325,7 @@ crypto = [
 
 [[package]]
 name = "pylizlib"
-version = "1.0.62"
+version = "1.0.63"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "psutil" },
@@ -1338,9 +1338,9 @@ dependencies = [
     { name = "send2trash" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/67/2b/680c514fac3d5015d467c302afac16b31bc3aa20ef9c3168bd3ded5275d5/pylizlib-1.0.62.tar.gz", hash = "sha256:4706e9ae46503c5994ccdc318cf3bb4af6c8bf4066057f47563884452c5545bc", size = 371980, upload-time = "2026-12-27T15:23:39.027Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/90/62f98395ffaf53ddb4cadd7478c620a8b7d05f8613142a7e0c7a10faf0f0/pylizlib-1.0.63.tar.gz", hash = "sha256:97b4a9efc11ef397b6a94f275775f6557d7968ac4f9a60fbe31c9c8f796d4e96", size = 373346, upload-time = "2026-12-27T16:04:54.242Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b8/55/10abec1460ef1ec046f87ac1d9a03fd03ffcbd6e5501d2379aa874d45fff/pylizlib-1.0.62-py3-none-any.whl", hash = "sha256:457ee52e461b7db2353b74577e311624181e101d795e6f7f2a4fd75482087ee2", size = 471419, upload-time = "2026-12-27T15:23:37.713Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/bc/9c8e178964eca9af88ce5ddb93fc7981741fd854567dec5c47aa9f2c91c0/pylizlib-1.0.63-py3-none-any.whl", hash = "sha256:1c752ce67bff191b907ac1ff65d9c81203e915dcba97cc96047156e1a653c803", size = 472999, upload-time = "2026-12-27T16:04:52.381Z" },
 ]
 
 [package.optional-dependencies]
@@ -4953,8 +4953,8 @@ requires-dist = [
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "loguru-logging-intercept", specifier = ">=0.1.5" },
     { name = "mcp", specifier = ">=1.26,<2" },
-    { name = "pylizlib", extras = ["qt"], specifier = ">=1.0.62" },
-    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.62" },
+    { name = "pylizlib", extras = ["qt"], specifier = ">=1.0.63" },
+    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", specifier = ">=1.0.63" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
     { name = "pyte", specifier = ">=0.8.2" },

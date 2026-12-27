@@ -33,6 +33,9 @@ from snappy.model.script_management.event_bridge import (
 from snappy.model.script_management.event_bridge import (
     with_catalogue_event as with_script_event,
 )
+from snappy.model.script_management.execution_tree_versions import (
+    retained_tree_exclusion_entries,
+)
 from snappy.view.catalogue import RetainedOriginalsDialog, SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig
 from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
@@ -63,6 +66,7 @@ class CatalogueController:
         """
         self.dash_model = dash_model
         self.scripts: ScriptService | None = None
+        self.retained_tree_locks: Path | None = None
         self.model = CatalogueModel()
         self.view = SnapshotCatalogueWidget(self.model)
         self.search_page_opener = search_page_opener
@@ -1105,6 +1109,7 @@ class CatalogueController:
                         snap,
                         plan,
                         backup_before_update=backup_before_update,
+                        retained_tree_locks=self.retained_tree_locks,
                     ),
                 ),
                 error_msg_title=tr("Update error"),
@@ -1113,11 +1118,20 @@ class CatalogueController:
         self.dash_model.run_heavy_operation(
             tr("Update associated folders"),
             tr("Checking associated folders..."),
-            lambda: catalogue.get_sync_plan(snap.id),
+            lambda: catalogue.get_sync_plan(
+                snap.id,
+                additional_excluded_source_entries=self.__retained_tree_exclusion_entries(),
+            ),
             on_result=confirm,
             update_dashboard=False,
             error_msg_title=tr("Update error"),
         )
+
+    def __retained_tree_exclusion_entries(self) -> tuple[tuple[Path, int, int], ...]:
+        """Return current retained Snappy entries for the selected catalogue sources."""
+        if self.retained_tree_locks is None:
+            return ()
+        return retained_tree_exclusion_entries(self.retained_tree_locks)
 
     def __open_catalogue_directory(self):
         """
