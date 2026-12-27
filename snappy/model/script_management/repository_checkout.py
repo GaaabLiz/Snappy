@@ -81,6 +81,16 @@ class CheckoutList:
     issues: tuple[CheckoutIssue, ...]
 
 
+def _retry_readonly_cleanup(operation, path, error):
+    """Retry removal of read-only Git objects in unpublished Windows clones."""
+    if os.name != "nt" or not isinstance(error, PermissionError) or operation is not os.unlink:
+        raise error
+    if not stat.S_ISREG(Path(path).lstat().st_mode):
+        raise error
+    os.chmod(path, stat.S_IREAD | stat.S_IWRITE)
+    operation(path)
+
+
 def _repository_name(remote: str) -> str:
     """Derive a usable display name from an HTTPS, SSH, or local Git remote."""
     parsed = urlsplit(remote)
@@ -319,4 +329,4 @@ class RepositoryCheckout:
                 if stage.exists() and not stage.is_symlink():
                     current = stage.lstat()
                     if (current.st_dev, current.st_ino) == stage_identity:
-                        shutil.rmtree(stage)
+                        shutil.rmtree(stage, onexc=_retry_readonly_cleanup)
