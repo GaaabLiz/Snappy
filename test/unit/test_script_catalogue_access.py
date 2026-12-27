@@ -1,3 +1,4 @@
+from queue import Queue
 from threading import Event, Thread
 from types import SimpleNamespace
 
@@ -8,6 +9,13 @@ from snappy.model.script_management.catalogue_access import (
     CatalogueActionCancelled,
     run_catalogue_action,
 )
+
+
+def _read_subprocess_line(stream):
+    """Wait for a subprocess pipe on POSIX and Windows."""
+    lines = Queue()
+    Thread(target=lambda: lines.put(stream.readline()), daemon=True).start()
+    return lines.get(timeout=10).strip()
 
 
 def test_catalogue_action_wait_is_cancellable(tmp_path):
@@ -72,7 +80,6 @@ def test_catalogue_action_rejects_changed_selection(tmp_path):
 
 def test_catalogue_lock_is_shared_between_processes(tmp_path):
     import os
-    import select
     import subprocess
     import sys
     import textwrap
@@ -94,9 +101,7 @@ def test_catalogue_lock_is_shared_between_processes(tmp_path):
         env=os.environ.copy(),
     )
     try:
-        ready, _, _ = select.select([process.stdout], [], [], 10)
-        assert ready
-        assert process.stdout.readline().strip() == "LOCK_ACQUIRED"
+        assert _read_subprocess_line(process.stdout) == "LOCK_ACQUIRED"
         catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
         cancellation = Event()
         updates = []
@@ -237,7 +242,6 @@ def test_catalogue_action_rejects_changed_remote_identity(tmp_path):
 
 def test_other_process_waits_for_script_catalogue_operation(tmp_path):
     import os
-    import select
     import subprocess
     import sys
     import textwrap
@@ -266,8 +270,7 @@ def test_other_process_waits_for_script_catalogue_operation(tmp_path):
             text=True,
             env=os.environ.copy(),
         )
-        ready, _, _ = select.select([child.stdout], [], [], 10)
-        assert ready and child.stdout.readline().strip() == "WAITING"
+        assert _read_subprocess_line(child.stdout) == "WAITING"
         assert child.poll() is None
         return "released"
 
