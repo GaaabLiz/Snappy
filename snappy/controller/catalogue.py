@@ -544,12 +544,18 @@ class CatalogueController:
             dialog = RetainedOriginalsDialog(records, self.view)
             dialog.signal_open_requested.connect(self.__open_retained_original)
             dialog.signal_delete_requested.connect(partial(self.__delete_retained_original, dialog))
+            dialog.signal_forget_requested.connect(
+                partial(self.__forget_retained_original_reference, dialog)
+            )
+            dialog.signal_refresh_requested.connect(
+                partial(self.__refresh_retained_originals, dialog)
+            )
             dialog.exec()
 
         self.dash_model.run_heavy_operation(
             tr("Retained original copies"),
             tr("Loading retained copies..."),
-            self.dash_model.snap_catalogue.list_retained_originals,
+            self.dash_model.snap_catalogue.inspect_retained_originals,
             update_dashboard=False,
             error_msg_title=tr("Could not read retained copies"),
             on_result=show_dialog,
@@ -581,7 +587,7 @@ class CatalogueController:
 
         def delete_and_refresh():
             catalogue.delete_retained_original(record.record_id)
-            return catalogue.list_retained_originals()
+            return catalogue.inspect_retained_originals()
 
         self.dash_model.run_heavy_operation(
             tr("Delete retained copy"),
@@ -592,6 +598,49 @@ class CatalogueController:
             update_dashboard=False,
             error_msg_title=tr("Could not delete retained copy"),
             error_msg_template=tr("The retained copy was kept. Error: {error}"),
+            on_result=dialog.set_records,
+        )
+
+    def __forget_retained_original_reference(self, dialog, record):
+        """Remove one stale registry reference without changing any files on disk."""
+        if not confirm_operation(
+            self.view,
+            tr("Remove registry reference"),
+            tr("Removing this reference leaves files untouched. Continue?"),
+            tr("Remove registry reference"),
+            [
+                ConfirmationSection(tr("Retained copy path:"), [record.retained_path]),
+                ConfirmationSection(tr("Current destination:"), [record.original_path]),
+            ],
+        ):
+            return
+
+        catalogue = self.dash_model.snap_catalogue
+
+        def forget_and_refresh():
+            catalogue.forget_retained_original_reference(record.record_id)
+            return catalogue.inspect_retained_originals()
+
+        self.dash_model.run_heavy_operation(
+            tr("Remove registry reference"),
+            tr("Removing registry reference..."),
+            forget_and_refresh,
+            success_msg_title=tr("Registry reference removed."),
+            success_msg=tr("Registry reference removed. The files on disk were left unchanged."),
+            update_dashboard=False,
+            error_msg_title=tr("Could not remove registry reference"),
+            error_msg_template=tr("The registry reference was kept. Error: {error}"),
+            on_result=dialog.set_records,
+        )
+
+    def __refresh_retained_originals(self, dialog):
+        """Recheck retained-copy identities after a drive or permission change."""
+        self.dash_model.run_heavy_operation(
+            tr("Retained original copies"),
+            tr("Refreshing retained-copy status..."),
+            self.dash_model.snap_catalogue.inspect_retained_originals,
+            update_dashboard=False,
+            error_msg_title=tr("Could not read retained copies"),
             on_result=dialog.set_records,
         )
 

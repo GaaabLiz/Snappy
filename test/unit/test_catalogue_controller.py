@@ -855,8 +855,8 @@ def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tm
         def connect(self, callback):
             self.callback = callback
 
-        def emit(self, value):
-            self.callback(value)
+        def emit(self, *values):
+            self.callback(*values)
 
     record = types.SimpleNamespace(
         record_id="retained-1",
@@ -867,7 +867,7 @@ def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tm
         created_at="2026-12-27T10:00:00+00:00",
     )
     catalogue = types.SimpleNamespace(
-        list_retained_originals=Mock(side_effect=[(record,), ()]),
+        inspect_retained_originals=Mock(side_effect=[(record,), (), ()]),
         delete_retained_original=Mock(),
     )
     opened = []
@@ -880,6 +880,8 @@ def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tm
             self.parent = parent
             self.signal_open_requested = Signal()
             self.signal_delete_requested = Signal()
+            self.signal_forget_requested = Signal()
+            self.signal_refresh_requested = Signal()
             dialogs.append(self)
 
         def set_records(self, records):
@@ -912,6 +914,79 @@ def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tm
     dialog.signal_delete_requested.emit(record)
 
     catalogue.delete_retained_original.assert_called_once_with(record.record_id)
-    assert catalogue.list_retained_originals.call_count == 2
+    assert catalogue.inspect_retained_originals.call_count == 2
+    assert dialog.records == ()
+    assert operations[1][3]["update_dashboard"] is False
+    dialog.signal_refresh_requested.emit()
+    assert catalogue.inspect_retained_originals.call_count == 3
+    assert operations[2][3]["update_dashboard"] is False
+
+
+def test_stale_retained_original_reference_is_forgotten_without_deleting_files(
+    monkeypatch, tmp_path
+):
+    from snappy.controller import catalogue as catalogue_module
+
+    class Signal:
+        def __init__(self):
+            self.callback = None
+
+        def connect(self, callback):
+            self.callback = callback
+
+        def emit(self, *values):
+            self.callback(*values)
+
+    record = types.SimpleNamespace(
+        record_id="stale-retained-1",
+        snapshot_id="snapshot-1",
+        operation="install",
+        original_path=tmp_path / "game",
+        retained_path=tmp_path / "game_bck_ABC123",
+        created_at="2026-12-27T10:00:00+00:00",
+        status="identity_changed",
+    )
+    catalogue = types.SimpleNamespace(
+        inspect_retained_originals=Mock(side_effect=[(record,), ()]),
+        forget_retained_original_reference=Mock(),
+    )
+    dialogs = []
+    operations = []
+
+    class Dialog:
+        def __init__(self, records, parent):
+            self.records = records
+            self.signal_open_requested = Signal()
+            self.signal_delete_requested = Signal()
+            self.signal_forget_requested = Signal()
+            self.signal_refresh_requested = Signal()
+            dialogs.append(self)
+
+        def set_records(self, records):
+            self.records = records
+
+        def exec(self):
+            return 0
+
+    class Dashboard:
+        snap_catalogue = catalogue
+
+        def run_heavy_operation(self, title, description, func, *, on_result, **kwargs):
+            operations.append((title, description, func, kwargs))
+            on_result(func())
+
+    controller = catalogue_module.CatalogueController.__new__(catalogue_module.CatalogueController)
+    controller.view = object()
+    controller.dash_model = Dashboard()
+    monkeypatch.setattr(catalogue_module, "RetainedOriginalsDialog", Dialog)
+    monkeypatch.setattr(catalogue_module, "confirm_operation", lambda *args: True)
+
+    controller._CatalogueController__manage_retained_originals()
+
+    [dialog] = dialogs
+    dialog.signal_forget_requested.emit(record)
+
+    catalogue.forget_retained_original_reference.assert_called_once_with(record.record_id)
+    assert catalogue.inspect_retained_originals.call_count == 2
     assert dialog.records == ()
     assert operations[1][3]["update_dashboard"] is False

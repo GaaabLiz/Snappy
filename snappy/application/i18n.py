@@ -2733,6 +2733,13 @@ _translations: dict[str, dict[str, str]] = {
     "Recovery copies": {"it": "Copie di recupero"},
     "Verify retained copy again": {"it": "Verifica di nuovo la copia conservata"},
     "Remove registry reference": {"it": "Rimuovi il riferimento dal registro"},
+    "Removing registry reference...": {"it": "Rimozione del riferimento dal registro..."},
+    "Could not remove registry reference": {
+        "it": "Impossibile rimuovere il riferimento dal registro"
+    },
+    "The registry reference was kept. Error: {error}": {
+        "it": "Il riferimento al registro è stato mantenuto. Errore: {error}"
+    },
     "Removing this reference leaves files untouched. Continue?": {
         "it": "La rimozione del riferimento lascia intatti i file. Continuare?"
     },
@@ -2740,6 +2747,16 @@ _translations: dict[str, dict[str, str]] = {
     "Registry reference removed. The files on disk were left unchanged.": {
         "it": "Riferimento rimosso dal registro. I file sul disco non sono stati modificati."
     },
+    "Registry reference removed.": {"it": "Riferimento rimosso dal registro."},
+    "Refreshing retained-copy status...": {
+        "it": "Aggiornamento dello stato delle copie conservate..."
+    },
+    "Refresh status": {"it": "Aggiorna stato"},
+    "Available": {"it": "Disponibile"},
+    "Deletion pending": {"it": "Eliminazione in sospeso"},
+    "Identity changed": {"it": "Identità cambiata"},
+    "Reference removal pending": {"it": "Rimozione del riferimento in sospeso"},
+    "Unknown status": {"it": "Stato sconosciuto"},
     "Retained original copies": {"it": "Copie originali conservate"},
     "These copies were kept after snapshot operations so later saves can be reviewed. "
     "They are never deleted automatically.": {
@@ -2747,6 +2764,9 @@ _translations: dict[str, dict[str, str]] = {
             "Queste copie sono state conservate dopo operazioni sugli snapshot per poter "
             "recuperare eventuali salvataggi successivi. Non vengono mai eliminate automaticamente."
         )
+    },
+    "Stale references can be removed without deleting files.": {
+        "it": "I riferimenti obsoleti si possono rimuovere senza eliminare i file."
     },
     "No retained original copies were found.": {
         "it": "Non sono state trovate copie originali conservate."
