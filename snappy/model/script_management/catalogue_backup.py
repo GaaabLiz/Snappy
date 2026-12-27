@@ -4,11 +4,11 @@ import platform
 from dataclasses import dataclass
 from pathlib import Path
 
-from pylizlib.core.os.filesystem.tree import exclude_source_directories
 from pylizlib.core.os.snap import BackupType, SnapshotManager
 
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.catalogue_access import run_catalogue_action
+from snappy.model.script_management.recovery_sources import exclude_script_recovery
 
 
 @dataclass(frozen=True)
@@ -28,11 +28,20 @@ class CatalogueBackupHandler:
     snapshot incarnation. Missing or inconclusive verification fails closed.
     """
 
-    def __init__(self, resolve_catalogue, context, *, verify_event_snapshot=None, on_update=None):
+    def __init__(
+        self,
+        resolve_catalogue,
+        context,
+        *,
+        verify_event_snapshot=None,
+        on_update=None,
+        retained_tree_locks: Path | None = None,
+    ):
         self.resolve_catalogue = resolve_catalogue
         self.context = context
         self.verify_event_snapshot = verify_event_snapshot
         self.on_update = on_update
+        self.retained_tree_locks = retained_tree_locks
 
     def __call__(self, action: d.CreateBackup, task, *, snapshot_value=None) -> ScriptBackupResult:
         event_context = self.context
@@ -100,8 +109,10 @@ class CatalogueBackupHandler:
                     raise ValueError("Local folder mappings are unavailable for this client")
                 else:
                     roots = [Path(folder.original_path) for folder in snapshot.directories]
-            with exclude_source_directories(
-                roots, catalogue.settings.local_source_excluded_directory_prefixes
+            with exclude_script_recovery(
+                roots,
+                self.retained_tree_locks,
+                catalogue.settings.local_source_excluded_directory_prefixes,
             ):
                 archive = SnapshotManager(
                     snapshot, catalogue.path_catalogue, catalogue.settings

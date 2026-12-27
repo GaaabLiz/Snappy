@@ -981,6 +981,7 @@ class CatalogueController:
                     snap,
                     backup_type,
                     expected_backup_path=backup_path,
+                    retained_tree_locks=self.retained_tree_locks,
                 ),
             ),
             on_result=on_created,

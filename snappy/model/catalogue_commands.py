@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, TypedDict
 
 from loguru import logger
 from pylizlib.core.data.gen import gen_random_string
-from pylizlib.core.os.filesystem.tree import exclude_source_directories
 from pylizlib.core.os.snap import (
     BackupType,
     Snapshot,
@@ -133,6 +132,7 @@ def create_manual_backup(
     backup_type: BackupType,
     *,
     expected_backup_path: Path,
+    retained_tree_locks: Path | None = None,
 ) -> Path:
     """Create a manual backup of the latest stored version of a selected snapshot."""
     if backup_type not in (BackupType.ASSOCIATED_DIRECTORIES, BackupType.SNAPSHOT_DIRECTORY):
@@ -162,8 +162,8 @@ def create_manual_backup(
                 roots = [Path(folder.original_path) for folder in snapshot.directories]
         else:
             roots = []
-        with exclude_source_directories(
-            roots, catalogue.settings.local_source_excluded_directory_prefixes
+        with exclude_script_recovery(
+            roots, retained_tree_locks, catalogue.settings.local_source_excluded_directory_prefixes
         ):
             archive = SnapshotManager(
                 snapshot, catalogue.path_catalogue, catalogue.settings
