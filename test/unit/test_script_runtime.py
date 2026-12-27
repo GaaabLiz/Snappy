@@ -15,6 +15,16 @@ from snappy.model.script_management.event_bridge import CatalogueEventRequest
 from snappy.model.script_management.runtime import ScriptRuntime
 
 
+@pytest.fixture(autouse=True)
+def fail_on_unexpected_runtime_dialog(monkeypatch):
+    from snappy.controller.script_workspace import ScriptWorkspaceController
+
+    def unexpected_error(_controller, error):
+        pytest.fail(f"Unexpected script workspace error: {error}")
+
+    monkeypatch.setattr(ScriptWorkspaceController, "_error", unexpected_error)
+
+
 def _echo_shell():
     if os.name == "nt":
         executable, family, text = shutil.which("cmd.exe"), Shell.CMD, "echo hello"
@@ -36,6 +46,7 @@ def test_fresh_profile_runs_event_once_and_updates_workspace(qtbot):
         runtime = ScriptRuntime(profile, catalogue, shells=(shell,))
         assert runtime.service.current_catalogue is catalogue
         qtbot.addWidget(runtime.workspace.view)
+        qtbot.waitUntil(runtime.workspace.view.isEnabled, timeout=5000)
         now = datetime.now(UTC)
         command = d.Command(
             "cmd", "Echo", "Ada", now, now, command_text, shell.family.value, shell.executable
