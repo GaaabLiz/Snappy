@@ -52,6 +52,15 @@ def pytest_runtest_call(item):
         )
 
 
+@pytest.fixture(autouse=True)
+def stable_git_fixture_line_endings(monkeypatch):
+    """Keep test-created repositories independent of system Git settings."""
+    index = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
+    monkeypatch.setenv("GIT_CONFIG_COUNT", str(index + 1))
+    monkeypatch.setenv(f"GIT_CONFIG_KEY_{index}", "core.autocrlf")
+    monkeypatch.setenv(f"GIT_CONFIG_VALUE_{index}", "false")
+
+
 @pytest.fixture
 def fresh_import():
     """Importa un modulo forzando reload e cache pulita."""
