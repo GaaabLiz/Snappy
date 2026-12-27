@@ -177,7 +177,7 @@ def _import_dashboard_model_module(monkeypatch):
     class FakeAppSettings:
         @staticmethod
         def get(_key):
-            return "/tmp/catalogue"
+            return str(Path.cwd() / "catalogue")
 
     class FakeAppSettingsKeys:
         catalogue_path = "catalogue_path"

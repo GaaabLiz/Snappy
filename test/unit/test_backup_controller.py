@@ -207,7 +207,7 @@ def test_backup_controller(monkeypatch):
     assert sections[0].title == "Source archive"
     assert sections[0].entries == [b1.path]
     assert sections[1].title == "Destinations to replace"
-    assert sections[1].entries == ["/local/folder"]
+    assert sections[1].entries == [str(Path("/local/folder"))]
     assert cat.restore_calls == []
     name, _, options = dash.finish_next()
     assert name == "Restore backup"
@@ -232,7 +232,9 @@ def test_backup_controller(monkeypatch):
     dash.finish_next()
     assert confirmations[-1][1] == "Recover"
     assert confirmations[-1][2][1].title == "Destinations to create"
-    assert confirmations[-1][2][1].entries == ["/local/folder → /recovery/1-folder"]
+    assert confirmations[-1][2][1].entries == [
+        f"{Path('/local/folder')} → {Path('/recovery/1-folder')}"
+    ]
     dash.finish_next()
     assert cat.restore_calls == [b1.path, b1.path]
 

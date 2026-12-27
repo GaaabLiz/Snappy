@@ -282,7 +282,7 @@ def test_backup_path_change_is_rolled_back_if_settings_cannot_be_saved(monkeypat
     model.backup_path_updated.connect(updates.append)
 
     def fail_save():
-        assert app_settings.get(option) == str(new_folder)
+        assert app_settings.get(option) == new_folder.as_posix()
         assert snap_settings.backup_path == previous_path
         raise OSError("Settings.json is not writable")
 
