@@ -23,6 +23,7 @@ from snappy.model.script_management.execution_tree_publication import (
     publish_tree,
 )
 from snappy.model.script_management.execution_tree_versions import (
+    retained_tree_exclusion_entries,
     retained_tree_exclusion_paths,
     retained_tree_version,
 )
@@ -104,14 +105,16 @@ def _unchanged(path, previous):
     )
 
 
-def _tree_entries(root, task, *, excluded_paths=()):
+def _tree_entries(root, task, *, excluded_paths=(), excluded_identities=frozenset()):
     device = root.lstat().st_dev
 
     excluded = frozenset(Path(path).absolute() for path in excluded_paths)
 
     def check(path, metadata):
         _check_stop(task)
-        if path in excluded:
+        if path in excluded or (
+            path != root and (metadata.st_dev, metadata.st_ino) in excluded_identities
+        ):
             return False
         if not (stat.S_ISDIR(metadata.st_mode) or stat.S_ISREG(metadata.st_mode)):
             raise ValueError(f"Unsupported filesystem entry: {path}")
@@ -158,21 +161,21 @@ def _check_retained_original_entries(entries: tuple[tuple[Path, int, int], ...])
             raise ValueError(f"A retained original changed while archiving: {path}")
 
 
-def _source_inventory(root, task):
+def _source_inventory(root, task, excluded_identities):
     """Record every source entry before copying so later versions can be compared."""
     root_info = root.lstat()
     if not (stat.S_ISDIR(root_info.st_mode) or stat.S_ISREG(root_info.st_mode)):
         raise ValueError("The source must be a regular file or folder")
     inventory = {Path("."): root_info}
     if stat.S_ISDIR(root_info.st_mode):
-        for path, metadata in _tree_entries(root, task):
+        for path, metadata in _tree_entries(root, task, excluded_identities=excluded_identities):
             inventory[path.relative_to(root)] = metadata
     return inventory
 
 
-def _require_source_unchanged(root, expected, task):
+def _require_source_unchanged(root, expected, task, excluded_identities):
     """Reject publication when the complete source inventory changed mid-copy."""
-    current = _source_inventory(root, task)
+    current = _source_inventory(root, task, excluded_identities)
     if current.keys() != expected.keys():
         raise ValueError(f"Local replacement source changed while copying: {root}")
     for relative, before in expected.items():
@@ -234,14 +237,14 @@ def _copy_regular_file(source, target, check_stop):
     check_stop()
 
 
-def _copy_entry(source, target, task):
+def _copy_entry(source, target, task, excluded_identities):
     assert_no_link_components(source)
     mode = source.lstat().st_mode
     if stat.S_ISREG(mode):
         _copy_regular_file(source, target, lambda: _check_stop(task))
     elif stat.S_ISDIR(mode):
         target.mkdir()
-        for path, metadata in _tree_entries(source, task):
+        for path, metadata in _tree_entries(source, task, excluded_identities=excluded_identities):
             _check_stop(task)
             assert_no_link_components(path)
             output = target / path.relative_to(source)
@@ -270,7 +273,10 @@ def run_local_replacement(action, task, *, protected, locks, allow_kind_change=F
         _require_safe_destination(target, protected)
         original = _stat(target)
         assert_no_link_components(source)
-        source_inventory = _source_inventory(source, task)
+        excluded_identities = frozenset(
+            (device, inode) for _, device, inode in retained_tree_exclusion_entries(locks)
+        )
+        source_inventory = _source_inventory(source, task, excluded_identities)
         if (
             original
             and not allow_kind_change
@@ -283,8 +289,8 @@ def run_local_replacement(action, task, *, protected, locks, allow_kind_change=F
         publishing = False
         recovery_path = None
         try:
-            _copy_entry(source, replacement, task)
-            _require_source_unchanged(source, source_inventory, task)
+            _copy_entry(source, replacement, task, excluded_identities)
+            _require_source_unchanged(source, source_inventory, task, excluded_identities)
             _check_stop(task)
             _require_safe_destination(target, protected)
             publishing = True
