@@ -18,6 +18,8 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.model.script_management.repository_lock import repository_lock
 
+TREE_PUBLICATION_SCHEMA_VERSION = 1
+
 
 @dataclass(frozen=True)
 class TreePublicationEntry:
@@ -159,7 +161,7 @@ def _require_published_content(path, expected, check_stop=lambda: None):
 
 
 def _paths(stage, kind, name):
-    if not name or Path(name).name != name or name in (".", ".."):
+    if not name or "/" in name or "\\" in name or Path(name).name != name or name in (".", ".."):
         raise ValueError("Invalid tree publication entry")
     if kind == "copy":
         return stage / "replacement", stage.parent / name, stage / "previous"
@@ -174,8 +176,93 @@ def _valid_tree_identity(value):
         isinstance(value, list)
         and len(value) == 2
         and all(type(part) is int for part in value)
+        and value[0] >= 0
         and value[1] > 0
     )
+
+
+def _validate_publication_metadata(record, names):
+    """Validate fields shared by publication and recovery before path checks."""
+    version = record.get("version", TREE_PUBLICATION_SCHEMA_VERSION)
+    if type(version) is not int or version != TREE_PUBLICATION_SCHEMA_VERSION:
+        raise ValueError("Unsupported tree publication journal version")
+    if not _valid_tree_identity(record.get("parent")):
+        raise ValueError("Invalid tree publication parent identity")
+    if not _valid_tree_identity(record.get("stage_identity")):
+        raise ValueError("Invalid tree publication workspace identity")
+
+    if "retain_previous" in record and type(record["retain_previous"]) is not bool:
+        raise ValueError("Invalid retained-previous decision")
+    if "published_content" in record:
+        fingerprints = record["published_content"]
+        if not isinstance(fingerprints, dict) or set(fingerprints) != set(names):
+            raise ValueError("Invalid published-content fingerprint map")
+        if any(
+            not isinstance(value, str)
+            or len(value) != 64
+            or any(character not in "0123456789abcdef" for character in value)
+            for value in fingerprints.values()
+        ):
+            raise ValueError("Invalid published-content fingerprint")
+    if "publication_states" in record:
+        states = record["publication_states"]
+        if not isinstance(states, dict) or set(states) != set(names):
+            raise ValueError("Invalid tree publication progress map")
+        if any(value not in {"staged", "publishing", "published"} for value in states.values()):
+            raise ValueError("Invalid tree publication progress state")
+    if "outcome" in record and record["outcome"] not in {"rollback", "published"}:
+        raise ValueError("Invalid completed tree publication outcome")
+    if "rollback_retained" in record:
+        retained = record["rollback_retained"]
+        if (
+            not isinstance(retained, list)
+            or any(not isinstance(name, str) or name not in names for name in retained)
+            or len(set(retained)) != len(retained)
+        ):
+            raise ValueError("Invalid retained rollback entry list")
+    if "retained_at" in record and not isinstance(record["retained_at"], str):
+        raise ValueError("Invalid retained-tree timestamp")
+
+
+def _validate_tree_publication_record(record):
+    """Validate a complete recovery journal before any filesystem mutation."""
+    if not isinstance(record, dict) or type(record.get("done")) is not bool:
+        raise ValueError("Invalid tree publication decision")
+    stage_value = record.get("stage")
+    kind = record.get("kind")
+    raw_entries = record.get("entries")
+    if (
+        not isinstance(stage_value, str)
+        or kind not in {"copy", "zip"}
+        or not isinstance(raw_entries, list)
+    ):
+        raise ValueError("Invalid tree publication journal")
+    stage = Path(stage_value)
+    if (
+        not stage.is_absolute()
+        or ".." in stage.parts
+        or not stage.name.startswith(f".snappy-{kind}-")
+    ):
+        raise ValueError("Invalid tree publication workspace path")
+
+    entries = []
+    for item in raw_entries:
+        if not isinstance(item, list) or len(item) != 3:
+            raise ValueError("Invalid tree publication entry")
+        name, original, staged = item
+        if not isinstance(name, str):
+            raise ValueError("Invalid tree publication entry name")
+        _paths(stage, kind, name)
+        if original is not None and not _valid_tree_identity(original):
+            raise ValueError("Invalid original tree identity")
+        if not _valid_tree_identity(staged):
+            raise ValueError("Invalid staged tree identity")
+        entries.append((name, original, staged))
+    names = [name for name, _, _ in entries]
+    if len(set(names)) != len(names):
+        raise ValueError("Duplicate tree publication entry")
+    _validate_publication_metadata(record, names)
+    return stage, kind, tuple(entries)
 
 
 def _stage_scope_is_identifiable(stage, record):
@@ -258,7 +345,10 @@ def _pending_tree_publications(locks):
             pending.append(_damaged_publication(journal, "Invalid tree publication decision"))
             continue
         try:
-            stage = Path(record["stage"])
+            stage_value = record["stage"]
+            if not isinstance(stage_value, str):
+                raise ValueError("Invalid tree publication workspace path")
+            stage = Path(stage_value)
             kind = record["kind"]
             raw_entries = record["entries"]
             if kind not in {"copy", "zip"} or not isinstance(raw_entries, list):
@@ -269,6 +359,8 @@ def _pending_tree_publications(locks):
                 if not isinstance(item, list) or len(item) != 3:
                     raise ValueError("Invalid tree publication entry")
                 name, original, staged = item
+                if not isinstance(name, str):
+                    raise ValueError("Invalid tree publication entry name")
                 replacement, destination, recovery = _paths(stage, kind, name)
                 if original is not None and not _valid_tree_identity(original):
                     raise ValueError("Invalid original tree identity")
@@ -276,13 +368,17 @@ def _pending_tree_publications(locks):
                     raise ValueError("Invalid staged tree identity")
                 entries.append(TreePublicationEntry(name, destination, recovery, replacement))
                 validated_entries.append((name, original, staged))
+            names = [name for name, _, _ in validated_entries]
+            if len(set(names)) != len(names):
+                raise ValueError("Duplicate tree publication entry")
         except (KeyError, OSError, TypeError, ValueError) as error:
             pending.append(_damaged_publication(journal, error, block_all=True))
             continue
 
         try:
+            _validate_publication_metadata(record, names)
             _verify_stage(stage, record)
-        except (OSError, ValueError) as error:
+        except (KeyError, OSError, TypeError, ValueError) as error:
             pending.append(
                 _damaged_publication(
                     journal,
@@ -612,6 +708,7 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
             for name, expected in entries:
                 _check_destination(_paths(stage, kind, name)[1], expected, check_stop)
             record = {
+                "version": TREE_PUBLICATION_SCHEMA_VERSION,
                 "stage": str(stage),
                 "stage_identity": _identity(stage),
                 "parent": _identity(stage.parent),
@@ -695,9 +792,7 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
 def _recover_tree_publication(journal):
     assert_no_link_components(journal)
     record = json.loads(AtomicFile.read_bytes(journal))
-    if not isinstance(record, dict) or type(record.get("done")) is not bool:
-        raise ValueError("Invalid tree publication decision")
-    stage = Path(record["stage"])
+    stage, _, _ = _validate_tree_publication_record(record)
     if record["done"] is False:
         _rollback(stage, record, rename_and_sync)
         record["outcome"] = "rollback"

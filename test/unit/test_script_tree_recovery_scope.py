@@ -213,6 +213,42 @@ def test_pending_tree_publications_classify_valid_workspace(tmp_path):
     assert recovery.read_text() == "original"
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "remove", "block_all"),
+    [
+        ("stage_identity", None, True, False),
+        ("parent", ["invalid", 2], False, True),
+        ("version", 2, False, False),
+        ("published_content", {"one": "invalid"}, False, False),
+    ],
+)
+def test_incomplete_publication_journals_are_visible_as_damaged(
+    tmp_path, field, value, remove, block_all
+):
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    journal, stage, target, _, _ = _interrupted_copy(destination, locks)
+    record = json.loads(journal.read_text())
+    if remove:
+        record.pop(field)
+    else:
+        record[field] = value
+    AtomicFile.write_bytes(journal, json.dumps(record).encode())
+
+    assert recover_tree_publications(locks) == (str(journal),)
+    [publication] = pending_tree_publications(locks)
+
+    assert publication.journal == journal
+    assert publication.status == "damaged"
+    assert publication.problem
+    assert publication.block_all is block_all
+    if not block_all:
+        assert publication.stage == stage
+        assert publication.entries[0].destination == target
+
+
 @pytest.mark.parametrize("operation", ["copy", "zip"])
 def test_unresolved_journal_blocks_an_overlapping_tree_publication(tmp_path, operation):
     destination = tmp_path / "destination"
