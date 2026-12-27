@@ -10,6 +10,7 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_local_copy import run_local_replacement
 from snappy.model.script_management.execution_tree_publication import (
+    _tree_content_fingerprint,
     pending_tree_publications,
     recover_tree_publications,
 )
@@ -35,6 +36,7 @@ def _interrupted_copy(destination, locks):
         "kind": "copy",
         "done": False,
         "entries": [["one", [original.st_dev, original.st_ino], [staged.st_dev, staged.st_ino]]],
+        "published_content": {"one": _tree_content_fingerprint(replacement, lambda: None)},
     }
     journal = locks / "tree-publication-interrupted.json"
     AtomicFile.write_bytes(journal, json.dumps(record).encode())
@@ -323,3 +325,21 @@ def test_pending_tree_publications_expose_destination_and_recovery_paths(tmp_pat
     assert record.status == "conflict"
     assert record.problem
     assert record.block_all is False
+
+
+def test_pending_tree_publication_classifies_edited_published_content_as_conflict(tmp_path):
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    journal, _, target, _, replacement = _interrupted_copy(destination, locks)
+    target.unlink()
+    replacement.rename(target)
+    target.write_text("edited after publication", encoding="utf-8")
+
+    [publication] = pending_tree_publications(locks)
+
+    assert publication.journal == journal
+    assert publication.status == "conflict"
+    assert publication.problem is not None
+    assert "published content changed" in publication.problem.lower()

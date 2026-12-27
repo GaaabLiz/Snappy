@@ -284,6 +284,9 @@ def _stage_scope_is_identifiable(stage, record):
 
 def _publication_conflict(stage, record):
     """Return a reason when entry identities do not match any safe recovery state."""
+    published_content = record.get("published_content")
+    if not isinstance(published_content, dict):
+        published_content = {}
     for name, original, staged in record["entries"]:
         replacement, destination, recovery = _paths(stage, record["kind"], name)
         current, saved, pending = map(_identity, (destination, recovery, replacement))
@@ -299,6 +302,16 @@ def _publication_conflict(stage, record):
             )
         if not safe:
             return f"Publication entries conflict at {destination}"
+        if pending == staged:
+            try:
+                _require_published_content(replacement, published_content.get(name))
+            except (OSError, ValueError) as error:
+                return str(error)
+        elif current == staged:
+            try:
+                _require_published_content(destination, published_content.get(name))
+            except (OSError, ValueError) as error:
+                return str(error)
     return None
 
 
