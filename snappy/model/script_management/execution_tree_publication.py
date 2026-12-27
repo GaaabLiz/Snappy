@@ -19,6 +19,7 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 from snappy.model.script_management.repository_lock import repository_lock
 
 TREE_PUBLICATION_SCHEMA_VERSION = 1
+TREE_PUBLICATION_PROGRESS_FILENAME = "publication-progress.jsonl"
 
 
 @dataclass(frozen=True)
@@ -198,6 +199,152 @@ def _valid_tree_identity(value):
     )
 
 
+def _publication_progress_path(stage, record):
+    """Return the one allowed append-only progress file for a new journal."""
+    if record.get("publication_progress") != TREE_PUBLICATION_PROGRESS_FILENAME:
+        raise ValueError("Invalid tree publication progress path")
+    path = Path(stage) / TREE_PUBLICATION_PROGRESS_FILENAME
+    assert_no_link_components(path)
+    return path
+
+
+def _create_publication_progress(stage):
+    """Create and durably publish an empty per-entry progress log."""
+    stage = Path(stage)
+    path = stage / TREE_PUBLICATION_PROGRESS_FILENAME
+    assert_no_link_components(path)
+    flags = (
+        os.O_WRONLY
+        | os.O_CREAT
+        | os.O_EXCL
+        | getattr(os, "O_BINARY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
+    descriptor = os.open(path, flags, 0o600)
+    try:
+        os.fsync(descriptor)
+        info = os.fstat(descriptor)
+    finally:
+        os.close(descriptor)
+    sync_directory(stage)
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"Invalid tree publication progress file: {path}")
+    identity = [info.st_dev, info.st_ino]
+    if _identity(path) != identity:
+        raise ValueError(f"Tree publication progress file changed: {path}")
+    return identity
+
+
+def _append_publication_progress(stage, record, name, *, known_names=None):
+    """Durably record that one root entry may now be visible to another process."""
+    if known_names is None:
+        known_names = {item[0] for item in record["entries"]}
+    if name not in known_names:
+        raise ValueError("Unknown tree publication progress entry")
+    path = _publication_progress_path(stage, record)
+    expected = record.get("progress_identity")
+    if not _valid_tree_identity(expected) or _identity(path) != expected:
+        raise ValueError(f"Tree publication progress file changed: {path}")
+    flags = os.O_WRONLY | os.O_APPEND | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    try:
+        opened = os.fstat(descriptor)
+        if [opened.st_dev, opened.st_ino] != expected or not stat.S_ISREG(opened.st_mode):
+            raise ValueError(f"Tree publication progress file changed: {path}")
+        event = (
+            json.dumps({"name": name, "state": "publishing"}, separators=(",", ":")).encode()
+            + b"\n"
+        )
+        remaining = memoryview(event)
+        while remaining:
+            written = os.write(descriptor, remaining)
+            if written <= 0:
+                raise OSError(f"Could not write tree publication progress: {path}")
+            remaining = remaining[written:]
+        os.fsync(descriptor)
+        info = os.fstat(descriptor)
+        if [info.st_dev, info.st_ino] != expected or _identity(path) != expected:
+            raise ValueError(f"Tree publication progress file changed: {path}")
+    finally:
+        os.close(descriptor)
+
+
+def _publication_states(stage, record):
+    """Read legacy inline states or replay the append-only intent log.
+
+    An incomplete final line is ignored because an append interrupted before
+    its newline cannot authorize a rename. A complete malformed line is a
+    damaged journal and remains available for manual recovery.
+    """
+    inline = record.get("publication_states")
+    if isinstance(inline, dict):
+        return inline
+    if "publication_progress" not in record:
+        return None
+
+    names = [name for name, _, _ in record["entries"]]
+    states = dict.fromkeys(names, "staged")
+    path = _publication_progress_path(stage, record)
+    expected = record.get("progress_identity")
+    if not _valid_tree_identity(expected):
+        raise ValueError("Invalid tree publication progress identity")
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    try:
+        opened = os.fstat(descriptor)
+        if [opened.st_dev, opened.st_ino] != expected or not stat.S_ISREG(opened.st_mode):
+            raise ValueError(f"Tree publication progress file changed: {path}")
+        with os.fdopen(descriptor, "rb", closefd=False) as stream:
+            while line := stream.readline(1024 * 1024 + 1):
+                if len(line) > 1024 * 1024:
+                    raise ValueError("Tree publication progress entry is too large")
+                if not line.endswith(b"\n"):
+                    # The writer fsyncs complete lines before any corresponding
+                    # rename. A torn final append therefore cannot authorize a
+                    # publication and is safe to ignore.
+                    break
+                try:
+                    event = json.loads(line)
+                except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                    raise ValueError("Invalid tree publication progress entry") from error
+                if (
+                    not isinstance(event, dict)
+                    or set(event) != {"name", "state"}
+                    or not isinstance(event["name"], str)
+                    or event["name"] not in states
+                    or event["state"] != "publishing"
+                    or states[event["name"]] != "staged"
+                ):
+                    raise ValueError("Invalid tree publication progress transition")
+                states[event["name"]] = "publishing"
+        info = os.fstat(descriptor)
+        if [info.st_dev, info.st_ino] != expected or _identity(path) != expected:
+            raise ValueError(f"Tree publication progress file changed: {path}")
+    finally:
+        os.close(descriptor)
+    return states
+
+
+def _remove_publication_progress(stage, record):
+    """Remove a finished journal's progress log after its recovery decision is durable."""
+    if "publication_progress" not in record:
+        return
+    path = _publication_progress_path(stage, record)
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    expected = record.get("progress_identity")
+    if (
+        not _valid_tree_identity(expected)
+        or [info.st_dev, info.st_ino] != expected
+        or not stat.S_ISREG(info.st_mode)
+    ):
+        raise ValueError(f"Tree publication progress file changed: {path}")
+    path.unlink()
+    sync_directory(Path(stage))
+
+
 def _validate_publication_metadata(record, names):
     """Validate fields shared by publication and recovery before path checks."""
     version = record.get("version", TREE_PUBLICATION_SCHEMA_VERSION)
@@ -222,11 +369,22 @@ def _validate_publication_metadata(record, names):
         ):
             raise ValueError("Invalid published-content fingerprint")
     if "publication_states" in record:
+        if "publication_progress" in record or "progress_identity" in record:
+            raise ValueError("Mixed tree publication progress formats")
         states = record["publication_states"]
         if not isinstance(states, dict) or set(states) != set(names):
             raise ValueError("Invalid tree publication progress map")
         if any(value not in {"staged", "publishing", "published"} for value in states.values()):
             raise ValueError("Invalid tree publication progress state")
+    elif "publication_progress" in record:
+        if record[
+            "publication_progress"
+        ] != TREE_PUBLICATION_PROGRESS_FILENAME or not _valid_tree_identity(
+            record.get("progress_identity")
+        ):
+            raise ValueError("Invalid tree publication progress log")
+    elif "progress_identity" in record:
+        raise ValueError("Tree publication progress identity has no log")
     if "outcome" in record and record["outcome"] not in {"rollback", "published"}:
         raise ValueError("Invalid completed tree publication outcome")
     if "rollback_retained" in record:
@@ -412,6 +570,10 @@ def _pending_tree_publications(locks):
         try:
             _validate_publication_metadata(record, names)
             _verify_stage(stage, record)
+            if not done or (
+                record.get("outcome") == "rollback" and "rollback_retained" not in record
+            ):
+                _publication_states(stage, {**record, "entries": validated_entries})
         except (KeyError, OSError, TypeError, ValueError) as error:
             pending.append(
                 _damaged_publication(
@@ -544,7 +706,7 @@ def _rollback(stage, record, move):
                 conflicts.append(error)
     if conflicts:
         raise OSError(f"Could not finish rollback; recovery files: {stage}") from conflicts[0]
-    states = record.get("publication_states")
+    states = _publication_states(stage, record)
     if isinstance(states, dict):
         exposed = any(
             states.get(name) in {"publishing", "published"} for name, _, _ in record["entries"]
@@ -585,6 +747,7 @@ def _finish(journal, stage, record):
     retained = False
     if _identity(stage) is not None:
         _verify_stage(stage, record)
+        _remove_publication_progress(stage, record)
         outcome = record.get("outcome")
         rollback_names = record.get("rollback_retained", [])
         if outcome == "rollback":
@@ -762,7 +925,6 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                 "parent": _identity(stage.parent),
                 "kind": kind,
                 "done": False,
-                "publication_states": {name: "staged" for name, _ in entries},
                 "entries": [
                     (
                         name,
@@ -794,7 +956,10 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                 )
             record["published_content"] = published_content
             record["published_sizes"] = published_sizes
+            record["publication_progress"] = TREE_PUBLICATION_PROGRESS_FILENAME
+            record["progress_identity"] = _create_publication_progress(stage)
             AtomicFile.write_bytes(journal, json.dumps(record).encode())
+            publication_names = {name for name, _, _ in record["entries"]}
             try:
                 for name, original, staged in record["entries"]:
                     check_stop()
@@ -804,14 +969,11 @@ def publish_tree(stage, kind, entries, locks, check_stop, *, move=rename_and_syn
                         raise ValueError(f"Tree publication entry changed: {target}")
                     expected = destinations[name]
                     _check_destination(target, expected, check_stop)
-                    record["publication_states"][name] = "publishing"
-                    AtomicFile.write_bytes(journal, json.dumps(record).encode())
+                    _append_publication_progress(stage, record, name, known_names=publication_names)
                     if original is not None:
                         move(target, previous, exclusive=True)
                         _check_destination(previous, expected, check_stop, moved=True)
                     move(replacement, target, exclusive=True)
-                    record["publication_states"][name] = "published"
-                    AtomicFile.write_bytes(journal, json.dumps(record).encode())
                 for name, original, _ in record["entries"]:
                     target = _paths(stage, kind, name)[1]
                     _require_published_content(target, published_content.get(name), check_stop)
@@ -859,7 +1021,7 @@ def _recover_tree_publication(journal):
             record["rollback_retained"] = [name for name, _, _ in record["entries"]]
         AtomicFile.write_bytes(journal, json.dumps(record).encode())
     elif record.get("outcome") == "rollback" and "rollback_retained" not in record:
-        states = record.get("publication_states")
+        states = _publication_states(stage, record)
         if isinstance(states, dict):
             exposed = any(
                 states.get(name) in {"publishing", "published"} for name, _, _ in record["entries"]

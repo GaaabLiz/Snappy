@@ -116,6 +116,65 @@ def test_publish_syncs_staged_tree_before_journal_and_renames(tmp_path, monkeypa
     assert target.read_text(encoding="utf-8") == "replacement"
 
 
+def test_zip_publication_uses_linear_append_only_progress_journal(tmp_path, monkeypatch):
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    stage = tmp_path / ".snappy-zip-many-entries"
+    extracted = stage / "extracted"
+    (stage / "previous").mkdir(parents=True)
+    extracted.mkdir()
+    names = [f"entry-{index:03}.txt" for index in range(40)]
+    entries = []
+    for name in names:
+        (extracted / name).write_text(name, encoding="utf-8")
+        entries.append((name, {}))
+
+    journal_writes = []
+    appended_names = []
+    write_bytes = AtomicFile.write_bytes
+    append_progress = publication._append_publication_progress
+
+    def record_journal(path, contents, opener=None):
+        if path.name.startswith("tree-publication-"):
+            journal_writes.append(len(contents))
+        return write_bytes(path, contents, opener=opener)
+
+    def record_progress(path, record, name, *, known_names=None):
+        appended_names.append(name)
+        return append_progress(path, record, name, known_names=known_names)
+
+    monkeypatch.setattr(AtomicFile, "write_bytes", staticmethod(record_journal))
+    monkeypatch.setattr(publication, "_append_publication_progress", record_progress)
+
+    publication.publish_tree(stage, "zip", entries, locks, lambda: None)
+
+    assert appended_names == names
+    assert len(journal_writes) == 2  # Prepared and committed, independent of entry count.
+    assert sum(journal_writes) < 40_000
+    assert all((tmp_path / name).read_text(encoding="utf-8") == name for name in names)
+    assert not list(locks.glob("tree-publication-*.json"))
+    assert not stage.exists()
+
+
+def test_torn_progress_append_does_not_authorize_an_entry(tmp_path):
+    stage = tmp_path / ".snappy-zip-progress-recovery"
+    stage.mkdir()
+    record = {
+        "entries": [("first", None, [1, 1]), ("second", None, [1, 2])],
+        "publication_progress": publication.TREE_PUBLICATION_PROGRESS_FILENAME,
+    }
+    record["progress_identity"] = publication._create_publication_progress(stage)
+    publication._append_publication_progress(stage, record, "first")
+    progress = stage / publication.TREE_PUBLICATION_PROGRESS_FILENAME
+    with progress.open("ab") as stream:
+        stream.write(b'{"name":"second","state":"publishing"')
+
+    assert publication._publication_states(stage, record) == {
+        "first": "publishing",
+        "second": "staged",
+    }
+
+
 def test_stage_sync_failure_keeps_original_and_does_not_journal(tmp_path, monkeypatch):
     locks = tmp_path / "locks"
     locks.mkdir()
