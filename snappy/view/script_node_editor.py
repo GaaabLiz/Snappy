@@ -29,13 +29,13 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.storage.paths import relative_entry_parts
-from snappy.core.scripts.validation import validate_structure
-from snappy.model.script_management.node_data import (
+from snappy.core.scripts.editing.nodes import (
     aliases,
     parse_expression,
     render_expression,
 )
+from snappy.core.scripts.storage.paths import relative_entry_parts
+from snappy.core.scripts.validation import validate_structure
 from snappy.view.common.dialogs import choose_item, show_message
 from snappy.view.common.script_errors import describe_script_error
 from snappy.view.script_action_fields import ZipExtractionFields
