@@ -22,12 +22,17 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 from snappy.core.snap.domain import SnapshotSettings
 from snappy.core.snap.serializer import SnapshotSerializer
 from snappy.core.snap.storage.client_state import client_state_root, stable_identity
+from snappy.core.snap.storage.layout import DELETE_PREFIX, USER_STATE_DIRECTORY
+from snappy.core.snap.storage.layout import (
+    RETAINED_ORIGINALS_FILENAME as RETAINED_ORIGINALS_FILENAME,
+)
+from snappy.core.snap.storage.layout import RETAINED_ORIGINALS_FORMAT as RETAINED_ORIGINALS_FORMAT
+from snappy.core.snap.storage.layout import (
+    SHARED_RETAINED_ORIGINALS_FILENAME as SHARED_RETAINED_ORIGINALS_FILENAME,
+)
 from snappy.core.snap.storage.paths import CATALOGUE_ID_FILENAME
 
-RETAINED_ORIGINALS_FILENAME = ".pyliz_retained_originals.json"
-RETAINED_ORIGINALS_FORMAT = "pyliz-retained-originals"
 RETAINED_ORIGINALS_VERSION = 1
-SHARED_RETAINED_ORIGINALS_FILENAME = ".pyliz_retained_originals_shared.json"
 
 
 def shared_registry_path() -> Path:
@@ -36,7 +41,7 @@ def shared_registry_path() -> Path:
     Returns:
         Path: Shared index path in the current user's home directory.
     """
-    return Path.home() / ".pylizlib" / SHARED_RETAINED_ORIGINALS_FILENAME
+    return Path.home() / USER_STATE_DIRECTORY / SHARED_RETAINED_ORIGINALS_FILENAME
 
 
 @dataclass(frozen=True)
@@ -647,7 +652,7 @@ class RetainedOriginalRegistry:
                 )
             if validate_removal is not None:
                 validate_removal(retained)
-            deletion = retained.with_name(f".pyliz-delete-{uuid4().hex}")
+            deletion = retained.with_name(f"{DELETE_PREFIX}{uuid4().hex}")
             if entry_exists(deletion):
                 raise FileExistsError(deletion)
             record["deletion_path"] = deletion.as_posix()
@@ -657,7 +662,7 @@ class RetainedOriginalRegistry:
             if not isinstance(deletion_value, str) or not Path(deletion_value).is_absolute():
                 raise ValueError("The retained-original deletion path is invalid.")
             deletion = Path(deletion_value)
-            if deletion.parent != retained.parent or not deletion.name.startswith(".pyliz-delete-"):
+            if deletion.parent != retained.parent or not deletion.name.startswith(DELETE_PREFIX):
                 raise ValueError(
                     "The retained-original deletion path is outside its original parent."
                 )
@@ -1174,7 +1179,7 @@ class RetainedOriginalRegistry:
                 not isinstance(deletion_path, str)
                 or not Path(deletion_path).is_absolute()
                 or Path(deletion_path).parent != Path(record["retained_path"]).parent
-                or not Path(deletion_path).name.startswith(".pyliz-delete-")
+                or not Path(deletion_path).name.startswith(DELETE_PREFIX)
             ):
                 raise ValueError(
                     f"Retained-original registry '{path}' contains an invalid deletion path."

@@ -13,6 +13,7 @@ from snappy.core.snap.operation import SnapshotOperationPhase, report_phase
 from snappy.core.snap.serializer import SnapshotSerializer
 from snappy.core.snap.storage.coordination import catalogue_access, observer_callback
 from snappy.core.snap.storage.journal.swaps import publish_snapshot_replacement
+from snappy.core.snap.storage.layout import TRANSACTION_DIRECTORY
 from snappy.core.snap.storage.paths import (
     CLIENT_PATHS_DIRECTORY,
     assert_no_operational_storage,
@@ -260,7 +261,7 @@ def publish_snapshot_tree(
         # Committed cleanup never changes the decision to keep the published tree.
         journal.finalize([backup_path], operation)
         try:
-            (catalogue_root / ".pyliz_transactions").rmdir()
+            (catalogue_root / TRANSACTION_DIRECTORY).rmdir()
         except OSError:
             pass
         return destination_path

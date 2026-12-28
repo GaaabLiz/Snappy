@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from snappy.core.snap.domain import SnapshotSettings
 from snappy.core.snap.serializer import SnapshotSerializer
 from snappy.core.snap.storage.coordination import catalogue_access
+from snappy.core.snap.storage.layout import CLIENT_ID_FILENAME
 
 
 def stable_identity(path: Path) -> str:
@@ -69,7 +70,7 @@ def client_identity(path_catalogue: Path, settings: SnapshotSettings) -> str | N
     if state is None:
         return None
     with catalogue_access(state):
-        return stable_identity(state / ".pyliz_client_id")
+        return stable_identity(state / CLIENT_ID_FILENAME)
 
 
 def local_transaction_scope(

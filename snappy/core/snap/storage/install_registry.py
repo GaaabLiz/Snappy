@@ -9,10 +9,10 @@ from pylizlib.core.os.paths.identity import same_filesystem_entry
 from snappy.core.snap.domain import SnapshotSettings
 from snappy.core.snap.serializer import SnapshotSerializer
 from snappy.core.snap.storage.client_state import client_state_root, stable_identity
+from snappy.core.snap.storage.layout import INSTALL_REGISTRY_FILENAME as INSTALL_REGISTRY_FILENAME
+from snappy.core.snap.storage.layout import INSTALL_REGISTRY_FORMAT as INSTALL_REGISTRY_FORMAT
 from snappy.core.snap.storage.paths import CATALOGUE_ID_FILENAME
 
-INSTALL_REGISTRY_FILENAME = ".pyliz_installed_copies.json"
-INSTALL_REGISTRY_FORMAT = "pyliz-installed-copies"
 INSTALL_REGISTRY_VERSION = 1
 
 

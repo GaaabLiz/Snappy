@@ -26,6 +26,7 @@ from snappy.core.snap.storage.journal.models import (
     VALID_STATES,
     JournalCodec,
 )
+from snappy.core.snap.storage.layout import RECOVERY_OWNER_NAMESPACE
 from snappy.core.snap.storage.tree import is_link_or_junction
 
 _VALID_STATES = VALID_STATES
@@ -423,5 +424,5 @@ def recovery_owner() -> str:
     """
     identifier = machine_identifier()
     return hashlib.sha256(
-        f"pyliz-recovery/{sys.platform}/{identifier.strip().lower()}".encode()
+        f"{RECOVERY_OWNER_NAMESPACE}/{sys.platform}/{identifier.strip().lower()}".encode()
     ).hexdigest()

@@ -8,10 +8,9 @@ from snappy.core.snap.storage.coordination import (
     CATALOGUE_RANGE_LOCK_FILENAME,
 )
 from snappy.core.snap.storage.journal.models import TRANSACTION_DIRECTORY
+from snappy.core.snap.storage.layout import CATALOGUE_ID_FILENAME as CATALOGUE_ID_FILENAME
+from snappy.core.snap.storage.layout import CLIENT_PATHS_DIRECTORY as CLIENT_PATHS_DIRECTORY
 from snappy.core.snap.storage.tree import is_link_or_junction
-
-CLIENT_PATHS_DIRECTORY = ".pyliz_client_paths"
-CATALOGUE_ID_FILENAME = ".pyliz_catalogue_id"
 
 
 def is_transaction_storage_name(name: str) -> bool:

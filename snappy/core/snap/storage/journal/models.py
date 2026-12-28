@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from snappy.core.snap.domain import validate_directory_component
+from snappy.core.snap.storage.layout import TRANSACTION_DIRECTORY as TRANSACTION_DIRECTORY
 
-TRANSACTION_DIRECTORY = ".pyliz_transactions"
 JOURNAL_FILENAME = "journal.json"
 TRACKED_REPLACEMENT_OPERATIONS = {
     "install",

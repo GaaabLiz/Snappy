@@ -31,9 +31,11 @@ from snappy.core.snap.operation import (
     with_operation_feedback,
     without_operation_feedback,
 )
+from snappy.core.snap.storage.layout import CATALOGUE_LOCK_FILENAME as CATALOGUE_LOCK_FILENAME
+from snappy.core.snap.storage.layout import (
+    CATALOGUE_RANGE_LOCK_FILENAME as CATALOGUE_RANGE_LOCK_FILENAME,
+)
 
-CATALOGUE_LOCK_FILENAME = ".pyliz_snapshot.lock"
-CATALOGUE_RANGE_LOCK_FILENAME = ".pyliz_catalogue.lock"
 _WAIT_INTERVAL_SECONDS = 0.1
 _in_observer = ContextVar("snapshot_observer", default=False)
 

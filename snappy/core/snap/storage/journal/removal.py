@@ -17,6 +17,7 @@ from snappy.core.snap.storage.journal.record import (
     SnapshotTransactionJournal,
     TransactionRecoveryError,
 )
+from snappy.core.snap.storage.layout import REMOVAL_RECOVERY_PREFIX, REMOVING_PREFIX
 
 
 def removal_displacement(
@@ -33,7 +34,7 @@ def removal_displacement(
         Path: Generated sibling used to retain the original directory before commit.
     """
     retain = journal.payload["payload"].get("retain_displaced", False)
-    prefix = ".pyliz-removal-recovery-" if retain else ".pyliz_removing_"
+    prefix = REMOVAL_RECOVERY_PREFIX if retain else REMOVING_PREFIX
     return destination.with_name(f"{prefix}{journal.workspace.name}_{index}")
 
 

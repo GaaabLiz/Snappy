@@ -11,9 +11,9 @@ from snappy.core.snap.domain import (
     Snapshot,
     validate_directory_component,
 )
+from snappy.core.snap.storage.layout import BACKUP_MANIFEST_FORMAT as BACKUP_MANIFEST_FORMAT
+from snappy.core.snap.storage.layout import BACKUP_MANIFEST_NAME as BACKUP_MANIFEST_NAME
 
-BACKUP_MANIFEST_NAME = ".pyliz_backup_manifest.json"
-BACKUP_MANIFEST_FORMAT = "pyliz-snapshot-backup"
 BACKUP_MANIFEST_VERSION = 1
 LEGACY_ASSOCIATED_DIRECTORIES_MANIFEST = ".pyliz_ad_manifest.json"
 LEGACY_ASSOCIATED_DIRECTORIES_MANIFEST_FORMAT = "pyliz-associated-directories"
