@@ -21,13 +21,13 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
+from snappy.core.scripts.storage.locking import repository_lock
 from snappy.model.script_management.repository_content import (
     RepositoryContent,
     _portable_name,
     read_repository,
 )
 from snappy.model.script_management.repository_journal import recover_repository
-from snappy.model.script_management.repository_lock import repository_lock
 
 _ID = re.compile(r"[0-9a-f]{32}\Z")
 
