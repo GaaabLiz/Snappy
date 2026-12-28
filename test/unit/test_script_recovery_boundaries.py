@@ -274,3 +274,30 @@ def test_restore_outer_then_backup_excludes_relocated_recovery(layout, library):
         assert f"source/{relative.as_posix()}" not in archive.namelist()
         assert all(archive.read(name) != preserved.encode() for name in archive.namelist())
     assert (outer.recovery_path / relative).read_text() == preserved
+
+
+@pytest.mark.parametrize("restore", [False, True])
+def test_copy_preserves_hard_link_to_library_original(layout, restore):
+    local = layout.source / "a"
+    local.write_text("local content")
+    (layout.source / "keep.txt").hardlink_to(local)
+    layout.catalogue.install(layout.snapshot, clear_destination=False)
+    [original] = layout.catalogue.list_retained_originals()
+    assert original.retained_path.samefile(layout.source / "keep.txt")
+
+    if restore:
+        replace(layout.incoming, layout.source, layout.locks)
+        outer = next(
+            v for v in retained_tree_versions(layout.locks) if v.destination == layout.source
+        )
+        restore_retained_tree_version(outer.id, TASK, protected=(), locks=layout.locks)
+        result = layout.source
+        parked = outer.recovery_path / original.retained_path.name
+        assert parked.read_text() == "local content"
+    else:
+        result = layout.root / "clone"
+        replace(layout.source, result, layout.locks)
+
+    assert {path.name for path in result.iterdir()} == {"a", "keep.txt"}
+    assert (result / "a").read_text() == "original"
+    assert (result / "keep.txt").read_text() == "local content"
