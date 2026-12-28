@@ -6,8 +6,8 @@ import stat
 import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
+from snappy.core.scripts.actions.files import FileActionCancelled
 from snappy.core.scripts.recovery import tree_publication as publication
-from snappy.model.script_management.execution_file_action import FileActionCancelled
 
 
 def test_staged_tree_flushes_files_before_directories_bottom_up(tmp_path, monkeypatch):

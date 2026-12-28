@@ -7,6 +7,11 @@ from zipfile import ZipFile
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.actions.local_copy import (
+    restore_retained_tree_version,
+    run_local_backup,
+    run_local_replacement,
+)
 from snappy.core.scripts.recovery.tree_versions import (
     delete_catalogue_retained_original,
     delete_retained_tree_version,
@@ -16,11 +21,6 @@ from snappy.core.scripts.recovery.tree_versions import (
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 from snappy.model import catalogue_commands
 from snappy.model.script_management.catalogue_backup import CatalogueBackupHandler
-from snappy.model.script_management.execution_local_copy import (
-    restore_retained_tree_version,
-    run_local_backup,
-    run_local_replacement,
-)
 
 TASK = SimpleNamespace(is_cancelled=False)
 

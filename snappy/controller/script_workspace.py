@@ -18,6 +18,7 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.repositories import RepositoryManagerController
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.actions.local_copy import restore_retained_tree_version
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.definitions.store import (
     DefinitionKey,
@@ -65,7 +66,6 @@ from snappy.core.scripts.repositories.exchange import (
     verify_repository_snapshot,
 )
 from snappy.core.scripts.repositories.operations import RepositoryOperations
-from snappy.model.script_management.execution_local_copy import restore_retained_tree_version
 from snappy.view.common.dialogs import (
     choose_detailed_item,
     choose_item,

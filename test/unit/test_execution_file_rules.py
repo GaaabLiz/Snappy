@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_file_rules import transform_file_action
+from snappy.core.scripts.actions.file_rules import transform_file_action
 
 
 def test_literal_requires_one_match():

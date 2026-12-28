@@ -6,11 +6,11 @@ from zipfile import ZipFile
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.actions import archives as execution_zip
+from snappy.core.scripts.actions.files import FileActionCancelled
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
-from snappy.model.script_management import execution_zip
-from snappy.model.script_management.execution_file_action import FileActionCancelled
 from snappy.model.script_management.execution_service import ExecutionService
 
 

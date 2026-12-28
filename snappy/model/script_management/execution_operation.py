@@ -13,18 +13,18 @@ from pylizlib.qt.handler.operation_domain import OperationInfo, OperationStatus
 from pylizlib.qt.processes import CommandCancelled, CommandResult
 
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.execution.preparation import PreparedExecution
-from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
-from snappy.model.script_management.catalogue_backup import ScriptBackupResult
-from snappy.model.script_management.execution_file_action import (
+from snappy.core.scripts.actions.archives import ZipExtractionResult
+from snappy.core.scripts.actions.files import (
     FileActionCancelled,
     FileActionResult,
 )
-from snappy.model.script_management.execution_local_copy import (
+from snappy.core.scripts.actions.local_copy import (
     LocalBackupResult,
     LocalReplacementResult,
 )
-from snappy.model.script_management.execution_zip import ZipExtractionResult
+from snappy.core.scripts.execution.preparation import PreparedExecution
+from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
+from snappy.model.script_management.catalogue_backup import ScriptBackupResult
 
 
 class ActionTask(Task):

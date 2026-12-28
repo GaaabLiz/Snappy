@@ -1208,8 +1208,8 @@ def test_workspace_shows_unavailable_definition_and_explains_blocked_removal(
 def test_workspace_can_manually_delete_a_registered_previous_version(qtbot, tmp_path, monkeypatch):
     from types import SimpleNamespace
 
+    from snappy.core.scripts.actions.local_copy import run_local_replacement
     from snappy.core.scripts.recovery.tree_versions import retained_tree_versions
-    from snappy.model.script_management.execution_local_copy import run_local_replacement
 
     store, history, service = setup_workspace(tmp_path)
     source = tmp_path / "source"
@@ -1350,8 +1350,8 @@ def test_workspace_can_remove_damaged_registry_reference_without_deleting_files(
 def test_workspace_can_open_a_registered_previous_version_folder(qtbot, tmp_path, monkeypatch):
     from types import SimpleNamespace
 
+    from snappy.core.scripts.actions.local_copy import run_local_replacement
     from snappy.core.scripts.recovery.tree_versions import retained_tree_versions
-    from snappy.model.script_management.execution_local_copy import run_local_replacement
 
     store, history, service = setup_workspace(tmp_path)
     source = tmp_path / "source"
@@ -1471,8 +1471,8 @@ def test_workspace_can_open_and_manually_delete_a_rollback_copy(qtbot, tmp_path,
 def test_workspace_can_restore_a_registered_previous_version(qtbot, tmp_path, monkeypatch):
     from types import SimpleNamespace
 
+    from snappy.core.scripts.actions.local_copy import run_local_replacement
     from snappy.core.scripts.recovery.tree_versions import retained_tree_versions
-    from snappy.model.script_management.execution_local_copy import run_local_replacement
 
     store, history, service = setup_workspace(tmp_path)
     source = tmp_path / "source"

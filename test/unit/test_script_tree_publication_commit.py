@@ -10,9 +10,9 @@ import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.actions.archives import run_zip_extraction
+from snappy.core.scripts.actions.local_copy import run_local_replacement
 from snappy.core.scripts.recovery import tree_publication as execution_tree_publication
-from snappy.model.script_management.execution_local_copy import run_local_replacement
-from snappy.model.script_management.execution_zip import run_zip_extraction
 
 
 class _SimulatedCrash(BaseException):
@@ -92,11 +92,12 @@ def test_late_write_before_journal_commit_remains_in_recovery_copy(tmp_path, mon
 @pytest.mark.skipif(os.name == "nt", reason="Windows sharing flags prevent this open-handle race.")
 @pytest.mark.parametrize("kind", ["copy", "zip"])
 def test_rollback_cleanup_keeps_late_write_in_registered_recovery_copy(tmp_path, monkeypatch, kind):
+    from snappy.core.scripts.actions import archives as execution_zip
+    from snappy.core.scripts.actions import local_copy as execution_local_copy
     from snappy.core.scripts.recovery.tree_versions import (
         delete_retained_tree_version,
         retained_tree_versions,
     )
-    from snappy.model.script_management import execution_local_copy, execution_zip
 
     destination = tmp_path / "destination"
     destination.mkdir()
