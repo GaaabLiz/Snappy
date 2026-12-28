@@ -16,7 +16,8 @@ from snappy.core.scripts.execution.preparation import PreparedExecution
 class ShellActionHandler:
     """Execute CLI nodes with the run's captured definitions and directory.
 
-    ``output`` receives the node ID and text; ``on_terminal`` is required for interactive commands. The handler itself does not open widgets.
+    ``output`` receives the node ID and text; ``on_terminal`` is required
+    for interactive commands. The handler itself does not open widgets.
     """
 
     def __init__(
