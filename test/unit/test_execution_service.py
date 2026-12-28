@@ -282,7 +282,7 @@ def test_interactive_terminal_receives_input(qtbot, tmp_path):
 def test_stop_during_preparation_does_not_start_command(qtbot, tmp_path, monkeypatch):
     from threading import Event
 
-    from snappy.model.script_management import execution_service as module
+    from snappy.core.scripts.execution import engine as module
 
     executable = shutil.which("sh")
     if not executable:
@@ -335,8 +335,8 @@ def test_stop_during_preparation_does_not_start_command(qtbot, tmp_path, monkeyp
 def test_history_and_directory_io_run_outside_gui_thread(qtbot, tmp_path, monkeypatch):
     import threading
 
+    from snappy.core.scripts.execution import engine as module
     from snappy.core.scripts.history.store import HistoryLease
-    from snappy.model.script_management import execution_service as module
 
     executable = shutil.which("sh")
     if not executable:
@@ -393,8 +393,8 @@ def test_history_and_directory_io_run_outside_gui_thread(qtbot, tmp_path, monkey
 
 @pytest.mark.parametrize("exit_code", [0, 7])
 def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, monkeypatch, exit_code):
+    from snappy.core.scripts.execution import engine as execution_service_module
     from snappy.core.scripts.execution.output import FileBackedText
-    from snappy.model.script_management import execution_service as execution_service_module
 
     executable = shutil.which("sh")
     if not executable:
