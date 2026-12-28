@@ -108,17 +108,22 @@ def _unchanged(path, previous):
     )
 
 
-def _tree_entries(root, task, *, excluded_paths=(), excluded_identities=frozenset()):
+def _tree_entries(root, task, *, excluded_paths=(), recovery_entries=None):
     device = root.lstat().st_dev
 
     excluded = frozenset(Path(path).absolute() for path in excluded_paths)
 
     def check(path, metadata):
         _check_stop(task)
-        if path in excluded or (
-            path != root and (metadata.st_dev, metadata.st_ino) in excluded_identities
-        ):
+        if path in excluded:
             return False
+        if recovery_entries is not None and path != root:
+            exact_paths, stage_ids = recovery_entries
+            identity = (metadata.st_dev, metadata.st_ino)
+            if exact_paths.get(path) == identity:
+                return False
+            if stat.S_ISDIR(metadata.st_mode) and identity in stage_ids:
+                return False
         if not (stat.S_ISDIR(metadata.st_mode) or stat.S_ISREG(metadata.st_mode)):
             raise ValueError(f"Unsupported filesystem entry: {path}")
         if path != root and (
@@ -164,21 +169,21 @@ def _check_retained_original_entries(entries: tuple[tuple[Path, int, int], ...])
             raise ValueError(f"A retained original changed while archiving: {path}")
 
 
-def _source_inventory(root, task, excluded_identities):
+def _source_inventory(root, task, recovery_entries):
     """Record every source entry before copying so later versions can be compared."""
     root_info = root.lstat()
     if not (stat.S_ISDIR(root_info.st_mode) or stat.S_ISREG(root_info.st_mode)):
         raise ValueError("The source must be a regular file or folder")
     inventory = {Path("."): root_info}
     if stat.S_ISDIR(root_info.st_mode):
-        for path, metadata in _tree_entries(root, task, excluded_identities=excluded_identities):
+        for path, metadata in _tree_entries(root, task, recovery_entries=recovery_entries):
             inventory[path.relative_to(root)] = metadata
     return inventory
 
 
-def _require_source_unchanged(root, expected, task, excluded_identities):
+def _require_source_unchanged(root, expected, task, recovery_entries):
     """Reject publication when the complete source inventory changed mid-copy."""
-    current = _source_inventory(root, task, excluded_identities)
+    current = _source_inventory(root, task, recovery_entries)
     if current.keys() != expected.keys():
         raise ValueError(f"Local replacement source changed while copying: {root}")
     for relative, before in expected.items():
@@ -240,14 +245,14 @@ def _copy_regular_file(source, target, check_stop):
     check_stop()
 
 
-def _copy_entry(source, target, task, excluded_identities):
+def _copy_entry(source, target, task, recovery_entries):
     assert_no_link_components(source)
     mode = source.lstat().st_mode
     if stat.S_ISREG(mode):
         _copy_regular_file(source, target, lambda: _check_stop(task))
     elif stat.S_ISDIR(mode):
         target.mkdir()
-        for path, metadata in _tree_entries(source, task, excluded_identities=excluded_identities):
+        for path, metadata in _tree_entries(source, task, recovery_entries=recovery_entries):
             _check_stop(task)
             assert_no_link_components(path)
             output = target / path.relative_to(source)
@@ -282,15 +287,16 @@ def run_local_replacement(
         if source.is_dir():
             registry = RetainedOriginalRegistry(locks)
             if restore_recovery:
-                source_entries += registry.nested_source_entries(source)
+                source_entries += registry.nested_source_entries(source, previous_root=target)
             else:
                 source_entries += _verified_retained_original_entries(
                     source, registry.active_source_entries()
                 )
-        excluded_identities = frozenset((device, inode) for _, device, inode in source_entries)
-        if restore_recovery:
-            excluded_identities |= registered_tree_stage_identities(locks)
-        source_inventory = _source_inventory(source, task, excluded_identities)
+        recovery_entries = (
+            {path: (device, inode) for path, device, inode in source_entries},
+            registered_tree_stage_identities(locks) if restore_recovery else frozenset(),
+        )
+        source_inventory = _source_inventory(source, task, recovery_entries)
         if (
             original
             and not allow_kind_change
@@ -303,8 +309,8 @@ def run_local_replacement(
         publishing = False
         recovery_path = None
         try:
-            _copy_entry(source, replacement, task, excluded_identities)
-            _require_source_unchanged(source, source_inventory, task, excluded_identities)
+            _copy_entry(source, replacement, task, recovery_entries)
+            _require_source_unchanged(source, source_inventory, task, recovery_entries)
             _check_stop(task)
             _require_safe_destination(target, protected)
             publishing = True
