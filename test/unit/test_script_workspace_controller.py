@@ -98,7 +98,7 @@ def test_workspace_plays_and_dismisses_finished_run(qtbot, tmp_path):
     run_id = history.entries()[0].id
     controller.detail(run_id)
     dialog = controller.view.history_dialog
-    qtbot.waitUntil(lambda: dialog.selected_id() == run_id or errors, timeout=5000)
+    qtbot.waitUntil(lambda: dialog.selected_id() == run_id or bool(errors), timeout=5000)
     assert not errors, [repr(error) for error in errors]
     qtbot.waitUntil(lambda: dialog.dismiss.isVisible(), timeout=5000)
     qtbot.waitUntil(lambda: "play" in dialog._sections, timeout=5000)
