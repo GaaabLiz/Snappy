@@ -285,3 +285,5 @@ Output
 .vscode/
 /temp/*
 .build/
+
+/test_local/
