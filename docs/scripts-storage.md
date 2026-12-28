@@ -1,6 +1,6 @@
 # Archivio delle definizioni Scripts
 
-Questo documento descrive il servizio di salvataggio delle definizioni, utilizzabile senza aprire l'interfaccia, il catalogo o i dati dell'applicazione. Le classi sono in `snappy.model.script_management.definition_store` e `definition_journal`.
+Questo documento descrive il servizio di salvataggio delle definizioni, utilizzabile senza aprire l'interfaccia, il catalogo o i dati dell'applicazione. Le classi sono in `snappy.core.scripts.definitions.store` e `snappy.core.scripts.definitions.journal`.
 
 ## Perimetro v2 e migrazione
 
