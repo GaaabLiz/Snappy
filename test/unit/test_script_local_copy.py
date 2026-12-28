@@ -8,22 +8,20 @@ import pytest
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.history.store import ExecutionHistory
-from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
-from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
-from snappy.model.catalogue_commands import sync_snapshot
-from snappy.model.script_management import (
-    execution_local_copy,
-    execution_tree_cleanup,
-    execution_tree_versions,
-)
-from snappy.model.script_management.execution_service import ExecutionService
-from snappy.model.script_management.execution_tree_versions import (
+from snappy.core.scripts.recovery import tree_cleanup as execution_tree_cleanup
+from snappy.core.scripts.recovery import tree_versions as execution_tree_versions
+from snappy.core.scripts.recovery.tree_versions import (
     RetainedTreeSizeCancelled,
     delete_retained_tree_version,
     measure_retained_tree_version_size,
     remove_retained_tree_version_reference,
     retained_tree_versions,
 )
+from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
+from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
+from snappy.model.catalogue_commands import sync_snapshot
+from snappy.model.script_management import execution_local_copy
+from snappy.model.script_management.execution_service import ExecutionService
 
 
 @pytest.mark.parametrize("existing", [False, True])

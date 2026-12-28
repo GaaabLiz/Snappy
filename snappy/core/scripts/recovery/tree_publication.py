@@ -16,8 +16,15 @@ from pylizlib.core.os.filesystem.locking import FileLockBusyError
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
+from snappy.core.scripts.recovery import tree_versions
+from snappy.core.scripts.recovery.tree_cleanup import remove_directory_tree
+from snappy.core.scripts.recovery.tree_identity import (
+    _identity,
+    _paths,
+    _valid_tree_identity,
+    _verify_stage,
+)
 from snappy.core.scripts.storage.locking import repository_lock
-from snappy.model.script_management.execution_tree_cleanup import remove_directory_tree
 
 TREE_PUBLICATION_SCHEMA_VERSION = 1
 TREE_PUBLICATION_PROGRESS_FILENAME = "publication-progress.jsonl"
@@ -44,15 +51,6 @@ class TreePublicationRecovery:
     status: str = "valid"
     problem: str | None = None
     block_all: bool = False
-
-
-def _identity(path):
-    assert_no_link_components(path)
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return None
-    return [info.st_dev, info.st_ino]
 
 
 def _version(info):
@@ -188,27 +186,6 @@ def _require_published_content(path, expected, check_stop=lambda: None):
         raise OSError(f"Published content proof is unavailable; recovery files: {path}")
     if _tree_content_fingerprint(path, check_stop) != expected:
         raise OSError(f"Published content changed; recovery files: {path}")
-
-
-def _paths(stage, kind, name):
-    if not name or "/" in name or "\\" in name or Path(name).name != name or name in (".", ".."):
-        raise ValueError("Invalid tree publication entry")
-    if kind == "copy":
-        return stage / "replacement", stage.parent / name, stage / "previous"
-    if kind == "zip":
-        return stage / "extracted" / name, stage.parent / name, stage / "previous" / name
-    raise ValueError("Invalid tree publication kind")
-
-
-def _valid_tree_identity(value):
-    """Check the two persisted identity fields for a tree publication entry."""
-    return (
-        isinstance(value, list)
-        and len(value) == 2
-        and all(type(part) is int for part in value)
-        and value[0] >= 0
-        and value[1] > 0
-    )
 
 
 def _publication_progress_path(stage, record):
@@ -709,17 +686,6 @@ def _paths_overlap(first, second):
     return common == first or common == second
 
 
-def _verify_stage(stage, record):
-    if (
-        not stage.is_absolute()
-        or ".." in stage.parts
-        or not stage.name.startswith(f".snappy-{record['kind']}-")
-        or _identity(stage.parent) != record["parent"]
-        or _identity(stage) != record["stage_identity"]
-    ):
-        raise ValueError(f"Tree publication workspace changed: {stage}")
-
-
 def _rollback(stage, record, move):
     _verify_stage(stage, record)
     conflicts = []
@@ -764,12 +730,10 @@ def _remove_journal(journal):
 
 def _register_retained_versions(journal, stage, record, *, role="previous"):
     """Record retained trees and persist any failure for the recovery UI."""
-    from snappy.model.script_management.execution_tree_versions import (
-        register_retained_tree_versions,
-    )
-
     try:
-        register_retained_tree_versions(journal.parent, journal, stage, record, role=role)
+        tree_versions.register_retained_tree_versions(
+            journal.parent, journal, stage, record, role=role
+        )
     except Exception as error:
         record["registration_error"] = f"{type(error).__name__}: {error}"
         try:

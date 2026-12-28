@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from snappy.model.script_management.execution_tree_publication import recover_tree_publications
+from snappy.core.scripts.recovery.tree_publication import recover_tree_publications
 
 WORKER = """
 import os
@@ -35,7 +35,7 @@ def interrupt(source, target, **kwargs):
 
 module.rename_and_sync = interrupt
 if stop_at == 0:
-    from snappy.model.script_management import execution_tree_publication
+    from snappy.core.scripts.recovery import tree_publication as execution_tree_publication
     execution_tree_publication._finish = lambda *_: os._exit(37)
 task = SimpleNamespace(is_cancelled=False)
 options = dict(protected=(), locks=root / "locks")
@@ -103,7 +103,7 @@ def test_restart_restores_tree_action(tmp_path, kind, move, rollback):
     }
     recoveries = list(destination.glob(".snappy-*"))
     assert len(recoveries) == 1
-    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+    from snappy.core.scripts.recovery.tree_versions import retained_tree_versions
 
     versions = retained_tree_versions(locks)
     if move == 0:

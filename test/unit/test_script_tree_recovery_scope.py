@@ -8,12 +8,12 @@ import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_local_copy import run_local_replacement
-from snappy.model.script_management.execution_tree_publication import (
+from snappy.core.scripts.recovery.tree_publication import (
     _tree_content_fingerprint,
     pending_tree_publications,
     recover_tree_publications,
 )
+from snappy.model.script_management.execution_local_copy import run_local_replacement
 from snappy.model.script_management.execution_zip import run_zip_extraction
 
 

@@ -14,11 +14,11 @@ from pylizlib.core.os.filesystem.locking import FileLock
 from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical_system_path
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_file_action import FileActionCancelled
-from snappy.model.script_management.execution_tree_publication import (
+from snappy.core.scripts.recovery.tree_publication import (
     capture_destination,
     publish_tree,
 )
+from snappy.model.script_management.execution_file_action import FileActionCancelled
 
 
 @dataclass(frozen=True)

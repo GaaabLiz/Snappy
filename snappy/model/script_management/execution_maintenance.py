@@ -11,12 +11,12 @@ from PySide6.QtCore import QObject, Signal
 
 from snappy.core.scripts.history.retention import expire_execution_logs
 from snappy.core.scripts.history.store import ExecutionHistory
+from snappy.core.scripts.recovery.cleanup import clean_expired_directories
 from snappy.core.scripts.recovery.deferred import (
     recover_deferred_publications,
 )
 from snappy.core.scripts.recovery.publication import ExecutionPublications
-from snappy.model.script_management.execution_cleanup import clean_expired_directories
-from snappy.model.script_management.execution_tree_publication import (
+from snappy.core.scripts.recovery.tree_publication import (
     pending_tree_publications,
     recover_tree_publications,
     tree_publication_affects_path,
