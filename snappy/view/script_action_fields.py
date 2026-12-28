@@ -18,7 +18,7 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.view.script_inspector_section import ScriptInspectorSection
 
 

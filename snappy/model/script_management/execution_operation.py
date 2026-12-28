@@ -12,7 +12,7 @@ from pylizlib.qt.handler.operation_core import Operation, Task
 from pylizlib.qt.handler.operation_domain import OperationInfo, OperationStatus
 from pylizlib.qt.processes import CommandCancelled, CommandResult
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
 from snappy.model.script_management.catalogue_backup import ScriptBackupResult
 from snappy.model.script_management.execution_file_action import (

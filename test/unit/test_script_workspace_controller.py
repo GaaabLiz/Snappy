@@ -6,7 +6,7 @@ import pytest
 
 from snappy.controller import script_workspace
 from snappy.controller.script_workspace import ScriptWorkspaceController
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.definition_store import (
     DefinitionChange,
     DefinitionStore,

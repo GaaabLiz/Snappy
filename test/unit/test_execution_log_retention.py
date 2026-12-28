@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from pylizlib.core.log.run_logs import RunLogStore
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_log_retention import expire_execution_logs
 

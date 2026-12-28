@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.catalogue_events import execute_catalogue_event
 from snappy.model.script_management.event_capture import build_event, capture_catalogue_snapshot
 

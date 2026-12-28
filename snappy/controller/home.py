@@ -31,7 +31,7 @@ class HomeController:
 
     def update_script_definitions(self, scripts):
         """Count manual and enabled automatic starts independently for mixed scripts."""
-        from snappy.domain import script_definitions as definitions
+        from snappy.core.scripts import domain as definitions
 
         automatic = sum(
             script.automatic_enabled

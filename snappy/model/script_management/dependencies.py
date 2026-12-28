@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from uuid import uuid4
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 
 
 class DependencyStatus(StrEnum):

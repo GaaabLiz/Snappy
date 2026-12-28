@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from PySide6.QtWidgets import QWidget
 
-from snappy.domain.script_definitions import PreviousValue
+from snappy.core.scripts.domain import PreviousValue
 from snappy.view.exchange_options import ExchangeOptionsDialog
 from test.unit.test_script_definitions import CMD, NOW, SCRIPT, VAR
 

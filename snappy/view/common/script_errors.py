@@ -5,7 +5,7 @@ from json import JSONDecodeError
 from pylizlib.core.os.filesystem.locking import FileLockBusyError
 
 from snappy.application.i18n import tr
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.definition_journal import PendingTransactionError
 from snappy.model.script_management.definition_store import (
     DefinitionRemovalBlocked,

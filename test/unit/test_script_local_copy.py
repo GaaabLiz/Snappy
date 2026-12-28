@@ -5,8 +5,8 @@ from zipfile import ZipFile
 
 import pytest
 
+from snappy.core.scripts import domain as d
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
-from snappy.domain import script_definitions as d
 from snappy.model.catalogue_commands import sync_snapshot
 from snappy.model.script_management import (
     execution_local_copy,

@@ -7,7 +7,7 @@ import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.definition_store import (
     DefinitionKey,
     DefinitionKind,

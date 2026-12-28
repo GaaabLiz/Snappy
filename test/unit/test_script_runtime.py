@@ -6,8 +6,8 @@ from threading import Thread
 import pytest
 from pylizlib.core.os.shells import Shell, ShellProfile
 
+from snappy.core.scripts import domain as d
 from snappy.core.snap import SnapshotCatalogue
-from snappy.domain import script_definitions as d
 from snappy.model.script_management.definition_store import DefinitionChange
 from snappy.model.script_management.event_bridge import CatalogueEventRequest
 from snappy.model.script_management.runtime import ScriptRuntime

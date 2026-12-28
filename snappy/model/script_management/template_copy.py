@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 
 
 def copy_template(script: d.Script, repository: str, revision: str) -> d.Script:

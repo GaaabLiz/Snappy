@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from pylizlib.core.os.shells import Shell, ShellProfile
 from PySide6.QtWidgets import QWidget
 
-from snappy.domain.script_definitions import Command
+from snappy.core.scripts.domain import Command
 from snappy.view import command_definition_editor as editor_module
 from snappy.view import scripts_commands
 

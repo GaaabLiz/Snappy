@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from snappy.domain.script_definitions import PreviousValue
+from snappy.core.scripts.domain import PreviousValue
 from snappy.model.script_management.exchange_preparation import VariableSharing, prepare_exchange
 from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 from test.unit.test_script_definitions import CMD, NOW, SCRIPT, VAR

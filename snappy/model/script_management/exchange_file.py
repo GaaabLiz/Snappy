@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.serialization import deserialize_resource
 
 MAX_EXCHANGE_BYTES = 8 * 1024 * 1024

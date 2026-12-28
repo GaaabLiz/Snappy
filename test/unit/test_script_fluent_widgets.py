@@ -14,7 +14,7 @@ from qfluentwidgets import (
     TransparentDropDownPushButton,
 )
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.view.script_card import ScriptCard
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_workspace import ScriptWorkspace

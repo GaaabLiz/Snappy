@@ -14,7 +14,7 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 
 EVENTS = (
     (

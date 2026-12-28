@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import datetime
 
-from snappy.domain.script_definitions import (
+from snappy.core.scripts.domain import (
     PreviousValue,
     Variable,
     VariableType,

@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management import execution_cleanup
 from snappy.model.script_management.execution_cleanup import clean_expired_directories
 from snappy.model.script_management.execution_directory import select_working_directory

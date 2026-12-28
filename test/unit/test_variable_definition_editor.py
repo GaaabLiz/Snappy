@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from PySide6.QtWidgets import QWidget
 
-from snappy.domain.script_definitions import PreviousValue, Variable, VariableType
+from snappy.core.scripts.domain import PreviousValue, Variable, VariableType
 from snappy.view import variable_definition_editor
 from snappy.view.variable_definition_editor import VariableDefinitionEditor
 

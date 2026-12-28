@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_history import ExecutionHistory
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -67,7 +67,7 @@ def test_process_crash_releases_run_lock(tmp_path):
 import os, sys
 from datetime import datetime, timezone
 from pathlib import Path
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_history import ExecutionHistory
 now = datetime.now(timezone.utc)
 script = d.Script("job", "Job", "Ada", now, now,
@@ -124,7 +124,7 @@ def test_existing_history_defaults_to_unmanaged_directory(tmp_path):
 def test_dismissal_requires_finished_run_and_keeps_maintenance_record(tmp_path):
     from dataclasses import replace
 
-    from snappy.domain import script_definitions as d
+    from snappy.core.scripts import domain as d
 
     history = ExecutionHistory(tmp_path / "history.sqlite")
     assert not history.dismiss_finished(uuid4().hex)

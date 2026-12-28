@@ -2,7 +2,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_file_target import resolve_file_target
 
 

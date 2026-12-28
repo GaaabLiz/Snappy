@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
-from snappy.domain.script_definitions import Repository
+from snappy.core.scripts.domain import Repository
 from snappy.model.script_management.repository_checkout import CheckoutList, CreatedCheckout
 from snappy.model.script_management.repository_content import RepositoryContent
 from snappy.view.repository_manager import RepositoryInputDialog, RepositoryManagerDialog

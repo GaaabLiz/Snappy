@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 from qfluentwidgets import BodyLabel, CheckBox, SingleDirectionScrollArea
 
 from snappy.application.i18n import tr
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.exchange_preparation import VariableSharing, prepare_exchange
 from snappy.view.common.script_errors import describe_script_error
 

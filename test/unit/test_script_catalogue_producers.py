@@ -3,8 +3,8 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
+from snappy.core.scripts import domain as d
 from snappy.core.snap import SnapshotCatalogue
-from snappy.domain import script_definitions as d
 from snappy.model.script_management.catalogue_event_producers import produce_catalogue_event
 
 

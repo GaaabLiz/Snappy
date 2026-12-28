@@ -8,7 +8,7 @@ not itself subscribe to events or run work in another client.
 import logging
 from dataclasses import dataclass
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.definition_store import DefinitionStore
 from snappy.model.script_management.execution_snapshot import (
     PreparedExecution,

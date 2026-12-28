@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from pylizlib.core.os.filesystem.text_replacement import replace_text_files
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_deferred_publication import DeferredPublication
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_publication import ExecutionPublications
@@ -90,7 +90,7 @@ def test_forced_exit_during_associated_exchange_retains_recovery():
         from PySide6.QtWidgets import QApplication
         from snappy.core.snap import SnapshotCatalogue
         from pylizlib.core.os.filesystem import text_replacement
-        from snappy.domain import script_definitions as d
+        from snappy.core.scripts import domain as d
         from snappy.model.script_management.execution_history import ExecutionHistory
         from snappy.model.script_management.execution_service import ExecutionService
         from snappy.model.script_management.execution_snapshot import PreparedExecution

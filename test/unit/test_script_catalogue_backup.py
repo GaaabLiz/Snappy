@@ -3,9 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from snappy.core.scripts import domain as d
 from snappy.core.snap import BackupType
 from snappy.core.snap.storage.coordination import catalogue_access
-from snappy.domain import script_definitions as d
 from snappy.model.script_management import catalogue_backup
 from snappy.model.script_management.catalogue_backup import CatalogueBackupHandler
 

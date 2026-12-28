@@ -37,7 +37,7 @@ def test_preview_rejects_non_shareable_large_and_linked_files(tmp_path):
 
 
 def test_export_requires_confirmation_and_rejects_managed_checkouts(tmp_path):
-    from snappy.domain.script_definitions import Exchange
+    from snappy.core.scripts.domain import Exchange
     from snappy.model.script_management.exchange_file import export_exchange, target_revision
 
     repositories = tmp_path / "repositories"

@@ -13,9 +13,9 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.client_paths import ensure_client_paths
+from snappy.core.scripts.domain import EventType as Trigger
 from snappy.core.snap import BackupType, Snapshot, SnapshotInstallationPlan
 from snappy.domain.data import DuplicateMode, SnappySnapshotData, SnapshotFormData
-from snappy.domain.script_definitions import EventType as Trigger
 from snappy.model import catalogue_commands, catalogue_transfer
 from snappy.model.associated_folders import (
     get_associated_folders_to_delete,

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pylizlib.core.os.filesystem.text_replacement import PublicationError, replace_text_files
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_file_rules import (
     MAX_REPLACEMENT_SIZE,
     transform_file_action,

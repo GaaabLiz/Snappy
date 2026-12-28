@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_operation import build_operation, summarize_operation
 from snappy.model.script_management.execution_shell import ShellActionHandler
 from snappy.model.script_management.execution_snapshot import PreparedExecution
