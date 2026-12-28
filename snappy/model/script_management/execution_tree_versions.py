@@ -427,17 +427,11 @@ def _remove_empty_stage(stage: Path) -> None:
         sync_directory(directory.parent)
 
 
-def _nested_registered_versions(
-    records: list[object], selected_id: str | None, recovery: Path
-) -> tuple[str, ...]:
-    """Find other registered retained resources physically inside a directory."""
-    try:
-        root = recovery.lstat()
-    except FileNotFoundError:
-        return ()
-    if not stat.S_ISDIR(root.st_mode):
-        return ()
-
+def _registered_tree_identities(
+    records: list[object],
+    selected_id: str | None,
+    fields: tuple[str, ...] = ("stage_identity", "identity", "original"),
+) -> dict[tuple[int, int], set[str]]:
     registered: dict[tuple[int, int], set[str]] = {}
     for index, record in enumerate(records):
         if not isinstance(record, dict) or (
@@ -450,7 +444,7 @@ def _nested_registered_versions(
             if isinstance(record_id, str) and record_id
             else f"unidentified record {index + 1}"
         )
-        for field in ("stage_identity", "identity", "original"):
+        for field in fields:
             identity = record.get(field)
             if (
                 isinstance(identity, list)
@@ -459,6 +453,27 @@ def _nested_registered_versions(
                 and type(identity[1]) is int
             ):
                 registered.setdefault((identity[0], identity[1]), set()).add(label)
+
+    return registered
+
+
+def registered_tree_stage_identities(locks: Path) -> frozenset[tuple[int, int]]:
+    """Read stage identities even when a parent move made their paths stale."""
+    return frozenset(_registered_tree_identities(_locked_records(locks), None, ("stage_identity",)))
+
+
+def _nested_registered_versions(
+    records: list[object], selected_id: str | None, recovery: Path
+) -> tuple[str, ...]:
+    """Find other registered retained resources physically inside a directory."""
+    try:
+        root = recovery.lstat()
+    except FileNotFoundError:
+        return ()
+    if not stat.S_ISDIR(root.st_mode):
+        return ()
+
+    registered = _registered_tree_identities(records, selected_id)
 
     if not registered:
         return ()

@@ -25,6 +25,7 @@ from snappy.model.script_management.execution_tree_publication import (
     publish_tree,
 )
 from snappy.model.script_management.execution_tree_versions import (
+    registered_tree_stage_identities,
     retained_tree_exclusion_entries,
     retained_tree_exclusion_paths,
     retained_tree_version,
@@ -258,7 +259,9 @@ def _copy_entry(source, target, task, excluded_identities):
         raise ValueError("The source must be a regular file or folder")
 
 
-def run_local_replacement(action, task, *, protected, locks, allow_kind_change=False):
+def run_local_replacement(
+    action, task, *, protected, locks, allow_kind_change=False, restore_recovery=False
+):
     """Replace one selected entry in full, staging beside its final destination."""
     base = _absolute_path(action.source_directory)
     source = _absolute_path(base.joinpath(*relative_entry_parts(action.relative_path)))
@@ -277,9 +280,16 @@ def run_local_replacement(action, task, *, protected, locks, allow_kind_change=F
         assert_no_link_components(source)
         source_entries = retained_tree_exclusion_entries(locks)
         if source.is_dir():
-            library_entries = RetainedOriginalRegistry(locks).active_source_entries()
-            source_entries += _verified_retained_original_entries(source, library_entries)
+            registry = RetainedOriginalRegistry(locks)
+            if restore_recovery:
+                source_entries += registry.nested_source_entries(source)
+            else:
+                source_entries += _verified_retained_original_entries(
+                    source, registry.active_source_entries()
+                )
         excluded_identities = frozenset((device, inode) for _, device, inode in source_entries)
+        if restore_recovery:
+            excluded_identities |= registered_tree_stage_identities(locks)
         source_inventory = _source_inventory(source, task, excluded_identities)
         if (
             original
@@ -332,7 +342,7 @@ def restore_retained_tree_version(version_id, task, *, protected, locks):
         destination=str(version.destination),
     )
     return run_local_replacement(
-        action, task, protected=protected, locks=locks, allow_kind_change=True
+        action, task, protected=protected, locks=locks, allow_kind_change=True, restore_recovery=True
     )
 
 
