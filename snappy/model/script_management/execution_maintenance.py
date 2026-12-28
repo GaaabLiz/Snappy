@@ -3,24 +3,13 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from pylizlib.core.os.filesystem.locking import FileLockBusyError
 from pylizlib.qt.handler.operation_core import GenericTask, Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner
 from PySide6.QtCore import QObject, Signal
 
-from snappy.core.scripts.history.retention import expire_execution_logs
 from snappy.core.scripts.history.store import ExecutionHistory
-from snappy.core.scripts.recovery.cleanup import clean_expired_directories
-from snappy.core.scripts.recovery.deferred import (
-    recover_deferred_publications,
-)
-from snappy.core.scripts.recovery.publication import ExecutionPublications
-from snappy.core.scripts.recovery.tree_publication import (
-    pending_tree_publications,
-    recover_tree_publications,
-    tree_publication_affects_path,
-)
+from snappy.core.scripts.recovery.maintenance import run_maintenance
 
 
 class ExecutionMaintenance(QObject):
@@ -55,57 +44,14 @@ class ExecutionMaintenance(QObject):
             raise ValueError("Maintenance is already running")
 
         def work():
-            tree_problems = recover_tree_publications(self.history.locks)
-            try:
-                tree_publications = pending_tree_publications(self.history.locks)
-            except FileLockBusyError:
-                tree_publications = ()
-                tree_state_known = False
-            else:
-                tree_state_known = True
-            tree_recovery_globally_unsafe = (
-                not tree_state_known
-                or str(self.history.locks / "tree-publication.lock") in tree_problems
-            )
-            unresolved = tuple(
-                dict.fromkeys(
-                    (
-                        *tree_problems,
-                        *self.history.recover_interrupted(),
-                        *recover_deferred_publications(self.history),
-                    )
-                )
-            )
-            publications = ExecutionPublications(self.history)
-
-            def safe_to_cleanup(run_id, path):
-                return (
-                    not tree_recovery_globally_unsafe
-                    and not any(
-                        tree_publication_affects_path(publication, path)
-                        for publication in tree_publications
-                    )
-                    and run_id not in unresolved
-                    and not publications.has_unresolved(run_id)
-                    and recovery_safe(run_id, path)
-                )
-
-            report = clean_expired_directories(
+            return run_maintenance(
                 self.history,
                 self.root,
+                recovery_safe=recovery_safe,
                 retention_days=retention_days,
-                recovery_safe=safe_to_cleanup,
+                log_retention_days=log_retention_days,
                 protected=protected,
             )
-            logs = expire_execution_logs(
-                self.history, self.history.path.parent / "logs", retention_days=log_retention_days
-            )
-            self.history.prune_dismissed_finished(
-                retention_days=retention_days,
-                logs_root=self.history.path.parent / "logs",
-                recovery_safe=safe_to_cleanup,
-            )
-            return unresolved, report, logs
 
         operation = Operation(
             [GenericTask("execution-maintenance", work)],
