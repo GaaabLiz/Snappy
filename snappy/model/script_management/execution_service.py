@@ -8,7 +8,6 @@ from threading import Event
 
 from pylizlib.core.log.run_logs import RunLogStore
 from pylizlib.core.os.paths.safety import assert_no_link_components
-from pylizlib.qt.processes import CommandCancelled, CommandError, CommandResult
 from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
 from snappy.core.scripts import domain as d
@@ -40,6 +39,7 @@ from snappy.core.scripts.events.capture import (
 from snappy.core.scripts.events.capture import (
     verify_event_snapshot as verify_captured_snapshot,
 )
+from snappy.core.scripts.execution.contracts import CommandCancelled, CommandError, CommandResult
 from snappy.core.scripts.execution.directory import select_working_directory
 from snappy.core.scripts.execution.output import (
     FileBackedText,

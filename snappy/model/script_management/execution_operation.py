@@ -10,7 +10,8 @@ from dataclasses import replace
 
 from pylizlib.qt.handler.operation_core import Operation, Task
 from pylizlib.qt.handler.operation_domain import OperationInfo, OperationStatus
-from pylizlib.qt.processes import CommandCancelled, CommandResult
+from pylizlib.qt.processes import CommandCancelled as QtCancelled
+from pylizlib.qt.processes import CommandResult as QtResult
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.actions.archives import ZipExtractionResult
@@ -24,6 +25,7 @@ from snappy.core.scripts.actions.local_copy import (
 )
 from snappy.core.scripts.catalogue.access import CatalogueActionCancelled
 from snappy.core.scripts.catalogue.backup import ScriptBackupResult
+from snappy.core.scripts.execution.contracts import CommandCancelled, CommandResult
 from snappy.core.scripts.execution.preparation import PreparedExecution
 
 
@@ -39,7 +41,7 @@ class ActionTask(Task):
     def execute(self):
         try:
             return self.handler(self.action, self)
-        except (CommandCancelled, FileActionCancelled, CatalogueActionCancelled):
+        except (QtCancelled, CommandCancelled, FileActionCancelled, CatalogueActionCancelled):
             if not self.is_cancelled:
                 raise
             return None
@@ -93,6 +95,7 @@ def summarize_operation(prepared: PreparedExecution, operation: Operation) -> d.
         if status is d.ActionStatus.CANCELLED and isinstance(
             task.result,
             (
+                QtResult,
                 CommandResult,
                 FileActionResult,
                 ScriptBackupResult,
