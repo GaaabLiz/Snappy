@@ -4,7 +4,8 @@ from qfluentwidgets import Action, FluentIcon, RoundMenu, TextEdit, ToolButton
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.node_data import available_outputs, inputs, outputs
+from snappy.core.scripts.graph import inputs, outputs
+from snappy.model.script_management.node_data import available_outputs
 
 OUTPUT_LABELS = {
     "value": "Value",

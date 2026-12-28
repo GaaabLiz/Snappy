@@ -184,7 +184,7 @@ def _decode(value, annotation):
 
 
 def _data_ports(script):
-    from snappy.model.script_management.node_data import inputs, outputs
+    from snappy.core.scripts.graph import inputs, outputs
 
     return {
         node.id: {
