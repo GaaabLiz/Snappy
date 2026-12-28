@@ -4,7 +4,6 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from pylizlib.core.data.unit import get_normalized_gb_mb_str
-from pylizlib.core.os.snap import SnapshotBackupInfo, SnapshotCatalogueStatistics
 from pylizlib.qtfw.ui.dashboard import (
     AccentIcon,
     DashboardCard,
@@ -30,6 +29,7 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import get_language, tr
 from snappy.application.palette import AppColor
+from snappy.core.snap import SnapshotBackupInfo, SnapshotCatalogueStatistics
 from snappy.model.home import HomeSnapshotSummary
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.section import SectionWidget

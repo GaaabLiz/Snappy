@@ -3,9 +3,9 @@ import types
 from datetime import datetime
 from pathlib import Path
 
-from pylizlib.core.os.snap import Snapshot, SnapshotCatalogueStatistics, SnapshotSortKey
 from PySide6.QtCore import Qt
 
+from snappy.core.snap import Snapshot, SnapshotCatalogueStatistics, SnapshotSortKey
 from snappy.domain.custom_fields import CustomField
 
 

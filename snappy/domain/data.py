@@ -3,8 +3,9 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
-from pylizlib.core.os.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics
 from pylizlib.qtfw.domain.sw import SoftwareData
+
+from snappy.core.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics
 
 
 class DuplicateMode(Enum):

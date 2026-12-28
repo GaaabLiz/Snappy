@@ -1,11 +1,6 @@
 from collections import deque
 
 from loguru import logger
-from pylizlib.core.os.snap import (
-    SnapshotCatalogue,
-    SnapshotOperationPhase,
-    SnapshotOperationUpdate,
-)
 from pylizlib.qt.domain.view import UiWidgetMode
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import Qt, QTimer
@@ -21,6 +16,11 @@ from snappy.controller.history import ActionHistoryController
 from snappy.controller.home import HomeController
 from snappy.controller.mcp import McpController
 from snappy.controller.setting import SettingController
+from snappy.core.snap import (
+    SnapshotCatalogue,
+    SnapshotOperationPhase,
+    SnapshotOperationUpdate,
+)
 from snappy.domain.data import SnappyData, SnappySnapshotData
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action

@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from pylizlib.core.os.paths.identity import same_filesystem_entry
-from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -16,6 +15,7 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import Action, FluentIcon, ListWidget, PushButton, RoundMenu
 
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot
 
 
 class TabDirectories(QWidget):

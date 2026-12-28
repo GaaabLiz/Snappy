@@ -1,6 +1,9 @@
 """Adapt one snapshot search to a Qt background task."""
 
-from pylizlib.core.os.snap import (
+from pylizlib.qt.handler.operation_core import Task
+
+from snappy.application.i18n import tr
+from snappy.core.snap import (
     Snapshot,
     SnapshotCatalogue,
     SnapshotOperationCancelled,
@@ -10,9 +13,6 @@ from pylizlib.core.os.snap import (
     SnapshotSearchReport,
     run_snapshot_operation,
 )
-from pylizlib.qt.handler.operation_core import Task
-
-from snappy.application.i18n import tr
 from snappy.model.operation import operation_status
 
 

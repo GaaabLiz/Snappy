@@ -1,18 +1,18 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from pylizlib.core.os.snap import (
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QDialog, QHeaderView, QStackedWidget, QWidget
+from qfluentwidgets import BodyLabel, PlainTextEdit, PrimaryPushButton, PushButton, SegmentedWidget
+
+from snappy.application.i18n import tr
+from snappy.core.snap import (
     SnapshotAssociationComparison,
     SnapshotComparedFile,
     SnapshotComparisonReport,
     SnapshotDiffStatus,
     SnapshotModifiedFile,
 )
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QHeaderView, QStackedWidget, QWidget
-from qfluentwidgets import BodyLabel, PlainTextEdit, PrimaryPushButton, PushButton, SegmentedWidget
-
-from snappy.application.i18n import tr
 from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
 from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffWindow
 from snappy.view.common.table import SnappyTableWidget

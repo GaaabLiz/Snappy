@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-from pylizlib.core.os.snap import Snapshot
 from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import BodyLabel, LineEdit, PrimaryPushButton, PushButton
 
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot
 from snappy.view.common.dialogs import show_message
 
 

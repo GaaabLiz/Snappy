@@ -2,9 +2,9 @@ from threading import Thread
 from types import SimpleNamespace
 
 import pytest
-from pylizlib.core.os.snap import BackupType
-from pylizlib.core.os.snap.storage.coordination import catalogue_access
 
+from snappy.core.snap import BackupType
+from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.domain import script_definitions as d
 from snappy.model.script_management import catalogue_backup
 from snappy.model.script_management.catalogue_backup import CatalogueBackupHandler
@@ -89,8 +89,7 @@ def test_execution_service_creates_real_script_backup(qtbot, backup_type):
     from tempfile import TemporaryDirectory
     from uuid import uuid4
 
-    from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
-
+    from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
     from snappy.model.script_management.execution_history import ExecutionHistory
     from snappy.model.script_management.execution_service import ExecutionService
     from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -142,8 +141,7 @@ def test_stop_cancels_backup_wait_without_starting_backup(qtbot, tmp_path):
     from threading import Event
     from uuid import uuid4
 
-    from pylizlib.core.os.snap import SnapshotOperationPhase
-
+    from snappy.core.snap import SnapshotOperationPhase
     from snappy.model.script_management.execution_history import ExecutionHistory
     from snappy.model.script_management.execution_service import ExecutionService
     from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -228,8 +226,7 @@ def test_event_backup_accepts_edits_but_rejects_recreated_snapshot():
     from pathlib import Path
     from tempfile import TemporaryDirectory
 
-    from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
-
+    from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
     from snappy.model.script_management.event_capture import (
         capture_catalogue_snapshot,
         verify_event_snapshot,
@@ -265,8 +262,7 @@ def test_catalogue_wait_does_not_block_independent_command(qtbot, tmp_path):
     from threading import Event
     from uuid import uuid4
 
-    from pylizlib.core.os.snap import SnapshotOperationPhase
-
+    from snappy.core.snap import SnapshotOperationPhase
     from snappy.model.script_management.execution_history import ExecutionHistory
     from snappy.model.script_management.execution_service import ExecutionService
     from snappy.model.script_management.execution_snapshot import PreparedExecution

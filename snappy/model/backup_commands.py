@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from loguru import logger
-from pylizlib.core.os.snap import SnapshotBackupInfo, SnapshotCatalogue
 
 from snappy.application.i18n import tr
+from snappy.core.snap import SnapshotBackupInfo, SnapshotCatalogue
 from snappy.model.history import ActionCategory, ActionType, log_action
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan, SnapshotRestorePlan
+    from snappy.core.snap.domain import SnapshotBackupCleanupPlan, SnapshotRestorePlan
 
 
 def require_current_backup(catalogue: SnapshotCatalogue, backup: SnapshotBackupInfo) -> None:

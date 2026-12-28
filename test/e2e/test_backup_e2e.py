@@ -57,10 +57,9 @@ def test_backup_create_filter_sort_and_restore_e2e(
     running_dashboard, local_snapshot_workspace, monkeypatch, qtbot
 ):
     """Create local archives, use the backup controls, then restore real file contents."""
-    from pylizlib.core.os.snap import BackupType
-
     import snappy.controller.backup
     import snappy.controller.catalogue
+    from snappy.core.snap import BackupType
     from snappy.model.backup import BackupModel
 
     dashboard = running_dashboard

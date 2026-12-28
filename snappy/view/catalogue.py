@@ -1,7 +1,6 @@
 from html import escape
 from pathlib import Path
 
-from pylizlib.core.os.snap import BackupType, RetainedOriginal, Snapshot, SnapshotSortKey
 from pylizlib.qt.widget.table import (
     apply_column_visibility,
     current_column_order,
@@ -39,6 +38,7 @@ from qfluentwidgets import (
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.snap import BackupType, RetainedOriginal, Snapshot, SnapshotSortKey
 from snappy.domain.data import DuplicateMode
 from snappy.model.catalogue import CatalogueModel
 from snappy.view.common.frame import SnappyQFrame

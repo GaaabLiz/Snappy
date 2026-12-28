@@ -3,7 +3,7 @@ import sys
 import types
 from pathlib import Path
 
-from pylizlib.core.os.snap import BackupType, SnapshotBackupInfo
+from snappy.core.snap import BackupType, SnapshotBackupInfo
 
 
 def test_backup_controller(monkeypatch):

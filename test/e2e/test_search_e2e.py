@@ -2,8 +2,9 @@
 
 from pathlib import Path
 
-from pylizlib.core.os.snap import SearchTarget
 from PySide6.QtCore import Qt
+
+from snappy.core.snap import SearchTarget
 
 
 def test_search_e2e(running_dashboard, qtbot):

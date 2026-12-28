@@ -5,8 +5,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from pylizlib.core.os.paths.safety import assert_no_link_components
-from pylizlib.core.os.snap import SnapshotOperationCancelled, run_snapshot_operation
-from pylizlib.core.os.snap.storage.coordination import catalogue_access
+
+from snappy.core.snap import SnapshotOperationCancelled, run_snapshot_operation
+from snappy.core.snap.storage.coordination import catalogue_access
 
 
 class CatalogueActionCancelled(Exception):

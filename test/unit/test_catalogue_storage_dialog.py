@@ -1,6 +1,6 @@
-from pylizlib.core.os.snap import SnapDirAssociation, Snapshot
 from PySide6.QtWidgets import QDialog
 
+from snappy.core.snap import SnapDirAssociation, Snapshot
 from snappy.view import client_paths_dialog
 from snappy.view.client_paths_dialog import ClientPathsDialog
 from snappy.view.setting_catalogue import CatalogueStorageDialog

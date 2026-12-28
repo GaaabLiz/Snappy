@@ -3,7 +3,7 @@ import types
 from pathlib import Path
 from unittest.mock import Mock
 
-from pylizlib.core.os.snap import (
+from snappy.core.snap import (
     SnapDirAssociation,
     Snapshot,
     SnapshotBackupInfo,
@@ -59,7 +59,7 @@ def _import_snappy_update_module(monkeypatch, starred_exes=None):
     class FakeFluentIcon:
         APPLICATION = "APPLICATION"
 
-    fake_snap_module = types.ModuleType("pylizlib.core.os.snap")
+    fake_snap_module = types.ModuleType("snappy.core.snap")
     fake_snap_module.Snapshot = Snapshot
     fake_snap_module.SnapshotBackupInfo = SnapshotBackupInfo
     fake_snap_module.SnapshotCatalogue = object
@@ -87,7 +87,7 @@ def _import_snappy_update_module(monkeypatch, starred_exes=None):
     fake_i18n_module = types.ModuleType("snappy.application.i18n")
     fake_i18n_module.tr = lambda key: f"TR:{key}"
 
-    monkeypatch.setitem(sys.modules, "pylizlib.core.os.snap", fake_snap_module)
+    monkeypatch.setitem(sys.modules, "snappy.core.snap", fake_snap_module)
     monkeypatch.setitem(sys.modules, "pylizlib.core.os.commands", fake_commands_module)
     monkeypatch.setitem(sys.modules, "pylizlib.core.os.windows.processes", fake_processes_module)
     monkeypatch.setitem(sys.modules, "pylizlib.qt.handler.operation_core", fake_task_module)

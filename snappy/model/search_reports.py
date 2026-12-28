@@ -3,10 +3,10 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from pylizlib.core.os.snap import Snapshot, SnapshotSearchReport, SnapshotSearchResult
 from pylizlib.qt.handler.operation_core import Operation
 
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot, SnapshotSearchReport, SnapshotSearchResult
 
 
 @dataclass

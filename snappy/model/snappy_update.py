@@ -3,7 +3,6 @@ from pathlib import Path
 
 from loguru import logger
 from pylizlib.core.os.commands import is_software_installed
-from pylizlib.core.os.snap import SnapshotCatalogue
 from pylizlib.core.os.windows.processes import WindowsOsUtils
 from pylizlib.qt.handler.operation_core import Task
 from pylizlib.qtfw.domain.sw import SoftwareData
@@ -11,6 +10,7 @@ from qfluentwidgets import FluentIcon
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.snap import SnapshotCatalogue
 from snappy.model.operation import CatalogueTask
 
 

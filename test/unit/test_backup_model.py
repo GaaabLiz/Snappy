@@ -1,9 +1,9 @@
 import datetime
 from pathlib import Path
 
-from pylizlib.core.os.snap.domain import BackupType, SnapshotBackupInfo
 from PySide6.QtCore import Qt
 
+from snappy.core.snap.domain import BackupType, SnapshotBackupInfo
 from snappy.model.backup import BackupModel, BackupTableModel
 
 
@@ -120,9 +120,9 @@ def test_backup_model_load():
 
 
 def test_backup_toolbar_filters_and_keeps_new_archives_visible(qtbot, monkeypatch):
-    from pylizlib.core.os.snap import Snapshot
     from qfluentwidgets import RoundMenu
 
+    from snappy.core.snap import Snapshot
     from snappy.view.backup import BackupView
 
     snapshots = [Snapshot(str(i), "Snapshot", "") for i in range(5000)]

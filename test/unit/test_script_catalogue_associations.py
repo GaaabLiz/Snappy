@@ -3,8 +3,8 @@ from threading import Thread
 from types import SimpleNamespace
 
 import pytest
-from pylizlib.core.os.snap.storage.coordination import catalogue_access
 
+from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.catalogue_associations import run_associated_action
 
@@ -148,7 +148,7 @@ def test_remote_association_does_not_use_other_clients_path(tmp_path):
 def test_association_uses_mapping_updated_while_waiting(tmp_path):
     from threading import Event
 
-    from pylizlib.core.os.snap import SnapshotOperationPhase
+    from snappy.core.snap import SnapshotOperationPhase
 
     root = tmp_path / "catalogue"
     root.mkdir()
@@ -222,8 +222,7 @@ def test_execution_edits_real_association_without_history_under_catalogue_lock(q
     from tempfile import TemporaryDirectory
     from uuid import uuid4
 
-    from pylizlib.core.os.snap import SnapshotCatalogue
-
+    from snappy.core.snap import SnapshotCatalogue
     from snappy.model.script_management.execution_history import ExecutionHistory
     from snappy.model.script_management.execution_service import ExecutionService
     from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -299,8 +298,7 @@ def test_event_association_rejects_recreated_snapshot(qtbot):
     from tempfile import TemporaryDirectory
     from uuid import uuid4
 
-    from pylizlib.core.os.snap import SnapshotCatalogue
-
+    from snappy.core.snap import SnapshotCatalogue
     from snappy.model.script_management.event_capture import capture_catalogue_snapshot
     from snappy.model.script_management.execution_history import ExecutionHistory
     from snappy.model.script_management.execution_service import ExecutionService
@@ -362,7 +360,7 @@ def test_event_association_rejects_recreated_snapshot(qtbot):
 
 
 def test_catalogue_selection_change_prevents_association_access(tmp_path):
-    from pylizlib.core.os.snap import SnapshotOperationPhase
+    from snappy.core.snap import SnapshotOperationPhase
 
     root = tmp_path / "catalogue"
     root.mkdir()

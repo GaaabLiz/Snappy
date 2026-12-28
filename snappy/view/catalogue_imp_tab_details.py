@@ -1,5 +1,4 @@
 from pylizlib.core.data.gen import gen_random_string
-from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.widgets.input import MultiSelectionComboBox
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import QFormLayout, QVBoxLayout, QWidget
@@ -7,6 +6,7 @@ from qfluentwidgets import BodyLabel, ComboBox, LineEdit, MessageBox
 
 from snappy.application.app import snap_settings
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot
 from snappy.domain.custom_fields import CustomField
 
 FORM_FIELD_WIDTH = 500

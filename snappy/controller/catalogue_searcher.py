@@ -3,13 +3,13 @@ import sqlite3
 from collections.abc import Callable
 
 from loguru import logger
-from pylizlib.core.os.snap import QueryType, SearchTarget, Snapshot, SnapshotCatalogue
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.snap import QueryType, SearchTarget, Snapshot, SnapshotCatalogue
 from snappy.model.catalogue_searcher import (
     CatalogueSearcherModel,
     InvalidRegexError,

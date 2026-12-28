@@ -2,18 +2,18 @@ from datetime import datetime
 from pathlib import Path
 
 from pylizlib.core.data.unit import get_normalized_gb_mb_str
-from pylizlib.core.os.snap import (
-    Snapshot,
-    SnapshotBackupInfo,
-    SnapshotCatalogueStatistics,
-    SnapshotSortKey,
-)
-from pylizlib.core.os.snap.sorting import sort_snapshots
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPointF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.snap import (
+    Snapshot,
+    SnapshotBackupInfo,
+    SnapshotCatalogueStatistics,
+    SnapshotSortKey,
+)
+from snappy.core.snap.sorting import sort_snapshots
 
 
 class SnapshotTableModel(QAbstractTableModel):

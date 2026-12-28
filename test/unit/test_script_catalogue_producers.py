@@ -2,8 +2,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
-from pylizlib.core.os.snap import SnapshotCatalogue
 
+from snappy.core.snap import SnapshotCatalogue
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.catalogue_event_producers import produce_catalogue_event
 
@@ -116,8 +116,7 @@ def test_created_event_starts_one_real_backup_without_manual_recursion(qtbot):
     from datetime import UTC, datetime
     from threading import Thread
 
-    from pylizlib.core.os.snap import SnapshotSettings
-
+    from snappy.core.snap import SnapshotSettings
     from snappy.model.script_management.definition_store import (
         DefinitionChange,
         DefinitionStore,
@@ -187,8 +186,7 @@ def test_created_event_starts_one_real_backup_without_manual_recursion(qtbot):
 @pytest.mark.parametrize("same_snapshot", [False, True])
 @pytest.mark.parametrize("mapped", [False, True])
 def test_installation_event_rejects_replaced_generation(same_snapshot, mapped):
-    from pylizlib.core.os.snap import SnapshotSettings
-
+    from snappy.core.snap import SnapshotSettings
     from snappy.model.script_management.catalogue_associations import run_associated_action
     from snappy.model.script_management.event_capture import verify_event_snapshot
 

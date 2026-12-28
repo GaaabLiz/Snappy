@@ -3,11 +3,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from pylizlib.core.os.snap import Snapshot
 from PySide6.QtCore import Qt
 from qfluentwidgets import ComboBox, MessageBox
 
 from snappy.application.app import AppSettings
+from snappy.core.snap import Snapshot
 from snappy.domain.custom_fields import CustomField
 from snappy.model import catalogue_commands, setting
 from snappy.view.catalogue_imp_tab_details import TabDetails

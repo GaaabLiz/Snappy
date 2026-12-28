@@ -4,11 +4,11 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
 import pytest
-from pylizlib.core.os.snap import SnapshotOperationPhase
-from pylizlib.core.os.snap.storage.coordination import catalogue_access
 from PySide6.QtCore import QThread
 
 from snappy.application.app import AppSettings, app_settings
+from snappy.core.snap import SnapshotOperationPhase
+from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.model.dashboard import DashboardModel
 
 

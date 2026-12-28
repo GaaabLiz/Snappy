@@ -6,14 +6,15 @@ from threading import Lock
 from time import monotonic
 
 import regex
-from pylizlib.core.os.snap import (
+
+from snappy.core.snap import (
     RemoteCatalogueIdentity,
     Snapshot,
     SnapshotCatalogue,
     SnapshotSearchParams,
     SnapshotSettings,
 )
-from pylizlib.core.os.snap.searcher import QueryType, SearchTarget
+from snappy.core.snap.searcher import QueryType, SearchTarget
 
 MAX_SEARCH_OFFSET = 10_000
 

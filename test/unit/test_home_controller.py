@@ -1,14 +1,13 @@
 from datetime import datetime
 from types import SimpleNamespace
 
-from pylizlib.core.os.snap import (
+from snappy.controller.home import HomeController
+from snappy.core.snap import (
     SnapDirAssociation,
     Snapshot,
     SnapshotCatalogueStatistics,
     SnapshotFileInfo,
 )
-
-from snappy.controller.home import HomeController
 from snappy.domain.data import SnappySnapshotData
 
 
@@ -110,7 +109,7 @@ def test_home_reflows_cards_without_horizontal_scrolling(qtbot):
 
 
 def test_home_latest_backup_uses_loaded_inventory(qtbot, monkeypatch, tmp_path):
-    from pylizlib.core.os.snap import BackupType, SnapshotBackupInfo
+    from snappy.core.snap import BackupType, SnapshotBackupInfo
 
     monkeypatch.setattr("snappy.view.home.get_language", lambda: "en")
     controller = HomeController()

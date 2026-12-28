@@ -166,13 +166,12 @@ def test_search_hidden_items_switch_is_visible_and_updates_settings(qtbot):
 
 
 def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tmp_path):
-    from pylizlib.core.os.snap import (
+    from snappy.application.app import AppSettings, app_settings, snap_settings
+    from snappy.core.snap import (
         CopyMetadataMode,
         ExtendedMetadataCopyStrategy,
         VerifiedFileCopyStrategy,
     )
-
-    from snappy.application.app import AppSettings, app_settings, snap_settings
     from snappy.view.setting import WidgetSettings
 
     items = (
@@ -303,9 +302,9 @@ def test_catalogue_path_change_keeps_active_catalogue_when_settings_save_fails(
     from unittest.mock import Mock
 
     import pytest
-    from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
 
     from snappy.application.app import AppSettings, app_settings
+    from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
     from snappy.model import setting as setting_module
     from snappy.model.catalogue_config import CatalogueConfiguration, PreparedCatalogueConfiguration
     from snappy.model.setting import SettingModel

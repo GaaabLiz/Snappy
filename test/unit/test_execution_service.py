@@ -6,8 +6,8 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 import pytest
-from pylizlib.core.os.snap import SnapshotCatalogue
 
+from snappy.core.snap import SnapshotCatalogue
 from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService

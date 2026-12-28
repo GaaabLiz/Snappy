@@ -13,10 +13,10 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
-from pylizlib.core.os.snap import SnapshotCatalogue
-from pylizlib.core.os.snap.storage.coordination import catalogue_access
-from pylizlib.core.os.snap.storage.retained_originals import RetainedOriginalRegistry
 
+from snappy.core.snap import SnapshotCatalogue
+from snappy.core.snap.storage.coordination import catalogue_access
+from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
 from snappy.model.script_management.execution_tree_cleanup import remove_directory_tree
 from snappy.model.script_management.execution_tree_publication import (
     _identity,

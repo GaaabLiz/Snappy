@@ -4,9 +4,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot, SnapshotCatalogue
 
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot, SnapshotCatalogue
 from snappy.model.history import ActionCategory, ActionType, log_action
 
 

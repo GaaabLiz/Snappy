@@ -3,7 +3,8 @@
 from types import SimpleNamespace
 
 import pytest
-from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
+
+from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 
 
 @pytest.fixture

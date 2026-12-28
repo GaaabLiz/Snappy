@@ -3,7 +3,7 @@ import sys
 import types
 from pathlib import Path
 
-from pylizlib.core.os.snap.domain import BackupType
+from snappy.core.snap.domain import BackupType
 
 
 def test_setting_controller(monkeypatch, tmp_path):

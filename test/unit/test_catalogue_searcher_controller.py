@@ -35,7 +35,8 @@ def test_catalogue_searcher_controller(monkeypatch):
 
     # Mock MessageBox
     import qfluentwidgets
-    from pylizlib.core.os.snap import QueryType
+
+    from snappy.core.snap import QueryType
 
     messages = []
     buttons = []

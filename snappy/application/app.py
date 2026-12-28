@@ -5,18 +5,6 @@ from typing import TypedDict, cast
 
 from loguru import logger
 from pylizlib.core.app.pylizapp import PylizApp
-from pylizlib.core.os.snap import (
-    CopyMetadataMode,
-    DirectoryCopyStrategy,
-    SequentialFileCopyStrategy,
-    SnapshotSettings,
-    VerifiedFileCopyStrategy,
-)
-from pylizlib.core.os.snap.searcher import SnapshotSearchParams
-from pylizlib.core.os.snap.storage.archive_limits import (
-    DEFAULT_MAX_ARCHIVE_ENTRIES,
-    DEFAULT_MAX_ARCHIVE_UNCOMPRESSED_BYTES,
-)
 from pylizlib.core.os.windows.commands import PATH_DEFAULT_GIT_BASH
 from pylizlib.qtfw.domain.setting import QtFwQConfigItem
 from pylizlib.qtfw.model.qconfig import ExecutableValidator, TextListValidator
@@ -36,6 +24,18 @@ from qfluentwidgets import (
 
 from snappy.application.logger import configure_logging
 from snappy.application.palette import AppColor
+from snappy.core.snap import (
+    CopyMetadataMode,
+    DirectoryCopyStrategy,
+    SequentialFileCopyStrategy,
+    SnapshotSettings,
+    VerifiedFileCopyStrategy,
+)
+from snappy.core.snap.searcher import SnapshotSearchParams
+from snappy.core.snap.storage.archive_limits import (
+    DEFAULT_MAX_ARCHIVE_ENTRIES,
+    DEFAULT_MAX_ARCHIVE_UNCOMPRESSED_BYTES,
+)
 from snappy.domain.custom_fields import decode_custom_fields, encode_custom_fields
 from snappy.project import authors, name, version
 

@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from pylizlib.core.os.snap import BackupType
-from pylizlib.core.os.snap.sorting import chronological_key
 from PySide6.QtCore import QObject, Signal
 
 from snappy.application.app import AppSettings, app_settings
+from snappy.core.snap import BackupType
+from snappy.core.snap.sorting import chronological_key
 from snappy.domain.data import SnappySnapshotData
 
 

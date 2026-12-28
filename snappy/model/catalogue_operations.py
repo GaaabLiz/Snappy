@@ -12,7 +12,7 @@ from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatisti
 from snappy.model.operation import CatalogueTask
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap import SnapshotOperationUpdate
+    from snappy.core.snap import SnapshotOperationUpdate
 
 
 class CatalogueOperationCoordinator:

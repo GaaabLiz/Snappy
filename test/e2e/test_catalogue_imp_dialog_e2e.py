@@ -67,7 +67,7 @@ def test_catalogue_import_dialog_e2e(qtbot, monkeypatch, tmp_path):
     # pytest uses a system temporary directory. Exercise the destination checks
     # with their normal overlap logic and a local test root.
     monkeypatch.setattr(
-        "pylizlib.core.os.snap.operations.destinations.is_critical_system_path", lambda _: False
+        "snappy.core.snap.operations.destinations.is_critical_system_path", lambda _: False
     )
     directories_tab = dialog._DialogConfig__tabs.tab_directories
     source = tmp_path / "source"

@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from pylizlib.core.os.snap import SnapDirAssociation, Snapshot
 from PySide6.QtCore import QPoint
 
+from snappy.core.snap import SnapDirAssociation, Snapshot
 from snappy.view.catalogue_imp_tab_directories import TabDirectories
 
 

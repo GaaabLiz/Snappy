@@ -5,8 +5,8 @@ from types import SimpleNamespace
 from zipfile import ZipFile
 
 import pytest
-from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
 
+from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 from snappy.domain import script_definitions as d
 from snappy.model import catalogue_commands
 from snappy.model.script_management.catalogue_backup import CatalogueBackupHandler

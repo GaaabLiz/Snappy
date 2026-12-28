@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from loguru import logger
-from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotBackupInfo
 from PySide6.QtCore import QObject, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog
 
 from snappy.application.i18n import tr
 from snappy.controller.client_paths import ensure_client_paths
+from snappy.core.snap import BackupType, Snapshot, SnapshotBackupInfo
 from snappy.domain.script_definitions import EventType as Trigger
 from snappy.model import backup_commands
 from snappy.model.backup import BackupModel
@@ -31,7 +31,7 @@ from snappy.view.backup import BackupView
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap import SnapshotRestorePlan
+    from snappy.core.snap import SnapshotRestorePlan
 
 
 class BackupController(QObject):

@@ -1,12 +1,12 @@
 from collections.abc import Callable
 
 from loguru import logger
-from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotInstallMetadataError
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
 from PySide6.QtCore import QObject, Signal, Slot
 
 from snappy.application.i18n import tr
+from snappy.core.snap import SnapshotCatalogue, SnapshotInstallMetadataError
 from snappy.domain.data import SnappyData
 from snappy.model.catalogue_config import catalogue_from_saved_configuration
 from snappy.model.catalogue_operations import CatalogueOperationCoordinator

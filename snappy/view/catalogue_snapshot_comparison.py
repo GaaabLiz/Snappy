@@ -3,12 +3,6 @@
 from html import escape
 from pathlib import Path
 
-from pylizlib.core.os.snap import (
-    SnapshotComparisonReport,
-    SnapshotDiffStatus,
-    SnapshotFileComparison,
-    SnapshotModifiedFile,
-)
 from PySide6.QtCore import QModelIndex, Qt, Signal
 from PySide6.QtWidgets import (
     QDialog,
@@ -32,6 +26,12 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
+from snappy.core.snap import (
+    SnapshotComparisonReport,
+    SnapshotDiffStatus,
+    SnapshotFileComparison,
+    SnapshotModifiedFile,
+)
 from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffWindow
 from snappy.view.common.table import SnappyTableWidget
 

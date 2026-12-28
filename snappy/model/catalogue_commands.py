@@ -8,17 +8,17 @@ from typing import TYPE_CHECKING, TypedDict
 
 from loguru import logger
 from pylizlib.core.data.gen import gen_random_string
-from pylizlib.core.os.snap import (
+from pylizlib.core.os.system import get_system_username
+
+from snappy.application.i18n import tr
+from snappy.core.snap import (
     BackupType,
     Snapshot,
     SnapshotCatalogue,
     SnapshotInstallationPlan,
     SnapshotManager,
 )
-from pylizlib.core.os.snap.storage.coordination import catalogue_access
-from pylizlib.core.os.system import get_system_username
-
-from snappy.application.i18n import tr
+from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.domain.data import SnapshotFormData
 from snappy.model.associated_folders import delete_associated_folders, install_confirmed_snapshot
 from snappy.model.history import ActionCategory, ActionType, log_action
@@ -28,7 +28,7 @@ from snappy.model.script_management.execution_tree_versions import (
 from snappy.model.script_management.recovery_sources import exclude_script_recovery
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
+    from snappy.core.snap.operations.sync import SnapshotSyncPlan
 
 
 class _SnapshotFieldChanges(TypedDict, total=False):

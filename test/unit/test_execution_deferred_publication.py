@@ -88,7 +88,7 @@ def test_forced_exit_during_associated_exchange_retains_recovery():
         from pathlib import Path
         from uuid import uuid4
         from PySide6.QtWidgets import QApplication
-        from pylizlib.core.os.snap import SnapshotCatalogue
+        from snappy.core.snap import SnapshotCatalogue
         from pylizlib.core.os.filesystem import text_replacement
         from snappy.domain import script_definitions as d
         from snappy.model.script_management.execution_history import ExecutionHistory

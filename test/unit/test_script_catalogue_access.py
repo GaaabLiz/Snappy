@@ -2,9 +2,8 @@ from queue import Queue
 from threading import Event, Thread
 from types import SimpleNamespace
 
-from pylizlib.core.os.snap import SnapshotOperationPhase
-from pylizlib.core.os.snap.storage.coordination import catalogue_access
-
+from snappy.core.snap import SnapshotOperationPhase
+from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.model.script_management.catalogue_access import (
     CatalogueActionCancelled,
     run_catalogue_action,
@@ -87,7 +86,7 @@ def test_catalogue_lock_is_shared_between_processes(tmp_path):
     program = textwrap.dedent("""
         import sys
         from pathlib import Path
-        from pylizlib.core.os.snap.storage.coordination import catalogue_access
+        from snappy.core.snap.storage.coordination import catalogue_access
         with catalogue_access(Path(sys.argv[1])):
             print("LOCK_ACQUIRED", flush=True)
             sys.stdin.readline()
@@ -249,8 +248,8 @@ def test_other_process_waits_for_script_catalogue_operation(tmp_path):
     program = textwrap.dedent("""
         import sys
         from pathlib import Path
-        from pylizlib.core.os.snap import run_snapshot_operation, SnapshotOperationPhase
-        from pylizlib.core.os.snap.storage.coordination import catalogue_access
+        from snappy.core.snap import run_snapshot_operation, SnapshotOperationPhase
+        from snappy.core.snap.storage.coordination import catalogue_access
         def update(item):
             if item.phase == SnapshotOperationPhase.WAITING_FOR_CATALOGUE:
                 print("WAITING", flush=True)
@@ -292,8 +291,7 @@ def test_real_snapshot_deletion_captures_tags_before_removal():
     from pathlib import Path
     from tempfile import TemporaryDirectory
 
-    from pylizlib.core.os.snap import SnapshotCatalogue
-
+    from snappy.core.snap import SnapshotCatalogue
     from snappy.domain import script_definitions as d
     from snappy.model.script_management.catalogue_events import execute_catalogue_event
     from snappy.model.script_management.event_capture import build_event, capture_snapshot

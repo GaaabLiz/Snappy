@@ -4,10 +4,10 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 import pytest
-from pylizlib.core.os.snap import SnapshotBusyError, SnapshotCatalogue, SnapshotSettings
-from pylizlib.core.os.snap.operations.install import SnapshotInstaller
-from pylizlib.core.os.snap.storage.install_registry import InstalledCopyRegistry
 
+from snappy.core.snap import SnapshotBusyError, SnapshotCatalogue, SnapshotSettings
+from snappy.core.snap.operations.install import SnapshotInstaller
+from snappy.core.snap.storage.install_registry import InstalledCopyRegistry
 from snappy.model import associated_folders
 from snappy.model.associated_folders import (
     delete_associated_folders,

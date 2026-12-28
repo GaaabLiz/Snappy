@@ -4,7 +4,7 @@ import types
 from pathlib import Path
 from unittest.mock import Mock
 
-from pylizlib.core.os.snap import SnapDirAssociation, Snapshot, SnapshotOperationResult
+from snappy.core.snap import SnapDirAssociation, Snapshot, SnapshotOperationResult
 
 
 def test_catalogue_controller(monkeypatch, tmp_path):
@@ -538,7 +538,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     worker = Mock(return_value=archive)
     monkeypatch.setattr(catalogue_module.catalogue_commands, "create_manual_backup", worker)
     after_backup = Mock()
-    from pylizlib.core.os.snap import BackupType
+    from snappy.core.snap import BackupType
 
     ctrl.create_manual_backup(snap, BackupType.SNAPSHOT_DIRECTORY, after_backup)
     assert (events[-1].trigger.value, events[-1].snapshot_id) == ("backup_created", "s1")

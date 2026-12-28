@@ -23,7 +23,7 @@ from snappy.view.setting_custom import CustomFieldsDialog
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan
+    from snappy.core.snap.domain import SnapshotBackupCleanupPlan
 
 
 class SettingController:

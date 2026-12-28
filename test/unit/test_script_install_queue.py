@@ -77,9 +77,8 @@ def test_stop_while_queued_does_not_start_install(qtbot):
 def test_cancel_worker_waiting_for_catalogue(qtbot, tmp_path, script_stop):
     from threading import Event, Thread
 
-    from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotOperationPhase
-    from pylizlib.core.os.snap.storage.coordination import catalogue_access
-
+    from snappy.core.snap import SnapshotCatalogue, SnapshotOperationPhase
+    from snappy.core.snap.storage.coordination import catalogue_access
     from snappy.domain.script_definitions import EventType
     from snappy.model.script_management.event_bridge import (
         CatalogueEventBridge,

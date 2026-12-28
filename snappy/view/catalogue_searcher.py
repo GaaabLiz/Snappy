@@ -1,4 +1,3 @@
-from pylizlib.core.os.snap import QueryType, SearchTarget
 from PySide6.QtCore import QAbstractItemModel, QModelIndex, QPoint, Qt, Signal
 from PySide6.QtGui import QActionGroup, QPalette
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QVBoxLayout, QWidget
@@ -22,6 +21,7 @@ from qfluentwidgets import (
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
+from snappy.core.snap import QueryType, SearchTarget
 from snappy.model.search_results import RESULT_FILE_PATH_ROLE, SearchResultsTreeModel
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableView

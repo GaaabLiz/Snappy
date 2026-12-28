@@ -1,9 +1,9 @@
 from typing import cast
 
-from pylizlib.core.os.snap.domain import BackupType, SnapshotBackupInfo
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
 from snappy.application.i18n import tr
+from snappy.core.snap.domain import BackupType, SnapshotBackupInfo
 
 
 class BackupTableModel(QAbstractTableModel):

@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from pylizlib.core.os.snap import SnapshotCatalogue
 from PySide6.QtWidgets import QWidget
 
 from snappy.controller import dashboard
+from snappy.core.snap import SnapshotCatalogue
 from snappy.model.script_management.event_bridge import CatalogueEventBridge
 from snappy.model.script_management.runtime import ScriptRuntime
 

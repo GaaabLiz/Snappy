@@ -20,7 +20,7 @@ from snappy.model.catalogue_config import (
 from snappy.model.history import ActionCategory, ActionType, log_action
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap.domain import SnapshotBackupCleanupPlan
+    from snappy.core.snap.domain import SnapshotBackupCleanupPlan
 
 
 def _save_backup_path(backup_path: Path) -> None:

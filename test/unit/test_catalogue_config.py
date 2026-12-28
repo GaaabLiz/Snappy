@@ -6,7 +6,9 @@ from unittest.mock import Mock
 from uuid import UUID
 
 from pylizlib.core.os.filesystem.mounts import MountIdentity
-from pylizlib.core.os.snap import (
+
+from snappy.application.app import AppSettings
+from snappy.core.snap import (
     RemoteCatalogueIdentity,
     RemoteCatalogueMismatch,
     RemoteCatalogueUnavailable,
@@ -15,8 +17,6 @@ from pylizlib.core.os.snap import (
     SnapshotBusyError,
     SnapshotSettings,
 )
-
-from snappy.application.app import AppSettings
 from snappy.model import catalogue_config
 
 

@@ -1,8 +1,6 @@
 import re
 from pathlib import Path
 
-from pylizlib.core.os.snap import Snapshot
-from pylizlib.core.os.snap.operations.destinations import validate_destructive_destinations
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QDialog, QVBoxLayout
@@ -10,6 +8,8 @@ from qfluentwidgets import FluentStyleSheet, PrimaryPushButton, PushButton
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot
+from snappy.core.snap.operations.destinations import validate_destructive_destinations
 from snappy.domain.data import SnappyData, SnapshotFormData
 from snappy.view.catalogue_imp_tabs import DialogConfigTabs
 

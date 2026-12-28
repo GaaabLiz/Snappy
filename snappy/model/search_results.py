@@ -5,11 +5,11 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from pylizlib.core.data.text.encoding import EncodingDetector
-from pylizlib.core.os.snap import Snapshot, SnapshotSearchResult
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot, SnapshotSearchResult
 from snappy.model.search_history import SearchSnapshot
 
 RESULT_FILE_PATH_ROLE = Qt.ItemDataRole.UserRole + 1

@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from loguru import logger
-from pylizlib.core.os.snap import BackupType, Snapshot, SnapshotInstallationPlan
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
@@ -14,6 +13,7 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.client_paths import ensure_client_paths
+from snappy.core.snap import BackupType, Snapshot, SnapshotInstallationPlan
 from snappy.domain.data import DuplicateMode, SnappySnapshotData, SnapshotFormData
 from snappy.domain.script_definitions import EventType as Trigger
 from snappy.model import catalogue_commands, catalogue_transfer
@@ -44,8 +44,8 @@ from snappy.view.common.dialogs import choose_item
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 if TYPE_CHECKING:
-    from pylizlib.core.os.snap import SnapshotComparisonReport, SnapshotModifiedFile
-    from pylizlib.core.os.snap.operations.sync import SnapshotSyncPlan
+    from snappy.core.snap import SnapshotComparisonReport, SnapshotModifiedFile
+    from snappy.core.snap.operations.sync import SnapshotSyncPlan
 
 
 class CatalogueController:

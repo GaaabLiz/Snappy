@@ -7,7 +7,11 @@ from threading import Event
 from types import SimpleNamespace
 
 import pytest
-from pylizlib.core.os.snap import (
+from PySide6.QtCore import QThread
+
+from snappy.application.app import AppSettings, app_settings
+from snappy.application.i18n import tr
+from snappy.core.snap import (
     QueryType,
     SearchTarget,
     Snapshot,
@@ -15,11 +19,7 @@ from pylizlib.core.os.snap import (
     SnapshotSearchReport,
     SnapshotSearchResult,
 )
-from pylizlib.core.os.snap.storage.coordination import catalogue_access
-from PySide6.QtCore import QThread
-
-from snappy.application.app import AppSettings, app_settings
-from snappy.application.i18n import tr
+from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.model.catalogue_searcher import CatalogueSearcherModel
 from snappy.model.search_results import SearchResultsTreeModel
 

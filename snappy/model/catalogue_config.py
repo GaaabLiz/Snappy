@@ -13,16 +13,6 @@ from uuid import UUID, uuid4
 
 from loguru import logger
 from pylizlib.core.os.filesystem.mounts import MountIdentity, get_mount_identity
-from pylizlib.core.os.snap import (
-    RemoteCatalogueIdentity,
-    RemoteCatalogueMismatch,
-    RemoteCatalogueUnavailable,
-    RemoteIdentityUnavailable,
-    RemoteShareMismatch,
-    SnapshotBusyError,
-    SnapshotCatalogue,
-    SnapshotSettings,
-)
 from PySide6.QtCore import QIODevice, QSaveFile
 
 from snappy.application.app import (
@@ -33,6 +23,16 @@ from snappy.application.app import (
     snap_settings,
 )
 from snappy.application.i18n import tr
+from snappy.core.snap import (
+    RemoteCatalogueIdentity,
+    RemoteCatalogueMismatch,
+    RemoteCatalogueUnavailable,
+    RemoteIdentityUnavailable,
+    RemoteShareMismatch,
+    SnapshotBusyError,
+    SnapshotCatalogue,
+    SnapshotSettings,
+)
 
 _LOCAL_FILESYSTEMS = {
     "apfs",

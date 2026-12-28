@@ -1,7 +1,6 @@
 from pathlib import Path
 
-from pylizlib.core.os.snap import QueryType, SearchTarget, SnapshotSearchResult
-
+from snappy.core.snap import QueryType, SearchTarget, SnapshotSearchResult
 from snappy.model.search_history import SearchSnapshot
 from snappy.model.search_results import SearchResultsTreeModel
 from snappy.view.catalogue_searcher import CatalogueSearcherView, SearchResultsWindow

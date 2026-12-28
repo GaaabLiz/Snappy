@@ -1,6 +1,5 @@
 from typing import Any
 
-from pylizlib.core.os.snap import BackupType, Snapshot
 from PySide6.QtCore import QMargins, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QHBoxLayout, QWidget
@@ -17,6 +16,7 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
+from snappy.core.snap import BackupType, Snapshot
 from snappy.model.backup import BackupModel
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableView

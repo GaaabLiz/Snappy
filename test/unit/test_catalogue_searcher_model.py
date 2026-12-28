@@ -4,7 +4,9 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from pylizlib.core.os.snap import (
+from pylizlib.qt.handler.operation_domain import OperationStatus
+
+from snappy.core.snap import (
     QueryType,
     SearchTarget,
     Snapshot,
@@ -12,8 +14,6 @@ from pylizlib.core.os.snap import (
     SnapshotSearchReport,
     SnapshotSearchResult,
 )
-from pylizlib.qt.handler.operation_domain import OperationStatus
-
 from snappy.model import catalogue_searcher, search_results, search_task
 from snappy.model.search_history import SearchHistoryModel
 

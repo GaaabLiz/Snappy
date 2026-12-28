@@ -20,3 +20,23 @@ for name in ("PySide6", "pylizlib.core.os.snap", "snappy.application", "snappy.v
         ],
         check=True,
     )
+
+
+def test_application_uses_only_the_internal_snapshot_engine():
+    """Reject old imports, including lazy imports and type-only references."""
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[4] / "snappy"
+    violations = []
+    for path in root.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_bytes())):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [f"{node.module}.{alias.name}" for alias in node.names]
+            else:
+                continue
+            if any((name + ".").startswith("pylizlib.core.os.snap.") for name in names):
+                violations.append((path.relative_to(root), node.lineno))
+    assert not violations

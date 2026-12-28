@@ -152,7 +152,7 @@ def _import_dashboard_model_module(monkeypatch):
     fake_operation_domain_module = types.ModuleType("pylizlib.qt.handler.operation_domain")
     fake_operation_domain_module.OperationInfo = FakeOperationInfo
 
-    fake_snap_module = types.ModuleType("pylizlib.core.os.snap")
+    fake_snap_module = types.ModuleType("snappy.core.snap")
     fake_snap_module.SnapshotCatalogue = FakeSnapshotCatalogue
     fake_snap_module.SnapshotInstallMetadataError = type(
         "SnapshotInstallMetadataError", (Exception,), {}
@@ -222,7 +222,7 @@ def _import_dashboard_model_module(monkeypatch):
     monkeypatch.setitem(
         sys.modules, "pylizlib.qt.handler.operation_domain", fake_operation_domain_module
     )
-    monkeypatch.setitem(sys.modules, "pylizlib.core.os.snap", fake_snap_module)
+    monkeypatch.setitem(sys.modules, "snappy.core.snap", fake_snap_module)
     monkeypatch.setitem(sys.modules, "snappy.domain.data", fake_data_module)
     monkeypatch.setitem(sys.modules, "snappy.model.snappy_update", fake_update_module)
     monkeypatch.setitem(sys.modules, "snappy.view.dashboard", fake_view_module)

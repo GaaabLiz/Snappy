@@ -4,14 +4,6 @@ import re
 from dataclasses import replace
 
 from loguru import logger
-from pylizlib.core.os.snap import (
-    QueryType,
-    SearchTarget,
-    Snapshot,
-    SnapshotCatalogue,
-    SnapshotSearcher,
-    SnapshotSearchParams,
-)
 from pylizlib.qt.handler.operation_core import Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
@@ -19,6 +11,14 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.snap import (
+    QueryType,
+    SearchTarget,
+    Snapshot,
+    SnapshotCatalogue,
+    SnapshotSearcher,
+    SnapshotSearchParams,
+)
 from snappy.model.search_history import SearchHistoryModel
 from snappy.model.search_reports import (
     SearchOutcome,

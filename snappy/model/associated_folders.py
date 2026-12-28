@@ -3,16 +3,15 @@
 from collections.abc import Collection
 from pathlib import Path
 
-from pylizlib.core.os.snap import (
+from snappy.application.app import AppSettings, app_settings
+from snappy.application.i18n import tr
+from snappy.core.snap import (
     SnapshotCatalogue,
     SnapshotInstallationPlan,
     SnapshotOperationResult,
     SourceChangedError,
 )
-from pylizlib.core.os.snap.callbacks import MessageCallback, SnapshotPercentCallback
-
-from snappy.application.app import AppSettings, app_settings
-from snappy.application.i18n import tr
+from snappy.core.snap.callbacks import MessageCallback, SnapshotPercentCallback
 
 
 def get_installation_plan(

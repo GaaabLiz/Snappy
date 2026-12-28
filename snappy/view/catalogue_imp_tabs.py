@@ -1,11 +1,11 @@
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 from qfluentwidgets import SegmentedWidget
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot
 from snappy.domain.custom_fields import CustomField
 from snappy.domain.data import SnappyData, SnapshotFormData
 from snappy.view.catalogue_imp_tab_details import TabDetails

@@ -3,9 +3,8 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from pylizlib.core.os.snap import Snapshot
-
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.view.client_paths_dialog import ClientPathsDialog

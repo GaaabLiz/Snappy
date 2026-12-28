@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-from pylizlib.core.os.snap import RetainedOriginal, SnapshotSortKey
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QDialog, QWidget
 from qfluentwidgets import (
@@ -14,6 +13,7 @@ from qfluentwidgets import (
     setTheme,
 )
 
+from snappy.core.snap import RetainedOriginal, SnapshotSortKey
 from snappy.view.catalogue import (
     RetainedOriginalsDialog,
     SnapshotCatalogueWidget,

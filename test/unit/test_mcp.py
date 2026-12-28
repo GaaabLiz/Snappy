@@ -6,8 +6,8 @@ import httpx
 import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
-from pylizlib.core.os.snap import SnapshotCatalogue, SnapshotSettings
 
+from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 from snappy.model.mcp.audit import McpStore
 from snappy.model.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.model.mcp.server import McpHttpServer

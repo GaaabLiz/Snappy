@@ -11,11 +11,11 @@ from time import monotonic
 from uuid import uuid4
 
 from loguru import logger
-from pylizlib.core.os.snap import Snapshot, SnapshotSearchResult
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
 from snappy.application.app import HISTORY_DATABASE_FILENAME, PATH_SEARCHES
 from snappy.application.i18n import tr
+from snappy.core.snap import Snapshot, SnapshotSearchResult
 from snappy.model.search_reports import SearchOutcome
 
 
