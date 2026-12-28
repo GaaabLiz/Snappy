@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 from datetime import datetime, timezone
-from itertools import groupby
 from pathlib import Path
 from threading import Event
 
@@ -34,9 +33,6 @@ from snappy.core.scripts.catalogue.backup import (
     ScriptBackupResult,
 )
 from snappy.core.scripts.events.capture import (
-    capture_catalogue_snapshot,
-)
-from snappy.core.scripts.events.capture import (
     verify_event_snapshot as verify_captured_snapshot,
 )
 from snappy.core.scripts.execution.contracts import (
@@ -48,12 +44,19 @@ from snappy.core.scripts.execution.contracts import (
     ExecutionScheduler,
 )
 from snappy.core.scripts.execution.directory import select_working_directory
+from snappy.core.scripts.execution.interaction import capture_snapshot_input
 from snappy.core.scripts.execution.output import (
     FileBackedText,
     command_output_encoding,
 )
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.execution.resolution import resolve_action
+from snappy.core.scripts.execution.scheduling import (
+    INTERACTIONS,
+    complete_execution,
+    execution_segments,
+    validate_actions,
+)
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.core.scripts.recovery.deferred import DeferredPublication
 from snappy.core.scripts.recovery.publication import ExecutionPublications
@@ -105,21 +108,7 @@ class ExecutionEngine:
             raise ValueError("Execution is already active")
         if prepared.execution.script.id in self._blocked_scripts:
             raise ValueError("The script is being removed")
-        actions = [node for node in prepared.execution.script.nodes if isinstance(node, d.Action)]
-        supported = (
-            d.RunCommand,
-            d.ReplaceText,
-            d.ReplaceRegex,
-            d.SetIni,
-            d.SetJson,
-            d.CreateBackup,
-            d.ExtractZip,
-            d.ReplaceLocalEntry,
-            d.ShowAlert,
-            d.InstallSnapshot,
-        )
-        if not actions or any(not isinstance(node, supported) for node in actions):
-            raise ValueError("The execution contains unsupported actions")
+        validate_actions(prepared)
         self._runs[run_id] = {
             "stop": Event(),
             "phase": "preparing",
@@ -498,17 +487,7 @@ class ExecutionEngine:
                     prepared=prepared,
                     run_action=run_action,
                     values=values,
-                    segments=iter(
-                        tuple(group)
-                        for _, group in groupby(
-                            actions,
-                            key=lambda node: (
-                                node.id
-                                if isinstance(node, (d.InputNode, d.ShowAlert, d.InstallSnapshot))
-                                else None
-                            ),
-                        )
-                    ),
+                    segments=execution_segments(actions),
                     results={},
                     errors=False,
                 )
@@ -594,30 +573,18 @@ class ExecutionEngine:
         halted = state["errors"] and script.stop_on_error
         segment = None if cancelled or halted else next(state["segments"], None)
         if segment is None:
-            if cancelled:
-                status = d.ExecutionStatus.CANCELLED
-            elif halted:
-                status = d.ExecutionStatus.FAILED
-            elif state["errors"]:
-                status = d.ExecutionStatus.COMPLETED_WITH_ERRORS
-            else:
-                status = d.ExecutionStatus.SUCCEEDED
-            results = tuple(
-                state["results"].get(
-                    node.id,
-                    d.ActionResult(
-                        node.id,
-                        node.name,
-                        d.ActionStatus.CANCELLED if cancelled else d.ActionStatus.SKIPPED,
-                    ),
-                )
-                for node in script.nodes
-                if isinstance(node, (d.Action, d.InputNode))
+            self._finish(
+                run_id,
+                complete_execution(
+                    prepared.execution,
+                    state["results"],
+                    cancelled=cancelled,
+                    errors=state["errors"],
+                ),
             )
-            self._finish(run_id, replace(prepared.execution, status=status, results=results))
             return
         node = segment[0]
-        if isinstance(node, (d.InputNode, d.ShowAlert, d.InstallSnapshot)):
+        if isinstance(node, INTERACTIONS):
             state["interaction"] = node
             if isinstance(node, d.InputNode):
                 state["phase"] = "waiting_input"
@@ -692,23 +659,9 @@ class ExecutionEngine:
             resolve_catalogue = self.resolve_catalogue
 
             def capture():
-                catalogue = resolve_catalogue(catalogue_id) if resolve_catalogue else None
-                if catalogue is None:
-                    raise ValueError("The selected catalogue is unavailable")
-
-                def read():
-                    snapshot = catalogue.get_by_id(snapshot_id)
-                    if (
-                        snapshot is None
-                        or resolve_catalogue is None
-                        or resolve_catalogue(catalogue_id) is not catalogue
-                    ):
-                        raise ValueError("The selected snapshot is unavailable")
-                    return d.SnapshotValue(
-                        catalogue_id, capture_catalogue_snapshot(catalogue, snapshot)
-                    )
-
-                return run_catalogue_action(catalogue, read, is_cancelled=state["stop"].is_set)
+                return capture_snapshot_input(
+                    catalogue_id, snapshot_id, resolve_catalogue, state["stop"].is_set
+                )
 
             self.scheduler.submit(run_id, "snapshot_input", capture)
         else:
