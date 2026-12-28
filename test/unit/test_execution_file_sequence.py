@@ -8,9 +8,9 @@ from uuid import uuid4
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
-from snappy.model.script_management.execution_snapshot import PreparedExecution
 
 
 @pytest.mark.parametrize("custom", [False, True])
@@ -169,7 +169,7 @@ def test_linked_command_output_sets_json_string_value(qtbot, tmp_path):
 def test_service_passes_captured_event_to_association_scope(qtbot, tmp_path):
     from contextlib import contextmanager
 
-    from snappy.model.script_management.execution_snapshot import PreparedExecution
+    from snappy.core.scripts.execution.preparation import PreparedExecution
 
     now = datetime.now(UTC)
     folder = tmp_path / "associated"

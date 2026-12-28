@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 from threading import Event
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.model.script_management.execution_pool import ExecutionPool
-from snappy.model.script_management.execution_snapshot import PreparedExecution
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 SCRIPT = d.Script(

@@ -1,8 +1,8 @@
 import pytest
 
-from snappy.model.script_management import execution_output
+from snappy.core.scripts.execution import output as execution_output
+from snappy.core.scripts.execution.output import FileBackedText
 from snappy.model.script_management.execution_file_action import FileActionCancelled
-from snappy.model.script_management.execution_output import FileBackedText
 
 
 def test_linked_command_output_is_decoded_from_log_in_bounded_chunks(tmp_path, monkeypatch):

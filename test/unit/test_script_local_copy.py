@@ -6,6 +6,7 @@ from zipfile import ZipFile
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 from snappy.model.catalogue_commands import sync_snapshot
@@ -16,7 +17,6 @@ from snappy.model.script_management import (
 )
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
-from snappy.model.script_management.execution_snapshot import PreparedExecution
 from snappy.model.script_management.execution_tree_versions import (
     RetainedTreeSizeCancelled,
     delete_retained_tree_version,

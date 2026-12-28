@@ -4,9 +4,9 @@ from datetime import UTC, datetime
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.model.script_management.execution_operation import build_operation, summarize_operation
 from snappy.model.script_management.execution_shell import ShellActionHandler
-from snappy.model.script_management.execution_snapshot import PreparedExecution
 
 
 def test_real_shell_receives_only_selected_variables(qtbot, tmp_path, monkeypatch):

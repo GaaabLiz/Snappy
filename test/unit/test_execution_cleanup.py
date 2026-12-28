@@ -9,11 +9,11 @@ from uuid import uuid4
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.execution.directory import select_working_directory
+from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.model.script_management import execution_cleanup
 from snappy.model.script_management.execution_cleanup import clean_expired_directories
-from snappy.model.script_management.execution_directory import select_working_directory
 from snappy.model.script_management.execution_history import ExecutionHistory
-from snappy.model.script_management.execution_snapshot import PreparedExecution
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 SCRIPT = d.Script(

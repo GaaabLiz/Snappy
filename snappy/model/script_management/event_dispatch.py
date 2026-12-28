@@ -10,11 +10,11 @@ from dataclasses import dataclass
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.store import DefinitionStore
-from snappy.core.scripts.validation import validate_event_context
-from snappy.model.script_management.execution_snapshot import (
+from snappy.core.scripts.execution.preparation import (
     PreparedExecution,
     prepare_from_snapshot,
 )
+from snappy.core.scripts.validation import validate_event_context
 
 logger = logging.getLogger(__name__)
 

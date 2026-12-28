@@ -12,9 +12,9 @@ from snappy.core.scripts.definitions.store import (
     DefinitionStore,
     LocalEnvironment,
 )
+from snappy.core.scripts.execution.preparation import prepare_execution
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
-from snappy.model.script_management.execution_snapshot import prepare_execution
 
 
 def setup_workspace(tmp_path):

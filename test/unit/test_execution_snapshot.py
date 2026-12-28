@@ -9,7 +9,7 @@ from snappy.core.scripts.definitions.store import (
     DefinitionStore,
     LocalEnvironment,
 )
-from snappy.model.script_management.execution_snapshot import prepare_execution
+from snappy.core.scripts.execution.preparation import prepare_execution
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 VAR = d.Variable("ROOT", d.VariableType.STRING, "Ada", NOW, NOW, value="one")

@@ -9,8 +9,8 @@ from pylizlib.core.os.shells import ShellFamily
 from pylizlib.qt.processes import ShellCommand, ShellRunner
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_output import command_output_encoding
-from snappy.model.script_management.execution_snapshot import PreparedExecution
+from snappy.core.scripts.execution.output import command_output_encoding
+from snappy.core.scripts.execution.preparation import PreparedExecution
 
 
 class ShellActionHandler:

@@ -8,7 +8,7 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.paths.identity import same_filesystem_entry
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
-from snappy.model.script_management.execution_snapshot import PreparedExecution
+from snappy.core.scripts.execution.preparation import PreparedExecution
 
 
 @dataclass(frozen=True)
