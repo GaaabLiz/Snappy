@@ -11,5 +11,9 @@ Il package `snappy.core.scripts` contiene il dominio Scripts e i servizi sulle d
 | `repositories` | `checkout` prepara il contenuto locale, `content` legge e compone risorse, `edits` applica modifiche, `journal` coordina transazioni, `operations` raccoglie i casi d’uso e `templates` gestisce i template del repository. `repositories.exchange` integra lo scambio con un repository. |
 | `exchange` | `files` gestisce i documenti di scambio, `preparation` li prepara e `importing` importa le risorse. È distinto da `repositories.exchange`. |
 | `storage` | `paths` raccoglie i percorsi gestiti e `locking` coordina l’accesso ai dati. |
+| `history` | `store` salva lo storico locale, `inspection` ne legge le esecuzioni e `retention` applica le regole di conservazione. |
+| `recovery` | `publication` e `deferred` coordinano pubblicazione e completamento differito. `tree_publication`, `tree_versions` e `tree_cleanup` gestiscono pubblicazione, versioni e pulizia degli alberi. `sources` individua i dati per il recupero. `cleanup` e `maintenance` gestiscono pulizia e manutenzione. |
+| `actions` | `files`, `file_rules` e `file_target` definiscono le operazioni e le destinazioni sui file. `local_copy` gestisce le copie locali e `archives` gli archivi. |
+| `execution` | `directory` prepara la directory di esecuzione. `preparation` raccoglie i dati necessari all’avvio, `output` gestisce i risultati e `resolution` risolve le azioni da eseguire. |
 
 Il core fornisce operazioni e dati senza presentare finestre Qt.
