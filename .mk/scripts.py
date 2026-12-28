@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import tomllib
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -274,6 +275,17 @@ def smoke_install_artifacts(dist_dir: Path, import_name: str) -> int:
         print("uv is required to smoke-test built distributions.", file=sys.stderr)
         return 1
 
+    # --no-project skips uv sources. Use the same pinned utility revision for
+    # development builds while release tags test published dependencies.
+    extra_requirements = []
+    if not os.environ.get("GITHUB_REF", "").startswith("refs/tags/"):
+        project = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        with project.open("rb") as stream:
+            uv = tomllib.load(stream).get("tool", {}).get("uv", {})
+        source = uv.get("sources", {}).get("pylizlib", {})
+        if "git" in source and "rev" in source:
+            extra_requirements = ["--with", f"pylizlib @ git+{source['git']}@{source['rev']}"]
+
     for artifact in artifacts:
         print(f"[ci-smoke-build] Installing {artifact.name} in an isolated environment")
         environment = os.environ.copy()
@@ -288,9 +300,11 @@ def smoke_install_artifacts(dist_dir: Path, import_name: str) -> int:
                 "--no-project",
                 "--with",
                 str(artifact.resolve()),
+                *extra_requirements,
                 "python",
                 "-c",
-                f"import importlib; importlib.import_module({import_name!r})",
+                f"import importlib; importlib.import_module({import_name!r}); "
+                "from snappy.core.snap import SnapshotCatalogue, SnapshotManager",
             ]
             result = subprocess.run(command, cwd=temp_dir, env=environment, check=False)
             if result.returncode != 0:
