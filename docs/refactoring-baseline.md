@@ -31,3 +31,7 @@ La suite è organizzata in `test/unit/`, `test/integration/`, `test/e2e/` e `tes
 - La suite caratterizza diverse dipendenze tramite monkeypatch e `patch`, ma non è emerso un inventario testato e stabile di tutti i simboli patchabili; gli esempi sopra sono punti di attenzione, non un elenco esaustivo.
 
 Questi sono limiti di caratterizzazione dedotti dall’organizzazione e dai riferimenti trovati, non difetti funzionali dimostrati. La baseline resta da integrare con eventuali risultati d’esecuzione comunicati separatamente.
+
+## Risultati registrati su `8c35009`
+
+I gap e la ricognizione sopra si riferiscono al commit `8c35009`. Su macOS Darwin arm64, Python 3.13.9 e PySide6 6.11.2, `make ci-test` è terminato con exit 0: 1700 passed, 2 skipped, 13 warnings in 110.98 s (pytest 9.1.1). `make ci-quality` è terminato con exit 2: lint e format sono passati su 502 file; `ty` ha riportato 11 diagnostiche nel core Snap, ai punti `integrity.py:133`, `operations/search/matching.py:305`, `storage/archives/contents.py:59,154`, `storage/coordination.py:502,503`, `storage/journal/edits.py:214,234`, `storage/journal/models.py:207`, `storage/journal/swaps.py:644` e `storage/metadata.py:170`. Queste sono registrazioni dei risultati forniti per il commit indicato, non esiti di verifiche eseguite durante la redazione.
