@@ -27,12 +27,13 @@ from snappy.core.scripts.definitions.store import (
 from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.core.scripts.editing.template_copy import copy_template
 from snappy.core.scripts.editing.templates import TemplateScriptSession
-from snappy.model.script_management.exchange_file import (
+from snappy.core.scripts.exchange.files import (
     export_exchange,
     preview_exchange,
     target_revision,
     verify_exchange_preview,
 )
+from snappy.core.scripts.exchange.importing import ImportedScriptSession
 from snappy.model.script_management.execution_history import (
     LIVE_EXECUTION_PHASES,
     ExecutionSummary,
@@ -55,7 +56,6 @@ from snappy.model.script_management.execution_tree_versions import (
     retained_tree_version,
     retained_tree_versions,
 )
-from snappy.model.script_management.imported_script import ImportedScriptSession
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdits
 from snappy.model.script_management.repository_exchange import (

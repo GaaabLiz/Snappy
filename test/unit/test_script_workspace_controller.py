@@ -175,7 +175,7 @@ def test_preparing_launch_blocks_script_removal(qtbot, tmp_path, monkeypatch):
 
 def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monkeypatch):
     from snappy.controller import script_workspace
-    from snappy.model.script_management.exchange_file import preview_exchange
+    from snappy.core.scripts.exchange.files import preview_exchange
     from snappy.view.exchange_options import ExchangeOptionsDialog
 
     store, history, service = setup_workspace(tmp_path)
@@ -202,7 +202,7 @@ def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
     from snappy.controller import script_workspace
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
-    from snappy.model.script_management.exchange_file import preview_exchange
+    from snappy.core.scripts.exchange.files import preview_exchange
     from snappy.view.definition_manager import DefinitionManagerDialog
     from snappy.view.exchange_options import ExchangeOptionsDialog
 
