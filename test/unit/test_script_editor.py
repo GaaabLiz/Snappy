@@ -190,7 +190,7 @@ def test_canvas_drag_and_menu_order_persist_in_script(qtbot, tmp_path, monkeypat
 
 
 def test_empty_canvas_and_script_appearance(qtbot, tmp_path, monkeypatch):
-    from snappy.model.script_management.serialization import (
+    from snappy.core.scripts.serialization import (
         deserialize_resource,
         serialize_resource,
     )

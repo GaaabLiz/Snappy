@@ -238,7 +238,7 @@ def test_script_import_opens_unsaved_editor_with_automation_off(qtbot, tmp_path,
     from dataclasses import replace
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
     from snappy.view.dependency_review import DependencyReviewDialog
 
     store, history, service = setup_workspace(tmp_path)
@@ -314,9 +314,9 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
 
 def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeypatch):
     from snappy.controller import script_workspace
+    from snappy.core.scripts.serialization import serialize_resource
     from snappy.model.script_management.definition_draft import DefinitionDraft
     from snappy.model.script_management.definition_store import DefinitionKind
-    from snappy.model.script_management.serialization import serialize_resource
     from snappy.view.definition_manager import DefinitionManagerDialog
     from snappy.view.variable_definition_editor import VariableDefinitionEditor
     from test.unit.test_script_definitions import VAR
@@ -636,7 +636,7 @@ def test_cancel_script_dependency_review_leaves_store_unchanged(qtbot, tmp_path,
     from dataclasses import replace
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
     from snappy.view.dependency_review import DependencyReviewDialog
 
     store, history, service = setup_workspace(tmp_path)
@@ -849,7 +849,7 @@ def test_cancel_script_import_preview_displays_source_and_preserves_store(
     from dataclasses import replace
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
 
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -906,9 +906,9 @@ def test_repository_pull_does_not_start_scripts(qtbot, tmp_path):
 
     from pylizlib.core.os.git import resolve_git
 
+    from snappy.core.scripts.serialization import serialize_resource
     from snappy.model.script_management.repository_checkout import RepositoryCheckout
     from snappy.model.script_management.repository_operations import RepositoryOperations
-    from snappy.model.script_management.serialization import serialize_resource
     from test.unit.test_repository_checkout import git
     from test.unit.test_script_definitions import REPO
 

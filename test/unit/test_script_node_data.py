@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import (
     ActionCatalogueOption,
@@ -23,7 +24,6 @@ from snappy.model.script_management.node_data import (
     resolve_action,
 )
 from snappy.model.script_management.script_editing import ScriptEditingSession
-from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_node_editor import ScriptNodeForm
 

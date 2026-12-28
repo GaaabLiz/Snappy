@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.validation import validate_event_context
+from snappy.core.scripts.validation import validate_event_context
 
 
 def capture_snapshot(snapshot, *, incarnation_id: str = "") -> d.SnapshotContext:

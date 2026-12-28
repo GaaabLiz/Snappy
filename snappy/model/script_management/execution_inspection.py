@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.serialization import deserialize_resource
+from snappy.core.scripts.serialization import deserialize_resource
 
 if TYPE_CHECKING:
     from snappy.model.script_management.execution_history import HistoryEntry

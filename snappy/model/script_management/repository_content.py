@@ -16,8 +16,8 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.serialization import deserialize_resource
-from snappy.model.script_management.validation import validate_template
+from snappy.core.scripts.serialization import deserialize_resource
+from snappy.core.scripts.validation import validate_template
 
 _MAX_JSON_BYTES = 8 * 1024 * 1024
 _KINDS = {"variables": d.Variable, "commands": d.Command, "scripts": d.Script}

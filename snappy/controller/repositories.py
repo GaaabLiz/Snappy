@@ -12,9 +12,9 @@ from PySide6.QtCore import QObject
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as definitions
+from snappy.core.scripts.dependencies import usages
 from snappy.core.scripts.domain import Repository
 from snappy.model.script_management.definition_store import definition_key
-from snappy.model.script_management.dependencies import usages
 from snappy.model.script_management.repository_checkout import (
     CreatedCheckout,
     RemoteRepositoryHasNoDefaultBranchError,

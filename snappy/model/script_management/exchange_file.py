@@ -14,7 +14,7 @@ from pathlib import Path
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.serialization import deserialize_resource
+from snappy.core.scripts.serialization import deserialize_resource
 
 MAX_EXCHANGE_BYTES = 8 * 1024 * 1024
 
@@ -107,7 +107,7 @@ def export_exchange(
 
     from pylizlib.core.os.filesystem.durability import sync_directory
 
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
 
     path = Path(path).absolute()
     root = Path(repositories_dir).resolve()

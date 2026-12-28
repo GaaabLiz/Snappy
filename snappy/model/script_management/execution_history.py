@@ -22,7 +22,7 @@ from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
+from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 
 LIVE_EXECUTION_PHASES = frozenset(
     {

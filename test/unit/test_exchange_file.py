@@ -2,12 +2,12 @@
 
 import pytest
 
+from snappy.core.scripts.serialization import serialize_resource
 from snappy.model.script_management.exchange_file import (
     MAX_EXCHANGE_BYTES,
     preview_exchange,
     verify_exchange_preview,
 )
-from snappy.model.script_management.serialization import serialize_resource
 from test.unit.test_script_definitions import REPO, SCRIPT, VAR
 
 

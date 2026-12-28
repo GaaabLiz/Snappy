@@ -53,7 +53,7 @@ def test_busy_checkout_and_git_failure_are_reported_without_output(tmp_path):
 
 
 def test_selective_commit_preserves_other_staged_files(tmp_path):
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
     from test.unit.test_script_definitions import VAR
 
     checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
@@ -108,7 +108,7 @@ def test_selective_commit_rejects_invalid_resulting_tree(tmp_path):
     import subprocess
     from dataclasses import replace
 
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
 
     checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
     git("-C", checkout.path, "config", "user.name", "Test")
@@ -137,7 +137,7 @@ def test_selective_commit_rejects_invalid_resulting_tree(tmp_path):
 def test_commit_rejects_git_attributes_even_when_hidden_from_archive(tmp_path):
     from dataclasses import replace
 
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
 
     checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
     git("-C", checkout.path, "config", "user.name", "Test")
@@ -157,7 +157,7 @@ def test_pull_applies_only_valid_clean_fast_forward_updates(tmp_path):
     import subprocess
     from dataclasses import replace
 
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
 
     source_root = tmp_path / "source-root"
     source_root.mkdir()
@@ -201,7 +201,7 @@ def test_pull_preserves_diverged_local_commit(tmp_path):
     import subprocess
     from dataclasses import replace
 
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
 
     source_root = tmp_path / "source-root"
     source_root.mkdir()
@@ -258,7 +258,7 @@ def test_removal_requires_matching_preview_and_deletes_only_selected_checkout(tm
     import shutil
     from dataclasses import replace
 
-    from snappy.model.script_management.serialization import serialize_resource
+    from snappy.core.scripts.serialization import serialize_resource
 
     if not shutil.rmtree.avoids_symlink_attacks:
         pytest.skip("platform lacks symlink-resistant removal")
@@ -425,9 +425,9 @@ def test_synchronize_diverged_definitions_without_overwriting_local_changes(tmp_
     import subprocess
     from dataclasses import replace
 
+    from snappy.core.scripts.serialization import serialize_resource
     from snappy.model.script_management.repository_edits import repository_resource_path
     from snappy.model.script_management.repository_operations import RepositoryConflictError
-    from snappy.model.script_management.serialization import serialize_resource
     from test.unit.test_script_definitions import VAR
 
     remote = tmp_path / "remote.git"
