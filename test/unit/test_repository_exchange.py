@@ -186,7 +186,7 @@ def test_repository_replace_collision_carries_revision_and_affected_scripts(tmp_
 @pytest.mark.parametrize("kind", ["script", "command", "variable"])
 @pytest.mark.parametrize("include_dependencies", [False, True])
 def test_repository_export_modes_publish_valid_separate_files(tmp_path, kind, include_dependencies):
-    from snappy.model.script_management.exchange_preparation import prepare_exchange
+    from snappy.core.scripts.exchange.preparation import prepare_exchange
     from test.unit.test_script_definitions import SCRIPT
 
     checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)

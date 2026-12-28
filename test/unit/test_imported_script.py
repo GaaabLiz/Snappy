@@ -6,9 +6,9 @@ import pytest
 
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.definitions.store import DefinitionStore
+from snappy.core.scripts.exchange.files import preview_exchange
+from snappy.core.scripts.exchange.importing import ImportedScriptSession
 from snappy.core.scripts.serialization import serialize_resource
-from snappy.model.script_management.exchange_file import preview_exchange
-from snappy.model.script_management.imported_script import ImportedScriptSession
 from test.unit.test_script_definitions import SCRIPT, VAR
 
 

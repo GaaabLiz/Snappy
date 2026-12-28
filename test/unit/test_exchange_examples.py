@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.exchange_file import preview_exchange
+from snappy.core.scripts.exchange.files import preview_exchange
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "docs" / "script-exchange-examples"
 
