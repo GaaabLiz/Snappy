@@ -93,7 +93,7 @@ def test_forced_exit_during_associated_exchange_retains_recovery():
         from snappy.core.scripts import domain as d
         from snappy.model.script_management.execution_history import ExecutionHistory
         from snappy.model.script_management.execution_service import ExecutionService
-        from snappy.model.script_management.execution_snapshot import PreparedExecution
+        from snappy.core.scripts.execution.preparation import PreparedExecution
 
         app = QApplication([])
         root = Path(sys.argv[1])

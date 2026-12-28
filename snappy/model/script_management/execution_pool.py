@@ -5,8 +5,8 @@ from collections.abc import Callable
 from pylizlib.qt.handler.operation_runner import OperationRunner
 from PySide6.QtCore import QObject, QThreadPool, Signal
 
+from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.model.script_management.execution_operation import build_operation, summarize_operation
-from snappy.model.script_management.execution_snapshot import PreparedExecution
 
 
 class ExecutionPool(QObject):

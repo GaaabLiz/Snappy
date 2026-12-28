@@ -1079,7 +1079,7 @@ class ScriptWorkspaceController(QObject):
             )
             if trigger is None:
                 raise ValueError(tr("This script has no manual start."))
-            from snappy.model.script_management.execution_snapshot import prepare_from_snapshot
+            from snappy.core.scripts.execution.preparation import prepare_from_snapshot
 
             return prepare_from_snapshot(snapshot, script_id, trigger.id)
 

@@ -8,10 +8,10 @@ from zipfile import ZipFile
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.snap import SnapshotCatalogue
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
-from snappy.model.script_management.execution_snapshot import PreparedExecution
 
 
 def test_service_runs_shell_and_records_output(qtbot, tmp_path):
@@ -393,8 +393,8 @@ def test_history_and_directory_io_run_outside_gui_thread(qtbot, tmp_path, monkey
 
 @pytest.mark.parametrize("exit_code", [0, 7])
 def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, monkeypatch, exit_code):
+    from snappy.core.scripts.execution.output import FileBackedText
     from snappy.model.script_management import execution_service as execution_service_module
-    from snappy.model.script_management.execution_output import FileBackedText
 
     executable = shutil.which("sh")
     if not executable:
@@ -483,7 +483,7 @@ def test_command_ports_are_independent_of_history_preview(qtbot, tmp_path, monke
 
 
 def test_stop_during_large_alert_output_resolution_does_not_block_ui(qtbot, tmp_path, monkeypatch):
-    from snappy.model.script_management import execution_output
+    from snappy.core.scripts.execution import output as execution_output
 
     executable = shutil.which("sh")
     if not executable:
@@ -549,7 +549,7 @@ def test_stop_during_large_alert_output_resolution_does_not_block_ui(qtbot, tmp_
 
 
 def test_large_linked_command_output_fails_with_file_guidance(qtbot, tmp_path, monkeypatch):
-    from snappy.model.script_management import node_data
+    from snappy.core.scripts.execution import resolution as node_data
 
     executable = shutil.which("sh")
     if not executable:
@@ -659,7 +659,7 @@ def test_forced_process_exit_marks_actual_running_command_interrupted(tmp_path):
         from snappy.core.scripts import domain as d
         from snappy.model.script_management.execution_history import ExecutionHistory
         from snappy.model.script_management.execution_service import ExecutionService
-        from snappy.model.script_management.execution_snapshot import PreparedExecution
+        from snappy.core.scripts.execution.preparation import PreparedExecution
 
         app = QApplication([])
         now = datetime.now(UTC)

@@ -19,11 +19,11 @@ from snappy.core.scripts.editing.nodes import (
     render_expression,
 )
 from snappy.core.scripts.editing.session import ScriptEditingSession
+from snappy.core.scripts.execution.preparation import PreparedExecution
+from snappy.core.scripts.execution.resolution import resolve_action
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
-from snappy.model.script_management.execution_snapshot import PreparedExecution
-from snappy.model.script_management.node_data import resolve_action
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_node_editor import ScriptNodeForm
 
@@ -255,7 +255,8 @@ def test_resolve_action_preserves_native_json_scalar_types(value, value_type):
 
 
 def test_resolve_action_limits_repeated_linked_output_expansion(tmp_path, monkeypatch):
-    from snappy.model.script_management import execution_output, node_data
+    from snappy.core.scripts.execution import output as execution_output
+    from snappy.core.scripts.execution import resolution as node_data
 
     monkeypatch.setattr(node_data, "MAX_LINKED_OUTPUT_BYTES", 5)
     path = tmp_path / "stdout.log"
@@ -286,7 +287,8 @@ def test_resolve_action_limits_repeated_linked_output_expansion(tmp_path, monkey
 
 
 def test_resolve_action_limits_distinct_linked_outputs_per_action(tmp_path, monkeypatch):
-    from snappy.model.script_management import execution_output, node_data
+    from snappy.core.scripts.execution import output as execution_output
+    from snappy.core.scripts.execution import resolution as node_data
 
     monkeypatch.setattr(node_data, "MAX_LINKED_OUTPUT_BYTES", 5)
     first_path = tmp_path / "first.log"

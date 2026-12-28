@@ -79,11 +79,11 @@ def test_stop_after_record_before_exchange_leaves_original(qtbot, tmp_path, monk
 def test_stop_after_exchange_keeps_published_action_result(tmp_path, monkeypatch):
     from pylizlib.core.os.filesystem import text_replacement
 
+    from snappy.core.scripts.execution.preparation import PreparedExecution
     from snappy.model.script_management.execution_operation import (
         build_operation,
         summarize_operation,
     )
-    from snappy.model.script_management.execution_snapshot import PreparedExecution
 
     now = datetime.now(UTC)
     action = d.ReplaceText(

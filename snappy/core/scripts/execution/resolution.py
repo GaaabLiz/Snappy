@@ -5,12 +5,12 @@ from dataclasses import replace
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.domain import NodeValueType as T
-from snappy.core.scripts.graph import inputs
-from snappy.model.script_management.execution_output import (
+from snappy.core.scripts.execution.output import (
     LINKED_OUTPUT_LIMIT_MESSAGE,
     MAX_LINKED_OUTPUT_BYTES,
     FileBackedText,
 )
+from snappy.core.scripts.graph import inputs
 
 
 def _noop():
