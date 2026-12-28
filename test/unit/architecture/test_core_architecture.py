@@ -139,10 +139,18 @@ class BlockQt(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, BlockQt())
 import snappy.core.snap
 """
+    result = _run_clean_subprocess(blocker)
+    assert result.returncode == 0, (
+        "snappy.core.snap must import without loading or attempting Qt.\n"
+        f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    )
+
+
+def _run_clean_subprocess(script: str) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["PYTHONPATH"] = str(REPO_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
-    result = subprocess.run(
-        [sys.executable, "-c", blocker],
+    return subprocess.run(
+        [sys.executable, "-c", script],
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,
@@ -150,7 +158,31 @@ import snappy.core.snap
         check=False,
         timeout=30,
     )
+
+
+def test_scripts_import_without_qt_or_mvc_in_a_clean_subprocess() -> None:
+    blocker = r"""
+import importlib.abc
+import pkgutil
+import sys
+
+blocked = (
+    "PySide6", "PyQt5", "PyQt6", "qfluentwidgets", "pylizlib.qt", "pylizlib.qtfw",
+    "snappy.application", "snappy.controller", "snappy.model", "snappy.view",
+)
+class BlockForbidden(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if any(fullname == name or fullname.startswith(name + ".") for name in blocked):
+            raise AssertionError(f"Forbidden import attempted: {fullname}")
+        return None
+
+sys.meta_path.insert(0, BlockForbidden())
+import snappy.core.scripts as scripts
+for module in pkgutil.walk_packages(scripts.__path__, scripts.__name__ + "."):
+    __import__(module.name)
+"""
+    result = _run_clean_subprocess(blocker)
     assert result.returncode == 0, (
-        "snappy.core.snap must import without loading or attempting Qt.\n"
+        "Every snappy.core.scripts module must import without Qt or MVC/application.\n"
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
