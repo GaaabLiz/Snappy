@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     DefinitionChange,
     DefinitionRemoval,
     DefinitionStore,
@@ -75,7 +75,7 @@ from dataclasses import replace
 from pathlib import Path
 from datetime import UTC, datetime
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     DefinitionChange, DefinitionKey, DefinitionKind, DefinitionRemoval,
     DefinitionStore, LocalEnvironment)
 root = Path(sys.argv[1])

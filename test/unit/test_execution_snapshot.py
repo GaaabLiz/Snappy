@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     DefinitionChange,
     DefinitionStore,
     LocalEnvironment,

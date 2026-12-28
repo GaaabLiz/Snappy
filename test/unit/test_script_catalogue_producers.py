@@ -116,12 +116,12 @@ def test_created_event_starts_one_real_backup_without_manual_recursion(qtbot):
     from datetime import UTC, datetime
     from threading import Thread
 
-    from snappy.core.snap import SnapshotSettings
-    from snappy.model.script_management.definition_store import (
+    from snappy.core.scripts.definitions.store import (
         DefinitionChange,
         DefinitionStore,
         LocalEnvironment,
     )
+    from snappy.core.snap import SnapshotSettings
     from snappy.model.script_management.event_delivery import EventDelivery
     from snappy.model.script_management.execution_history import ExecutionHistory
     from snappy.model.script_management.execution_service import ExecutionService

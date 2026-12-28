@@ -26,13 +26,13 @@ from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts import domain as definitions
-from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
-from snappy.core.scripts.validation import find_local_problems
-from snappy.model.script_management.definition_journal import (
+from snappy.core.scripts.definitions.journal import (
     DefinitionJournal,
     JournalEntry,
     JournalProblem,
 )
+from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
+from snappy.core.scripts.validation import find_local_problems
 
 
 class DefinitionKind(StrEnum):

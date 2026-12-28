@@ -8,13 +8,13 @@ from qfluentwidgets import ListWidget, PushButton
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.dependencies import (
     DependencyStatus,
     analyze_dependencies,
     copy_command_for_script,
     usages,
 )
-from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import choose_three, confirm
 from snappy.view.variable_definition_editor import VariableDefinitionEditor

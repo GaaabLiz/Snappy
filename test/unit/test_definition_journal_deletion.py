@@ -4,7 +4,7 @@ import hashlib
 
 import pytest
 
-from snappy.model.script_management.definition_journal import (
+from snappy.core.scripts.definitions.journal import (
     DefinitionJournal,
     JournalEntry,
     PendingTransactionError,

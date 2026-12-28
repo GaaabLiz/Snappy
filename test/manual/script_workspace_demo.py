@@ -33,8 +33,8 @@ def main():
         from pylizlib.core.os.shells import Shell, ShellProfile
 
         from snappy.core.scripts import domain as d
+        from snappy.core.scripts.definitions.store import DefinitionChange
         from snappy.core.snap import SnapshotCatalogue
-        from snappy.model.script_management.definition_store import DefinitionChange
         from snappy.model.script_management.event_bridge import CatalogueEventRequest
         from snappy.model.script_management.repository_checkout import RepositoryCheckout
         from snappy.model.script_management.repository_edits import RepositoryEdits

@@ -2,7 +2,7 @@ import pytest
 from PySide6.QtCore import Qt
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     ActionCatalogueOption,
     ActionSnapshotOption,
 )

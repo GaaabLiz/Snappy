@@ -4,9 +4,9 @@ from copy import deepcopy
 from dataclasses import replace
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.definitions.draft import DefinitionDraft
+from snappy.core.scripts.definitions.store import definition_key
 from snappy.core.scripts.validation import validate_structure
-from snappy.model.script_management.definition_draft import DefinitionDraft
-from snappy.model.script_management.definition_store import definition_key
 
 
 class ScriptEditingSession:

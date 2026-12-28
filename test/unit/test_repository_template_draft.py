@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from snappy.model.script_management.definition_store import definition_key
+from snappy.core.scripts.definitions.store import definition_key
 from snappy.model.script_management.repository_edits import RepositoryEdit
 from snappy.model.script_management.repository_template_draft import RepositoryTemplateDraft
 from test.unit.test_repository_edits import make_store

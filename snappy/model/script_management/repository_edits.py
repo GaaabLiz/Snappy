@@ -18,8 +18,8 @@ from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.definitions.journal import JournalEntry
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
-from snappy.model.script_management.definition_journal import JournalEntry
 from snappy.model.script_management.repository_content import (
     RepositoryContent,
     _portable_name,

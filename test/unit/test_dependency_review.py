@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 from PySide6.QtWidgets import QWidget
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_draft import DefinitionDraft
-from snappy.model.script_management.definition_store import DefinitionStore
+from snappy.core.scripts.definitions.draft import DefinitionDraft
+from snappy.core.scripts.definitions.store import DefinitionStore
 from snappy.view.dependency_review import DependencyReviewDialog
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -34,7 +34,7 @@ def test_preview_blocks_missing_dependencies_without_writes(qtbot, tmp_path):
 
 
 def test_dependency_scheduled_for_removal_is_not_reused(qtbot, tmp_path):
-    from snappy.model.script_management.definition_store import definition_key
+    from snappy.core.scripts.definitions.store import definition_key
 
     store = DefinitionStore(tmp_path)
     variable = store.save(VAR, expected_revision=None)
@@ -76,7 +76,7 @@ def test_cancel_review_restores_initial_draft(qtbot, tmp_path):
 def test_conflicting_command_can_be_copied_with_new_reference(qtbot, tmp_path, monkeypatch):
     from dataclasses import replace
 
-    from snappy.model.script_management.definition_store import definition_key
+    from snappy.core.scripts.definitions.store import definition_key
     from snappy.view import dependency_review
 
     draft = DefinitionDraft(DefinitionStore(tmp_path))

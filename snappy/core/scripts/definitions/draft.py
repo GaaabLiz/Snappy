@@ -3,8 +3,7 @@
 from dataclasses import replace
 
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.dependencies import command_differences, usages
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     DefinitionChange,
     DefinitionKey,
     DefinitionKind,
@@ -12,6 +11,7 @@ from snappy.model.script_management.definition_store import (
     DefinitionStore,
     definition_key,
 )
+from snappy.core.scripts.dependencies import command_differences, usages
 
 
 class AutomationChoiceRequired(ValueError):

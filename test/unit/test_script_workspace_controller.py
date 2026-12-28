@@ -7,7 +7,7 @@ import pytest
 from snappy.controller import script_workspace
 from snappy.controller.script_workspace import ScriptWorkspaceController
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     DefinitionChange,
     DefinitionStore,
     LocalEnvironment,
@@ -200,8 +200,8 @@ def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monk
 
 def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
     from snappy.controller import script_workspace
-    from snappy.model.script_management.definition_draft import DefinitionDraft
-    from snappy.model.script_management.definition_store import DefinitionKind
+    from snappy.core.scripts.definitions.draft import DefinitionDraft
+    from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.model.script_management.exchange_file import preview_exchange
     from snappy.view.definition_manager import DefinitionManagerDialog
     from snappy.view.exchange_options import ExchangeOptionsDialog
@@ -314,9 +314,9 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
 
 def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeypatch):
     from snappy.controller import script_workspace
+    from snappy.core.scripts.definitions.draft import DefinitionDraft
+    from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.core.scripts.serialization import serialize_resource
-    from snappy.model.script_management.definition_draft import DefinitionDraft
-    from snappy.model.script_management.definition_store import DefinitionKind
     from snappy.view.definition_manager import DefinitionManagerDialog
     from snappy.view.variable_definition_editor import VariableDefinitionEditor
     from test.unit.test_script_definitions import VAR
@@ -396,7 +396,7 @@ def test_script_repository_collision_requires_explicit_review(
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
+    from snappy.core.scripts.definitions.store import DefinitionKey, DefinitionKind
     from snappy.model.script_management.repository_checkout import RepositoryCheckout
     from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
     from snappy.model.script_management.repository_operations import RepositoryOperations
@@ -468,8 +468,8 @@ def test_variable_import_from_repository_rechecks_source(qtbot, tmp_path, monkey
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.definition_draft import DefinitionDraft
-    from snappy.model.script_management.definition_store import DefinitionKind
+    from snappy.core.scripts.definitions.draft import DefinitionDraft
+    from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.model.script_management.repository_checkout import RepositoryCheckout
     from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
     from snappy.model.script_management.repository_operations import RepositoryOperations
@@ -692,8 +692,8 @@ def test_cancel_existing_file_replacement_preserves_contents(qtbot, tmp_path, mo
 
 
 def test_import_duplicate_variable_does_not_replace_local(qtbot, tmp_path, monkeypatch):
-    from snappy.model.script_management.definition_draft import DefinitionDraft
-    from snappy.model.script_management.definition_store import DefinitionKind
+    from snappy.core.scripts.definitions.draft import DefinitionDraft
+    from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.view.definition_manager import DefinitionManagerDialog
     from test.unit.test_script_definitions import VAR
 
@@ -723,8 +723,8 @@ def test_definition_import_collision_is_reviewed_before_draft_changes(
     from dataclasses import replace
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.definition_draft import DefinitionDraft
-    from snappy.model.script_management.definition_store import (
+    from snappy.core.scripts.definitions.draft import DefinitionDraft
+    from snappy.core.scripts.definitions.store import (
         DefinitionChange,
         DefinitionKey,
         DefinitionKind,
@@ -877,8 +877,8 @@ def test_cancel_script_import_preview_displays_source_and_preserves_store(
 
 def test_cancel_variable_import_preview_preserves_draft(qtbot, tmp_path, monkeypatch):
     from snappy.controller import script_workspace
-    from snappy.model.script_management.definition_draft import DefinitionDraft
-    from snappy.model.script_management.definition_store import DefinitionKind
+    from snappy.core.scripts.definitions.draft import DefinitionDraft
+    from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.view.definition_manager import DefinitionManagerDialog
     from test.unit.test_script_definitions import VAR
 
