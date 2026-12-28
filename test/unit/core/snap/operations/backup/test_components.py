@@ -151,14 +151,14 @@ def test_restore_stages_every_copy_before_modifying_targets(tmp_path, monkeypatc
 
     assert [(task.destination / "content").read_text() for task in tasks] == ["old", "old"]
     assert all(not task.staged_dir.exists() and not task.backup_dest.exists() for task in tasks)
-    assert not (catalogue / ".pyliz_transactions").exists()
+    assert not (catalogue / ".snappy_transactions").exists()
 
 
 @pytest.mark.parametrize(
     ("member", "message"),
     [
         (BACKUP_MANIFEST_NAME, "Snapshot backup manifest"),
-        (".pyliz_ad_manifest.json", "Associated-directories manifest"),
+        (".snappy_ad_manifest.json", "Associated-directories manifest"),
         ("snapshot.json", "Snapshot-directory metadata"),
     ],
 )

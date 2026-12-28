@@ -589,10 +589,10 @@ def test_local_backup_setting_controls_only_registered_previous_versions(tmp_pat
     unregistered = source / ".snappy-copy-user-data"
     unregistered.mkdir()
     (unregistered / "keep.txt").write_text("keep", encoding="utf-8")
-    pyliz_original = source / "config_bck_j0Z9wv"
-    pyliz_original.write_text("pyliz old", encoding="utf-8")
-    identity = pyliz_original.lstat()
-    retained_original_entries = ((pyliz_original, identity.st_dev, identity.st_ino),)
+    snappy_original = source / "config_bck_j0Z9wv"
+    snappy_original.write_text("pyliz old", encoding="utf-8")
+    identity = snappy_original.lstat()
+    retained_original_entries = ((snappy_original, identity.st_dev, identity.st_ino),)
     backup_directory = tmp_path / "backups"
     backup_directory.mkdir()
 
@@ -628,7 +628,7 @@ def test_local_backup_setting_controls_only_registered_previous_versions(tmp_pat
         assert zipped.read(f"{source.name}/.snappy-copy-user-data/keep.txt") == b"keep"
 
 
-def test_local_backup_does_not_exclude_a_reused_pyliz_retained_path(tmp_path):
+def test_local_backup_does_not_exclude_a_reused_snappy_retained_path(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
     backup_directory = tmp_path / "backups"
@@ -665,7 +665,7 @@ def test_local_backup_does_not_exclude_a_reused_pyliz_retained_path(tmp_path):
         assert zipped.read(f"{source.name}/renamed-old-copy/old.txt") == b"old"
 
 
-def test_local_backup_aborts_if_pyliz_retained_path_changes_while_archiving(tmp_path, monkeypatch):
+def test_local_backup_aborts_if_snappy_retained_path_changes_while_archiving(tmp_path, monkeypatch):
     source = tmp_path / "source"
     source.mkdir()
     backup_directory = tmp_path / "backups"

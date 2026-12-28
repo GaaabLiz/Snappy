@@ -44,9 +44,9 @@ def test_native_lock_failure_prevents_journal_creation(tmp_path):
         with pytest.raises(OSError, match="locking unavailable"):
             with catalogue_access(tmp_path):
                 SnapshotTransactionJournal.begin(tmp_path, "snapshot_tree")
-    assert not (tmp_path / ".pyliz_transactions").exists()
+    assert not (tmp_path / ".snappy_transactions").exists()
     with catalogue_access(tmp_path):
-        assert not (tmp_path / ".pyliz_transactions").exists()
+        assert not (tmp_path / ".snappy_transactions").exists()
 
 
 def test_failed_nested_operation_does_not_hide_abandoned_intent_from_a_later_step(tmp_path):
@@ -89,7 +89,7 @@ def test_operation_errors_are_not_rewritten_as_acquisition_errors(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "name", [".pyliz_snapshot.lock", ".PYLIZ_SNAPSHOT.LOCK", ".pyliz_snapshot.lock. "]
+    "name", [".snappy_snapshot.lock", ".SNAPPY_SNAPSHOT.LOCK", ".snappy_snapshot.lock. "]
 )
 def test_lock_namespace_is_rejected_for_ids_and_import_roots(tmp_path, name):
     """Imported data cannot replace the stable coordination inode, including portable aliases."""
@@ -102,7 +102,7 @@ def test_lock_namespace_is_rejected_for_ids_and_import_roots(tmp_path, name):
 
 def test_nested_association_lock_filename_remains_ordinary_user_data(tmp_path):
     """Only direct operational entries are reserved; association files are preserved verbatim."""
-    path = tmp_path / "association/.pyliz_snapshot.lock"
+    path = tmp_path / "association/.snappy_snapshot.lock"
     path.parent.mkdir()
     path.write_bytes(b"user content")
     assert assert_no_operational_storage(tmp_path) is None

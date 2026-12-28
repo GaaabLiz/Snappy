@@ -22,7 +22,7 @@ def snapshot_workspace(request: pytest.FixtureRequest) -> Path:
     the repository's test_local directory. Only the exact workspace created
     for this test is removed.
     """
-    run_root_value = os.environ.get("PYLIZ_SNAPSHOT_INTEGRATION_RUN_ROOT")
+    run_root_value = os.environ.get("SNAPPY_SNAPSHOT_INTEGRATION_RUN_ROOT")
     run_root = (
         Path(run_root_value).resolve()
         if run_root_value
@@ -36,7 +36,7 @@ def snapshot_workspace(request: pytest.FixtureRequest) -> Path:
 
     report = getattr(request.node, "rep_call", None)
     failed = report is not None and report.failed
-    keep = os.environ.get("PYLIZ_SNAPSHOT_INTEGRATION_KEEP") == "1"
+    keep = os.environ.get("SNAPPY_SNAPSHOT_INTEGRATION_KEEP") == "1"
     if failed or keep:
         print(f"Snapshot integration workspace retained: {workspace}")
     else:

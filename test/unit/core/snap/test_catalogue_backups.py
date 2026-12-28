@@ -190,7 +190,7 @@ class TestSnapshotCatalogueBackupAndRestore(unittest.TestCase):
             manifest = json.loads(archive.read(BACKUP_MANIFEST_NAME))
 
         association = snap.directories[0]
-        self.assertEqual(manifest["format"], "pyliz-snapshot-backup")
+        self.assertEqual(manifest["format"], "snappy-snapshot-backup")
         self.assertEqual(manifest["version"], 1)
         self.assertEqual(manifest["backup_type"], "associated_directories")
         self.assertEqual(manifest["snapshot_id"], snap.id)
@@ -260,7 +260,7 @@ class TestSnapshotCatalogueBackupAndRestore(unittest.TestCase):
 
         self.assertEqual(target_file.read_text(), original_content)
         self.assertFalse((CATALOGUE_PATH / snap.id).exists())
-        self.assertFalse((CATALOGUE_PATH / ".pyliz_transactions").exists())
+        self.assertFalse((CATALOGUE_PATH / ".snappy_transactions").exists())
 
     def test_snapshot_backup_type_and_identity_survive_rename(self):
         snap = make_snapshot("RestoreSDRenamed", self._src, n=1)
@@ -334,7 +334,7 @@ class TestSnapshotCatalogueBackupAndRestore(unittest.TestCase):
                     self.cat.restore_backup_with_mapping(backup_zip, {association_id: destination})
 
         self.assertEqual(source_file.read_text(), original_content)
-        self.assertFalse((CATALOGUE_PATH / ".pyliz_transactions").exists())
+        self.assertFalse((CATALOGUE_PATH / ".snappy_transactions").exists())
 
     def test_restore_backup_ad_rejects_a_different_origin_operating_system(self):
         snap = make_snapshot("RestoreADOtherOS", self._src, n=1)
@@ -349,7 +349,7 @@ class TestSnapshotCatalogueBackupAndRestore(unittest.TestCase):
             self.cat.restore_backup(backup_zip)
 
         self.assertEqual(source_file.read_text(), original_content)
-        self.assertFalse((CATALOGUE_PATH / ".pyliz_transactions").exists())
+        self.assertFalse((CATALOGUE_PATH / ".snappy_transactions").exists())
 
     def test_standalone_associated_restore_journal_recovers_an_interrupted_swap(self):
         destination = TEST_LOCAL_ROOT / "standalone_restore_recovery"
@@ -378,7 +378,7 @@ class TestSnapshotCatalogueBackupAndRestore(unittest.TestCase):
         self.assertEqual(recovered, ["restore_associations_manifest"])
         self.assertEqual((destination / "old.txt").read_text(), "old data")
         self.assertFalse((destination / "new.txt").exists())
-        self.assertFalse((CATALOGUE_PATH / ".pyliz_transactions").exists())
+        self.assertFalse((CATALOGUE_PATH / ".snappy_transactions").exists())
 
 
 class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
@@ -468,9 +468,9 @@ class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
             set(CATALOGUE_PATH.iterdir()),
             {
                 dest,
-                CATALOGUE_PATH / ".pyliz_snapshot.lock",
-                CATALOGUE_PATH / ".pyliz_catalogue.lock",
-                CATALOGUE_PATH / ".pyliz_installed_copies.json",
+                CATALOGUE_PATH / ".snappy_snapshot.lock",
+                CATALOGUE_PATH / ".snappy_catalogue.lock",
+                CATALOGUE_PATH / ".snappy_installed_copies.json",
             },
         )
 
@@ -512,9 +512,9 @@ class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
                         set(CATALOGUE_PATH.iterdir()),
                         {
                             dest,
-                            CATALOGUE_PATH / ".pyliz_snapshot.lock",
-                            CATALOGUE_PATH / ".pyliz_catalogue.lock",
-                            CATALOGUE_PATH / ".pyliz_installed_copies.json",
+                            CATALOGUE_PATH / ".snappy_snapshot.lock",
+                            CATALOGUE_PATH / ".snappy_catalogue.lock",
+                            CATALOGUE_PATH / ".snappy_installed_copies.json",
                         },
                     )
                 else:
@@ -522,9 +522,9 @@ class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
                     self.assertEqual(
                         set(CATALOGUE_PATH.iterdir()),
                         {
-                            CATALOGUE_PATH / ".pyliz_snapshot.lock",
-                            CATALOGUE_PATH / ".pyliz_catalogue.lock",
-                            CATALOGUE_PATH / ".pyliz_installed_copies.json",
+                            CATALOGUE_PATH / ".snappy_snapshot.lock",
+                            CATALOGUE_PATH / ".snappy_catalogue.lock",
+                            CATALOGUE_PATH / ".snappy_installed_copies.json",
                         },
                     )
 

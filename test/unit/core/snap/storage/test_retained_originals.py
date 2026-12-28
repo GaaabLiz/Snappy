@@ -272,7 +272,7 @@ def test_delete_keeps_record_and_data_when_removal_is_interrupted(tmp_path, monk
     [pending] = registry.active_records()
     assert pending.status == "delete_pending"
     tombstone = pending.retained_path
-    assert tombstone.name.startswith(".pyliz-delete-")
+    assert tombstone.name.startswith(".snappy-delete-")
     assert not retained.exists()
     assert (tombstone / "old.txt").read_text(encoding="utf-8") == "old"
 

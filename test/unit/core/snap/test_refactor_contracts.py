@@ -168,7 +168,7 @@ def test_install_rejects_coincident_or_nested_targets_before_staging(
     } == before
     assert list(tmp_path.rglob("*_staging_*")) == []
     assert list(tmp_path.rglob("*_bck_*")) == []
-    assert not (manager.path_snapshot / ".pyliz_transactions").exists()
+    assert not (manager.path_snapshot / ".snappy_transactions").exists()
 
 
 def test_install_metadata_failure_leaves_published_contents(tmp_path):
@@ -249,9 +249,9 @@ def test_callback_failure_during_create_does_not_publish(tmp_path):
     assert not manager.path_snapshot.exists()
     assert snapshot.directories[0].integrity_manifest is None
     assert set(manager.path_catalogue.iterdir()) == {
-        manager.path_catalogue / ".pyliz_snapshot.lock",
-        manager.path_catalogue / ".pyliz_catalogue.lock",
-        manager.path_catalogue / ".pyliz_installed_copies.json",
+        manager.path_catalogue / ".snappy_snapshot.lock",
+        manager.path_catalogue / ".snappy_catalogue.lock",
+        manager.path_catalogue / ".snappy_installed_copies.json",
     }
 
 
@@ -431,7 +431,7 @@ def test_editor_keeps_published_edit_when_metadata_durability_is_uncertain(tmp_p
         == new_name
     )
     assert snapshot.directories[0].directory_name == new_name
-    workspaces = list((manager.path_snapshot / ".pyliz_transactions").iterdir())
+    workspaces = list((manager.path_snapshot / ".snappy_transactions").iterdir())
     assert len(workspaces) == 1
     assert SnapshotSerializer.read_text(workspaces[0] / "journal.json")
 
@@ -477,7 +477,7 @@ def test_commit_decided_edit_recovery_preserves_a_directory_name_cycle(tmp_path)
         assert (
             manager.path_snapshot / association.directory_name / "identity.txt"
         ).read_text() == f"copy-{index}"
-    assert not (manager.path_snapshot / ".pyliz_transactions").exists()
+    assert not (manager.path_snapshot / ".snappy_transactions").exists()
 
 
 def test_editor_retains_removed_directory_after_published_metadata_error(tmp_path):
@@ -508,7 +508,7 @@ def test_editor_retains_removed_directory_after_published_metadata_error(tmp_pat
     assert SnapshotSerializer.from_json(manager.path_snapshot_json).directories == []
     assert snapshot.directories == []
     assert not (manager.path_snapshot / removed_name).exists()
-    staged = list((manager.path_snapshot / ".pyliz_transactions").iterdir())
+    staged = list((manager.path_snapshot / ".snappy_transactions").iterdir())
     assert len(staged) == 1
     assert (staged[0] / "original_0" / "value.txt").read_text() == "stored"
 
@@ -671,9 +671,9 @@ def test_lifecycle_metadata_failure_preserves_old_root_and_manifest_identity(tmp
     assert snapshot.directories[0].integrity_manifest is manifest
     assert set(manager.path_catalogue.iterdir()) == {
         manager.path_snapshot,
-        manager.path_catalogue / ".pyliz_snapshot.lock",
-        manager.path_catalogue / ".pyliz_catalogue.lock",
-        manager.path_catalogue / ".pyliz_installed_copies.json",
+        manager.path_catalogue / ".snappy_snapshot.lock",
+        manager.path_catalogue / ".snappy_catalogue.lock",
+        manager.path_catalogue / ".snappy_installed_copies.json",
     }
 
 
@@ -691,7 +691,7 @@ def test_snapshot_tree_journal_finishes_publication_after_process_stops(tmp_path
         if (
             source_path == manager.path_snapshot
             and target_path.name == "original"
-            and target_path.parent.parent.name == ".pyliz_transactions"
+            and target_path.parent.parent.name == ".snappy_transactions"
         ):
             real_rename(source_path, target_path, **kwargs)
             raise SystemExit("simulated process termination")
@@ -701,7 +701,7 @@ def test_snapshot_tree_journal_finishes_publication_after_process_stops(tmp_path
         with pytest.raises(SystemExit, match="simulated process termination"):
             manager.create(replace_existing=True)
 
-    workspace = next((manager.path_catalogue / ".pyliz_transactions").iterdir())
+    workspace = next((manager.path_catalogue / ".snappy_transactions").iterdir())
     journal = json.loads((workspace / "journal.json").read_text())
     assert journal["state"] == "commit_decided"
     assert (workspace / "original" / "old-only.txt").read_text() == "old version"
@@ -717,7 +717,7 @@ def test_snapshot_tree_journal_finishes_publication_after_process_stops(tmp_path
         manager.path_snapshot / loaded[0].directories[0].directory_name / "value.txt"
     ).read_text() == "new version"
     assert not (manager.path_snapshot / "old-only.txt").exists()
-    assert not (manager.path_catalogue / ".pyliz_transactions").exists()
+    assert not (manager.path_catalogue / ".snappy_transactions").exists()
 
 
 def test_install_journal_restores_original_after_process_stops_mid_swap(tmp_path):
@@ -743,7 +743,7 @@ def test_install_journal_restores_original_after_process_stops_mid_swap(tmp_path
         with pytest.raises(SystemExit, match="simulated process termination"):
             manager.install()
 
-    workspaces = list((manager.path_snapshot / ".pyliz_transactions").iterdir())
+    workspaces = list((manager.path_snapshot / ".snappy_transactions").iterdir())
     assert len(workspaces) == 1
     assert json.loads((workspaces[0] / "journal.json").read_text())["state"] == "prepared"
     assert not source.exists()
@@ -762,7 +762,7 @@ def test_install_journal_restores_original_after_process_stops_mid_swap(tmp_path
     assert retained.name.startswith(f"{source.name}_bck_")
     assert (retained / "value.txt").read_text() == "stored"
     assert list(source.parent.glob(f"{source.name}_staging_*")) == []
-    assert not (manager.path_snapshot / ".pyliz_transactions").exists()
+    assert not (manager.path_snapshot / ".snappy_transactions").exists()
 
 
 def test_unreadable_install_journal_preserves_both_recovery_copies(tmp_path):
@@ -789,7 +789,7 @@ def test_unreadable_install_journal_preserves_both_recovery_copies(tmp_path):
         with pytest.raises(SystemExit):
             manager.install()
 
-    workspace = next((manager.path_snapshot / ".pyliz_transactions").iterdir())
+    workspace = next((manager.path_snapshot / ".snappy_transactions").iterdir())
     backup = next(source.parent.glob(f"{source.name}_bck_*"))
     stage = next(source.parent.glob(f"{source.name}_staging_*"))
     (workspace / "journal.json").write_text("not valid JSON")
@@ -826,7 +826,7 @@ def test_sync_journal_restores_stored_copy_after_process_stops_mid_swap(tmp_path
         with pytest.raises(SystemExit, match="simulated process termination"):
             manager.update_associated_dirs_from_system()
 
-    workspaces = list((manager.path_snapshot / ".pyliz_transactions").iterdir())
+    workspaces = list((manager.path_snapshot / ".snappy_transactions").iterdir())
     assert len(workspaces) == 1
     assert not stored_copy.exists()
     assert next(manager.path_snapshot.glob(f"{stored_copy.name}_bck_*"))
@@ -844,7 +844,7 @@ def test_sync_journal_restores_stored_copy_after_process_stops_mid_swap(tmp_path
     assert retained.name.startswith(f"{stored_copy.name}_bck_")
     assert (retained / "value.txt").read_text() == "new live version"
     assert list(manager.path_snapshot.glob(f"{stored_copy.name}_staging_*")) == []
-    assert not (manager.path_snapshot / ".pyliz_transactions").exists()
+    assert not (manager.path_snapshot / ".snappy_transactions").exists()
 
 
 def test_edit_journal_restores_original_names_after_process_stops_during_staging(tmp_path):
@@ -862,7 +862,7 @@ def test_edit_journal_restores_original_names_after_process_stops_during_staging
         if (
             source_path == old_directory
             and target_path.name == "original_0"
-            and target_path.parent.parent.name == ".pyliz_transactions"
+            and target_path.parent.parent.name == ".snappy_transactions"
         ):
             real_rename(source_path, target_path)
             raise SystemExit("simulated process termination")
@@ -878,7 +878,7 @@ def test_edit_journal_restores_original_names_after_process_stops_during_staging
         with pytest.raises(SystemExit, match="simulated process termination"):
             manager.update_from_actions_list(actions)
 
-    workspace = next((manager.path_snapshot / ".pyliz_transactions").iterdir())
+    workspace = next((manager.path_snapshot / ".snappy_transactions").iterdir())
     assert json.loads((workspace / "journal.json").read_text())["state"] == "prepared"
     assert not old_directory.exists()
 
@@ -887,7 +887,7 @@ def test_edit_journal_restores_original_names_after_process_stops_during_staging
     recover_storage_transactions(manager._storage())
     assert (old_directory / "value.txt").read_text() == "stored"
     assert manager.path_snapshot_json.read_bytes() == before_json
-    assert not (manager.path_snapshot / ".pyliz_transactions").exists()
+    assert not (manager.path_snapshot / ".snappy_transactions").exists()
 
 
 def test_catalogue_import_keeps_id_only_entries_and_continues_after_bad_json(tmp_path):

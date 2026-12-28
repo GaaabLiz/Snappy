@@ -8,7 +8,7 @@ from snappy.core.snap.storage.publication import publish_snapshot_tree
 
 
 @pytest.mark.parametrize(
-    "identity", [".pyliz_transactions", ".PYLIZ_TRANSACTIONS", ".pyliz_transactions. "]
+    "identity", [".snappy_transactions", ".SNAPPY_TRANSACTIONS", ".snappy_transactions. "]
 )
 def test_snapshot_ids_cannot_alias_the_transaction_directory(tmp_path, identity):
     """A published snapshot can never occupy the catalogue journal directory."""
@@ -18,7 +18,7 @@ def test_snapshot_ids_cannot_alias_the_transaction_directory(tmp_path, identity)
 
 def test_reserved_storage_policy_does_not_interpret_nested_user_data(tmp_path):
     """Only direct operational children belong to the trusted snapshot namespace."""
-    nested = tmp_path / "association" / ".pyliz_transactions"
+    nested = tmp_path / "association" / ".snappy_transactions"
     nested.mkdir(parents=True)
     (nested / "journal.json").write_text("ordinary captured data")
     assert assert_no_transaction_storage(tmp_path) is None
@@ -42,7 +42,7 @@ def test_publication_checks_the_actual_copy_before_replacing_a_target(tmp_path):
         def copy_directory(self, source, destination, *args, **kwargs):
             """Create an otherwise valid copy containing unexpected journal storage."""
             copied = super().copy_directory(source, destination, *args, **kwargs)
-            (copied / ".pyliz_transactions").mkdir()
+            (copied / ".snappy_transactions").mkdir()
             return copied
 
     with pytest.raises(ValueError, match="transaction"):

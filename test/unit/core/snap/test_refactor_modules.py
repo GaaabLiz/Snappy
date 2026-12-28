@@ -355,8 +355,8 @@ def test_failed_publication_preparation_preserves_existing_tree(tmp_path):
     assert (destination / "old").read_text() == "old"
     assert set(catalogue.iterdir()) == {
         destination,
-        catalogue / ".pyliz_snapshot.lock",
-        catalogue / ".pyliz_catalogue.lock",
+        catalogue / ".snappy_snapshot.lock",
+        catalogue / ".snappy_catalogue.lock",
     }
 
 

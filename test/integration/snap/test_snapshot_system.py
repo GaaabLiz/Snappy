@@ -55,7 +55,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 INTEGRATION_ROOT = (
     Path(
         os.environ.get(
-            "PYLIZ_SNAPSHOT_INTEGRATION_RUN_ROOT",
+            "SNAPPY_SNAPSHOT_INTEGRATION_RUN_ROOT",
             REPOSITORY_ROOT / "test_local" / "snapshot_integration",
         )
     )
@@ -88,7 +88,7 @@ def teardown_test_dirs(test_case: unittest.TestCase) -> None:
     outcome = getattr(test_case, "_outcome", None)
     errors = getattr(outcome, "errors", ()) if outcome is not None else ()
     failed = any(error is not None for _, error in errors)
-    keep = os.environ.get("PYLIZ_SNAPSHOT_INTEGRATION_KEEP") == "1"
+    keep = os.environ.get("SNAPPY_SNAPSHOT_INTEGRATION_KEEP") == "1"
     if failed or keep:
         print(f"Snapshot integration workspace retained: {TEST_LOCAL_ROOT}")
         return
@@ -196,7 +196,7 @@ class TestIntegrationCleanupFailures(unittest.TestCase):
         # still exercise post-commit cleanup and its warning path.
         if operation == "restore_sd":
             self.assertEqual(
-                list(CATALOGUE_PATH.glob(".pyliz_transactions/*/original")), damaged_backups
+                list(CATALOGUE_PATH.glob(".snappy_transactions/*/original")), damaged_backups
             )
         elif operation == "update":
             self.assertEqual(list(damaged_backups[0].parent.glob("*_bck_*")), damaged_backups)

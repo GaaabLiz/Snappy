@@ -291,7 +291,7 @@ class TestSnapshotManagerInstall(SnapshotManagerTestHelper):
             mgr.install()
 
         self.assertTrue((internal_copy / "i1_file.txt").is_file())
-        self.assertFalse((mgr.path_snapshot / ".pyliz_transactions").exists())
+        self.assertFalse((mgr.path_snapshot / ".snappy_transactions").exists())
 
     def test_install_blocks_critical_paths(self):
         snap = Snapshot(

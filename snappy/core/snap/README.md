@@ -70,7 +70,7 @@ the directory was moved, so the library keeps these copies for manual review
 and deletion. The library does not apply a retention limit or remove these
 copies automatically. The local retained-original registry records each exact
 path and filesystem identity. The library mirrors those records into a locked,
-private per-user index at `~/.pylizlib/.pyliz_retained_originals_shared.json`,
+private per-user index at `~/.snappy/.snappy_retained_originals_shared.json`,
 so separate catalogues opened by that user can recognize the same copies.
 Later snapshot captures, synchronization and associated-directory backups omit
 only entries whose identity still matches a registered copy; user files with
@@ -410,7 +410,7 @@ A backup destination must resolve outside the trees that will be archived.
 This prevents previous ZIP files from being included and is checked even when
 the destination uses an alias or symlink.
 
-New AD and SD backups include `.pyliz_backup_manifest.json` with the version,
+New AD and SD backups include `.snappy_backup_manifest.json` with the version,
 type, snapshot ID and name, date, source OS, and associations (ID, index,
 internal name, and original path). Restore and `list_backups()` read this data
 from the archive; renaming the ZIP does not change its type or identity. Before
@@ -437,7 +437,7 @@ accepts a mapping from persistent association IDs to new paths; associations
 not listed keep the path saved in the archive.
 
 SD import and restore reject trees containing the operational storage
-`.pyliz_transactions` at the snapshot root. Catalogue import checks every
+`.snappy_transactions` at the snapshot root. Catalogue import checks every
 entry before publishing the first one. The reserved name includes case
 variants and trailing dots or spaces that can become aliases on Windows.
 Snapshot IDs cannot use this namespace either. Journals are created locally by
@@ -565,7 +565,7 @@ a mismatched snapshot ID aborts the export, keeping any previous archive.
 ## Journals and crash recovery
 
 Snapshot replacements, association edits, synchronization, installation, and
-association restore record their phases in `.pyliz_transactions` on the same
+association restore record their phases in `.snappy_transactions` on the same
 storage as the affected data. The journal is published atomically through
 `SnapshotSerializer`; its state updates precede actions that recovery must
 complete or undo. Renames sync the affected directories when the filesystem
@@ -629,8 +629,8 @@ available copies.
 
 Each operation holds exclusive access to the catalogue from recovery through
 cleanup. In addition to the thread gate, Windows and POSIX lock the first byte
-of `.pyliz_catalogue.lock` using their native record-lock APIs. The library
-also acquires `.pyliz_snapshot.lock` with the previous protocol so callers
+of `.snappy_catalogue.lock` using their native record-lock APIs. The library
+also acquires `.snappy_snapshot.lock` with the previous protocol so callers
 using the original sidecar still participate where their platform supports it.
 Both files remain after the operation. Replacing either file can split
 ownership. Archives reserve these names at the root, including their Windows
@@ -793,7 +793,7 @@ snapshot creation, metadata edits and deletion from opposite accounts as well.
 Repeat against the native client combinations you intend to deploy.
 
 On the test catalogue, repeat the following for both persistent sidecars
-(`.pyliz_snapshot.lock` with `byte_range=False`, then `.pyliz_catalogue.lock`
+(`.snappy_snapshot.lock` with `byte_range=False`, then `.snappy_catalogue.lock`
 with `byte_range=True`). Use the path seen by each client.
 
 ```python
@@ -821,7 +821,7 @@ metadata and association edits. `snapshot_identity(id)` never creates a token:
 callers checking a previously captured event must treat a missing or different
 token as unverified. A deleted and recreated snapshot has no previous token;
 a restored or replaced tree receives a fresh token if a token was present.
-Tokens live in `.pyliz_client_paths`, are excluded from portable archives, and
+Tokens live in `.snappy_client_paths`, are excluded from portable archives, and
 are never taken from an imported snapshot. Identity provisioning creates the
 mapping directory with the same permissions as mapping writes, subject to the
 process umask and inherited ACLs. Existing directory permissions are preserved.

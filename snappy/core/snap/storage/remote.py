@@ -10,6 +10,7 @@ from pylizlib.core.os.filesystem.mounts import get_mount_identity, network_share
 from snappy.core.snap.serializer import SnapshotSerializer
 from snappy.core.snap.storage.client_state import stable_identity
 from snappy.core.snap.storage.coordination import catalogue_access
+from snappy.core.snap.storage.layout import require_supported_root
 from snappy.core.snap.storage.paths import CATALOGUE_ID_FILENAME
 
 
@@ -122,6 +123,7 @@ class RemoteCatalogueIdentity:
             RemoteIdentityUnavailable: The mount or identity marker cannot be read safely.
         """
         self.verify_mount(root)
+        require_supported_root(root)
         try:
             actual = SnapshotSerializer.read_text(root / CATALOGUE_ID_FILENAME)
         except FileNotFoundError as error:

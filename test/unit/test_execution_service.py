@@ -102,7 +102,7 @@ def test_linked_command_output_can_set_a_json_string_value(qtbot, tmp_path):
 
 
 @pytest.mark.parametrize("include_previous", [False, True])
-def test_service_local_backup_respects_pyliz_retained_originals(qtbot, tmp_path, include_previous):
+def test_service_local_backup_respects_snappy_retained_originals(qtbot, tmp_path, include_previous):
     now = datetime(2026, 1, 1, tzinfo=UTC)
     source = tmp_path / "source"
     source.mkdir()

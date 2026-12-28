@@ -28,7 +28,7 @@ def test_remote_catalogue_rechecks_mount_and_catalogue_identity(monkeypatch, tmp
     observed = MountIdentity("smbfs", "//user@HOST/share")
     monkeypatch.setattr(remote, "get_mount_identity", lambda _: observed)
     identity = RemoteCatalogueIdentity("smb", "//host/share", uuid4())
-    marker = tmp_path / ".pyliz_catalogue_id"
+    marker = tmp_path / ".snappy_catalogue_id"
     with pytest.raises(RemoteCatalogueMismatch):
         SnapshotCatalogue(tmp_path, remote_identity=identity)
     assert not marker.exists()
@@ -41,7 +41,7 @@ def test_remote_catalogue_rechecks_mount_and_catalogue_identity(monkeypatch, tmp
     observed = MountIdentity("apfs", "/dev/disk1")
     with pytest.raises(RemoteShareMismatch):
         catalogue.get_all()
-    assert not (tmp_path / ".pyliz_catalogue_lock").exists()
+    assert not (tmp_path / ".snappy_catalogue.lock").exists()
 
 
 def test_remote_provision_is_explicit_and_never_recreates_missing_lock(monkeypatch, tmp_path):

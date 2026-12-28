@@ -53,7 +53,7 @@ def test_snapshot_tree_publication_preserves_a_new_external_destination(
 
     assert list(destination.iterdir()) == [external_file]
     assert external_file.read_bytes() == b"created outside the catalogue"
-    assert not (catalogue.path_catalogue / ".pyliz_transactions").exists()
+    assert not (catalogue.path_catalogue / ".snappy_transactions").exists()
 
 
 @pytest.fixture(params=["install", "install_merge", "restore_ad", "restore_sd"])

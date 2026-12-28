@@ -73,14 +73,14 @@ def test_pre_delete_backup_refuses_unrestorable_content(
 @pytest.mark.parametrize(
     "transaction_name",
     [
-        ".pyliz_transactions",
-        ".PYLIZ_TRANSACTIONS",
-        ".pyliz_transactions. ",
-        ".pyliz_snapshot.lock",
-        ".PYLIZ_SNAPSHOT.LOCK",
-        ".pyliz_snapshot.lock. ",
-        ".pyliz_catalogue.lock",
-        ".PYLIZ_CATALOGUE.LOCK. ",
+        ".snappy_transactions",
+        ".SNAPPY_TRANSACTIONS",
+        ".snappy_transactions. ",
+        ".snappy_snapshot.lock",
+        ".SNAPPY_SNAPSHOT.LOCK",
+        ".snappy_snapshot.lock. ",
+        ".snappy_catalogue.lock",
+        ".SNAPPY_CATALOGUE.LOCK. ",
     ],
 )
 def test_archive_journals_are_rejected_before_publication(
@@ -145,7 +145,7 @@ def test_catalogue_import_preflights_all_entries_before_publishing(
     with zipfile.ZipFile(archive, "w") as output:
         output.writestr("first/snapshot.json", '{"id": "first"}')
         output.writestr("second/snapshot.json", '{"id": "second"}')
-        output.writestr("second/.pyliz_transactions/injected/journal.json", "{}")
+        output.writestr("second/.snappy_transactions/injected/journal.json", "{}")
     with pytest.raises(ValueError, match="transaction"):
         catalogue.import_catalogue(archive)
     assert not (catalogue.path_catalogue / "first").exists()
@@ -158,7 +158,7 @@ def test_nested_user_journal_names_remain_ordinary_snapshot_content(
 ) -> None:
     """The reserved-root policy does not discard user files inside associations."""
     source = snapshot_workspace / "source"
-    user_data = source / ".pyliz_transactions" / "journal.json"
+    user_data = source / ".snappy_transactions" / "journal.json"
     user_data.parent.mkdir(parents=True)
     user_data.write_bytes(b"ordinary data, never a recovery instruction")
     settings = SnapshotSettings()
@@ -186,7 +186,7 @@ def test_nested_user_journal_names_remain_ordinary_snapshot_content(
         imported.path_catalogue
         / loaded.id
         / loaded.directories[0].directory_name
-        / ".pyliz_transactions"
+        / ".snappy_transactions"
         / "journal.json"
     )
     assert captured.read_bytes() == user_data.read_bytes()

@@ -15,8 +15,8 @@ from snappy.core.snap.storage.layout import BACKUP_MANIFEST_FORMAT as BACKUP_MAN
 from snappy.core.snap.storage.layout import BACKUP_MANIFEST_NAME as BACKUP_MANIFEST_NAME
 
 BACKUP_MANIFEST_VERSION = 1
-LEGACY_ASSOCIATED_DIRECTORIES_MANIFEST = ".pyliz_ad_manifest.json"
-LEGACY_ASSOCIATED_DIRECTORIES_MANIFEST_FORMAT = "pyliz-associated-directories"
+LEGACY_ASSOCIATED_DIRECTORIES_MANIFEST = ".snappy_ad_manifest.json"
+LEGACY_ASSOCIATED_DIRECTORIES_MANIFEST_FORMAT = "snappy-associated-directories"
 
 
 @dataclass(frozen=True)

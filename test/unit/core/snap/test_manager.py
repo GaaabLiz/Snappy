@@ -194,9 +194,9 @@ class TestSnapshotManagerCreate(SnapshotManagerTestHelper):
             set(CATALOGUE_PATH.iterdir()),
             {
                 mgr.path_snapshot,
-                CATALOGUE_PATH / ".pyliz_snapshot.lock",
-                CATALOGUE_PATH / ".pyliz_catalogue.lock",
-                CATALOGUE_PATH / ".pyliz_installed_copies.json",
+                CATALOGUE_PATH / ".snappy_snapshot.lock",
+                CATALOGUE_PATH / ".snappy_catalogue.lock",
+                CATALOGUE_PATH / ".snappy_installed_copies.json",
             },
         )
 
@@ -226,9 +226,9 @@ class TestSnapshotManagerCreate(SnapshotManagerTestHelper):
             set(CATALOGUE_PATH.iterdir()),
             {
                 mgr.path_snapshot,
-                CATALOGUE_PATH / ".pyliz_snapshot.lock",
-                CATALOGUE_PATH / ".pyliz_catalogue.lock",
-                CATALOGUE_PATH / ".pyliz_installed_copies.json",
+                CATALOGUE_PATH / ".snappy_snapshot.lock",
+                CATALOGUE_PATH / ".snappy_catalogue.lock",
+                CATALOGUE_PATH / ".snappy_installed_copies.json",
             },
         )
 
@@ -271,9 +271,9 @@ class TestSnapshotManagerCreate(SnapshotManagerTestHelper):
             set(CATALOGUE_PATH.iterdir()),
             {
                 mgr.path_snapshot,
-                CATALOGUE_PATH / ".pyliz_snapshot.lock",
-                CATALOGUE_PATH / ".pyliz_catalogue.lock",
-                CATALOGUE_PATH / ".pyliz_installed_copies.json",
+                CATALOGUE_PATH / ".snappy_snapshot.lock",
+                CATALOGUE_PATH / ".snappy_catalogue.lock",
+                CATALOGUE_PATH / ".snappy_installed_copies.json",
             },
         )
 
@@ -305,9 +305,9 @@ class TestSnapshotManagerCreate(SnapshotManagerTestHelper):
             set(CATALOGUE_PATH.iterdir()),
             {
                 mgr.path_snapshot,
-                CATALOGUE_PATH / ".pyliz_snapshot.lock",
-                CATALOGUE_PATH / ".pyliz_catalogue.lock",
-                CATALOGUE_PATH / ".pyliz_installed_copies.json",
+                CATALOGUE_PATH / ".snappy_snapshot.lock",
+                CATALOGUE_PATH / ".snappy_catalogue.lock",
+                CATALOGUE_PATH / ".snappy_installed_copies.json",
             },
         )
 
@@ -335,7 +335,7 @@ class TestSnapshotManagerCreate(SnapshotManagerTestHelper):
             with self.assertRaises(PermissionError):
                 mgr.create(replace_existing=True)
 
-        transaction = next((CATALOGUE_PATH / ".pyliz_transactions").iterdir())
+        transaction = next((CATALOGUE_PATH / ".snappy_transactions").iterdir())
         original = transaction / "original"
         prepared = transaction / "snapshot"
         self.assertEqual(
@@ -360,7 +360,7 @@ class TestSnapshotManagerCreate(SnapshotManagerTestHelper):
             backup = Path(path)
             if (
                 backup.name == "original"
-                and backup.parent.parent == mgr.path_catalogue / ".pyliz_transactions"
+                and backup.parent.parent == mgr.path_catalogue / ".snappy_transactions"
                 and backup.is_dir()
             ):
                 next(p for p in backup.rglob("*") if p.is_file()).unlink()
@@ -453,7 +453,7 @@ class TestSnapshotManagerJsonUpdates(SnapshotManagerTestHelper):
             mgr.create()
 
         # Ensure that no partial directory or staging directory is left behind
-        transaction_dir = mgr.path_catalogue / ".pyliz_transactions"
+        transaction_dir = mgr.path_catalogue / ".snappy_transactions"
         self.assertFalse(transaction_dir.exists())
         self.assertFalse(mgr.path_snapshot.exists())
 
@@ -517,7 +517,7 @@ class TestSnapshotManagerDuplicate(SnapshotManagerTestHelper):
         duplicate_path = CATALOGUE_PATH / duplicate_id
         self.assertEqual(len(metadata_paths), 1)
         self.assertEqual(metadata_paths[0].parent.name, "snapshot")
-        self.assertIn(".pyliz_transactions", metadata_paths[0].parts)
+        self.assertIn(".snappy_transactions", metadata_paths[0].parts)
         self.assertFalse(duplicate_path.exists())
         self.assertEqual(SnapshotSerializer.from_json(mgr.path_snapshot_json).id, original_id)
 

@@ -171,7 +171,7 @@ class TestDirectoryCopyStrategies(unittest.TestCase):
     def test_extended_metadata_strategy_copies_available_extended_attributes(self):
         if not all(hasattr(os, name) for name in ("setxattr", "getxattr")):
             self.skipTest("Extended attributes are unavailable")
-        attribute_name = "user.pyliz_snapshot_test"
+        attribute_name = "user.snappy_snapshot_test"
         source_file = self.source / "a.txt"
         try:
             os.setxattr(source_file, attribute_name, b"metadata")

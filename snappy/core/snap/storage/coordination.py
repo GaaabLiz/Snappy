@@ -35,6 +35,7 @@ from snappy.core.snap.storage.layout import CATALOGUE_LOCK_FILENAME as CATALOGUE
 from snappy.core.snap.storage.layout import (
     CATALOGUE_RANGE_LOCK_FILENAME as CATALOGUE_RANGE_LOCK_FILENAME,
 )
+from snappy.core.snap.storage.layout import require_supported_root
 
 _WAIT_INTERVAL_SECONDS = 0.1
 _in_observer = ContextVar("snapshot_observer", default=False)
@@ -195,6 +196,7 @@ def catalogue_access(
                     verify_root(root)
                 elif not allow_unavailable:
                     root.mkdir(parents=True, exist_ok=True)
+                require_supported_root(root)
                 resources.enter_context(
                     _native_catalogue_access(
                         root, wait=wait, verify_root=verify_root, provision=provision

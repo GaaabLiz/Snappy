@@ -384,9 +384,9 @@ class TestSnapshotCatalogueCRUD(unittest.TestCase):
             set(CATALOGUE_PATH.iterdir()),
             {
                 dest,
-                CATALOGUE_PATH / ".pyliz_snapshot.lock",
-                CATALOGUE_PATH / ".pyliz_catalogue.lock",
-                CATALOGUE_PATH / ".pyliz_installed_copies.json",
+                CATALOGUE_PATH / ".snappy_snapshot.lock",
+                CATALOGUE_PATH / ".snappy_catalogue.lock",
+                CATALOGUE_PATH / ".snappy_installed_copies.json",
             },
         )
 

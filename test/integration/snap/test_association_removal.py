@@ -61,7 +61,7 @@ def test_verification_rolls_back_all_folders_after_post_backup_change(
     else:
         assert not changed.exists()
     assert catalogue.get_backup_count() == 1
-    assert not list(unchanged.parent.parent.glob(".pyliz_removing_*"))
+    assert not list(unchanged.parent.parent.glob(".snappy_removing_*"))
 
 
 def test_verified_removal_produces_a_restorable_backup(confirmed_removal):
@@ -71,7 +71,7 @@ def test_verified_removal_produces_a_restorable_backup(confirmed_removal):
     )
     assert archive is not None
     assert not any(path.exists() for path in confirmed)
-    assert not list(confirmed[0].parent.glob(".pyliz_removing_*"))
+    assert not list(confirmed[0].parent.glob(".snappy_removing_*"))
     catalogue.restore_backup(archive)
     for path in confirmed:
         assert (path / "data.txt").read_text(encoding="utf-8") == "before"
@@ -113,4 +113,4 @@ def test_next_catalogue_lookup_rolls_back_interrupted_removal(confirmed_removal,
     assert other.get_associated_paths_for_removal(snap_id) == confirmed
     for path in confirmed:
         assert (path / "data.txt").read_text(encoding="utf-8") == "before"
-    assert not list(confirmed[0].parent.glob(".pyliz_removing_*"))
+    assert not list(confirmed[0].parent.glob(".snappy_removing_*"))

@@ -31,7 +31,7 @@ def test_each_client_has_separate_paths_and_exports_exclude_them(snapshot_worksp
     archive = root / "export.zip"
     a.export_catalogue(root, archive.name)
     with ZipFile(archive) as exported:
-        assert all(".pyliz_client_paths" not in name for name in exported.namelist())
+        assert all(".snappy_client_paths" not in name for name in exported.namelist())
 
 
 def test_mapped_install_never_uses_origin_and_rechecks_confirmation(snapshot_workspace):
@@ -225,7 +225,7 @@ def test_interrupted_client_install_does_not_block_other_profiles(monkeypatch, s
         with pytest.raises(install.SnapshotInstallMetadataError):
             a.install_with_result(snapshot.id)
     assert (target / "file.txt").read_text() == "captured"
-    assert not (share / snapshot.id / ".pyliz_transactions").exists()
+    assert not (share / snapshot.id / ".snappy_transactions").exists()
     assert [entry.id for entry in b.get_all()] == [snapshot.id]
     assert b.get_by_id(snapshot.id).date_last_used is None
     from snappy.core.snap.serializer import SnapshotSerializer

@@ -40,8 +40,8 @@ def main() -> int:
     run_root.mkdir()
 
     environment = os.environ.copy()
-    environment["PYLIZ_SNAPSHOT_INTEGRATION_RUN_ROOT"] = str(run_root)
-    environment["PYLIZ_SNAPSHOT_INTEGRATION_KEEP"] = "1" if args.keep else "0"
+    environment["SNAPPY_SNAPSHOT_INTEGRATION_RUN_ROOT"] = str(run_root)
+    environment["SNAPPY_SNAPSHOT_INTEGRATION_KEEP"] = "1" if args.keep else "0"
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
     print(f"Snapshot integration workspace: {run_root}", flush=True)

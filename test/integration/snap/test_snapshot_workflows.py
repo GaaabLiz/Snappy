@@ -235,7 +235,7 @@ def test_installation_plan_rejects_nested_destinations_in_an_imported_snapshot(
     assert f"'{child.resolve()}'" in message
     assert (parent / "readme.txt").read_text(encoding="utf-8") == "current local contents"
     assert (child / "payload.bin").is_file()
-    assert not list(destination_catalogue.rglob(".pyliz_transactions"))
+    assert not list(destination_catalogue.rglob(".snappy_transactions"))
 
 
 def test_confirmed_install_checks_existing_target_again(snapshot_workspace: Path) -> None:

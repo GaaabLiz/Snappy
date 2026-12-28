@@ -64,6 +64,7 @@ from snappy.core.snap.storage.client_state import client_state_root
 from snappy.core.snap.storage.context import SnapshotStorage
 from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.core.snap.storage.install_registry import InstalledCopyRegistry
+from snappy.core.snap.storage.layout import require_supported_root
 from snappy.core.snap.storage.remote import RemoteCatalogueIdentity
 from snappy.core.snap.storage.retained_originals import RetainedOriginal, RetainedOriginalRegistry
 from snappy.core.snap.storage.snapshot_identity import (
@@ -120,6 +121,7 @@ class SnapshotCatalogue:
         validate_directory_component(self.settings.json_filename, "Snapshot JSON filename")
         self.remote_identity = remote_identity
         if remote_identity is None:
+            require_supported_root(self.path_catalogue)
             self.path_catalogue.mkdir(parents=True, exist_ok=True)
         else:
             remote_identity.verify(self.path_catalogue)

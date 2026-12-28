@@ -33,7 +33,7 @@ def test_missing_legacy_identity_is_not_silently_recreated_on_read(
     catalogue = SnapshotCatalogue(snapshot_workspace / "catalogue")
     catalogue.create_snapshot(snap_id="same", name="Original", directory_paths=[])
     catalogue.snapshot_identity("same", provision=True)
-    marker = catalogue.path_catalogue / "same" / ".pyliz_client_paths" / ".snapshot-instance"
+    marker = catalogue.path_catalogue / "same" / ".snappy_client_paths" / ".snapshot-instance"
     marker.unlink()
     assert catalogue.snapshot_identity("same") is None
     assert catalogue.snapshot_identity("same", provision=True)
@@ -81,8 +81,8 @@ def test_identity_provisioning_honours_shared_umask_and_existing_mode(
     catalogue = SnapshotCatalogue(snapshot_workspace / "catalogue")
     catalogue.create_snapshot(snap_id="shared", name="Shared", directory_paths=[])
     catalogue.create_snapshot(snap_id="existing", name="Existing", directory_paths=[])
-    shared = catalogue.path_catalogue / "shared" / ".pyliz_client_paths"
-    existing = catalogue.path_catalogue / "existing" / ".pyliz_client_paths"
+    shared = catalogue.path_catalogue / "shared" / ".snappy_client_paths"
+    existing = catalogue.path_catalogue / "existing" / ".snappy_client_paths"
     existing.mkdir(mode=0o700)
     original_mode = stat.S_IMODE(existing.stat().st_mode)
     previous = os.umask(0o007)
@@ -102,7 +102,7 @@ def test_identity_and_mapping_are_accessible_to_distinct_users() -> None:
     # Use an independently traversable fixture, away from
     # pytest's private root. No changes to host accounts are needed.
     with TemporaryDirectory(
-        prefix="pyliz-shared-users-", dir="/private/tmp" if sys.platform == "darwin" else "/tmp"
+        prefix="snappy-shared-users-", dir="/private/tmp" if sys.platform == "darwin" else "/tmp"
     ) as work:
         root = Path(work)
         group = 23150
@@ -149,4 +149,4 @@ else:
             for uid, role in ((23151, "first"), (23152, "second"))
         ]
         assert tokens[0] == tokens[1]
-        assert (root / ".pyliz_client_paths" / "second-client.json").stat().st_uid == 23152
+        assert (root / ".snappy_client_paths" / "second-client.json").stat().st_uid == 23152

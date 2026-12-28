@@ -152,7 +152,7 @@ def test_recursive_copy_does_not_duplicate_recovery_stage(layout):
     assert (clone / "a").read_text() == "current"
 
 
-@pytest.mark.parametrize("owner", ["snappy", "pylizlib"])
+@pytest.mark.parametrize("owner", ["snappy", "snapshot"])
 def test_delete_outer_version_preserves_nested_original(layout, owner):
     if owner == "snappy":
         replace(layout.incoming / "a", layout.source / "a", layout.locks)
@@ -173,7 +173,7 @@ def test_delete_outer_version_preserves_nested_original(layout, owner):
     assert (layout.source / "a").read_text() == "current"
 
 
-def test_local_backup_excludes_pylizlib_original(layout):
+def test_local_backup_excludes_snapshot_original(layout):
     (layout.source / "a").write_text("local original")
     layout.catalogue.install(layout.snapshot, clear_destination=False)
     [record] = layout.catalogue.list_retained_originals()
