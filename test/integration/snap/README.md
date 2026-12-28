@@ -5,8 +5,7 @@ These tests exercise public snapshot operations against real files and directori
 Run the integration suite from the repository root:
 
 ```bash
-export PYTHONPATH=/path/to/pyliz  # Local checkout at 301e126 until the utilities ship
-uv run --no-sync python -m pytest test/integration/snap -v
+uv run --locked python -m pytest test/integration/snap -v
 ```
 
 Use the executable runner when you want to choose the filesystem where the scenarios run:

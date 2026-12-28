@@ -709,12 +709,12 @@ tests; it should not be bundled into a code move.
 
 ## Checks before making changes
 
-This engine requires the shared utilities from PylizLib revision
-301e1264386717e4f177e5aa896bfccce1a3f653 or a release containing them.
-Until the dependency is published, use the local checkout:
+The engine requires PylizLib 1.1.0 or a compatible 1.x release.
+Development builds use the Git revision pinned in pyproject.toml. Publish
+PylizLib before releasing Snappy, then remove the Git source and refresh uv.lock.
 
 ~~~sh
-PYTHONPATH=/path/to/pyliz uv run --no-sync python -m pytest test/unit/core/snap test/integration/snap -q
+uv run --locked python -m pytest test/unit/core/snap test/integration/snap -q
 ~~~
 
 For filesystem workflow changes, check both success and copy, rename, save, and
