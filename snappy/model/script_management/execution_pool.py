@@ -3,10 +3,31 @@
 from collections.abc import Callable
 
 from pylizlib.qt.handler.operation_runner import OperationRunner
-from PySide6.QtCore import QObject, QThreadPool, Signal
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.model.script_management.execution_operation import build_operation, summarize_operation
+
+
+class _WorkerSignals(QObject):
+    completed = Signal(str, str, object, object)
+
+
+class _Worker(QRunnable):
+    def __init__(self, run_id, phase, callback):
+        super().__init__()
+        self.run_id = run_id
+        self.phase = phase
+        self.callback = callback
+        self.signals = _WorkerSignals()
+
+    def run(self):
+        try:
+            result = self.callback()
+        except Exception as error:
+            self.signals.completed.emit(self.run_id, self.phase, None, error)
+        else:
+            self.signals.completed.emit(self.run_id, self.phase, result, None)
 
 
 class ExecutionPool(QObject):
@@ -17,6 +38,7 @@ class ExecutionPool(QObject):
     identify both the run and its node; displayed names are never used as keys.
     """
 
+    worker_finished = Signal(str, str, object, object)
     node_status = Signal(str, str, object)
     finished = Signal(str, object)
 
@@ -27,6 +49,17 @@ class ExecutionPool(QObject):
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(max_threads)
         self._active = {}
+        self._workers = {}
+
+    def submit(self, run_id, phase, callback):
+        worker = _Worker(run_id, phase, callback)
+        worker.signals.completed.connect(self._worker_finished, Qt.ConnectionType.QueuedConnection)
+        self._workers[(run_id, phase)] = worker
+        self.pool.start(worker)
+
+    def _worker_finished(self, run_id, phase, result, error):
+        self._workers.pop((run_id, phase), None)
+        self.worker_finished.emit(run_id, phase, result, error)
 
     def start(
         self, prepared: PreparedExecution, handler: Callable, *, initially_cancelled: bool = False
