@@ -2,12 +2,12 @@ from queue import Queue
 from threading import Event, Thread
 from types import SimpleNamespace
 
-from snappy.core.snap import SnapshotOperationPhase
-from snappy.core.snap.storage.coordination import catalogue_access
-from snappy.model.script_management.catalogue_access import (
+from snappy.core.scripts.catalogue.access import (
     CatalogueActionCancelled,
     run_catalogue_action,
 )
+from snappy.core.snap import SnapshotOperationPhase
+from snappy.core.snap.storage.coordination import catalogue_access
 
 
 def _read_subprocess_line(stream):
@@ -292,9 +292,9 @@ def test_real_snapshot_deletion_captures_tags_before_removal():
     from tempfile import TemporaryDirectory
 
     from snappy.core.scripts import domain as d
+    from snappy.core.scripts.events.capture import build_event, capture_snapshot
     from snappy.core.snap import SnapshotCatalogue
     from snappy.model.script_management.catalogue_events import execute_catalogue_event
-    from snappy.model.script_management.event_capture import build_event, capture_snapshot
 
     project = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(prefix=".script-event-test-", dir=project) as temp:

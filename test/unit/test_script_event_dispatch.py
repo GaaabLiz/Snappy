@@ -340,7 +340,7 @@ def test_deleted_backup_prepares_run_without_snapshot_metadata(tmp_path):
 def test_event_capture_freezes_snapshot_tags_and_installation_paths(tmp_path):
     from types import SimpleNamespace
 
-    from snappy.model.script_management.event_capture import build_event, capture_snapshot
+    from snappy.core.scripts.events.capture import build_event, capture_snapshot
 
     snapshot = SimpleNamespace(id="snap", name="Original", tags=["one"])
     captured = capture_snapshot(snapshot)
@@ -358,7 +358,7 @@ def test_event_capture_freezes_snapshot_tags_and_installation_paths(tmp_path):
 
 
 def test_event_capture_preserves_distinct_duplicate_and_deleted_backup_data():
-    from snappy.model.script_management.event_capture import build_event
+    from snappy.core.scripts.events.capture import build_event
 
     source = d.SnapshotContext("source", "Source", ("original",))
     result = d.SnapshotContext("copy", "Copy", ("copy-tag",))
@@ -373,7 +373,7 @@ def test_event_capture_preserves_distinct_duplicate_and_deleted_backup_data():
 def test_catalogue_snapshot_identity_is_captured_and_verified():
     from types import SimpleNamespace
 
-    from snappy.model.script_management.event_capture import (
+    from snappy.core.scripts.events.capture import (
         capture_catalogue_snapshot,
         verify_event_snapshot,
     )

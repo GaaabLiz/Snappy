@@ -12,6 +12,7 @@ from snappy.core.scripts.actions.local_copy import (
     run_local_backup,
     run_local_replacement,
 )
+from snappy.core.scripts.catalogue.backup import CatalogueBackupHandler
 from snappy.core.scripts.recovery.tree_versions import (
     delete_catalogue_retained_original,
     delete_retained_tree_version,
@@ -20,7 +21,6 @@ from snappy.core.scripts.recovery.tree_versions import (
 )
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 from snappy.model import catalogue_commands
-from snappy.model.script_management.catalogue_backup import CatalogueBackupHandler
 
 TASK = SimpleNamespace(is_cancelled=False)
 

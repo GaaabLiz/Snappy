@@ -4,10 +4,10 @@ from types import SimpleNamespace
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.catalogue import backup as catalogue_backup
+from snappy.core.scripts.catalogue.backup import CatalogueBackupHandler
 from snappy.core.snap import BackupType
 from snappy.core.snap.storage.coordination import catalogue_access
-from snappy.model.script_management import catalogue_backup
-from snappy.model.script_management.catalogue_backup import CatalogueBackupHandler
 
 
 def test_backup_uses_latest_snapshot_under_catalogue_lock(tmp_path, monkeypatch):
@@ -226,11 +226,11 @@ def test_event_backup_accepts_edits_but_rejects_recreated_snapshot():
     from pathlib import Path
     from tempfile import TemporaryDirectory
 
-    from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
-    from snappy.model.script_management.event_capture import (
+    from snappy.core.scripts.events.capture import (
         capture_catalogue_snapshot,
         verify_event_snapshot,
     )
+    from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 
     project = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(prefix=".script-identity-test-", dir=project) as temp:
