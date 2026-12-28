@@ -16,7 +16,7 @@ from snappy.core.snap.domain import (
 from snappy.core.snap.manager import SnapshotManager
 from snappy.core.snap.operations.archives import SnapshotIncompleteError
 from snappy.core.snap.serializer import SnapshotSerializer
-from snappy.core.snap.storage.archives.manifest import BACKUP_MANIFEST_NAME
+from snappy.core.snap.storage.archives.manifest import BACKUP_MANIFEST_NAME, build_backup_manifest
 from snappy.core.snap.storage.journal import swaps
 from snappy.core.snap.storage.transactions import (
     SnapshotTransactionJournal,
@@ -391,11 +391,12 @@ class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
     def tearDown(self):
         teardown_test_dirs()
 
-    def test_parse_backup_info_invalid_date(self):
-        # coverage for lines 67-68
-        path = BACKUP_PATH / "backup_pref_id_ad_99999999_999999.zip"
-        info = self.cat._parse_backup_info(path)
-        self.assertIsNone(info.created_at)
+    def test_filename_alone_cannot_authorize_restore(self):
+        path = BACKUP_PATH / "backup_pref_id_ad_20260101_120000.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("payload", "unverified")
+        with self.assertRaisesRegex(ValueError, "missing Snappy backup manifest"):
+            self.cat.restore_backup(path)
 
     def test_restore_backup_invalid_path(self):
         # coverage for line 135
@@ -563,6 +564,10 @@ class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
         self.cat.add(snap)
         zip_path = BACKUP_PATH / f"backup_pref_{snap.id}_ad_20230101_120000.zip"
         with zipfile.ZipFile(zip_path, "w") as zf:
+            manifest = build_backup_manifest(
+                snap, BackupType.ASSOCIATED_DIRECTORIES, "pref", False, "20230101_120000"
+            )
+            zf.writestr(BACKUP_MANIFEST_NAME, json.dumps(manifest))
             zf.writestr("dummy.txt", "x")
         with self.assertRaises(SnapshotIncompleteError) as ctx:
             self.cat.restore_backup(zip_path)
@@ -576,6 +581,10 @@ class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
 
         zip_path = BACKUP_PATH / f"backup_pref_{snap.id}_ad_20230101_120000.zip"
         with zipfile.ZipFile(zip_path, "w") as zf:
+            manifest = build_backup_manifest(
+                snap, BackupType.ASSOCIATED_DIRECTORIES, "pref", False, "20230101_120000"
+            )
+            zf.writestr(BACKUP_MANIFEST_NAME, json.dumps(manifest))
             zf.writestr("unmatched_dir/file.txt", "x")
 
         with self.assertRaises(SnapshotIncompleteError) as ctx:
@@ -596,6 +605,10 @@ class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
         zip_path = BACKUP_PATH / f"backup_pref_{snap.id}_ad_20230101_120000.zip"
         present_association = snap.directories[0]
         with zipfile.ZipFile(zip_path, "w") as archive:
+            manifest = build_backup_manifest(
+                snap, BackupType.ASSOCIATED_DIRECTORIES, "pref", False, "20230101_120000"
+            )
+            archive.writestr(BACKUP_MANIFEST_NAME, json.dumps(manifest))
             archive.writestr(f"{present_association.directory_name}/", "")
             archive.writestr(
                 f"{present_association.directory_name}/replacement.txt", "archive data"
@@ -618,6 +631,10 @@ class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
 
         dir_name = snap.directories[0].directory_name
         with zipfile.ZipFile(zip_path, "w") as zf:
+            manifest = build_backup_manifest(
+                snap, BackupType.ASSOCIATED_DIRECTORIES, "pref", False, "20230101_120000"
+            )
+            zf.writestr(BACKUP_MANIFEST_NAME, json.dumps(manifest))
             zf.writestr(f"{dir_name}/subdir/file.txt", "x")
             zf.writestr(f"{dir_name}/file.txt", "x")
 
@@ -638,6 +655,10 @@ class TestSnapshotCatalogueBackupFailurePaths(unittest.TestCase):
 
         dir_name = snap.directories[0].directory_name
         with zipfile.ZipFile(zip_path, "w") as zf:
+            manifest = build_backup_manifest(
+                snap, BackupType.ASSOCIATED_DIRECTORIES, "pref", False, "20230101_120000"
+            )
+            zf.writestr(BACKUP_MANIFEST_NAME, json.dumps(manifest))
             zf.writestr(f"{dir_name}/file.txt", "x")
 
         dest = Path(snap.directories[0].original_path)

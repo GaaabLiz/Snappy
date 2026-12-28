@@ -196,7 +196,7 @@ def test_ambiguous_legacy_overlap_preserves_every_remaining_entry(tmp_path, plan
         for path in scenario.storage.path_snapshot.rglob("*")
         if path.is_file()
     }
-    with pytest.raises(TransactionRecoveryError, match="[Ll]egacy.*overlap"):
+    with pytest.raises(TransactionRecoveryError, match="Unsupported"):
         recover_storage_transactions(scenario.storage)
     assert {
         path.relative_to(scenario.storage.path_snapshot): path.read_bytes()
@@ -205,18 +205,12 @@ def test_ambiguous_legacy_overlap_preserves_every_remaining_entry(tmp_path, plan
     } == before
 
 
-def test_legacy_nonoverlapping_edit_remains_recoverable(tmp_path):
-    """Unambiguous old rename journals retain automatic rollback compatibility."""
-    scenario = _scenario(tmp_path, "nonoverlap", legacy=True)
-    recover_storage_transactions(scenario.storage)
-    _assert_originals(scenario)
-
-
-def test_legacy_overlap_with_all_originals_staged_remains_recoverable(tmp_path):
-    """An old addition reusing a removed name is unambiguous before any original restoration."""
-    scenario = _scenario(tmp_path, "addition-reuses-removed", legacy=True)
-    recover_storage_transactions(scenario.storage)
-    _assert_originals(scenario)
+@pytest.mark.parametrize("plan", ["nonoverlap", "addition-reuses-removed"])
+def test_previous_edit_format_is_rejected(tmp_path, plan):
+    scenario = _scenario(tmp_path, plan, legacy=True)
+    with pytest.raises(TransactionRecoveryError, match="Unsupported"):
+        recover_storage_transactions(scenario.storage)
+    assert scenario.journal.path.exists()
 
 
 def test_conflicting_original_and_staged_copy_are_both_retained(tmp_path):

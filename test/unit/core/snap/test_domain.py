@@ -279,7 +279,6 @@ class TestSnapshotSettings(unittest.TestCase):
         self.assertEqual(s.folder_id_length, 6)
         self.assertIsInstance(s.copy_strategy, SequentialFileCopyStrategy)
         self.assertIs(s.copy_metadata_mode, CopyMetadataMode.BASIC)
-        self.assertFalse(s.allow_unverified_legacy_snapshots)
         self.assertIsNone(s.archive_temp_directory)
         self.assertEqual(s.max_archive_uncompressed_bytes, 100 * 1024 * 1024 * 1024)
         self.assertEqual(s.max_archive_entries, 1_000_000)
@@ -304,10 +303,6 @@ class TestSnapshotSettings(unittest.TestCase):
     def test_copy_metadata_mode_must_be_an_enum_value(self):
         with self.assertRaises(TypeError):
             SnapshotSettings(copy_metadata_mode="extended")
-
-    def test_legacy_integrity_override_must_be_a_boolean(self):
-        with self.assertRaises(TypeError):
-            SnapshotSettings(allow_unverified_legacy_snapshots=1)
 
     def test_archive_limits_and_temporary_directory_are_validated(self):
         with self.assertRaises(TypeError):

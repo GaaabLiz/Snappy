@@ -33,6 +33,7 @@ from snappy.core.snap import (
     SnapshotCatalogue,
     SnapshotSettings,
 )
+from snappy.core.snap.storage.layout import require_supported_root
 
 _LOCAL_FILESYSTEMS = {
     "apfs",
@@ -264,6 +265,7 @@ def prepare_catalogue_configuration(
             identity.verify(selected)
             _check_share_file_operations(selected)
         else:
+            require_supported_root(selected)
             _check_share_file_operations(selected)
             identity = RemoteCatalogueIdentity.provision(
                 selected,

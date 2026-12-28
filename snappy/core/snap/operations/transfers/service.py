@@ -258,13 +258,8 @@ class CatalogueTransferService:
     ) -> None:
         """Import one extracted directory and record its outcome.
 
-        Validate staged snapshots independently of legacy migration. Preserve
-        support for historical ID-only entries when migration is disabled.
-
         Args:
-            potential_snap_dir (Path): One extracted batch-import entry; non-directories and invalid
-                entries are
-                skipped under legacy policy.
+            potential_snap_dir (Path): One extracted batch-import entry.
             report (SnapshotCatalogueImportReport): Mutable collections for outcomes of this batch.
 
         Returns:
@@ -300,9 +295,7 @@ class CatalogueTransferService:
                 report.skipped.append(snap_id)
                 return
 
-            self._publish_import(
-                potential_snap_dir, snap_id, operation="Catalogue import", batch_metadata=data
-            )
+            self._publish_import(potential_snap_dir, snap_id, operation="Catalogue import")
             report.imported.append(snap_id)
             logger.info(f"Successfully imported snapshot with ID '{snap_id}'.")
 
@@ -312,31 +305,22 @@ class CatalogueTransferService:
                 "Failed to import snapshot from directory '%s': %s", potential_snap_dir.name, error
             )
 
-    def _publish_import(
-        self, source: Path, snapshot_id: str, *, operation: str, batch_metadata: dict | None = None
-    ) -> None:
+    def _publish_import(self, source: Path, snapshot_id: str, *, operation: str) -> None:
         """Reset local installation history, stage the imported tree and publish it.
 
         Args:
             source (Path): Extracted snapshot tree selected by the import.
             snapshot_id (str): Snapshot ID validated by the import's conflict policy.
             operation (str): Label used in rollback and cleanup diagnostics.
-            batch_metadata (dict | None): Raw batch entry metadata, used to recognize historical
-                ID-only entries.
 
         Returns:
             None: The staged tree has been published to the catalogue.
         """
         InstalledCopyRegistry.for_catalogue(self.path_catalogue, self.settings).set(snapshot_id, [])
 
-        # ID-only batch entries are accepted without model validation when legacy migration is
-        # disabled.
-        id_only = batch_metadata is not None and batch_metadata.keys() == {"id"}
-        prepare_staging = None
-        if not id_only or self.settings.allow_unverified_legacy_snapshots:
-            prepare_staging = partial(
-                prepare_staged_import, snapshot_id=snapshot_id, settings=self.settings
-            )
+        prepare_staging = partial(
+            prepare_staged_import, snapshot_id=snapshot_id, settings=self.settings
+        )
 
         publish_snapshot_tree(
             source,

@@ -21,8 +21,6 @@ from snappy.core.snap.storage.destinations import (
     validate_backup_separation,
     validate_destructive_destinations,
 )
-from snappy.core.snap.storage.paths import get_snapshot_json_path, get_snapshot_path
-from snappy.core.snap.storage.transactions import recover_storage_transactions
 
 
 class SnapshotLookup(Protocol):
@@ -78,21 +76,17 @@ class RestorePlanner:
         path_catalogue (Path): Catalogue root retained by this collaborator.
         settings (SnapshotSettings): Mutable snapshot settings retained by reference; no defensive
             copy is made.
-        lookup (SnapshotLookup): Catalogue lookup capability used when legacy archive metadata needs
-            a persisted
-            snapshot.
+        lookup (SnapshotLookup): Lookup for client-specific restore destinations.
     """
 
     def __init__(self, path_catalogue: Path, settings: SnapshotSettings, lookup: SnapshotLookup):
-        """Bind catalogue policy and optional legacy metadata lookup.
+        """Bind catalogue policy and client mapping lookup.
 
         Args:
             path_catalogue (Path): Catalogue root retained by this collaborator.
             settings (SnapshotSettings): Mutable snapshot settings retained by reference; no
                 defensive copy is made.
-            lookup (SnapshotLookup): Catalogue lookup capability used when legacy archive metadata
-                needs a persisted
-                snapshot.
+            lookup (SnapshotLookup): Lookup for client-specific restore destinations.
 
         Returns:
             None: No return value.
@@ -104,86 +98,14 @@ class RestorePlanner:
     def associations_from(
         self, metadata: _ArchiveMetadata
     ) -> tuple[list[ArchivedAssociation], str | None]:
-        """Resolve the associations and OS that govern an associated-directory restore.
-
-        Args:
-            metadata (_ArchiveMetadata): Identity and association metadata read from the archive.
-
-        Returns:
-            tuple[list[ArchivedAssociation], str | None]: Ordered associations and originating OS;
-            missing legacy
-                information may require catalogue lookup and recovery.
-
-        Raises:
-            ValueError: The archive lacks a snapshot ID or needs catalogue metadata that is
-            unavailable.
-        """
+        """Return the manifest associations and originating OS for restore."""
         info = metadata.info
         if not info.snapshot_id:
             raise ValueError(
                 "Could not determine snapshot ID from associated-directories archive metadata."
             )
 
-        if metadata.associations is None:
-            return self._legacy_associations(info.snapshot_id)
-
-        origin_os = metadata.os_created
-        associations = list(metadata.associations)
-        if origin_os is None:
-            snapshot = self.lookup.get_by_id(info.snapshot_id)
-            if not snapshot:
-                raise ValueError(
-                    "The archive does not record its originating "
-                    "OS and the snapshot metadata is unavailable."
-                )
-            origin_os = snapshot.os_created
-        return associations, origin_os
-
-    def _legacy_associations(
-        self, snapshot_id: str
-    ) -> tuple[list[ArchivedAssociation], str | None]:
-        """Read associations for a backup that predates embedded association metadata.
-
-        Args:
-            snapshot_id (str): Snapshot ID obtained from the legacy backup information.
-
-        Returns:
-            tuple[list[ArchivedAssociation], str | None]: Ordered associations and origin OS from
-            catalogue metadata
-                after pending transactions are recovered.
-
-        Raises:
-            ValueError: The catalogue snapshot needed for the legacy archive is unavailable.
-        """
-        snapshot = self.lookup.get_by_id(snapshot_id)
-        if not snapshot:
-            raise ValueError(
-                f"Snapshot with ID '{snapshot_id}' not found. Legacy associated-directories "
-                "archives require an existing snapshot metadata entry."
-            )
-        snapshot_root = get_snapshot_path(snapshot.folder_name, self.path_catalogue)
-        storage = SnapshotStorage(
-            snapshot,
-            self.settings,
-            self.path_catalogue,
-            snapshot_root,
-            get_snapshot_json_path(
-                snapshot.folder_name, self.path_catalogue, self.settings.json_filename
-            ),
-        )
-        recover_storage_transactions(storage)
-        origin_os = snapshot.os_created
-        associations = [
-            ArchivedAssociation(
-                association.folder_id,
-                association.index,
-                association.directory_name,
-                association.original_path,
-            )
-            for association in snapshot.directories
-        ]
-
-        return associations, origin_os
+        return list(metadata.associations), metadata.os_created
 
     def client_mapping(
         self, snapshot_id: str | None, associations: list[ArchivedAssociation]
@@ -197,7 +119,7 @@ class RestorePlanner:
                 destination.
 
         Returns:
-            dict[str, Path] | None: Per-client destinations, or None for legacy catalogues without
+            dict[str, Path] | None: Per-client destinations, or None for catalogues without
             client state.
 
         Raises:
@@ -323,9 +245,7 @@ class RestorePlanner:
             destination_mapping (Mapping[str, str | Path] | None): Overrides keyed by stable
                 folder_id; unmapped AD
                 associations retain their archived source paths.
-            manifest_name (str | None): Metadata member excluded from extracted content checks, or
-                None for a legacy
-                archive without one.
+            manifest_name (str | None): Metadata member excluded from extracted content checks.
             origin_os (str | None): Originating OS label to compare with platform.system(); None
                 omits that
                 compatibility check.

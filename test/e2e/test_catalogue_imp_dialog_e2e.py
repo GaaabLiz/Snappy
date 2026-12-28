@@ -1,6 +1,3 @@
-import json
-from zipfile import ZipFile
-
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog
@@ -91,7 +88,7 @@ def test_catalogue_import_dialog_e2e(qtbot, monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("batch", [False, True])
-def test_import_zip_action_migrates_a_legacy_snapshot(qtbot, monkeypatch, tmp_path, batch):
+def test_import_zip_action_loads_verified_snapshot(qtbot, monkeypatch, tmp_path, batch):
     from snappy.application.app import AppSettings, app_settings
     from snappy.controller import catalogue as catalogue_controller
     from snappy.model.dashboard import DashboardModel
@@ -101,26 +98,26 @@ def test_import_zip_action_migrates_a_legacy_snapshot(qtbot, monkeypatch, tmp_pa
     app_settings.set(AppSettings.catalogue_path, str(tmp_path / "catalogue"))
     try:
         dashboard = DashboardModel()
-        monkeypatch.setattr(
-            dashboard.snap_catalogue.settings, "allow_unverified_legacy_snapshots", True
-        )
         controller = catalogue_controller.CatalogueController(dashboard)
         qtbot.addWidget(controller.view)
         controller.init()
 
-        zip_path = tmp_path / "legacy.zip"
-        prefix = "legacy/" if batch else ""
-        metadata = {
-            "id": "legacy",
-            "name": "Legacy",
-            "desc": "",
-            "directories": [
-                {"index": 1, "folder_id": "stable", "original_path": str(tmp_path / "data")}
-            ],
-        }
-        with ZipFile(zip_path, "w") as archive:
-            archive.writestr(f"{prefix}snapshot.json", json.dumps(metadata))
-            archive.writestr(f"{prefix}1-data/settings.txt", b"legacy content")
+        from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
+
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "settings.txt").write_bytes(b"verified content")
+        producer = SnapshotCatalogue(tmp_path / "producer", SnapshotSettings())
+        snapshot = producer.create_snapshot(
+            snap_id="verified", name="Verified", directory_paths=[source]
+        )
+        exports = tmp_path / "exports"
+        exports.mkdir()
+        if batch:
+            producer.export_catalogue(exports)
+        else:
+            producer.export_snapshot(snapshot.id, exports)
+        (zip_path,) = exports.glob("*.zip")
 
         monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(zip_path), ""))
         errors = []
@@ -136,9 +133,9 @@ def test_import_zip_action_migrates_a_legacy_snapshot(qtbot, monkeypatch, tmp_pa
 
         assert errors == []
         (snapshot,) = dashboard.cached_data.snapshots
-        assert snapshot.id == "legacy"
+        assert snapshot.id == "verified"
         assert snapshot.directories[0].integrity_manifest["settings.txt"]["size"] == len(
-            b"legacy content"
+            b"verified content"
         )
         dashboard.runner.thread_pool.waitForDone()
     finally:

@@ -36,3 +36,22 @@ def test_new_catalogue_only_uses_snappy_locks(tmp_path):
         ".snappy_snapshot.lock",
         ".snappy_catalogue.lock",
     }
+
+
+@pytest.mark.parametrize("old_name", [".pyliz_backup_manifest.json", ".pyliz_ad_manifest.json"])
+def test_previous_backup_cannot_be_restored_or_imported(tmp_path, old_name):
+    from zipfile import ZipFile
+
+    from snappy.core.snap import Snapshot, SnapshotSerializer
+
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    metadata = tmp_path / "snapshot.json"
+    SnapshotSerializer.to_json(Snapshot("example", "Sample", ""), metadata)
+    archive = tmp_path / "old.zip"
+    with ZipFile(archive, "w") as output:
+        output.write(metadata, "snapshot.json")
+        output.writestr(old_name, "{}")
+    for action in (catalogue.restore_backup, catalogue.import_snapshot):
+        with pytest.raises(ValueError, match="Unsupported Pyliz"):
+            action(archive)
+        assert not (catalogue.path_catalogue / "example").exists()

@@ -277,24 +277,6 @@ class SnapDirAssociation:
             expected_manifest=expected_manifest,
         )
 
-    @property
-    def _legacy_directory_name(self) -> str:
-        """Return the index-and-basename name used by snapshots before storage IDs.
-
-        Returns:
-            str: Legacy index-basename component; current normal storage names are independent of
-            the index.
-
-        Raises:
-            ValueError: A value, path, resource limit or metadata field violates the validation
-            rules described above.
-        """
-        self.validate()
-        basename = Path(self.original_path).name
-        if not basename:
-            raise ValueError("Snapshot directory original_path must have a final path component.")
-        return validate_directory_component(f"{self.index}-{basename}")
-
     def _set_storage_name(self, storage_name: str) -> None:
         """Retain a physical name loaded from metadata or copied from a clone.
 
@@ -839,9 +821,6 @@ class SnapshotSettings:
         copy_strategy (DirectoryCopyStrategy): Live content-copy strategy; assigning it under
             EXTENDED mode adds
             one metadata wrapper when needed.
-        allow_unverified_legacy_snapshots (bool): Permit installing legacy associations without an
-            integrity
-            manifest and migrate older metadata during archive import when True; False by default.
         copy_metadata_mode (CopyMetadataMode): BASIC or EXTENDED metadata selection; assigning it
             can wrap or
             unwrap copy_strategy.
@@ -883,7 +862,6 @@ class SnapshotSettings:
     snap_id_length: int = 20
     folder_id_length: int = 6
     copy_strategy: DirectoryCopyStrategy = field(default_factory=SequentialFileCopyStrategy)
-    allow_unverified_legacy_snapshots: bool = False
     copy_metadata_mode: CopyMetadataMode = CopyMetadataMode.BASIC
     local_source_excluded_directory_prefixes: tuple[str, ...] = ()
     archive_temp_directory: Path | None = None
@@ -980,8 +958,6 @@ class SnapshotSettings:
         require_copy_strategy(self.copy_strategy)
         if type(self.backup_delete_to_trash) is not bool:
             raise TypeError("backup_delete_to_trash must be a boolean.")
-        if type(self.allow_unverified_legacy_snapshots) is not bool:
-            raise TypeError("allow_unverified_legacy_snapshots must be a boolean.")
         require_metadata_mode(self.copy_metadata_mode)
         if self.archive_temp_directory is not None and not isinstance(
             self.archive_temp_directory, Path

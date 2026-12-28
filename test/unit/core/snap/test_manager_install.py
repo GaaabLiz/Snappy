@@ -196,21 +196,6 @@ class TestSnapshotManagerInstall(SnapshotManagerTestHelper):
             (original_dir / "preserve.txt").read_text(encoding="utf-8"), "existing destination"
         )
 
-    def test_install_can_explicitly_allow_legacy_snapshot_without_manifest(self):
-        snap = make_snapshot("InstallLegacyOptIn", self._src, n=1)
-        mgr = self._mgr(snap)
-        mgr.create()
-        snap.directories[0].integrity_manifest = None
-        SnapshotSerializer.to_json(snap, mgr.path_snapshot_json)
-        legacy_snapshot = SnapshotSerializer.from_json(mgr.path_snapshot_json)
-        settings = SnapshotSettings(allow_unverified_legacy_snapshots=True)
-        legacy_manager = SnapshotManager(legacy_snapshot, CATALOGUE_PATH, settings)
-
-        legacy_manager.install(clear_destination=True)
-
-        original_dir = Path(snap.directories[0].original_path)
-        self.assertTrue((original_dir / "i1_file.txt").exists())
-
     def test_remove_installed_copies_deletes_original_paths(self):
         install_dir = TEST_LOCAL_ROOT / "installed_copy"
         install_dir.mkdir(parents=True, exist_ok=True)

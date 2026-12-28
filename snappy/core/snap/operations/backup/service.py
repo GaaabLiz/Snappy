@@ -1,6 +1,6 @@
 """Snapshot backup creation and catalogue restore operations."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 
 from pylizlib.core.log.pylizLogger import logger
@@ -22,7 +22,6 @@ from snappy.core.snap.operations.backup.inventory import (
     delete_backup_archive,
     list_backup_info,
 )
-from snappy.core.snap.operations.backup.names import parse_backup_filename
 from snappy.core.snap.operations.backup.planning import SnapshotLookup
 from snappy.core.snap.operations.backup.restore import BackupRestorer
 from snappy.core.snap.storage.archives import extract_zip
@@ -36,12 +35,7 @@ class CatalogueBackupService:
         path_catalogue (Path): Catalogue root retained by this collaborator.
         settings (SnapshotSettings): Mutable snapshot settings retained by reference; no defensive
             copy is made.
-        lookup (SnapshotLookup): Catalogue lookup capability used when legacy archive metadata needs
-            a persisted
-            snapshot.
-        parse_info (Callable[[Path], SnapshotBackupInfo]): Legacy filename parser hook; embedded
-            metadata
-            overrides filename identity and type.
+        lookup (SnapshotLookup): Lookup for client-specific restore destinations.
     """
 
     def __init__(
@@ -49,20 +43,14 @@ class CatalogueBackupService:
         path_catalogue: Path,
         settings: SnapshotSettings,
         lookup: SnapshotLookup,
-        parse_info: Callable[[Path], SnapshotBackupInfo] = parse_backup_filename,
     ):
-        """Capture current paths/settings and preserve the facade's parser hook.
+        """Capture current paths/settings and bind the client lookup.
 
         Args:
             path_catalogue (Path): Catalogue root retained by this collaborator.
             settings (SnapshotSettings): Mutable snapshot settings retained by reference; no
                 defensive copy is made.
-            lookup (SnapshotLookup): Catalogue lookup capability used when legacy archive metadata
-                needs a persisted
-                snapshot.
-            parse_info (Callable[[Path], SnapshotBackupInfo]): Legacy filename parser hook; embedded
-                metadata
-                overrides filename identity and type.
+            lookup (SnapshotLookup): Lookup for client-specific restore destinations.
 
         Returns:
             None: No return value.
@@ -70,7 +58,6 @@ class CatalogueBackupService:
         self.path_catalogue = path_catalogue
         self.settings = settings
         self.lookup = lookup
-        self.parse_info = parse_info
 
     def list_backups(self, backup_dir: Path) -> list[SnapshotBackupInfo]:
         """List every file recognized as a ZIP archive, regardless of its filename suffix.
@@ -110,7 +97,7 @@ class CatalogueBackupService:
 
     @coordinated("path_catalogue")
     def restore_backup(self, backup_zip_path: Path):
-        """Restores a backup using the archive manifest, with filename fallback for legacy ZIPs.
+        """Restores a backup using the archive manifest, which is mandatory.
 
         Snapshot-directory archives restore the stored tree into the catalogue.
         Associated-directory archives restore their captured association paths.
@@ -147,9 +134,7 @@ class CatalogueBackupService:
         directory archives, regardless of their filename.
 
         Args:
-            backup_zip_path (Path): Backup archive path; embedded metadata takes precedence over
-                legacy filename
-                hints.
+            backup_zip_path (Path): Backup archive path; identity comes from the manifest.
             destination_mapping (Mapping[str, str | Path]): Overrides keyed by stable folder_id;
                 unmapped AD
                 associations retain their archived source paths.
@@ -206,18 +191,16 @@ class CatalogueBackupService:
             BackupRestorer: Restorer configured for the current catalogue.
         """
         return BackupRestorer(
-            self.path_catalogue, self.settings, self.lookup, self.parse_info, extractor=extract_zip
+            self.path_catalogue, self.settings, self.lookup, extractor=extract_zip
         )
 
     def _restore_backup(
         self, backup_zip_path: Path, destination_mapping: Mapping[str, str | Path] | None
     ) -> None:
-        """Delegate restore while preserving parser and extraction hooks.
+        """Delegate restore while preserving extraction hook.
 
         Args:
-            backup_zip_path (Path): Backup archive path; embedded metadata takes precedence over
-                legacy filename
-                hints.
+            backup_zip_path (Path): Backup archive path; identity comes from the manifest.
             destination_mapping (Mapping[str, str | Path] | None): Overrides keyed by stable
                 folder_id; unmapped AD
                 associations retain their archived source paths.
@@ -275,13 +258,9 @@ class CatalogueBackupService:
         """Inspect embedded identity and format without extracting the archive.
 
         Args:
-            backup_zip_path (Path): Backup archive path; embedded metadata takes precedence over
-                legacy filename
-                hints.
+            backup_zip_path (Path): Backup archive path; identity comes from the manifest.
 
         Returns:
-            _ArchiveMetadata: Recognized archive identity and association/origin metadata, using
-            modern-first
-                precedence and legacy fallback.
+            _ArchiveMetadata: Archive identity and association metadata.
         """
-        return BackupArchiveInspector(self.settings, self.parse_info).read(backup_zip_path)
+        return BackupArchiveInspector().read(backup_zip_path)

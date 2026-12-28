@@ -1245,10 +1245,6 @@ _translations: dict[str, dict[str, str]] = {
     },
     "Basic": {"it": "Base"},
     "Extended": {"it": "Estesa"},
-    "Allow legacy snapshots": {"it": "Consenti snapshot legacy"},
-    "Allow installation of older snapshots that lack an integrity manifest.": {
-        "it": "Consenti l’installazione di snapshot precedenti privi di un manifesto di integrità."
-    },
     "Temporary archive directory": {"it": "Cartella temporanea degli archivi"},
     "Automatic location": {"it": "Posizione automatica"},
     "Use automatic location": {"it": "Usa posizione automatica"},

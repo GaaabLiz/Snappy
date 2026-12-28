@@ -1,10 +1,6 @@
-"""Existing backup filename generation and permissive metadata parsing."""
+"""Build filenames for Snappy backup archives."""
 
-import re
-from datetime import datetime
-from pathlib import Path
-
-from snappy.core.snap.domain import BackupType, SnapshotBackupInfo
+from snappy.core.snap.domain import BackupType
 
 
 def build_backup_filename(
@@ -37,57 +33,3 @@ def build_backup_filename(
     if is_export:
         return f"{prefix}_{snapshot_id}{backup_type_suffix}_{timestamp}.zip"
     return f"backup_{prefix}_{snapshot_id}{backup_type_suffix}_{timestamp}.zip"
-
-
-def parse_backup_filename(backup_path: Path) -> SnapshotBackupInfo:
-    """Parse legacy filename hints; embedded manifests are authoritative for new backups.
-
-    Args:
-        backup_path (Path): Directory receiving completed backups and same-directory temporary
-            archive files.
-
-    Returns:
-        SnapshotBackupInfo: Best-effort filename hints, including legacy collision suffixes;
-        embedded manifests
-            remain authoritative.
-    """
-    stem = backup_path.stem
-    created_at = None
-    backup_type: BackupType | None = None
-
-    # Expected timestamp suffix: _YYYYMMDD_HHMMSS, optionally followed by a
-    # numeric collision suffix selected during exclusive backup publication.
-    time_match = re.search(r"_(\d{8}_\d{6})(?:_\d+)?$", stem)
-    core = stem
-    if time_match:
-        time_value = time_match.group(1)
-        try:
-            created_at = datetime.strptime(time_value, "%Y%m%d_%H%M%S")
-        except ValueError:
-            created_at = None
-        core = stem[: time_match.start()]
-
-    if core.endswith("_ad"):
-        backup_type = BackupType.ASSOCIATED_DIRECTORIES
-        core = core[:-3]
-    elif core.endswith("_sd"):
-        backup_type = BackupType.SNAPSHOT_DIRECTORY
-        core = core[:-3]
-
-    is_export = not core.startswith("backup_")
-    payload = core[7:] if core.startswith("backup_") else core
-
-    prefix = payload
-    snapshot_id: str | None = None
-    if "_" in payload:
-        prefix, snapshot_id = payload.rsplit("_", 1)
-
-    return SnapshotBackupInfo(
-        path=backup_path,
-        file_name=backup_path.name,
-        snapshot_id=snapshot_id,
-        backup_type=backup_type,
-        prefix=prefix,
-        created_at=created_at,
-        is_export=is_export,
-    )

@@ -72,10 +72,7 @@ def validate_staged_snapshot_tree(
             SnapshotSerializer.from_json.
 
     Returns:
-        Snapshot: Decoded snapshot after checking ID, real association directories and available
-        content manifests.
-            Legacy associations without manifests retain unknown integrity and remain subject to
-            install policy.
+        Snapshot: Snapshot with verified association contents.
 
     Raises:
         FileNotFoundError: A required source, stored association or metadata entry is absent.
@@ -102,10 +99,11 @@ def validate_staged_snapshot_tree(
             raise FileNotFoundError(
                 f"Staged association directory '{association_path}' is missing."
             )
-        if association.integrity_manifest is not None:
-            assert_manifest_matches(
-                association.integrity_manifest, build_integrity_manifest(association_path)
-            )
+        if association.integrity_manifest is None:
+            raise ValueError(f"Missing integrity manifest for '{association.folder_id}'.")
+        assert_manifest_matches(
+            association.integrity_manifest, build_integrity_manifest(association_path)
+        )
     return snapshot
 
 

@@ -75,7 +75,7 @@ class MetadataFile(AtomicFile):
 class SnapshotJsonCodec:
     """Convert snapshot metadata in memory without choosing a file I/O policy.
 
-    Decoding retains legacy defaults and invokes the domain constructors. A
+    Decoding requires the origin OS and association storage names. A
     missing captured size remains unknown; loading metadata never scans source
     paths, which may refer to remote storage.
     """
@@ -122,7 +122,7 @@ class SnapshotJsonCodec:
 
     @staticmethod
     def decode(contents: str) -> Snapshot:
-        """Decode JSON text with legacy date/default handling and domain validation.
+        """Decode JSON text and validate the stored domain model.
 
         Args:
             contents (str): Complete file or JSON contents, using the annotated bytes/text type
@@ -130,9 +130,7 @@ class SnapshotJsonCodec:
                 conversion.
 
         Returns:
-            Snapshot: Validated Snapshot reconstructed from JSON, retaining legacy defaults and
-            physical storage
-                names.
+            Snapshot: Validated snapshot with the recorded physical storage names.
 
         Raises:
             ValueError: A value, path, resource limit or metadata field violates the validation
@@ -174,21 +172,18 @@ class SnapshotJsonCodec:
                         "Snapshot JSON association original_path must be "
                         "absolute; relative paths cannot be resolved safely."
                     )
-                has_storage_name = "storage_name" in association_data
-                storage_name = association_data.pop("storage_name", None)
+                if "storage_name" not in association_data:
+                    raise ValueError("Missing snapshot association storage_name.")
+                storage_name = association_data.pop("storage_name")
                 association = SnapDirAssociation(**association_data)
-                association._set_storage_name(
-                    storage_name if has_storage_name else association._legacy_directory_name
-                )
+                association._set_storage_name(storage_name)
                 associations.append(association)
             data["directories"] = associations
         elif "directories" in data:
             raise ValueError("Snapshot JSON directories must be a list.")
 
-        if "os_created" not in data:
-            import platform
-
-            data["os_created"] = platform.system()
+        if not data.get("os_created"):
+            raise ValueError("Missing snapshot os_created.")
 
         snapshot = Snapshot(**data)
         snapshot.validate()

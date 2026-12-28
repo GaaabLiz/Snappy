@@ -506,15 +506,9 @@ def validate_install_sources(storage: SnapshotStorage) -> None:
             )
         assert_no_symlinks(source_dir)
         if association.integrity_manifest is None:
-            if not storage.settings.allow_unverified_legacy_snapshots:
-                raise SnapshotIntegrityError(
-                    f"Snapshot association '{association.folder_id}' has no "
-                    "integrity manifest; refusing unverified installation."
-                )
-            logger.warning(
-                "Snapshot association '%s' has no integrity "
-                "manifest; content verification is unavailable.",
-                association.folder_id,
+            raise SnapshotIntegrityError(
+                f"Snapshot association '{association.folder_id}' has no "
+                "integrity manifest; refusing unverified installation."
             )
 
 

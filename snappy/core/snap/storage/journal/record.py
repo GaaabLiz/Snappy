@@ -183,10 +183,10 @@ class SnapshotTransactionJournal:
         """Check whether recovery is required to prove the identity of each swap.
 
         Returns:
-            bool: True for tracked replacement operations in v3 and later.
+            bool: True for tracked replacement operations with content verification.
         """
         return (
-            self.payload.get("version") in {3, *PORTABLE_JOURNAL_VERSIONS}
+            self.payload.get("version") == PORTABLE_JOURNAL_VERSION
             and self.payload.get("operation") in TRACKED_REPLACEMENT_OPERATIONS
         )
 

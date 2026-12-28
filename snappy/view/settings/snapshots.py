@@ -101,20 +101,6 @@ class SnapshotsSettingsTab(SettingsTabBase):
             )
             self.add_card(setting_permissions, self.card_install_with_everyone_full_control)
 
-    class CompatibilitySection(SettingsSectionBase):
-        title_key = "Compatibility"
-
-        def build(self) -> None:
-            self.card_allow_legacy_snapshots = SwitchSettingCard(
-                icon=FluentIcon.FOLDER,
-                title=tr("Allow legacy snapshots"),
-                content=tr(
-                    "Allow installation of older snapshots that lack an integrity manifest."
-                ),
-                configItem=AppSettings.allow_legacy_snapshots,
-            )
-            self.add_card(AppSettings.allow_legacy_snapshots, self.card_allow_legacy_snapshots)
-
     class AdvancedSection(SettingsSectionBase):
         title_key = "Advanced"
 
@@ -180,7 +166,6 @@ class SnapshotsSettingsTab(SettingsTabBase):
         self.tags_section = self.TagsSection(self)
         self.custom_data_section = self.CustomDataSection(self)
         self.permissions_section = self.PermissionsSection(self)
-        self.compatibility_section = self.CompatibilitySection(self)
         self.advanced_section = self.AdvancedSection(self)
 
     def update_catalogue_path(self, path: str) -> None:

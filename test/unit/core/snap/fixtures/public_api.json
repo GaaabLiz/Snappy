@@ -366,8 +366,7 @@
         "install_with_everyone_full_control": "AnnAssign(target=Name(id='install_with_everyone_full_control', ctx=Store()), annotation=Name(id='bool', ctx=Load()), value=Constant(value=False), simple=1)",
         "snap_id_length": "AnnAssign(target=Name(id='snap_id_length', ctx=Store()), annotation=Name(id='int', ctx=Load()), value=Constant(value=20), simple=1)",
         "folder_id_length": "AnnAssign(target=Name(id='folder_id_length', ctx=Store()), annotation=Name(id='int', ctx=Load()), value=Constant(value=6), simple=1)",
-        "copy_strategy": "AnnAssign(target=Name(id='copy_strategy', ctx=Store()), annotation=Name(id='DirectoryCopyStrategy', ctx=Load()), value=Call(func=Name(id='field', ctx=Load()), args=[], keywords=[keyword(arg='default_factory', value=Name(id='SequentialFileCopyStrategy', ctx=Load()))]), simple=1)",
-        "allow_unverified_legacy_snapshots": "AnnAssign(target=Name(id='allow_unverified_legacy_snapshots', ctx=Store()), annotation=Name(id='bool', ctx=Load()), value=Constant(value=False), simple=1)"
+        "copy_strategy": "AnnAssign(target=Name(id='copy_strategy', ctx=Store()), annotation=Name(id='DirectoryCopyStrategy', ctx=Load()), value=Call(func=Name(id='field', ctx=Load()), args=[], keywords=[keyword(arg='default_factory', value=Name(id='SequentialFileCopyStrategy', ctx=Load()))]), simple=1)"
       },
       "enum_values": {}
     },

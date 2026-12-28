@@ -52,7 +52,7 @@ def test_legacy_recovery_preserves_an_occupied_destination_and_backup(replacemen
     journal.payload["scope_root"] = scope.resolve().as_posix()
     journal.set_state("prepared")
 
-    with pytest.raises(TransactionRecoveryError, match="cannot identify"):
+    with pytest.raises(TransactionRecoveryError, match="Unsupported"):
         recover_pending_transactions(scope)
 
     assert (destination / "foreign").read_text() == "new data"
@@ -269,7 +269,7 @@ def test_legacy_rollback_refuses_to_delete_unverifiable_parked_stage(replacement
     (stage / "content").write_text("legacy stage edit")
     journal.update_payload(entries=entries)
 
-    with pytest.raises(TransactionRecoveryError, match="cannot be verified"):
+    with pytest.raises(TransactionRecoveryError, match="Unsupported"):
         recover_pending_transactions(scope)
 
     assert (stage / "content").read_text() == "legacy stage edit"

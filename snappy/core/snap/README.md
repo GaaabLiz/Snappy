@@ -1,5 +1,10 @@
 # Snapshot subsystem maintenance
 
+Use a fresh catalogue and update every client before opening a shared root.
+Snappy uses its own locks and recovery identity. A Pyliz catalogue is rejected
+without conversion. Keep previous catalogues, private state and backups separate.
+The persistent names are defined in storage/layout.py.
+
 The public API remains available through `snappy.core.snap` and the
 historical modules. The refactor separates internal responsibilities while
 preserving formats, signatures, return values, and error behavior.
@@ -41,7 +46,7 @@ can be used with other data and filesystems. In particular:
 - `core/os/archives/zip/` validates, extracts, and publishes generic archives;
 - `core/data/text/` reads text and collects matches through structural contracts.
 
-Policies for IDs, reserved names, associations, legacy formats, and commit
+Policies for IDs, reserved names, associations, archive formats, and commit
 states live in `snap`. Historical public imports delegate to their canonical
 implementations.
 
@@ -429,9 +434,7 @@ a recovery parent has become a link, recovery stops and preserves the journal
 and available copies.
 
 Backups can also be restored after the snapshot has been deleted from the
-catalogue. Older AD manifests and earlier archives without a manifest retain
-the compatibility path that uses catalogue metadata or the legacy name. To
-change the destination,
+catalogue. Restore requires a Snappy backup manifest. To change the destination,
 `SnapshotCatalogue.restore_backup_with_mapping(zip_path, {folder_id: path})`
 accepts a mapping from persistent association IDs to new paths; associations
 not listed keep the path saved in the archive.
@@ -449,17 +452,8 @@ Before replacing a snapshot through SD restore, the actual staged copy is
 verified: every association must exist, and available manifests must match
 paths, types, sizes, and file SHA-256 values. An incomplete or inconsistent
 archive leaves the previous snapshot intact. The same check protects single
-imports and duplication. Legacy metadata without a manifest remains explicitly
-unverified; `allow_unverified_legacy_snapshots` continues to control its
-installation and does not imply integrity guarantees.
-
-With `allow_unverified_legacy_snapshots=True`, single and batch imports
-rewrite legacy metadata in the staged copy before publication. Association IDs
-and stored directory names remain stable. Where an integrity manifest is
-missing, it is generated from the imported bytes and becomes the baseline for
-later integrity checks. Both import routes verify existing manifests before
-publication, regardless of the migration setting. Imports leave the source
-archive untouched.
+imports and duplication. Each stored association must carry its integrity
+manifest. Import never generates missing integrity data from untrusted bytes.
 
 `import_catalogue_with_report()` lists newly imported and already present
 snapshot IDs and gives a reason for each failed directory. Valid entries are
@@ -607,31 +601,19 @@ Installation, associated-folder removal and associated-folder restore require
 that computer to resume an interrupted operation. A different computer reports
 the unresolved journal without applying its local paths or discarding it.
 
-Version 2 edit journals, version 3 tracked swaps, and version 4 portable
-journals remain readable. Edits record their rollback stages so a second
-interruption can resume moving the original entries back without discarding
-entries that have already been restored. Swap records identify the original
-and the staged copy before publication so recovery can preserve both copies
-when another entry appears. Version 1 recovery preserves ambiguous entries.
-Complete legacy local-folder recovery on the originating computer before
-rolling out the new journal format to shared catalogues.
-
-If another application occupies the destination, recovery keeps that entry
-at its path, retains the original backup, and reports both paths. Move the
-conflicting entry to a safe location to allow the journal's recorded decision
-to resume. Ambiguous v1 swaps are retained for review because those journals
-lack publication identities. Use a library version that understands the
-journal format when resuming work. Older readers reject v5 journals.
+Snappy rejects obsolete transaction versions before applying paths. Edit
+journals track rollback progress so an interruption can resume without
+discarding restored entries. Swap records identify both versions before
+publication. If another application occupies the destination, recovery
+retains the conflicting entry and the original backup for review.
 
 Swap renames require native no-overwrite support on the destination volume.
 When the filesystem cannot provide it, the operation fails and preserves the
 available copies.
 
 Each operation holds exclusive access to the catalogue from recovery through
-cleanup. In addition to the thread gate, Windows and POSIX lock the first byte
-of `.snappy_catalogue.lock` using their native record-lock APIs. The library
-also acquires `.snappy_snapshot.lock` with the previous protocol so callers
-using the original sidecar still participate where their platform supports it.
+cleanup. The engine acquires the thread gate, then the native file lock on
+.snappy_snapshot.lock and the byte-range lock on .snappy_catalogue.lock.
 Both files remain after the operation. Replacing either file can split
 ownership. Archives reserve these names at the root, including their Windows
 aliases. Files with those names inside associations remain ordinary user data.
@@ -706,7 +688,7 @@ tests; it should not be bundled into a code move.
   historical sharing behavior. Do not add implicit copies or reconstructions.
 - Diff uses `folder_id` as a stable identity and preserves the order of adds,
   removals, and renames. Legacy actions are resolved before edits.
-- JSON retains UTF-8, indentation, ISO dates, and legacy fallback. Partial
+- JSON uses UTF-8, indentation, ISO dates and explicit storage names. Partial
   updates preserve extra fields without constructing a model; all default
   writes are published atomically and retain the previous version in the
   `.previous` sidecar.
@@ -778,7 +760,7 @@ rules. Safety backups used for replacement and removal retain these directories.
    to the wrong or unprovisioned catalogue and `RemoteIdentityUnavailable`
    to mount inspection or marker access failure. Show permission errors
    separately from `SnapshotBusyError`. Retain the chosen configuration on error.
-4. Use `get_overview().unreadable_snapshots` for partial legacy recovery
+4. Use `get_overview().unreadable_snapshots` for partial catalogue recovery
    diagnostics. Show a completed installation with a pending shared update as
    locally installed. The original profile retries that update when recovering
    snapshot storage. Keep the catalogue-wide last-installation date separate

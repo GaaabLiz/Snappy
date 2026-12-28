@@ -10,6 +10,7 @@ from snappy.core.snap.storage.coordination import (
 from snappy.core.snap.storage.journal.models import TRANSACTION_DIRECTORY
 from snappy.core.snap.storage.layout import CATALOGUE_ID_FILENAME as CATALOGUE_ID_FILENAME
 from snappy.core.snap.storage.layout import CLIENT_PATHS_DIRECTORY as CLIENT_PATHS_DIRECTORY
+from snappy.core.snap.storage.layout import reject_previous_archive, require_supported_root
 from snappy.core.snap.storage.tree import is_link_or_junction
 
 
@@ -84,7 +85,10 @@ def assert_no_operational_storage(root: Path, *, allow_client_paths: bool = Fals
         ValueError: Incoming data contains reserved transaction storage or a coordination sidecar.
         OSError: The root cannot be enumerated.
     """
-    for entry in root.iterdir():
+    require_supported_root(root)
+    entries = list(root.iterdir())
+    reject_previous_archive(entry.name for entry in entries)
+    for entry in entries:
         if allow_client_paths and entry.name == CLIENT_PATHS_DIRECTORY:
             continue
         if is_operational_storage_name(entry.name):

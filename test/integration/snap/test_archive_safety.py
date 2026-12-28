@@ -21,7 +21,9 @@ from snappy.core.snap import (
     SnapshotSerializer,
     SnapshotSettings,
 )
+from snappy.core.snap.integrity import build_integrity_manifest
 from snappy.core.snap.operations.backup import service as backups
+from snappy.core.snap.storage.archives.manifest import BACKUP_MANIFEST_NAME, build_backup_manifest
 from snappy.core.snap.storage.install_registry import InstalledCopy, InstalledCopyRegistry
 
 
@@ -120,6 +122,11 @@ def test_archive_journals_are_rejected_before_publication(
     prefix = f"{snapshot_id}/" if entry_point == "import_catalogue" else ""
     archive = snapshot_workspace / "incoming.zip"
     with zipfile.ZipFile(archive, "w") as output:
+        if entry_point == "restore_backup":
+            manifest = build_backup_manifest(
+                incoming, BackupType.SNAPSHOT_DIRECTORY, "", False, "20260101_000000"
+            )
+            output.writestr(BACKUP_MANIFEST_NAME, json.dumps(manifest))
         output.write(metadata_source, prefix + catalogue.settings.json_filename)
         output.writestr(f"{prefix}{transaction_name}/injected/journal.json", json.dumps(journal))
 
@@ -255,13 +262,8 @@ def test_sd_restore_validates_content_before_replacing_any_snapshot(
     assert not list(catalogue.path_catalogue.rglob("journal.json"))
 
 
-@pytest.mark.parametrize("allow_unverified", [False, True])
-def test_sd_restore_retains_explicit_legacy_integrity_policy(
-    snapshot_workspace: Path, allow_unverified: bool
-) -> None:
-    """Restoring legacy data retains unknown integrity; install still applies its own opt-in."""
+def test_sd_restore_rejects_missing_integrity(snapshot_workspace: Path) -> None:
     catalogue, snapshot, manager, original = _captured_snapshot(snapshot_workspace)
-    catalogue.settings.allow_unverified_legacy_snapshots = allow_unverified
     legacy = snapshot_workspace / "legacy.zip"
     with zipfile.ZipFile(original) as source, zipfile.ZipFile(legacy, "w") as output:
         for member in source.infolist():
@@ -272,12 +274,10 @@ def test_sd_restore_retains_explicit_legacy_integrity_policy(
                     association.pop("integrity_manifest", None)
                 content = json.dumps(data).encode()
             output.writestr(member, content)
-    catalogue.restore_backup(legacy)
-    loaded = catalogue.get_by_id(snapshot.id)
-    assert loaded is not None
-    assert loaded.directories[0].integrity_manifest is None
+    with pytest.raises(OSError, match="integrity manifest"):
+        catalogue.restore_backup(legacy)
     assert (
-        manager.path_snapshot / loaded.directories[0].directory_name / "payload"
+        manager.path_snapshot / snapshot.directories[0].directory_name / "payload"
     ).read_bytes() == b"capture"
 
 
@@ -307,17 +307,21 @@ def test_sd_restore_verifies_the_copied_tree_instead_of_only_the_archive(
 
 
 @pytest.mark.parametrize("batch", [False, True])
-def test_import_migrates_legacy_storage_name_and_manifest(snapshot_workspace: Path, batch: bool):
-    catalogue = SnapshotCatalogue(
-        snapshot_workspace / "catalogue", SnapshotSettings(allow_unverified_legacy_snapshots=True)
-    )
+def test_import_rejects_unverified_content(snapshot_workspace: Path, batch: bool):
+    catalogue = SnapshotCatalogue(snapshot_workspace / "catalogue", SnapshotSettings())
     original_path = snapshot_workspace / "original-missing" / "data"
     metadata = {
         "id": "legacy",
         "name": "Legacy",
+        "os_created": "Linux",
         "desc": "",
         "directories": [
-            {"folder_id": "stable-id", "index": 1, "original_path": str(original_path)}
+            {
+                "folder_id": "stable-id",
+                "index": 1,
+                "original_path": str(original_path),
+                "storage_name": "1-data",
+            }
         ],
     }
     archive_path = snapshot_workspace / "legacy.zip"
@@ -327,22 +331,13 @@ def test_import_migrates_legacy_storage_name_and_manifest(snapshot_workspace: Pa
         archive.writestr(f"{prefix}1-data/settings.txt", b"legacy content")
     original_archive = archive_path.read_bytes()
 
-    (catalogue.import_catalogue if batch else catalogue.import_snapshot)(archive_path)
-
-    stored_metadata = json.loads(
-        (catalogue.path_catalogue / "legacy" / "snapshot.json").read_text()
-    )
-    (association,) = stored_metadata["directories"]
-    assert association["folder_id"] == "stable-id"
-    assert association["storage_name"] == "1-data"
-    assert association["integrity_manifest"]["settings.txt"]["size"] == len(b"legacy content")
+    if batch:
+        assert "legacy" in catalogue.import_catalogue_with_report(archive_path).failed
+    else:
+        with pytest.raises(ValueError, match="integrity manifest"):
+            catalogue.import_snapshot(archive_path)
+    assert not (catalogue.path_catalogue / "legacy").exists()
     assert archive_path.read_bytes() == original_archive
-
-    catalogue.settings.allow_unverified_legacy_snapshots = False
-    snapshot = catalogue.get_by_id("legacy")
-    assert snapshot is not None
-    catalogue.install(snapshot)
-    assert (original_path / "settings.txt").read_bytes() == b"legacy content"
 
 
 @pytest.mark.parametrize("batch", [False, True], ids=["snapshot", "catalogue"])
@@ -386,26 +381,23 @@ def test_import_resets_install_history_before_staging(
 
 
 def test_catalogue_import_reports_each_snapshot_outcome(snapshot_workspace: Path) -> None:
-    catalogue = SnapshotCatalogue(
-        snapshot_workspace / "catalogue", SnapshotSettings(allow_unverified_legacy_snapshots=True)
-    )
+    catalogue = SnapshotCatalogue(snapshot_workspace / "catalogue", SnapshotSettings())
     source = snapshot_workspace / "source"
     source.mkdir()
     catalogue.create_snapshot(snap_id="existing", name="Existing", directory_paths=[source])
     archive_path = snapshot_workspace / "partial.zip"
     with zipfile.ZipFile(archive_path, "w") as archive:
         for snap_id in ("valid", "existing", "incomplete"):
-            metadata = {
-                "id": snap_id,
-                "name": snap_id,
-                "desc": "",
-                "directories": [
-                    {"folder_id": "stable-id", "index": 1, "original_path": str(source)}
-                ],
-            }
-            archive.writestr(f"{snap_id}/snapshot.json", json.dumps(metadata))
+            association = SnapDirAssociation(
+                index=1, folder_id="stable-id", original_path=str(source)
+            )
+            association.record_captured_content(build_integrity_manifest(source))
+            snapshot = Snapshot(snap_id, snap_id, "", directories=[association])
+            path = snapshot_workspace / f"{snap_id}.json"
+            SnapshotSerializer.to_json(snapshot, path)
+            archive.write(path, f"{snap_id}/snapshot.json")
             if snap_id != "incomplete":
-                archive.writestr(f"{snap_id}/1-source/captured.txt", b"archive contents")
+                archive.writestr(f"{snap_id}/{association.directory_name}/", b"")
 
     report = catalogue.import_catalogue_with_report(archive_path)
     assert report.imported == ["valid"]
@@ -441,10 +433,7 @@ def test_sd_restore_preserves_executable_file_permissions(snapshot_workspace: Pa
     assert stat.S_IMODE(restored.stat().st_mode) & 0o111 == 0o111
 
 
-@pytest.mark.parametrize("allow_legacy", [False, True])
-def test_catalogue_import_checks_modern_manifests_independently_of_legacy_migration(
-    snapshot_workspace: Path, allow_legacy: bool
-) -> None:
+def test_catalogue_import_rejects_missing_and_invalid_manifests(snapshot_workspace: Path):
     source_catalogue, snapshot, _, _ = _captured_snapshot(snapshot_workspace)
     source = snapshot_workspace / "source"
     source_catalogue.create_snapshot(snap_id="valid", name="Valid", directory_paths=[source])
@@ -462,6 +451,7 @@ def test_catalogue_import_checks_modern_manifests_independently_of_legacy_migrat
         legacy_metadata = {
             "id": "legacy",
             "name": "Legacy",
+            "os_created": "Linux",
             "desc": "",
             "directories": [{"folder_id": "stable-id", "index": 1, "original_path": str(source)}],
         }
@@ -470,16 +460,14 @@ def test_catalogue_import_checks_modern_manifests_independently_of_legacy_migrat
 
     target = SnapshotCatalogue(
         snapshot_workspace / "imported",
-        SnapshotSettings(allow_unverified_legacy_snapshots=allow_legacy),
+        SnapshotSettings(),
     )
     report = target.import_catalogue_with_report(archive_path)
 
-    assert set(report.imported) == {"valid", "legacy"}
-    assert set(report.failed) == {snapshot.id}
+    assert report.imported == ["valid"]
+    assert set(report.failed) == {snapshot.id, "legacy"}
     assert not (target.path_catalogue / snapshot.id).exists()
-    legacy = target.get_by_id("legacy")
-    assert legacy is not None
-    assert (legacy.directories[0].integrity_manifest is not None) == allow_legacy
+    assert target.get_by_id("legacy") is None
 
 
 @pytest.mark.parametrize("location", ["equal", "contains", "inside"])

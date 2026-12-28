@@ -164,8 +164,15 @@ def _write_legacy_snapshot(catalogue: SnapshotCatalogue, source: Path) -> Path:
         "name": "Legacy",
         "desc": "",
         "date_created": "2023-04-01T09:00:00",
+        "os_created": "Linux",
         "directories": [
-            {"index": 0, "original_path": str(source), "folder_id": "legacy-folder", "mb_size": 123}
+            {
+                "index": 0,
+                "original_path": str(source),
+                "folder_id": "legacy-folder",
+                "storage_name": f"0-{source.name}",
+                "mb_size": 123,
+            }
         ],
     }
     (path / catalogue.settings.json_filename).write_text(json.dumps(data), encoding="utf-8")

@@ -139,6 +139,15 @@ def test_recovery_retains_lexical_parent_paths_without_links(
             str(Path(path).resolve(strict=False)) for path in journal["payload"]["staging_roots"]
         ]
         journal_path.write_text(json.dumps(journal))
+        from snappy.core.snap.storage.transactions import TransactionRecoveryError
+
+        with pytest.raises(TransactionRecoveryError, match="Unsupported"):
+            catalogue.get_by_id(snapshot.id)
+        assert journal_path.exists()
+        assert (
+            Path(journal["payload"]["entries"][0]["backup"]) / "payload"
+        ).read_bytes() == b"live source"
+        return
     assert catalogue.get_by_id(snapshot.id) is not None
     assert (source / "payload").read_bytes() == b"live source"
     assert not list(catalogue.path_catalogue.rglob("journal.json"))

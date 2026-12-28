@@ -372,8 +372,8 @@ def test_extracted_paths_reject_non_component_and_contain_child(tmp_path):
     )
 
 
-def test_json_codec_round_trip_preserves_format_and_legacy_default():
-    """In-memory conversion retains field ordering, indentation and OS fallback."""
+def test_json_codec_preserves_format_and_requires_origin():
+    """In-memory conversion retains field ordering, indentation and the originating OS."""
     import json
     import platform
 
@@ -384,10 +384,12 @@ def test_json_codec_round_trip_preserves_format_and_legacy_default():
     assert encoded.startswith('{\n    "id": "id",')
     data = json.loads(encoded)
     assert data["date_created"] == "2020-01-02T00:00:00"
-    data.pop("os_created")
     decoded = SnapshotJsonCodec.decode(json.dumps(data))
     assert decoded.os_created == platform.system()
     assert decoded.date_created == snapshot.date_created
+    data.pop("os_created")
+    with pytest.raises(ValueError, match="os_created"):
+        SnapshotJsonCodec.decode(json.dumps(data))
 
 
 def test_serializer_keeps_subclass_text_and_converter_hooks():
@@ -422,39 +424,18 @@ def test_serializer_keeps_subclass_text_and_converter_hooks():
 
 @pytest.mark.parametrize("export", [False, True])
 @pytest.mark.parametrize("kind,suffix", [(1, "ad"), (2, "sd")])
-def test_backup_naming_and_parsing_keep_existing_grammar(export, kind, suffix):
+def test_backup_naming_keeps_existing_grammar(export, kind, suffix):
     """Both backup types and export modes share their unchanged filename codec."""
-    from pathlib import Path
 
     from snappy.core.snap.domain import BackupType
     from snappy.core.snap.operations.backup.names import (
         build_backup_filename,
-        parse_backup_filename,
     )
 
     name = build_backup_filename(
         "identity", "some_prefix", BackupType(kind), "20261111_123456", export
     )
     assert name == f"{'' if export else 'backup_'}some_prefix_identity_{suffix}_20261111_123456.zip"
-    info = parse_backup_filename(Path(name))
-    assert info.snapshot_id == "identity"
-    assert info.prefix == "some_prefix"
-    assert info.backup_type == BackupType(kind)
-    assert info.is_export is export
-    assert info.created_at == datetime(2026, 11, 11, 12, 34, 56)
-
-
-def test_backup_parser_retains_permissive_invalid_timestamp():
-    """An invalid date still permits type and ID recovery from the filename."""
-    from pathlib import Path
-
-    from snappy.core.snap.domain import BackupType
-    from snappy.core.snap.operations.backup.names import parse_backup_filename
-
-    info = parse_backup_filename(Path("backup_prefix_id_sd_20269999_999999.zip"))
-    assert info.created_at is None
-    assert info.backup_type is BackupType.SNAPSHOT_DIRECTORY
-    assert info.snapshot_id == "id"
 
 
 def test_extraction_helper_preserves_bad_zip_and_io_error_mapping(tmp_path):

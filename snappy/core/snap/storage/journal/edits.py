@@ -290,13 +290,8 @@ class EditRollback:
         """
         phase = self.data.get("rollback_phase")
         if phase is None:
-            self._check_legacy_progress()
-            phase = "not_started"
+            raise TransactionRecoveryError("Missing edit rollback phase.")
 
-        # Re-persist even an existing marker: a previous failed write may have changed this live
-        # object only.
-        if self.journal.payload["version"] == 1:
-            self.journal.payload["version"] = 2
         self.journal.update_payload(rollback_phase=phase)
         if phase == "not_started":
             self.journal.update_payload(rollback_phase="parking")
@@ -317,39 +312,6 @@ class EditRollback:
             self.journal.update_payload(rollback_phase="restored")
         self._assert_originals_present()
         self.journal.cleanup()
-
-    def _check_legacy_progress(self) -> None:
-        """Stop rather than guess when an older overlapping rollback may already have restored
-        names.
-
-        Returns:
-            None: Legacy names are disjoint, original staging has not been consumed, or publication
-            never started.
-
-        Raises:
-            TransactionRecoveryError: Overlapping publishing names lack enough durable progress
-            information.
-        """
-        if self.data["phase"] != "publishing":
-            return
-        sources = {Path(move["source"]) for move in self.data["moves"]}
-        reused = any(
-            move["target"] is not None
-            and Path(move["target"]) in sources
-            and move["target"] != move["source"]
-            for move in self.data["moves"]
-        )
-        reused = reused or any(
-            Path(addition["target"]) in sources for addition in self.data["additions"]
-        )
-        all_originals_staged = all(
-            entry_exists(self.journal.workspace / move["staged"]) for move in self.data["moves"]
-        )
-        if reused and not all_originals_staged:
-            raise TransactionRecoveryError(
-                "Legacy overlapping edit journal has ambiguous rollback "
-                "progress; journal and all remaining copies were retained."
-            )
 
     def _park_published_targets(self) -> None:
         """Move every published target back to its unique slot before restoring any original name.

@@ -1,4 +1,4 @@
-"""Versioned journal codecs retain the exact legacy acceptance boundary."""
+"""Validate the current transaction journal formats."""
 
 import json
 
@@ -11,10 +11,10 @@ from snappy.core.snap.storage.transactions import (
 )
 
 
-def test_codec_preserves_unknown_fields_and_legacy_version_equality(tmp_path):
+def test_codec_preserves_unknown_fields_for_local_operations(tmp_path):
     """Typing does not introduce stricter validation or drop future payload fields."""
     payload = {
-        "version": True,
+        "version": 1,
         "scope_root": tmp_path.as_posix(),
         "operation": "future",
         "state": "prepared",
@@ -41,7 +41,7 @@ def test_codec_retains_validation_order(tmp_path, changes, message):
     payload = {
         "version": 1,
         "scope_root": tmp_path.as_posix(),
-        "operation": "edit",
+        "operation": "local",
         "state": "prepared",
         "payload": {},
     }
@@ -50,22 +50,11 @@ def test_codec_retains_validation_order(tmp_path, changes, message):
         JournalCodec.validate(payload, tmp_path)
 
 
-def test_v2_is_reserved_for_edit_rollback_progress(tmp_path):
-    """
-    Old readers must reject resumable edit journals rather than ignore their new progress fields.
-    """
-    payload = {
-        "version": 2,
-        "scope_root": tmp_path.as_posix(),
-        "operation": "edit",
-        "state": "prepared",
-        "payload": {"rollback_phase": "not_started"},
-    }
-    JournalCodec.validate(payload, tmp_path)
-    for operation in ["install", "sync", "replace_snapshot"]:
-        payload["operation"] = operation
-        with pytest.raises(TransactionRecoveryError, match="Unsupported"):
-            JournalCodec.validate(payload, tmp_path)
+@pytest.mark.parametrize("version", [True, 1, 2, 3, 4])
+def test_edit_rejects_obsolete_versions(tmp_path, version):
+    journal = SnapshotTransactionJournal.begin(tmp_path, "edit")
+    with pytest.raises(TransactionRecoveryError, match="Unsupported"):
+        JournalCodec.validate(dict(journal.payload, version=version), tmp_path)
 
 
 def test_new_edits_keep_rollback_progress_with_a_portable_scope(tmp_path):
@@ -75,15 +64,13 @@ def test_new_edits_keep_rollback_progress_with_a_portable_scope(tmp_path):
     assert journal.payload["scope_root"] == tmp_path.name
     assert journal.payload["payload"]["rollback_phase"] == "not_started"
     JournalCodec.validate(journal.payload, tmp_path)
-    legacy = dict(journal.payload, version=4)
-    JournalCodec.validate(legacy, tmp_path)
 
 
-def test_v4_sync_paths_remain_portable(tmp_path):
+def test_sync_paths_remain_portable(tmp_path):
     scope = tmp_path / "snapshot"
     scope.mkdir()
     payload = {
-        "version": 4,
+        "version": 5,
         "scope_root": scope.name,
         "operation": "sync",
         "state": "prepared",

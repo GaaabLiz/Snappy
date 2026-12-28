@@ -58,8 +58,7 @@ def list_backup_info(
     Args:
         directory (Path): Existing directory to scan.
         settings (SnapshotSettings): Current archive member and size limits.
-        read_info (Callable[[Path], SnapshotBackupInfo]): Reader for embedded metadata and legacy
-            filename hints.
+        read_info (Callable[[Path], SnapshotBackupInfo]): Reader for embedded metadata.
 
     Returns:
         list[SnapshotBackupInfo]: Recognized archives ordered by newest date and then descending

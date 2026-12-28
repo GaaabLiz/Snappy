@@ -12,7 +12,6 @@ from snappy.core.snap.domain import BackupType, Snapshot, SnapshotSettings
 from snappy.core.snap.manager import SnapshotManager
 from snappy.core.snap.operations.backup import creation
 from snappy.core.snap.operations.backup.inspection import BackupArchiveInspector
-from snappy.core.snap.operations.backup.names import parse_backup_filename
 from snappy.core.snap.operations.backup.planning import RestorePlanner
 from snappy.core.snap.operations.backup.restore import AssociationRestorer
 from snappy.core.snap.operations.transfers.archive import read_imported_snapshot
@@ -31,7 +30,7 @@ def test_inspector_uses_embedded_identity_and_preserves_strict_precedence(tmp_pa
         snapshot, BackupType.SNAPSHOT_DIRECTORY, "prefix", False, "20260102_030405"
     )
     archive = tmp_path / "renamed.data"
-    inspector = BackupArchiveInspector(SnapshotSettings(), parse_backup_filename)
+    inspector = BackupArchiveInspector()
     with zipfile.ZipFile(archive, "w") as stream:
         stream.writestr(BACKUP_MANIFEST_NAME, json.dumps(manifest))
     with caplog.at_level("DEBUG", logger="PylizLib"):
@@ -158,8 +157,6 @@ def test_restore_stages_every_copy_before_modifying_targets(tmp_path, monkeypatc
     ("member", "message"),
     [
         (BACKUP_MANIFEST_NAME, "Snapshot backup manifest"),
-        (".snappy_ad_manifest.json", "Associated-directories manifest"),
-        ("snapshot.json", "Snapshot-directory metadata"),
     ],
 )
 def test_each_metadata_format_retains_its_decode_error(tmp_path, member, message):
@@ -167,7 +164,7 @@ def test_each_metadata_format_retains_its_decode_error(tmp_path, member, message
     archive = tmp_path / "backup.zip"
     with zipfile.ZipFile(archive, "w") as stream:
         stream.writestr(member, b"\xff")
-    inspector = BackupArchiveInspector(SnapshotSettings(), parse_backup_filename)
+    inspector = BackupArchiveInspector()
     with pytest.raises(ValueError, match=message + " is invalid") as error:
         inspector.read(archive)
     assert isinstance(error.value.__cause__, UnicodeDecodeError)

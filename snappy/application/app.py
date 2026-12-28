@@ -387,9 +387,6 @@ class AppSettings(QConfig):
     verify_backup_before_removal = QtFwQConfigItem(
         True, SETTING_GROUP_SNAPSHOTS, "verify_backup_before_removal", False, BoolValidator()
     )
-    allow_legacy_snapshots = QtFwQConfigItem(
-        True, SETTING_GROUP_SNAPSHOTS, "allow_legacy_snapshots", True, BoolValidator()
-    )
     copy_strategy = OptionsConfigItem(
         SETTING_GROUP_SNAPSHOTS,
         "copy_strategy",
@@ -557,7 +554,6 @@ def _copy_strategy(key: str):
 
 _snapshot_preferences = {
     "install_with_everyone_full_control": (AppSettings.install_with_everyone_full_control, bool),
-    "allow_unverified_legacy_snapshots": (AppSettings.allow_legacy_snapshots, bool),
     "copy_strategy": (AppSettings.copy_strategy, _copy_strategy),
     "copy_metadata_mode": (AppSettings.copy_metadata_mode, CopyMetadataMode),
     "archive_temp_directory": (AppSettings.archive_temp_directory, _optional_directory),
@@ -570,7 +566,6 @@ _snapshot_preferences = {
 
 class _SnapshotPreferences(TypedDict):
     install_with_everyone_full_control: bool
-    allow_unverified_legacy_snapshots: bool
     copy_strategy: DirectoryCopyStrategy
     copy_metadata_mode: CopyMetadataMode
     archive_temp_directory: Path | None

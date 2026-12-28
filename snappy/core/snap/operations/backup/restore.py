@@ -12,7 +12,6 @@ from pylizlib.core.log.pylizLogger import logger
 
 from snappy.core.snap.domain import (
     BackupType,
-    SnapshotBackupInfo,
     SnapshotRestorePlan,
     SnapshotRestoreTarget,
     SnapshotSettings,
@@ -20,7 +19,6 @@ from snappy.core.snap.domain import (
 from snappy.core.snap.operation import SnapshotOperationPhase, report_phase
 from snappy.core.snap.operations.backup.inspection import BackupArchiveInspector, _ArchiveMetadata
 from snappy.core.snap.operations.backup.inventory import _backup_identity
-from snappy.core.snap.operations.backup.names import parse_backup_filename
 from snappy.core.snap.operations.backup.planning import RestorePlanner, SnapshotLookup
 from snappy.core.snap.operations.backup.restore_targets import (
     AssociationRestorer,
@@ -41,10 +39,8 @@ class BackupRestorer:
         settings (SnapshotSettings): Mutable snapshot settings retained by reference; no defensive
             copy is made.
         planner (RestorePlanner): Restore planner owning current settings, catalogue scope and
-            legacy metadata
-            lookup.
-        inspector (BackupArchiveInspector): Backup-format inspector preserving modern/legacy
-            precedence.
+            client mapping lookup.
+        inspector (BackupArchiveInspector): Backup-format inspector for Snappy manifests.
         tree_restorer (SnapshotTreeRestorer): SD stored-tree publication coordinator.
         association_restorer (AssociationRestorer): AD staging/publication coordinator using the
             shared
@@ -59,22 +55,16 @@ class BackupRestorer:
         path_catalogue: Path,
         settings: SnapshotSettings,
         lookup: SnapshotLookup,
-        parse_info: Callable[[Path], SnapshotBackupInfo] = parse_backup_filename,
         *,
         extractor: Callable = extract_zip,
     ):
-        """Bind collaborators while retaining the caller's parser and extraction hooks.
+        """Bind collaborators while retaining the caller's extraction hook.
 
         Args:
             path_catalogue (Path): Catalogue root retained by this collaborator.
             settings (SnapshotSettings): Mutable snapshot settings retained by reference; no
                 defensive copy is made.
-            lookup (SnapshotLookup): Catalogue lookup capability used when legacy archive metadata
-                needs a persisted
-                snapshot.
-            parse_info (Callable[[Path], SnapshotBackupInfo]): Legacy filename parser hook; embedded
-                metadata
-                overrides filename identity and type.
+            lookup (SnapshotLookup): Lookup for client-specific restore destinations.
             extractor (Callable): Extraction hook accepting the configured ZIP limits and additional
                 byte
                 requirements.
@@ -85,7 +75,7 @@ class BackupRestorer:
         self.path_catalogue = path_catalogue
         self.settings = settings
         self.planner = RestorePlanner(path_catalogue, settings, lookup)
-        self.inspector = BackupArchiveInspector(settings, parse_info)
+        self.inspector = BackupArchiveInspector()
         self.tree_restorer = SnapshotTreeRestorer(path_catalogue, settings)
         self.association_restorer = AssociationRestorer(self.planner)
         self.extractor = extractor
@@ -285,9 +275,7 @@ class BackupRestorer:
         """Validate, extract and dispatch one archive, with optional AD remapping.
 
         Args:
-            backup_zip_path (Path): Backup archive path; embedded metadata takes precedence over
-                legacy filename
-                hints.
+            backup_zip_path (Path): Backup archive path; identity comes from the manifest.
             destination_mapping (Mapping[str, str | Path] | None): Overrides keyed by stable
                 folder_id; unmapped AD
                 associations retain their archived source paths.
@@ -304,7 +292,7 @@ class BackupRestorer:
             FileNotFoundError: A required source, stored association or metadata entry is absent.
 
         Notes:
-            Preflight may use catalogue lookup for legacy metadata and selects extraction space
+            Preflight resolves client paths and selects extraction space
             before copying. AD
             policy is revalidated after extraction; destination mapping does not bypass
             originating-OS checks. SD
@@ -341,9 +329,7 @@ class BackupRestorer:
                 }
         info = metadata.info
         if info.backup_type is None:
-            raise ValueError(
-                "Could not recognize backup type from archive metadata or legacy filename."
-            )
+            raise ValueError("Could not recognize backup type from archive metadata.")
         if info.backup_type == BackupType.SNAPSHOT_DIRECTORY and destination_mapping is not None:
             raise ValueError(
                 "Destination remapping is only supported for associated-directories backups."

@@ -196,9 +196,9 @@ class TestSnapshotManagerBackups(SnapshotManagerTestHelper):
         with zipfile.ZipFile(second) as archive:
             self.assertEqual(archive.read("created_after_first_backup.txt"), b"second backup data")
 
-        from snappy.core.snap.operations.backup.names import parse_backup_filename
+        from snappy.core.snap.operations.backup.inspection import BackupArchiveInspector
 
-        parsed = parse_backup_filename(second)
+        parsed = BackupArchiveInspector().read(second).info
         self.assertEqual(parsed.snapshot_id, snap.id)
         self.assertEqual(parsed.prefix, "same_second")
         self.assertEqual(parsed.backup_type, BackupType.SNAPSHOT_DIRECTORY)

@@ -46,6 +46,7 @@ def test_cleanup_validates_every_managed_archive_before_deleting(snapshot_worksp
     snapshot = catalogue.create_snapshot(snap_id="sample", name="Sample", directory_paths=[])
     manager = SnapshotManager(snapshot, catalogue.path_catalogue, settings)
     modern = manager.create_backup(backups, "beforeEdit", BackupType.SNAPSHOT_DIRECTORY)
+    second = manager.create_backup(backups, "second", BackupType.SNAPSHOT_DIRECTORY)
     legacy = backups / "backup_preinstall_sample_ad.zip"
     unrelated = backups / "unrelated.data"
     for path in (legacy, unrelated):
@@ -57,7 +58,8 @@ def test_cleanup_validates_every_managed_archive_before_deleting(snapshot_worksp
     renamed_export = exported.rename(backups / "backup_export_sample_sd_20260102_030405.zip")
 
     plan = catalogue.get_backup_cleanup_plan()
-    assert set(plan.paths) == {modern, legacy}
+    assert set(plan.paths) == {modern, second}
+    assert legacy.exists()
     first, last = plan.paths
     first_contents = first.read_bytes()
     with ZipFile(last, "a") as archive:

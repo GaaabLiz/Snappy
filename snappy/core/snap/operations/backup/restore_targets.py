@@ -40,8 +40,7 @@ class AssociationRestorer:
 
     Attributes:
         planner (RestorePlanner): Restore planner owning current settings, catalogue scope and
-            legacy metadata
-            lookup.
+            client mapping lookup.
         path_catalogue (Path): Catalogue root retained by this collaborator.
         settings (SnapshotSettings): Mutable snapshot settings retained by reference; no defensive
             copy is made.
@@ -52,8 +51,7 @@ class AssociationRestorer:
 
         Args:
             planner (RestorePlanner): Restore planner owning current settings, catalogue scope and
-                legacy metadata
-                lookup.
+                client mapping lookup.
 
         Returns:
             None: No return value.
@@ -313,20 +311,15 @@ class SnapshotTreeRestorer:
             and restored_snapshot.id != metadata.info.snapshot_id
         ):
             raise ValueError("Snapshot-directory JSON ID does not match the archive metadata.")
-        if metadata.associations is not None:
-            archived_associations = association_identities(metadata.associations)
-            snapshot_associations = association_identities(restored_snapshot.directories)
-            if archived_associations != snapshot_associations:
-                raise ValueError(
-                    "Snapshot-directory associations do not match the archive metadata."
-                )
+        archived_associations = association_identities(metadata.associations)
+        if archived_associations != association_identities(restored_snapshot.directories):
+            raise ValueError("Snapshot-directory associations do not match the archive metadata.")
         destination = get_snapshot_path(restored_snapshot.id, self.path_catalogue)
         validate_backup_separation(
             [destination], self.settings.backup_path, archive_path=archive_path
         )
         validate_associations_outside_backups(restored_snapshot, self.settings.backup_path)
-        if metadata.manifest_name is not None:
-            (temp_dir_path / metadata.manifest_name).unlink(missing_ok=True)
+        (temp_dir_path / metadata.manifest_name).unlink(missing_ok=True)
 
         def validate_restore(staged_path: Path) -> None:
             """Verify the actual staged copy before moving the previous snapshot.

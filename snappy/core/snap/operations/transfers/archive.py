@@ -9,7 +9,6 @@ from pathlib import Path
 from pylizlib.core.log.pylizLogger import logger
 
 from snappy.core.snap.domain import BackupType, Snapshot, SnapshotSettings
-from snappy.core.snap.integrity import build_integrity_manifest
 from snappy.core.snap.operation import (
     SnapshotOperationPhase,
     report_detail,
@@ -163,39 +162,10 @@ def _validate_catalogue_export(
 
 
 def prepare_staged_import(staged_path: Path, snapshot_id: str, settings: SnapshotSettings) -> None:
-    """Validate a private staged import and upgrade its legacy metadata when enabled.
-
-    Args:
-        staged_path (Path): Complete private copy, before it is published.
-        snapshot_id (str): Snapshot ID expected in the staged metadata.
-        settings (SnapshotSettings): Metadata filename, backup directory and legacy migration
-            preference.
-
-    Returns:
-        None: Existing manifests were checked and any legacy migration completed.
-
-    Notes:
-        Newly recorded hashes describe the imported bytes. Legacy storage names
-        and association IDs remain stable. Original source paths are never scanned.
-    """
+    """Validate staged content before publishing an imported snapshot."""
     json_filename = settings.json_filename
     snapshot = validate_staged_snapshot_tree(staged_path, snapshot_id, json_filename)
     validate_associations_outside_backups(snapshot, settings.backup_path)
-    if not settings.allow_unverified_legacy_snapshots:
-        return
-
-    json_path = staged_path / json_filename
-    raw = json.loads(SnapshotSerializer.read_text(json_path))
-    migrated = "capture_started_at" not in raw or "capture_completed_at" not in raw
-    migrated |= any("storage_name" not in association for association in raw.get("directories", []))
-    for association in snapshot.directories:
-        if association.integrity_manifest is None:
-            association.record_captured_content(
-                build_integrity_manifest(staged_path / association.directory_name)
-            )
-            migrated = True
-    if migrated:
-        SnapshotSerializer.to_json(snapshot, json_path)
 
 
 def read_imported_snapshot(temp_dir_path: Path, settings: SnapshotSettings) -> Snapshot:

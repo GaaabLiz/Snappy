@@ -890,8 +890,8 @@ def test_edit_journal_restores_original_names_after_process_stops_during_staging
     assert not (manager.path_snapshot / ".snappy_transactions").exists()
 
 
-def test_catalogue_import_keeps_id_only_entries_and_continues_after_bad_json(tmp_path):
-    """Batch import keeps compatibility for historical entries containing only an ID."""
+def test_catalogue_import_rejects_id_only_entries_and_continues_after_bad_json(tmp_path):
+    """Batch import rejects malformed entries without publishing partial data."""
     import zipfile
 
     from snappy.core.snap.operations.transfers.service import CatalogueTransferService
@@ -904,7 +904,7 @@ def test_catalogue_import_keeps_id_only_entries_and_continues_after_bad_json(tmp
     catalogue = api.SnapshotCatalogue(tmp_path / "imported")
     service = CatalogueTransferService(catalogue.path_catalogue, catalogue.settings, catalogue)
     assert service.import_catalogue(archive) is None
-    assert (catalogue.path_catalogue / "minimal" / "payload").read_text() == "kept"
+    assert not (catalogue.path_catalogue / "minimal").exists()
     assert not (catalogue.path_catalogue / "bad").exists()
     assert catalogue.get_by_id("minimal") is None  # its incomplete model is still unreadable
 

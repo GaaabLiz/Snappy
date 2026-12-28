@@ -1,5 +1,6 @@
 """Persistent names reserved by the snapshot engine."""
 
+from collections.abc import Iterable
 from pathlib import Path
 
 from pylizlib.core.os.filesystem.entries import entry_exists
@@ -26,6 +27,7 @@ USER_STATE_DIRECTORY = ".snappy"
 
 # Recognize incompatible roots only to prevent writes under a different locking protocol.
 _UNSUPPORTED_ROOT_MARKERS = (
+    ".pyliz_client_paths",
     ".pyliz_catalogue_id",
     ".pyliz_snapshot.lock",
     ".pyliz_catalogue.lock",
@@ -47,3 +49,13 @@ def require_supported_root(root: Path) -> None:
     """
     if any(entry_exists(root / name) for name in _UNSUPPORTED_ROOT_MARKERS):
         raise ValueError(f"Unsupported Pyliz snapshot layout at '{root}'. Choose a new directory.")
+
+
+def reject_previous_archive(names: Iterable[str]) -> None:
+    """Reject previous-format or mixed backup manifests at the archive root."""
+    for name in names:
+        if name.rstrip(" .").casefold() in {
+            ".pyliz_backup_manifest.json",
+            ".pyliz_ad_manifest.json",
+        }:
+            raise ValueError("Unsupported Pyliz backup manifest.")

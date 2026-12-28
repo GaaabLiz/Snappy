@@ -40,7 +40,6 @@ from snappy.core.snap.models.configuration import (
     get_edits_between_snapshots,
 )
 from snappy.core.snap.operation import SnapshotOperationPhase, report_phase
-from snappy.core.snap.operations.backup.names import parse_backup_filename
 from snappy.core.snap.operations.backup.service import (
     CatalogueBackupService,
     SnapshotArchiveService,
@@ -128,22 +127,6 @@ class SnapshotCatalogue:
             if client_state_root(self.path_catalogue, self.settings) is None:
                 raise ValueError("Remote catalogues require a private client state directory.")
 
-    @staticmethod
-    def _parse_backup_info(backup_path: Path) -> SnapshotBackupInfo:
-        """Parse legacy filename hints when no embedded backup manifest is available.
-
-        Args:
-            backup_path (Path): Archive file path whose basename supplies legacy naming hints; this
-                argument is not an
-                output directory.
-
-        Returns:
-            SnapshotBackupInfo: Legacy filename hints; unknown identity/type/timestamp remain unset
-            when not
-                recognizable.
-        """
-        return parse_backup_filename(backup_path)
-
     def list_backups(self, backup_dir: Path) -> list[SnapshotBackupInfo]:
         """List every file recognized as a ZIP archive, regardless of its filename suffix.
 
@@ -214,8 +197,7 @@ class SnapshotCatalogue:
             self._backups().restore_backup_from_plan(plan)
 
     def restore_backup(self, backup_zip_path: Path):
-        """Restores a backup using embedded archive metadata, with filename fallback
-        for legacy ZIPs. Renaming a new backup does not change its interpretation.
+        """Restore using the embedded Snappy manifest, regardless of filename.
 
         Args:
             backup_zip_path (Path): Path of the backup .zip archive.
@@ -248,9 +230,7 @@ class SnapshotCatalogue:
         when the original folders have moved.
 
         Args:
-            backup_zip_path (Path): Backup archive path; embedded metadata takes precedence over
-                legacy filename
-                hints.
+            backup_zip_path (Path): Backup archive path; identity comes from the manifest.
             destination_mapping (Mapping[str, str | Path]): Overrides keyed by stable folder_id;
                 unmapped AD
                 associations retain their archived source paths.
@@ -1730,9 +1710,7 @@ class SnapshotCatalogue:
             and parser/lookup
                 hooks.
         """
-        return CatalogueBackupService(
-            self.path_catalogue, self.settings, self, self._parse_backup_info
-        )
+        return CatalogueBackupService(self.path_catalogue, self.settings, self)
 
     def _transfers(self) -> CatalogueTransferService:
         """Build transfer dependencies from the current catalogue path/settings.

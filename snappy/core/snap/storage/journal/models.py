@@ -17,7 +17,7 @@ TRACKED_REPLACEMENT_OPERATIONS = {
     "sync",
 }
 PORTABLE_JOURNAL_VERSION = 5
-PORTABLE_JOURNAL_VERSIONS = frozenset({4, PORTABLE_JOURNAL_VERSION})
+PORTABLE_JOURNAL_VERSIONS = frozenset({PORTABLE_JOURNAL_VERSION})
 CATALOGUE_ROOT_OPERATIONS = {"snapshot_tree", "restore_associations_manifest"}
 LOCAL_DESTINATION_OPERATIONS = {
     "install",
@@ -178,7 +178,7 @@ class JournalCodec:
 
     @staticmethod
     def validate(payload: dict, scope_root: Path) -> None:
-        """Validate legacy envelopes and operation-specific journal versions.
+        """Validate operation-specific journal versions.
 
         Args:
             payload (dict): Decoded journal, checked without copying or coercion.
@@ -189,9 +189,7 @@ class JournalCodec:
 
         Raises:
             TransactionRecoveryError: If version, scope, operation, state or payload shape is
-            invalid. Existing
-                equality semantics for v1 are retained; newer formats require an integer version and
-                its matching operation.
+            invalid.
         """
         from snappy.core.snap.storage.journal.record import TransactionRecoveryError
 
@@ -199,17 +197,12 @@ class JournalCodec:
             raise TransactionRecoveryError("Unsupported snapshot transaction journal version.")
         version = payload.get("version")
         operation = payload.get("operation")
-        if version != 1:
-            supported = isinstance(operation, str) and (
-                version == 2
-                and operation == "edit"
-                or version == 3
-                and operation in TRACKED_REPLACEMENT_OPERATIONS
-                or version in PORTABLE_JOURNAL_VERSIONS
-                and operation in PORTABLE_JOURNAL_OPERATIONS
-            )
-            if type(version) is not int or not supported:
-                raise TransactionRecoveryError("Unsupported snapshot transaction journal version.")
+        if type(version) is not int or version not in (1, PORTABLE_JOURNAL_VERSION):
+            raise TransactionRecoveryError("Unsupported snapshot transaction journal version.")
+        if isinstance(operation, str) and (operation in PORTABLE_JOURNAL_OPERATIONS) != (
+            version == PORTABLE_JOURNAL_VERSION
+        ):
+            raise TransactionRecoveryError("Unsupported snapshot transaction journal version.")
         expected_scope = (
             JournalCodec.scope_name(scope_root, operation)
             if version in PORTABLE_JOURNAL_VERSIONS

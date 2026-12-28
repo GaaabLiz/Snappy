@@ -177,7 +177,6 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
     items = (
         AppSettings.copy_strategy,
         AppSettings.copy_metadata_mode,
-        AppSettings.allow_legacy_snapshots,
         AppSettings.max_archive_gib,
         AppSettings.max_archive_entries,
         AppSettings.backup_compression_level,
@@ -190,7 +189,6 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
     try:
         assert AppSettings.copy_strategy.defaultValue == "standard"
         assert AppSettings.copy_metadata_mode.defaultValue == "basic"
-        assert AppSettings.allow_legacy_snapshots.defaultValue is True
         assert AppSettings.backup_compression_level.defaultValue == 6
         assert AppSettings.verify_backup_before_removal.defaultValue is False
 
@@ -216,9 +214,6 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         assert snap_settings.backup_compression_level == 1
         assert app_settings.get(AppSettings.search_max_results) == 2500
         assert app_settings.get(AppSettings.search_regex_timeout) == 0.5
-
-        view.card_allow_legacy_snapshots.setChecked(False)
-        assert snap_settings.allow_unverified_legacy_snapshots is False
 
         view.card_verify_backup_before_removal.setChecked(True)
         assert app_settings.get(AppSettings.verify_backup_before_removal) is True

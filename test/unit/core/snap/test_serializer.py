@@ -66,7 +66,7 @@ class TestSnapshotSerializerRoundTrip(unittest.TestCase):
         self.assertEqual(loaded.directories[0].directory_name, snap.directories[0].directory_name)
         self.assertIsNotNone(loaded.date_modified)
 
-    def test_legacy_metadata_retains_its_index_based_storage_name(self):
+    def test_metadata_without_storage_name_is_rejected(self):
         json_path = TEST_LOCAL_ROOT / "legacy_storage_name.json"
         json_path.write_text(
             json.dumps(
@@ -87,16 +87,8 @@ class TestSnapshotSerializerRoundTrip(unittest.TestCase):
             encoding="utf-8",
         )
 
-        loaded = SnapshotSerializer.from_json(json_path)
-        self.assertEqual(loaded.directories[0].directory_name, "1-data")
-        loaded.directories[0].index = 7
-
-        SnapshotSerializer.to_json(loaded, json_path)
-        raw = json.loads(json_path.read_text(encoding="utf-8"))
-        self.assertEqual(raw["directories"][0]["storage_name"], "1-data")
-        self.assertEqual(
-            SnapshotSerializer.from_json(json_path).directories[0].directory_name, "1-data"
-        )
+        with self.assertRaisesRegex(ValueError, "storage_name"):
+            SnapshotSerializer.from_json(json_path)
 
     def test_optional_datetime_fields_survive_as_none(self):
         src = list(SOURCE_DATA_PATH.iterdir())
@@ -131,10 +123,16 @@ class TestSnapshotSerializerRoundTrip(unittest.TestCase):
             json.dumps(
                 {
                     "id": "LegacyNoSize",
-                    "name": "Legacy without size",
+                    "name": "Missing size",
+                    "os_created": "Linux",
                     "desc": "",
                     "directories": [
-                        {"index": 1, "original_path": "/remote/share/data", "folder_id": "remote"}
+                        {
+                            "index": 1,
+                            "original_path": "/remote/share/data",
+                            "folder_id": "remote",
+                            "storage_name": "remote",
+                        }
                     ],
                 }
             ),
@@ -186,7 +184,12 @@ class TestSnapshotSerializerRoundTrip(unittest.TestCase):
                     "name": "Invalid",
                     "desc": "",
                     "directories": [
-                        {"index": "../../escape", "original_path": "/source", "folder_id": "assoc"}
+                        {
+                            "index": "../../escape",
+                            "storage_name": "valid",
+                            "original_path": "/source",
+                            "folder_id": "assoc",
+                        }
                     ],
                 }
             ),
