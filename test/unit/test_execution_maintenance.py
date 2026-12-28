@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_directory import select_working_directory
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_local_copy import run_local_replacement

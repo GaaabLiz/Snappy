@@ -3,7 +3,7 @@
 from qfluentwidgets import FluentIcon
 
 from snappy.application.palette import AppColor
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 
 SCRIPT_ICONS = {
     d.ScriptIcon.AUTOMATIC: ("Automatic", FluentIcon.EDIT),

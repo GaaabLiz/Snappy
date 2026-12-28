@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from PySide6.QtCore import Signal
 
 from snappy.application.i18n import tr
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.repository_template_draft import RepositoryTemplateDraft
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.validation import validate_template

@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from threading import Event
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_pool import ExecutionPool
 from snappy.model.script_management.execution_snapshot import PreparedExecution
 

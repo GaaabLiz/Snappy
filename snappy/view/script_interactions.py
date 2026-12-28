@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, Qt
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from snappy.application.i18n import tr
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 
 
 class ScriptInteractions(QObject):

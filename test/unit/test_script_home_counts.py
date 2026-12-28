@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from snappy.controller.home import HomeController
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 
 
 def test_home_counts_mixed_script_in_both_categories():

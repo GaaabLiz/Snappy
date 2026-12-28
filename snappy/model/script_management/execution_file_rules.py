@@ -16,7 +16,7 @@ from pylizlib.core.data.text.replacement import (
     require_text_size,
 )
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 
 # Limits apply to each file transformation, including regular expressions.
 DEFAULT_REGEX_TIMEOUT_SECONDS = 2

@@ -8,7 +8,7 @@ from pylizlib.core.data.text.stream import StreamTextDecoder
 from pylizlib.core.os.shells import ShellFamily
 from pylizlib.qt.processes import ShellCommand, ShellRunner
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_output import command_output_encoding
 from snappy.model.script_management.execution_snapshot import PreparedExecution
 

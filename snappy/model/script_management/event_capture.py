@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.validation import validate_event_context
 
 

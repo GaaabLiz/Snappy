@@ -17,7 +17,7 @@ from shiboken6 import isValid
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.repositories import RepositoryManagerController
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import (
     DefinitionKey,

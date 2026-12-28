@@ -4,8 +4,8 @@ import platform
 from dataclasses import dataclass
 from pathlib import Path
 
+from snappy.core.scripts import domain as d
 from snappy.core.snap import BackupType, SnapshotManager
-from snappy.domain import script_definitions as d
 from snappy.model.script_management.catalogue_access import run_catalogue_action
 from snappy.model.script_management.recovery_sources import exclude_script_recovery
 

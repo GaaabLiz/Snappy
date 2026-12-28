@@ -28,7 +28,7 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.local_path_rules import relative_entry_parts
 from snappy.model.script_management.node_data import (
     aliases,

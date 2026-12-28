@@ -1,8 +1,8 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from snappy.core.scripts import domain as d
 from snappy.core.snap import SnapshotCatalogue
-from snappy.domain import script_definitions as d
 from snappy.model.script_management.event_bridge import CatalogueEventBridge, CatalogueEventRequest
 
 

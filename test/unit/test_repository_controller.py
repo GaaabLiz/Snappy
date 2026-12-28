@@ -329,7 +329,7 @@ def test_template_editor_creates_script_through_background_transaction(
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import repositories
-    from snappy.domain import script_definitions as d
+    from snappy.core.scripts import domain as d
     from snappy.model.script_management.repository_checkout import (
         CreatedCheckout,
         RepositoryCheckout,
@@ -433,7 +433,7 @@ def test_template_editor_recovers_when_background_job_cannot_start(qtbot, tmp_pa
 
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.domain import script_definitions as d
+    from snappy.core.scripts import domain as d
     from snappy.model.script_management.repository_checkout import (
         CreatedCheckout,
         RepositoryCheckout,

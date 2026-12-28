@@ -112,7 +112,7 @@ def test_unrelated_concurrent_change_invalidates_reviewed_snapshot(tmp_path):
 
 
 def test_template_rejects_incompatible_trigger_but_allows_missing_command(tmp_path):
-    from snappy.domain import script_definitions as d
+    from snappy.core.scripts import domain as d
 
     _, store = make_store(tmp_path)
     allowed = replace(

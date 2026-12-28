@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_file_rules import transform_file_action
 
 

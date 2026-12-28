@@ -15,7 +15,7 @@ from qfluentwidgets import (
 from shiboken6 import isValid
 
 from snappy.application.i18n import tr
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_history import ExecutionSummary
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.execution_history import ExecutionHistoryDialog

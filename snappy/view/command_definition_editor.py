@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QWidget
 from qfluentwidgets import LineEdit
 
 from snappy.application.i18n import tr
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.domain.scripts import Command as ExistingCommand
 from snappy.domain.scripts import Shell
 from snappy.domain.scripts import Variable as ExistingVariable

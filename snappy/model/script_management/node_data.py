@@ -6,7 +6,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import replace
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.execution_output import (
     LINKED_OUTPUT_LIMIT_MESSAGE,
     MAX_LINKED_OUTPUT_BYTES,

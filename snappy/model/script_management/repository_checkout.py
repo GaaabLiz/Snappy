@@ -22,7 +22,7 @@ from pylizlib.core.os.filesystem.durability import rename_and_sync, sync_directo
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
-from snappy.domain.script_definitions import Repository
+from snappy.core.scripts.domain import Repository
 from snappy.model.script_management.repository_content import RepositoryContent, read_repository
 from snappy.model.script_management.repository_journal import recover_repository
 from snappy.model.script_management.repository_lock import repository_lock

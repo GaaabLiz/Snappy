@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QWidget
 from qfluentwidgets import ListWidget, PushButton
 
 from snappy.application.i18n import tr
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.dependencies import (
     DependencyStatus,

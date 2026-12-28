@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 from snappy.model.script_management.validation import (
     find_local_problems,

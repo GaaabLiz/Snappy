@@ -7,7 +7,7 @@ variable is reached indirectly through a script's commands.
 
 from dataclasses import dataclass, replace
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 
 
 @dataclass(frozen=True)

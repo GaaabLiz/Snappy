@@ -129,7 +129,7 @@ def test_catalogue_lock_is_shared_between_processes(tmp_path):
 
 
 def test_event_capture_happens_under_lock_and_delivery_after_release(tmp_path):
-    from snappy.domain import script_definitions as d
+    from snappy.core.scripts import domain as d
     from snappy.model.script_management.catalogue_events import execute_catalogue_event
 
     catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
@@ -195,7 +195,7 @@ def test_event_capture_failure_does_not_reverse_source_result(tmp_path):
 
 
 def test_deletion_event_uses_metadata_captured_before_removal(tmp_path):
-    from snappy.domain import script_definitions as d
+    from snappy.core.scripts import domain as d
     from snappy.model.script_management.catalogue_events import execute_catalogue_event
 
     catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
@@ -291,8 +291,8 @@ def test_real_snapshot_deletion_captures_tags_before_removal():
     from pathlib import Path
     from tempfile import TemporaryDirectory
 
+    from snappy.core.scripts import domain as d
     from snappy.core.snap import SnapshotCatalogue
-    from snappy.domain import script_definitions as d
     from snappy.model.script_management.catalogue_events import execute_catalogue_event
     from snappy.model.script_management.event_capture import build_event, capture_snapshot
 
@@ -321,7 +321,7 @@ def test_real_snapshot_deletion_captures_tags_before_removal():
 def test_source_action_history_is_written_after_catalogue_unlock(tmp_path, monkeypatch):
     from contextlib import closing
 
-    from snappy.domain import script_definitions as d
+    from snappy.core.scripts import domain as d
     from snappy.model import history as history_module
     from snappy.model.script_management.catalogue_events import execute_catalogue_event
 

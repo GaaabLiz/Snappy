@@ -25,7 +25,7 @@ from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
-from snappy.domain import script_definitions as definitions
+from snappy.core.scripts import domain as definitions
 from snappy.model.script_management.definition_journal import (
     DefinitionJournal,
     JournalEntry,

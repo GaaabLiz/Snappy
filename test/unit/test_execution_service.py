@@ -7,8 +7,8 @@ from zipfile import ZipFile
 
 import pytest
 
+from snappy.core.scripts import domain as d
 from snappy.core.snap import SnapshotCatalogue
-from snappy.domain import script_definitions as d
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution
@@ -656,7 +656,7 @@ def test_forced_process_exit_marks_actual_running_command_interrupted(tmp_path):
         from uuid import uuid4
         from pathlib import Path
         from PySide6.QtWidgets import QApplication
-        from snappy.domain import script_definitions as d
+        from snappy.core.scripts import domain as d
         from snappy.model.script_management.execution_history import ExecutionHistory
         from snappy.model.script_management.execution_service import ExecutionService
         from snappy.model.script_management.execution_snapshot import PreparedExecution

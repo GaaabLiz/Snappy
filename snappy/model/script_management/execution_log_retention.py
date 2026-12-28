@@ -9,7 +9,7 @@ from pylizlib.core.log.run_logs import RunLogStore
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
-from snappy.domain.script_definitions import ExecutionStatus
+from snappy.core.scripts.domain import ExecutionStatus
 from snappy.model.script_management.execution_history import ExecutionHistory
 
 

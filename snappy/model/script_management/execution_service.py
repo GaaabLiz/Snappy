@@ -11,7 +11,7 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 from pylizlib.qt.processes import CommandCancelled, CommandError, CommandResult
 from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.catalogue_access import (
     CatalogueActionCancelled,
     run_catalogue_action,

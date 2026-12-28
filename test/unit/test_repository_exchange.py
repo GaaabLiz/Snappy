@@ -5,8 +5,8 @@ from dataclasses import replace
 import pytest
 from pylizlib.core.os.git import resolve_git
 
-from snappy.domain import script_definitions as d
-from snappy.domain.script_definitions import Exchange
+from snappy.core.scripts import domain as d
+from snappy.core.scripts.domain import Exchange
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdits
 from snappy.model.script_management.repository_exchange import (

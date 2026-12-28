@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.definition_journal import PendingTransactionError
 from snappy.model.script_management.definition_store import (
     DefinitionChange,
@@ -134,7 +134,7 @@ from pathlib import Path
 from datetime import UTC, datetime
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.definition_store import (
     DefinitionStore, DefinitionChange, LocalEnvironment)
 root, phase, ready = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
@@ -298,7 +298,7 @@ import sys, time
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.definition_store import DefinitionStore, RevisionConflict
 root, ready, go, result = map(Path, sys.argv[1:5])
 revision, value = sys.argv[5:7]

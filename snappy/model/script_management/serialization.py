@@ -13,7 +13,7 @@ from enum import StrEnum
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 
 SCHEMA_VERSION = 1
 DATA_SCHEMA_VERSION = 2

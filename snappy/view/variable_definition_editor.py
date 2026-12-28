@@ -20,7 +20,7 @@ from qfluentwidgets import (
 )
 
 from snappy.application.i18n import tr
-from snappy.domain.script_definitions import (
+from snappy.core.scripts.domain import (
     PreviousValue,
     Variable,
     VariableType,

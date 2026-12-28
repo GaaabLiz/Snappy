@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from qfluentwidgets import FluentIcon, RoundMenu
 
 from snappy.application.palette import AppColor
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.view.script_card import ScriptIconTile
 from snappy.view.script_workspace import ScriptWorkspace
 

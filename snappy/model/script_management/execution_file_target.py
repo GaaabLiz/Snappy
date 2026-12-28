@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
-from snappy.domain import script_definitions as d
+from snappy.core.scripts import domain as d
 from snappy.model.script_management.validation import validate_file_target
 
 

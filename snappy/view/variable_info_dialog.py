@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 from qfluentwidgets import BodyLabel, CaptionLabel, SegmentedWidget, SingleDirectionScrollArea
 
 from snappy.application.i18n import tr
-from snappy.domain.script_definitions import Variable, VariableType
+from snappy.core.scripts.domain import Variable, VariableType
 
 
 class VariableInfoDialog(FormDialog):
