@@ -15,6 +15,7 @@ from snappy.core.scripts import domain as definitions
 from snappy.core.scripts.definitions.store import definition_key
 from snappy.core.scripts.dependencies import usages
 from snappy.core.scripts.domain import Repository
+from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.model.script_management.repository_checkout import (
     CreatedCheckout,
     RemoteRepositoryHasNoDefaultBranchError,
@@ -34,7 +35,6 @@ from snappy.model.script_management.repository_operations import (
     RepositoryPushUncertainError,
 )
 from snappy.model.script_management.repository_template_draft import RepositoryTemplateDraft
-from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import confirm
 from snappy.view.common.script_errors import describe_script_error

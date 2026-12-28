@@ -55,13 +55,13 @@ from snappy.core.scripts.definitions.store import (
     SnapshotConflict,
 )
 from snappy.core.scripts.dependencies import DependencyStatus, analyze_dependencies
+from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.core.scripts.graph import check_links, inputs, outputs
 from snappy.core.scripts.validation import (
     ScriptTemplateValidationError,
     ValidationProblem,
     find_editor_problems,
 )
-from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.view.common.dialogs import (
     apply_fluent_dialog_theme,
     choose_three,

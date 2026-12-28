@@ -26,7 +26,7 @@ from snappy.core.scripts.domain import (
     VariableType,
     validate_variable,
 )
-from snappy.model.script_management.variable_editing import compatible_history, update_variable
+from snappy.core.scripts.editing.variables import compatible_history, update_variable
 from snappy.view.common.script_errors import describe_script_error
 
 

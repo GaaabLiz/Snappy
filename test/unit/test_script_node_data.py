@@ -13,6 +13,7 @@ from snappy.core.scripts.definitions.store import (
     DefinitionStore,
     LocalEnvironment,
 )
+from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
@@ -23,7 +24,6 @@ from snappy.model.script_management.node_data import (
     render_expression,
     resolve_action,
 )
-from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_node_editor import ScriptNodeForm
 

@@ -2,9 +2,9 @@
 
 from PySide6.QtWidgets import QWidget
 
+from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.model.script_management.repository_edits import RepositoryEdit
 from snappy.model.script_management.repository_template_draft import RepositoryTemplateDraft
-from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.view import repository_template_editor, script_editor
 from snappy.view.repository_template_editor import RepositoryTemplateEditor
 from test.unit.test_repository_edits import make_store

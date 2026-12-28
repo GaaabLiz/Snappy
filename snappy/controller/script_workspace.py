@@ -24,6 +24,9 @@ from snappy.core.scripts.definitions.store import (
     DefinitionKind,
     definition_key,
 )
+from snappy.core.scripts.editing.session import ScriptEditingSession
+from snappy.core.scripts.editing.template_copy import copy_template
+from snappy.core.scripts.editing.templates import TemplateScriptSession
 from snappy.model.script_management.exchange_file import (
     export_exchange,
     preview_exchange,
@@ -63,9 +66,6 @@ from snappy.model.script_management.repository_exchange import (
     verify_repository_snapshot,
 )
 from snappy.model.script_management.repository_operations import RepositoryOperations
-from snappy.model.script_management.script_editing import ScriptEditingSession
-from snappy.model.script_management.template_copy import copy_template
-from snappy.model.script_management.template_session import TemplateScriptSession
 from snappy.view.common.dialogs import (
     choose_detailed_item,
     choose_item,

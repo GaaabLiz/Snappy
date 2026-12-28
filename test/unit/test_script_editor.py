@@ -14,7 +14,7 @@ from qfluentwidgets import (
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.definitions.store import DefinitionStore
-from snappy.model.script_management.script_editing import ScriptEditingSession
+from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.view import script_editor
 from snappy.view.script_editor import ScriptEditor
 

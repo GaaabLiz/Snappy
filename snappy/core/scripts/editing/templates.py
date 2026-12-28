@@ -1,6 +1,6 @@
 """Keep a template draft tied to the repository contents shown to its user."""
 
-from snappy.model.script_management.script_editing import ScriptEditingSession
+from snappy.core.scripts.editing.session import ScriptEditingSession
 
 
 class TemplateScriptSession(ScriptEditingSession):

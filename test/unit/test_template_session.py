@@ -7,10 +7,10 @@ from pylizlib.core.os.git import resolve_git
 
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.definitions.store import DefinitionStore
+from snappy.core.scripts.editing.templates import TemplateScriptSession
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
 from snappy.model.script_management.repository_operations import RepositoryOperations
-from snappy.model.script_management.template_session import TemplateScriptSession
 from test.unit.test_script_definitions import REPO, SCRIPT
 
 

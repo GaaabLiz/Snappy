@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from snappy.model.script_management.template_copy import copy_template
+from snappy.core.scripts.editing.template_copy import copy_template
 from test.unit.test_script_definitions import SCRIPT
 
 
