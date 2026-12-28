@@ -25,12 +25,12 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_draft import (
+from snappy.core.scripts.definitions.draft import (
     AutomationChoiceRequired,
     DefinitionDraft,
     DefinitionInUse,
 )
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     DefinitionKind,
     RevisionConflict,
     SnapshotConflict,

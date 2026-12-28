@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 from pylizlib.core.os.git import resolve_git
 
-from snappy.model.script_management.definition_journal import (
+from snappy.core.scripts.definitions.journal import (
     DefinitionJournal,
     PendingTransactionError,
 )

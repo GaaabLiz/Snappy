@@ -4,7 +4,7 @@ from dataclasses import dataclass, fields, replace
 from uuid import uuid4
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import DefinitionKey, definition_key
+from snappy.core.scripts.definitions.store import DefinitionKey, definition_key
 from snappy.model.script_management.repository_edits import RepositoryEdit, repository_resource_path
 
 

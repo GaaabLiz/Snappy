@@ -12,8 +12,8 @@ import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_journal import PendingTransactionError
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.journal import PendingTransactionError
+from snappy.core.scripts.definitions.store import (
     DefinitionChange,
     DefinitionKey,
     DefinitionKind,
@@ -135,7 +135,7 @@ from datetime import UTC, datetime
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     DefinitionStore, DefinitionChange, LocalEnvironment)
 root, phase, ready = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
 store = DefinitionStore(root, environment=LocalEnvironment(frozenset({("sh", "/bin/sh")}), {}))
@@ -299,7 +299,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import DefinitionStore, RevisionConflict
+from snappy.core.scripts.definitions.store import DefinitionStore, RevisionConflict
 root, ready, go, result = map(Path, sys.argv[1:5])
 revision, value = sys.argv[5:7]
 store = DefinitionStore(root)
@@ -400,7 +400,7 @@ def test_changed_dependency_after_preview_is_a_conflict(tmp_path):
 
 
 def test_unchanged_dependencies_require_a_preview_revision(tmp_path):
-    from snappy.model.script_management.definition_store import DependencyRevisionRequired
+    from snappy.core.scripts.definitions.store import DependencyRevisionRequired
 
     store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     variable = store.save(VAR, expected_revision=None)
@@ -450,7 +450,7 @@ def test_partial_publication_retains_previous_and_staged_copies(tmp_path, monkey
 
 
 def test_unidentified_journal_preserves_material_and_blocks_reads(tmp_path):
-    from snappy.model.script_management.definition_journal import UnidentifiedJournalError
+    from snappy.core.scripts.definitions.journal import UnidentifiedJournalError
 
     store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     store.save(VAR, expected_revision=None)

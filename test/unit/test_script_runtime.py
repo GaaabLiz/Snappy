@@ -7,8 +7,8 @@ import pytest
 from pylizlib.core.os.shells import Shell, ShellProfile
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.definitions.store import DefinitionChange
 from snappy.core.snap import SnapshotCatalogue
-from snappy.model.script_management.definition_store import DefinitionChange
 from snappy.model.script_management.event_bridge import CatalogueEventRequest
 from snappy.model.script_management.runtime import ScriptRuntime
 
@@ -139,7 +139,7 @@ def test_failed_startup_rejects_queued_and_future_events(qtbot):
 def test_fresh_runtime_recovers_unfinished_run_without_replaying(qtbot, tmp_path):
     from uuid import uuid4
 
-    from snappy.model.script_management.definition_store import DefinitionStore
+    from snappy.core.scripts.definitions.store import DefinitionStore
     from snappy.model.script_management.execution_history import ExecutionHistory
 
     profile = tmp_path / "profile"
@@ -176,7 +176,7 @@ def test_fresh_runtime_recovers_unfinished_run_without_replaying(qtbot, tmp_path
 
 
 def test_local_mixed_script_editor_play_and_event(qtbot, monkeypatch, tmp_path):
-    from snappy.model.script_management.definition_draft import DefinitionDraft
+    from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.model.script_management.script_editing import ScriptEditingSession
     from snappy.view import script_editor
     from snappy.view.script_editor import ScriptEditor
@@ -257,7 +257,7 @@ def test_runtime_delivers_events_after_partial_or_retried_recovery(
     initial_failure,
 ):
     from snappy.controller.script_workspace import ScriptWorkspaceController
-    from snappy.model.script_management.definition_store import DefinitionStore
+    from snappy.core.scripts.definitions.store import DefinitionStore
     from snappy.model.script_management.execution_history import ExecutionHistory
 
     errors = []

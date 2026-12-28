@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import DefinitionChange, DefinitionStore
+from snappy.core.scripts.definitions.store import DefinitionChange, DefinitionStore
 from snappy.model.script_management.event_dispatch import matches_event, select_event_runs
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -34,7 +34,7 @@ def test_selects_each_supported_event(tmp_path, kind):
         automatic_enabled=True,
     )
     command = d.Command("cmd", "Echo", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")
-    from snappy.model.script_management.definition_store import LocalEnvironment
+    from snappy.core.scripts.definitions.store import LocalEnvironment
 
     store = DefinitionStore(
         tmp_path, environment=LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
@@ -61,7 +61,7 @@ def test_duplicate_filters_source_id_and_result_tags():
 
 
 def test_two_matching_triggers_produce_independent_runs(tmp_path):
-    from snappy.model.script_management.definition_store import LocalEnvironment
+    from snappy.core.scripts.definitions.store import LocalEnvironment
 
     trigger = d.AutomaticTrigger("one", "Auto", event=d.EventType.SNAPSHOT_CREATED)
     script = d.Script(
@@ -140,7 +140,7 @@ def test_event_delivery_selects_in_worker_and_starts_on_gui(qtbot, tmp_path):
 
     from PySide6.QtCore import QObject
 
-    from snappy.model.script_management.definition_store import LocalEnvironment
+    from snappy.core.scripts.definitions.store import LocalEnvironment
     from snappy.model.script_management.event_delivery import EventDelivery
 
     trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
@@ -189,7 +189,7 @@ def test_automatic_admission_waits_for_definition_lock_off_gui(qtbot, tmp_path):
 
     from PySide6.QtCore import QTimer
 
-    from snappy.model.script_management.definition_store import DefinitionStore
+    from snappy.core.scripts.definitions.store import DefinitionStore
     from snappy.model.script_management.event_delivery import EventDelivery
 
     trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
@@ -246,7 +246,7 @@ def test_automatic_admission_waits_for_definition_lock_off_gui(qtbot, tmp_path):
 
 
 def test_missing_dependency_for_one_script_does_not_block_another(tmp_path):
-    from snappy.model.script_management.definition_store import (
+    from snappy.core.scripts.definitions.store import (
         DefinitionKey,
         DefinitionKind,
         DefinitionSnapshot,
@@ -301,7 +301,7 @@ def test_deleted_backup_matches_known_snapshot_id_without_unavailable_tags():
 
 
 def test_deleted_backup_prepares_run_without_snapshot_metadata(tmp_path):
-    from snappy.model.script_management.definition_store import LocalEnvironment
+    from snappy.core.scripts.definitions.store import LocalEnvironment
 
     trigger = d.AutomaticTrigger(
         "auto",
@@ -398,7 +398,7 @@ def test_catalogue_snapshot_identity_is_captured_and_verified():
 
 
 def test_disable_automation_with_missing_local_snapshot(tmp_path):
-    from snappy.model.script_management.definition_store import (
+    from snappy.core.scripts.definitions.store import (
         DefinitionKey,
         DefinitionKind,
         LocalEnvironment,
@@ -446,8 +446,8 @@ def test_delivery_discards_selection_after_another_store_disables_automation(
     monkeypatch,
     reenable,
 ):
+    from snappy.core.scripts.definitions.store import DefinitionKey, DefinitionKind
     from snappy.model.script_management import event_delivery
-    from snappy.model.script_management.definition_store import DefinitionKey, DefinitionKind
 
     trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
     script = d.Script(

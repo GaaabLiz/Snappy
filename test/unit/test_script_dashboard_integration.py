@@ -48,7 +48,7 @@ def test_dashboard_event_bridge_runs_one_automatic_script(qtbot, tmp_path, monke
     from pylizlib.core.os.shells import Shell, ShellProfile
 
     from snappy.core.scripts import domain as d
-    from snappy.model.script_management.definition_store import DefinitionChange
+    from snappy.core.scripts.definitions.store import DefinitionChange
     from snappy.model.script_management.event_bridge import CatalogueEventRequest
 
     shell = shutil.which("sh")

@@ -4,8 +4,8 @@ import pytest
 from PySide6.QtWidgets import QWidget
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_draft import DefinitionDraft
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.draft import DefinitionDraft
+from snappy.core.scripts.definitions.store import (
     DefinitionKind,
     DefinitionStore,
     LocalEnvironment,
@@ -189,7 +189,7 @@ def test_cancel_dependency_review_keeps_previous_draft(qtbot, tmp_path, monkeypa
 def test_automation_choice_in_manager(qtbot, tmp_path, monkeypatch, disable):
     from dataclasses import replace
 
-    from snappy.model.script_management.definition_store import DefinitionChange, LocalEnvironment
+    from snappy.core.scripts.definitions.store import DefinitionChange, LocalEnvironment
     from snappy.view import definition_manager
 
     env = LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
@@ -243,7 +243,7 @@ def test_real_command_editor_callback_keeps_cancelled_variable_out_of_draft(
 
 
 def test_import_origin_is_rechecked_after_automation_question(qtbot, tmp_path, monkeypatch):
-    from snappy.model.script_management.definition_draft import AutomationChoiceRequired
+    from snappy.core.scripts.definitions.draft import AutomationChoiceRequired
     from snappy.view import definition_manager
 
     store = DefinitionStore(tmp_path)
@@ -283,7 +283,7 @@ def test_import_origin_is_rechecked_after_automation_question(qtbot, tmp_path, m
 def test_profile_definition_is_exportable_immediately(
     qtbot, tmp_path, monkeypatch, kind, definition
 ):
-    from snappy.model.script_management.definition_store import LocalEnvironment, definition_key
+    from snappy.core.scripts.definitions.store import LocalEnvironment, definition_key
     from snappy.view.definition_manager import DependencyReviewDialog
 
     environment = LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})

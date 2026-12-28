@@ -6,14 +6,14 @@ from datetime import UTC, datetime
 import pytest
 
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
-from snappy.model.script_management.definition_draft import DefinitionDraft
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.draft import DefinitionDraft
+from snappy.core.scripts.definitions.store import (
     ActionCatalogueOption,
     ActionSnapshotOption,
     DefinitionStore,
     LocalEnvironment,
 )
+from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution

@@ -4,11 +4,11 @@ from datetime import UTC, datetime
 import pytest
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_draft import (
+from snappy.core.scripts.definitions.draft import (
     AutomationChoiceRequired,
     DefinitionDraft,
 )
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     DefinitionChange,
     DefinitionStore,
     LocalEnvironment,
@@ -68,7 +68,7 @@ def test_concurrent_edit_keeps_draft(tmp_path):
 
 
 def test_new_automatic_script_after_preview_requires_review(tmp_path):
-    from snappy.model.script_management.definition_store import SnapshotConflict
+    from snappy.core.scripts.definitions.store import SnapshotConflict
 
     store = DefinitionStore(tmp_path, environment=ENV)
     variable, command = store.save_many(tuple(DefinitionChange(item, None) for item in (VAR, CMD)))
@@ -86,8 +86,8 @@ def test_new_automatic_script_after_preview_requires_review(tmp_path):
 
 
 def test_discard_new_definition_checks_draft_references(tmp_path):
-    from snappy.model.script_management.definition_draft import DefinitionInUse
-    from snappy.model.script_management.definition_store import definition_key
+    from snappy.core.scripts.definitions.draft import DefinitionInUse
+    from snappy.core.scripts.definitions.store import definition_key
 
     store = DefinitionStore(tmp_path, environment=ENV)
     draft = DefinitionDraft(store)

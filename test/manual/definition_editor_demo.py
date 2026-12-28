@@ -22,8 +22,8 @@ def main():
         for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
             os.environ[name] = str(root)
         from snappy.core.scripts import domain as d
-        from snappy.model.script_management.definition_draft import DefinitionDraft
-        from snappy.model.script_management.definition_store import (
+        from snappy.core.scripts.definitions.draft import DefinitionDraft
+        from snappy.core.scripts.definitions.store import (
             DefinitionChange,
             DefinitionKind,
             DefinitionStore,

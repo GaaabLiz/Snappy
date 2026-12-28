@@ -11,7 +11,7 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.script_workspace import ScriptWorkspaceController
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     ActionCatalogueOption,
     ActionSnapshotOption,
     DefinitionStore,

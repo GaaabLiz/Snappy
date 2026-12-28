@@ -8,7 +8,7 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.store import (
     DefinitionKey,
     DefinitionKind,
     DefinitionStore,
@@ -167,7 +167,7 @@ def test_replaced_directory_link_is_rejected(tmp_path):
 
 
 def test_save_requires_local_environment_for_shell_and_checks_profiles(tmp_path):
-    from snappy.model.script_management.definition_store import LocalEnvironmentRequired
+    from snappy.core.scripts.definitions.store import LocalEnvironmentRequired
 
     store = DefinitionStore(tmp_path)
     variable = store.save(VAR, expected_revision=None)
@@ -186,7 +186,7 @@ def test_save_requires_local_environment_for_shell_and_checks_profiles(tmp_path)
 
 
 def test_save_checks_configured_catalogue_and_snapshot(tmp_path):
-    from snappy.model.script_management.definition_store import LocalEnvironmentRequired
+    from snappy.core.scripts.definitions.store import LocalEnvironmentRequired
 
     trigger = d.AutomaticTrigger(
         "auto",

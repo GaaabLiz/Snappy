@@ -6,9 +6,8 @@ from pylizlib.core.os.filesystem.locking import FileLockBusyError
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.validation import ScriptTemplateValidationError
-from snappy.model.script_management.definition_journal import PendingTransactionError
-from snappy.model.script_management.definition_store import (
+from snappy.core.scripts.definitions.journal import PendingTransactionError
+from snappy.core.scripts.definitions.store import (
     DefinitionRemovalBlocked,
     DefinitionUnavailableError,
     DefinitionValidationError,
@@ -17,6 +16,7 @@ from snappy.model.script_management.definition_store import (
     SnapshotConflict,
     definition_key,
 )
+from snappy.core.scripts.validation import ScriptTemplateValidationError
 from snappy.model.script_management.repository_edits import RepositoryEditConflict
 
 _REASONS = {

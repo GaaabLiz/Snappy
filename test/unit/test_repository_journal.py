@@ -7,8 +7,8 @@ import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.git import resolve_git
 
+from snappy.core.scripts.definitions.journal import JournalEntry, PendingTransactionError
 from snappy.core.scripts.serialization import serialize_resource
-from snappy.model.script_management.definition_journal import JournalEntry, PendingTransactionError
 from snappy.model.script_management.repository_checkout import RepositoryCheckout
 from snappy.model.script_management.repository_journal import (
     RepositoryRecoveryError,
