@@ -6,7 +6,7 @@ from pathlib import Path
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.catalogue_access import run_catalogue_action
+from snappy.core.scripts.catalogue.access import run_catalogue_action
 
 
 def run_associated_action(

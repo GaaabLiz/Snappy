@@ -22,9 +22,9 @@ from snappy.core.scripts.actions.local_copy import (
     LocalBackupResult,
     LocalReplacementResult,
 )
+from snappy.core.scripts.catalogue.access import CatalogueActionCancelled
+from snappy.core.scripts.catalogue.backup import ScriptBackupResult
 from snappy.core.scripts.execution.preparation import PreparedExecution
-from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
-from snappy.model.script_management.catalogue_backup import ScriptBackupResult
 
 
 class ActionTask(Task):

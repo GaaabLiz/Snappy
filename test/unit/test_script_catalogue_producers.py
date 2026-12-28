@@ -186,9 +186,9 @@ def test_created_event_starts_one_real_backup_without_manual_recursion(qtbot):
 @pytest.mark.parametrize("same_snapshot", [False, True])
 @pytest.mark.parametrize("mapped", [False, True])
 def test_installation_event_rejects_replaced_generation(same_snapshot, mapped):
+    from snappy.core.scripts.catalogue.associations import run_associated_action
+    from snappy.core.scripts.events.capture import verify_event_snapshot
     from snappy.core.snap import SnapshotSettings
-    from snappy.model.script_management.catalogue_associations import run_associated_action
-    from snappy.model.script_management.event_capture import verify_event_snapshot
 
     project = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(prefix=".script-install-generation-", dir=project) as temp:

@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.catalogue.associations import run_associated_action
 from snappy.core.snap.storage.coordination import catalogue_access
-from snappy.model.script_management.catalogue_associations import run_associated_action
 
 
 def test_configured_association_uses_client_mapping_under_lock(tmp_path):
@@ -298,10 +298,10 @@ def test_event_association_rejects_recreated_snapshot(qtbot):
     from tempfile import TemporaryDirectory
     from uuid import uuid4
 
+    from snappy.core.scripts.events.capture import capture_catalogue_snapshot
     from snappy.core.scripts.execution.preparation import PreparedExecution
     from snappy.core.scripts.history.store import ExecutionHistory
     from snappy.core.snap import SnapshotCatalogue
-    from snappy.model.script_management.event_capture import capture_catalogue_snapshot
     from snappy.model.script_management.execution_service import ExecutionService
 
     project = Path(__file__).resolve().parents[2]

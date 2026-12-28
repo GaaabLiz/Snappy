@@ -3,8 +3,8 @@
 import logging
 from collections.abc import Callable
 
+from snappy.core.scripts.catalogue.access import run_catalogue_action
 from snappy.model.history import defer_action_history
-from snappy.model.script_management.catalogue_access import run_catalogue_action
 from snappy.model.script_management.event_dispatch import perform_and_publish
 
 logger = logging.getLogger(__name__)

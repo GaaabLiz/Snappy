@@ -6,13 +6,13 @@ from threading import Event
 from pylizlib.qt.handler.operation_core import Task
 
 from snappy.application.i18n import tr
+from snappy.core.scripts.catalogue.access import CatalogueActionCancelled
 from snappy.core.snap import (
     SnapshotOperationCancelled,
     SnapshotOperationPhase,
     SnapshotOperationUpdate,
     run_snapshot_operation,
 )
-from snappy.model.script_management.catalogue_access import CatalogueActionCancelled
 
 _PHASE_TEXT = {
     SnapshotOperationPhase.WAITING_FOR_CATALOGUE: "Waiting for the catalogue...",

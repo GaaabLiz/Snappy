@@ -25,6 +25,21 @@ from snappy.core.scripts.actions.local_copy import (
     run_local_backup,
     run_local_replacement,
 )
+from snappy.core.scripts.catalogue.access import (
+    CatalogueActionCancelled,
+    run_catalogue_action,
+)
+from snappy.core.scripts.catalogue.associations import run_associated_action
+from snappy.core.scripts.catalogue.backup import (
+    CatalogueBackupHandler,
+    ScriptBackupResult,
+)
+from snappy.core.scripts.events.capture import (
+    capture_catalogue_snapshot,
+)
+from snappy.core.scripts.events.capture import (
+    verify_event_snapshot as verify_captured_snapshot,
+)
 from snappy.core.scripts.execution.directory import select_working_directory
 from snappy.core.scripts.execution.output import (
     FileBackedText,
@@ -35,21 +50,6 @@ from snappy.core.scripts.execution.resolution import resolve_action
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.core.scripts.recovery.deferred import DeferredPublication
 from snappy.core.scripts.recovery.publication import ExecutionPublications
-from snappy.model.script_management.catalogue_access import (
-    CatalogueActionCancelled,
-    run_catalogue_action,
-)
-from snappy.model.script_management.catalogue_associations import run_associated_action
-from snappy.model.script_management.catalogue_backup import (
-    CatalogueBackupHandler,
-    ScriptBackupResult,
-)
-from snappy.model.script_management.event_capture import (
-    capture_catalogue_snapshot,
-)
-from snappy.model.script_management.event_capture import (
-    verify_event_snapshot as verify_captured_snapshot,
-)
 from snappy.model.script_management.execution_pool import ExecutionPool
 from snappy.model.script_management.execution_shell import ShellActionHandler
 

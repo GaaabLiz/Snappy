@@ -5,9 +5,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.catalogue.access import run_catalogue_action
 from snappy.core.scripts.recovery.sources import exclude_script_recovery
 from snappy.core.snap import BackupType, SnapshotManager
-from snappy.model.script_management.catalogue_access import run_catalogue_action
 
 
 @dataclass(frozen=True)
