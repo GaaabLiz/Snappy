@@ -12,7 +12,7 @@ from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts.definitions.journal import DefinitionJournal
-from snappy.model.script_management.repository_content import _portable_name
+from snappy.core.scripts.repositories.content import _portable_name
 
 
 class RepositoryRecoveryError(RuntimeError):

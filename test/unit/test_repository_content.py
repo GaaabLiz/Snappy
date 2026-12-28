@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
+from snappy.core.scripts.repositories.content import read_repository
 from snappy.core.scripts.serialization import serialize_resource
-from snappy.model.script_management.repository_content import read_repository
 from test.unit.test_script_definitions import CMD, REPO, SCRIPT, VAR
 
 
@@ -44,7 +44,7 @@ def test_rejects_unexpected_files(tmp_path, foreign):
 
 
 def test_rejects_colliding_names(tmp_path, monkeypatch):
-    from snappy.model.script_management.repository_content import _children
+    from snappy.core.scripts.repositories.content import _children
 
     put(tmp_path, "scripts/A.json", SCRIPT)
     directory = tmp_path / "scripts"

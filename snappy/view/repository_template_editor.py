@@ -7,8 +7,8 @@ from PySide6.QtCore import Signal
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.editing.session import ScriptEditingSession
+from snappy.core.scripts.repositories.templates import RepositoryTemplateDraft
 from snappy.core.scripts.validation import validate_template
-from snappy.model.script_management.repository_template_draft import RepositoryTemplateDraft
 from snappy.view.common.dialogs import show_message
 from snappy.view.script_editor import ScriptEditor
 

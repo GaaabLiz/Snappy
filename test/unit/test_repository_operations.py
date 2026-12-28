@@ -4,8 +4,8 @@ import pytest
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.git import resolve_git
 
-from snappy.model.script_management.repository_checkout import RepositoryCheckout
-from snappy.model.script_management.repository_operations import (
+from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+from snappy.core.scripts.repositories.operations import (
     RepositoryOperationError,
     RepositoryOperations,
     RepositoryPushUncertainError,
@@ -295,7 +295,7 @@ def test_removal_preview_reports_uncommitted_new_repository(tmp_path):
 def test_removal_reports_completed_when_directory_sync_fails(tmp_path, monkeypatch):
     import shutil
 
-    from snappy.model.script_management import repository_operations
+    from snappy.core.scripts.repositories import operations as repository_operations
 
     if not shutil.rmtree.avoids_symlink_attacks:
         pytest.skip("platform lacks symlink-resistant removal")
@@ -425,9 +425,9 @@ def test_synchronize_diverged_definitions_without_overwriting_local_changes(tmp_
     import subprocess
     from dataclasses import replace
 
+    from snappy.core.scripts.repositories.edits import repository_resource_path
+    from snappy.core.scripts.repositories.operations import RepositoryConflictError
     from snappy.core.scripts.serialization import serialize_resource
-    from snappy.model.script_management.repository_edits import repository_resource_path
-    from snappy.model.script_management.repository_operations import RepositoryConflictError
     from test.unit.test_script_definitions import VAR
 
     remote = tmp_path / "remote.git"

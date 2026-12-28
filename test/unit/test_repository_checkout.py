@@ -6,12 +6,12 @@ import pytest
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.git import resolve_git
 
-from snappy.core.scripts.serialization import serialize_resource
-from snappy.model.script_management.repository_checkout import (
+from snappy.core.scripts.repositories.checkout import (
     RemoteRepositoryHasNoDefaultBranchError,
     RepositoryCheckout,
     RepositorySetupError,
 )
+from snappy.core.scripts.serialization import serialize_resource
 from test.unit.test_script_definitions import REPO, SCRIPT
 
 
@@ -136,8 +136,8 @@ def test_list_reports_invalid_or_busy_checkout_without_hiding_other_repositories
 
 
 def test_reports_checkout_published_when_directory_flush_fails(tmp_path, monkeypatch):
-    from snappy.model.script_management import repository_checkout
-    from snappy.model.script_management.repository_checkout import RepositoryPublishedError
+    from snappy.core.scripts.repositories import checkout as repository_checkout
+    from snappy.core.scripts.repositories.checkout import RepositoryPublishedError
 
     def publish_then_fail(source, destination, *, exclusive):
         source.rename(destination)
@@ -160,7 +160,7 @@ def test_disconnect_persists_but_keeps_checkout_files(tmp_path):
     assert (checkout.path / "repo.json").read_bytes() == serialize_resource(REPO)
     assert RepositoryCheckout(tmp_path, resolve_git()).list_checkouts().ready == ()
     assert (checkout.path / ".git").is_dir()
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
 
     with pytest.raises(ValueError, match="disconnected"):
         RepositoryOperations(tmp_path, checkout.identity, resolve_git()).status()

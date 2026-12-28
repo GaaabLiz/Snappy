@@ -16,8 +16,8 @@ from snappy.core.scripts.definitions.store import (
     SnapshotConflict,
     definition_key,
 )
+from snappy.core.scripts.repositories.edits import RepositoryEditConflict
 from snappy.core.scripts.validation import ScriptTemplateValidationError
-from snappy.model.script_management.repository_edits import RepositoryEditConflict
 
 _REASONS = {
     "Installation associations require an installation trigger": (

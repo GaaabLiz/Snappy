@@ -7,15 +7,15 @@ from pylizlib.core.os.git import resolve_git
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.domain import Exchange
-from snappy.model.script_management.repository_checkout import RepositoryCheckout
-from snappy.model.script_management.repository_edits import RepositoryEdits
-from snappy.model.script_management.repository_exchange import (
+from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+from snappy.core.scripts.repositories.edits import RepositoryEdits
+from snappy.core.scripts.repositories.exchange import (
     plan_repository_exchange,
     repository_collision_differences,
     repository_exchange_collisions,
     resolve_repository_exchange,
 )
-from snappy.model.script_management.repository_operations import RepositoryOperations
+from snappy.core.scripts.repositories.operations import RepositoryOperations
 from test.unit.test_script_definitions import CMD, REPO, VAR
 
 
@@ -35,7 +35,7 @@ def test_repository_exchange_reuses_identical_and_refuses_different_definitions(
 
 
 def test_repository_import_preview_detects_later_changes(tmp_path):
-    from snappy.model.script_management.repository_exchange import verify_repository_snapshot
+    from snappy.core.scripts.repositories.exchange import verify_repository_snapshot
 
     checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)
     store = RepositoryEdits(RepositoryOperations(tmp_path, checkout.identity, resolve_git()))
@@ -207,7 +207,7 @@ def test_repository_export_modes_publish_valid_separate_files(tmp_path, kind, in
 
 
 def test_preview_lists_only_references_absent_after_export(tmp_path):
-    from snappy.model.script_management.repository_exchange import missing_exchange_references
+    from snappy.core.scripts.repositories.exchange import missing_exchange_references
     from test.unit.test_script_definitions import SCRIPT
 
     checkout = RepositoryCheckout(tmp_path, resolve_git()).create(REPO)

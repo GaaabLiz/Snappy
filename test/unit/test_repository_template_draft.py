@@ -3,8 +3,8 @@
 from dataclasses import replace
 
 from snappy.core.scripts.definitions.store import definition_key
-from snappy.model.script_management.repository_edits import RepositoryEdit
-from snappy.model.script_management.repository_template_draft import RepositoryTemplateDraft
+from snappy.core.scripts.repositories.edits import RepositoryEdit
+from snappy.core.scripts.repositories.templates import RepositoryTemplateDraft
 from test.unit.test_repository_edits import make_store
 from test.unit.test_script_definitions import SCRIPT, VAR
 
