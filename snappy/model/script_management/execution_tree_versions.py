@@ -14,6 +14,7 @@ from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
+from snappy.core.scripts.storage.locking import repository_lock
 from snappy.core.snap import SnapshotCatalogue
 from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
@@ -24,7 +25,6 @@ from snappy.model.script_management.execution_tree_publication import (
     _valid_tree_identity,
     _verify_stage,
 )
-from snappy.model.script_management.repository_lock import repository_lock
 
 _REGISTRY_NAME = "tree-retained-versions.json"
 _REGISTRY_VERSION = 1

@@ -24,9 +24,9 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts.domain import Repository
 from snappy.core.scripts.serialization import serialize_resource
+from snappy.core.scripts.storage.locking import repository_lock
 from snappy.model.script_management.repository_content import RepositoryContent, read_repository
 from snappy.model.script_management.repository_journal import recover_repository
-from snappy.model.script_management.repository_lock import repository_lock
 
 
 class RepositorySetupError(RuntimeError):

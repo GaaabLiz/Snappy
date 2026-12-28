@@ -16,8 +16,8 @@ from pylizlib.core.os.filesystem.locking import FileLockBusyError
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
+from snappy.core.scripts.storage.locking import repository_lock
 from snappy.model.script_management.execution_tree_cleanup import remove_directory_tree
-from snappy.model.script_management.repository_lock import repository_lock
 
 TREE_PUBLICATION_SCHEMA_VERSION = 1
 TREE_PUBLICATION_PROGRESS_FILENAME = "publication-progress.jsonl"
