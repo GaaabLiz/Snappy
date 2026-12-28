@@ -10,7 +10,7 @@ from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts.domain import ExecutionStatus
-from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.core.scripts.history.store import ExecutionHistory
 
 
 @dataclass(frozen=True)

@@ -4,8 +4,8 @@ from uuid import uuid4
 from pylizlib.core.os.filesystem.text_replacement import replace_text_files
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_history import ExecutionHistory
-from snappy.model.script_management.execution_publication import ExecutionPublications
+from snappy.core.scripts.history.store import ExecutionHistory
+from snappy.core.scripts.recovery.publication import ExecutionPublications
 
 
 def test_pending_publication_is_identified_from_retained_file(tmp_path):
@@ -48,8 +48,8 @@ def test_forced_exit_before_and_after_atomic_exchange(tmp_path):
         from uuid import uuid4
         from pylizlib.core.os.filesystem import text_replacement as replacement
         from snappy.core.scripts import domain as d
-        from snappy.model.script_management.execution_history import ExecutionHistory
-        from snappy.model.script_management.execution_publication import ExecutionPublications
+        from snappy.core.scripts.history.store import ExecutionHistory
+        from snappy.core.scripts.recovery.publication import ExecutionPublications
 
         root, phase = Path(sys.argv[1]), sys.argv[2]
         now = datetime.now(UTC)

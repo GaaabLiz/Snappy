@@ -7,12 +7,12 @@ from pathlib import Path
 from pylizlib.core.os.filesystem.text_replacement import PublicationError, replace_text_files
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.recovery.publication import PublicationRecorder
 from snappy.model.script_management.execution_file_rules import (
     MAX_REPLACEMENT_SIZE,
     transform_file_action,
 )
 from snappy.model.script_management.execution_file_target import resolve_file_target
-from snappy.model.script_management.execution_publication import PublicationRecorder
 
 
 class FileActionCancelled(ValueError):

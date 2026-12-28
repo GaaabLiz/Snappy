@@ -10,7 +10,7 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.execution.directory import select_working_directory
 from snappy.core.scripts.execution.preparation import PreparedExecution
-from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.model.script_management.execution_local_copy import run_local_replacement
 from snappy.model.script_management.execution_maintenance import ExecutionMaintenance
 
@@ -117,7 +117,7 @@ def test_maintenance_recovers_interrupted_run_and_preserves_its_data(qtbot, tmp_
 def test_maintenance_keeps_expired_directory_with_file_recovery(qtbot, tmp_path):
     from pylizlib.core.os.filesystem.text_replacement import replace_text_files
 
-    from snappy.model.script_management.execution_publication import ExecutionPublications
+    from snappy.core.scripts.recovery.publication import ExecutionPublications
 
     now = datetime.now(UTC) - timedelta(days=40)
     script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"),))

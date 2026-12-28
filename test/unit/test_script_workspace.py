@@ -76,7 +76,7 @@ def test_scripts_share_one_card_list_and_keep_card_actions(qtbot):
 
 
 def test_history_dialog_keeps_run_controls_and_individual_stop(qtbot):
-    from snappy.model.script_management.execution_inspection import ExecutionInspection
+    from snappy.core.scripts.history.inspection import ExecutionInspection
 
     page = ScriptWorkspace()
     qtbot.addWidget(page)
@@ -183,7 +183,7 @@ def test_history_updates_selected_node_and_copies_error(qtbot):
 
     from PySide6.QtWidgets import QApplication
 
-    from snappy.model.script_management.execution_inspection import (
+    from snappy.core.scripts.history.inspection import (
         ExecutionInspection,
         ExecutionNode,
     )
@@ -212,7 +212,7 @@ def test_history_updates_selected_node_and_copies_error(qtbot):
 
 
 def test_history_dialog_paginates_and_requests_only_selected_details(qtbot):
-    from snappy.model.script_management.execution_history import ExecutionSummary
+    from snappy.core.scripts.history.store import ExecutionSummary
 
     started_at = datetime.now(UTC).isoformat()
     page = ScriptWorkspace()

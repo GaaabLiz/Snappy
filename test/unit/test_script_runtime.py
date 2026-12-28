@@ -140,7 +140,7 @@ def test_fresh_runtime_recovers_unfinished_run_without_replaying(qtbot, tmp_path
     from uuid import uuid4
 
     from snappy.core.scripts.definitions.store import DefinitionStore
-    from snappy.model.script_management.execution_history import ExecutionHistory
+    from snappy.core.scripts.history.store import ExecutionHistory
 
     profile = tmp_path / "profile"
     profile.mkdir()
@@ -258,7 +258,7 @@ def test_runtime_delivers_events_after_partial_or_retried_recovery(
 ):
     from snappy.controller.script_workspace import ScriptWorkspaceController
     from snappy.core.scripts.definitions.store import DefinitionStore
-    from snappy.model.script_management.execution_history import ExecutionHistory
+    from snappy.core.scripts.history.store import ExecutionHistory
 
     errors = []
     monkeypatch.setattr(
@@ -329,8 +329,8 @@ def test_runtime_reports_history_write_failure_instead_of_success_notification(
     from qfluentwidgets import InfoBarIcon
 
     from snappy.application.i18n import tr
+    from snappy.core.scripts.history.store import HistoryLease
     from snappy.model.script_management import runtime as runtime_module
-    from snappy.model.script_management.execution_history import HistoryLease
 
     profile = tmp_path / "profile"
     profile.mkdir()

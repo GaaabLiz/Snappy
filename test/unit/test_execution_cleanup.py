@@ -11,9 +11,9 @@ import pytest
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.execution.directory import select_working_directory
 from snappy.core.scripts.execution.preparation import PreparedExecution
+from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.model.script_management import execution_cleanup
 from snappy.model.script_management.execution_cleanup import clean_expired_directories
-from snappy.model.script_management.execution_history import ExecutionHistory
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 SCRIPT = d.Script(

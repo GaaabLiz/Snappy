@@ -8,7 +8,7 @@ from snappy.core.scripts import domain as d
 from snappy.core.scripts.serialization import deserialize_resource
 
 if TYPE_CHECKING:
-    from snappy.model.script_management.execution_history import HistoryEntry
+    from snappy.core.scripts.history.store import HistoryEntry
 
 
 @dataclass(frozen=True)

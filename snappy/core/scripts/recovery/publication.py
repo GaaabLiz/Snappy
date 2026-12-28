@@ -6,15 +6,25 @@ is never replayed: inspection reports only what the recorded identities prove.
 """
 
 import json
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
+from sqlite3 import Connection
 from typing import Protocol
 
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.filesystem.text_replacement import PublicationIntent
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
-from snappy.model.script_management.execution_history import ExecutionHistory
+
+class PublicationStorage(Protocol):
+    """Database and run lock shared with the execution journal."""
+
+    path: Path
+
+    def _connect(self) -> AbstractContextManager[Connection]: ...
+
+    def _lock_path(self, run_id: str) -> Path: ...
 
 
 class PublicationRecorder(Protocol):
@@ -44,7 +54,7 @@ class PublicationRecord:
 class ExecutionPublications:
     """Store pre-exchange identities alongside local execution history."""
 
-    def __init__(self, history: ExecutionHistory):
+    def __init__(self, history: PublicationStorage):
         self.history = history
         with history._connect() as connection:
             connection.execute(

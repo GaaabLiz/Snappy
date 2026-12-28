@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.core.scripts.history.store import ExecutionHistory
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 SCRIPT = d.Script(
@@ -68,7 +68,7 @@ import os, sys
 from datetime import datetime, timezone
 from pathlib import Path
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.core.scripts.history.store import ExecutionHistory
 now = datetime.now(timezone.utc)
 script = d.Script("job", "Job", "Ada", now, now,
                   (d.ManualTrigger("play", "Play"),
@@ -139,8 +139,8 @@ def test_dismissal_requires_finished_run_and_keeps_maintenance_record(tmp_path):
 
 
 def test_history_page_reads_summaries_and_loads_only_requested_page(tmp_path, monkeypatch):
-    from snappy.model.script_management import execution_history
-    from snappy.model.script_management.execution_publication import ExecutionPublications
+    from snappy.core.scripts.history import store as execution_history
+    from snappy.core.scripts.recovery.publication import ExecutionPublications
 
     history = ExecutionHistory(tmp_path / "history.sqlite")
     ExecutionPublications(history)
@@ -176,8 +176,8 @@ def test_history_page_reads_summaries_and_loads_only_requested_page(tmp_path, mo
 
 
 def test_legacy_history_summary_is_backfilled_once(tmp_path, monkeypatch):
-    from snappy.model.script_management import execution_history
-    from snappy.model.script_management.execution_publication import ExecutionPublications
+    from snappy.core.scripts.history import store as execution_history
+    from snappy.core.scripts.recovery.publication import ExecutionPublications
 
     history = ExecutionHistory(tmp_path / "history.sqlite")
     ExecutionPublications(history)
@@ -209,7 +209,7 @@ def test_legacy_history_summary_is_backfilled_once(tmp_path, monkeypatch):
 
 
 def test_history_page_filters_by_script_and_status(tmp_path):
-    from snappy.model.script_management.execution_publication import ExecutionPublications
+    from snappy.core.scripts.recovery.publication import ExecutionPublications
 
     history = ExecutionHistory(tmp_path / "history.sqlite")
     ExecutionPublications(history)
@@ -246,7 +246,7 @@ def test_history_page_filters_by_script_and_status(tmp_path):
 
 
 def test_dismissed_history_is_pruned_after_retention_when_recovery_is_closed(tmp_path):
-    from snappy.model.script_management.execution_publication import ExecutionPublications
+    from snappy.core.scripts.recovery.publication import ExecutionPublications
 
     history = ExecutionHistory(tmp_path / "history.sqlite")
     publications = ExecutionPublications(history)

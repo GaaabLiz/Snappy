@@ -37,8 +37,8 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
-from snappy.model.script_management.execution_history import ExecutionSummary
-from snappy.model.script_management.execution_inspection import ExecutionInspection, ExecutionNode
+from snappy.core.scripts.history.inspection import ExecutionInspection, ExecutionNode
+from snappy.core.scripts.history.store import ExecutionSummary
 from snappy.view.common.dialogs import apply_fluent_dialog_theme
 from snappy.view.script_appearance import script_appearance
 from snappy.view.script_card import ScriptIconTile

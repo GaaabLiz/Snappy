@@ -17,9 +17,9 @@ from snappy.core.scripts.definitions.store import (
     DefinitionStore,
     LocalEnvironment,
 )
+from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.model.script_management.event_bridge import CatalogueEventBridge, catalogue_identity
 from snappy.model.script_management.event_delivery import EventDelivery
-from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_maintenance import ExecutionMaintenance
 from snappy.model.script_management.execution_service import ExecutionService
 

@@ -9,8 +9,8 @@ import pytest
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.execution.preparation import PreparedExecution
+from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.core.snap import SnapshotCatalogue
-from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 
 
@@ -335,8 +335,8 @@ def test_stop_during_preparation_does_not_start_command(qtbot, tmp_path, monkeyp
 def test_history_and_directory_io_run_outside_gui_thread(qtbot, tmp_path, monkeypatch):
     import threading
 
+    from snappy.core.scripts.history.store import HistoryLease
     from snappy.model.script_management import execution_service as module
-    from snappy.model.script_management.execution_history import HistoryLease
 
     executable = shutil.which("sh")
     if not executable:
@@ -657,7 +657,7 @@ def test_forced_process_exit_marks_actual_running_command_interrupted(tmp_path):
         from pathlib import Path
         from PySide6.QtWidgets import QApplication
         from snappy.core.scripts import domain as d
-        from snappy.model.script_management.execution_history import ExecutionHistory
+        from snappy.core.scripts.history.store import ExecutionHistory
         from snappy.model.script_management.execution_service import ExecutionService
         from snappy.core.scripts.execution.preparation import PreparedExecution
 

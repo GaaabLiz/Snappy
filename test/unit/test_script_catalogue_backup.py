@@ -90,8 +90,8 @@ def test_execution_service_creates_real_script_backup(qtbot, backup_type):
     from uuid import uuid4
 
     from snappy.core.scripts.execution.preparation import PreparedExecution
+    from snappy.core.scripts.history.store import ExecutionHistory
     from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
-    from snappy.model.script_management.execution_history import ExecutionHistory
     from snappy.model.script_management.execution_service import ExecutionService
 
     project = Path(__file__).resolve().parents[2]
@@ -142,8 +142,8 @@ def test_stop_cancels_backup_wait_without_starting_backup(qtbot, tmp_path):
     from uuid import uuid4
 
     from snappy.core.scripts.execution.preparation import PreparedExecution
+    from snappy.core.scripts.history.store import ExecutionHistory
     from snappy.core.snap import SnapshotOperationPhase
-    from snappy.model.script_management.execution_history import ExecutionHistory
     from snappy.model.script_management.execution_service import ExecutionService
 
     root = tmp_path / "catalogue"
@@ -263,8 +263,8 @@ def test_catalogue_wait_does_not_block_independent_command(qtbot, tmp_path):
     from uuid import uuid4
 
     from snappy.core.scripts.execution.preparation import PreparedExecution
+    from snappy.core.scripts.history.store import ExecutionHistory
     from snappy.core.snap import SnapshotOperationPhase
-    from snappy.model.script_management.execution_history import ExecutionHistory
     from snappy.model.script_management.execution_service import ExecutionService
 
     shell = shutil.which("sh")
