@@ -4,11 +4,11 @@ from dataclasses import replace
 
 import pytest
 
+from snappy.core.scripts.serialization import serialize_resource
 from snappy.model.script_management.definition_draft import DefinitionDraft
 from snappy.model.script_management.definition_store import DefinitionStore
 from snappy.model.script_management.exchange_file import preview_exchange
 from snappy.model.script_management.imported_script import ImportedScriptSession
-from snappy.model.script_management.serialization import serialize_resource
 from test.unit.test_script_definitions import SCRIPT, VAR
 
 

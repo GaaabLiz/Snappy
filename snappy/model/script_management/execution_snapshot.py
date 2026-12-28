@@ -10,13 +10,13 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.validation import validate_event_context
 from snappy.model.script_management.definition_store import (
     DefinitionKey,
     DefinitionKind,
     DefinitionSnapshot,
     DefinitionStore,
 )
-from snappy.model.script_management.validation import validate_event_context
 
 
 @dataclass(frozen=True)

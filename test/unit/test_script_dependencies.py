@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.dependencies import (
+from snappy.core.scripts.dependencies import (
     DependencyStatus,
     analyze_dependencies,
     copy_command_for_script,

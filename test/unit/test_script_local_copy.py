@@ -6,6 +6,7 @@ from zipfile import ZipFile
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 from snappy.model.catalogue_commands import sync_snapshot
 from snappy.model.script_management import (
@@ -23,7 +24,6 @@ from snappy.model.script_management.execution_tree_versions import (
     remove_retained_tree_version_reference,
     retained_tree_versions,
 )
-from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 
 
 @pytest.mark.parametrize("existing", [False, True])

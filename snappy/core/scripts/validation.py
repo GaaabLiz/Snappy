@@ -9,7 +9,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.graph import validate_graph
-from snappy.model.script_management.local_path_rules import (
+from snappy.core.scripts.storage.paths import (
     relative_entry_parts,
     validate_absolute_path,
 )

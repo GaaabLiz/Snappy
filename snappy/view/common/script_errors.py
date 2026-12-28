@@ -6,6 +6,7 @@ from pylizlib.core.os.filesystem.locking import FileLockBusyError
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.validation import ScriptTemplateValidationError
 from snappy.model.script_management.definition_journal import PendingTransactionError
 from snappy.model.script_management.definition_store import (
     DefinitionRemovalBlocked,
@@ -17,7 +18,6 @@ from snappy.model.script_management.definition_store import (
     definition_key,
 )
 from snappy.model.script_management.repository_edits import RepositoryEditConflict
-from snappy.model.script_management.validation import ScriptTemplateValidationError
 
 _REASONS = {
     "Installation associations require an installation trigger": (

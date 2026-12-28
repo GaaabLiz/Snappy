@@ -296,7 +296,7 @@ def deserialize_resource(data: bytes):
     Raises ValueError for unsupported versions, malformed JSON, unknown fields,
     or invalid definitions. Missing external dependencies are allowed here.
     """
-    from snappy.model.script_management.validation import validate_structure
+    from snappy.core.scripts.validation import validate_structure
 
     if type(data) is not bytes:
         raise ValueError("Expected UTF-8 bytes")

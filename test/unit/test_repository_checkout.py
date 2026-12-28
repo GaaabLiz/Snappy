@@ -6,12 +6,12 @@ import pytest
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.git import resolve_git
 
+from snappy.core.scripts.serialization import serialize_resource
 from snappy.model.script_management.repository_checkout import (
     RemoteRepositoryHasNoDefaultBranchError,
     RepositoryCheckout,
     RepositorySetupError,
 )
-from snappy.model.script_management.serialization import serialize_resource
 from test.unit.test_script_definitions import REPO, SCRIPT
 
 

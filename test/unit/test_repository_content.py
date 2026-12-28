@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
+from snappy.core.scripts.serialization import serialize_resource
 from snappy.model.script_management.repository_content import read_repository
-from snappy.model.script_management.serialization import serialize_resource
 from test.unit.test_script_definitions import CMD, REPO, SCRIPT, VAR
 
 

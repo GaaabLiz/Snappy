@@ -47,7 +47,13 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.dependencies import DependencyStatus, analyze_dependencies
 from snappy.core.scripts.graph import check_links, inputs, outputs
+from snappy.core.scripts.validation import (
+    ScriptTemplateValidationError,
+    ValidationProblem,
+    find_editor_problems,
+)
 from snappy.model.script_management.definition_draft import AutomationChoiceRequired
 from snappy.model.script_management.definition_store import (
     DefinitionKind,
@@ -55,13 +61,7 @@ from snappy.model.script_management.definition_store import (
     RevisionConflict,
     SnapshotConflict,
 )
-from snappy.model.script_management.dependencies import DependencyStatus, analyze_dependencies
 from snappy.model.script_management.script_editing import ScriptEditingSession
-from snappy.model.script_management.validation import (
-    ScriptTemplateValidationError,
-    ValidationProblem,
-    find_editor_problems,
-)
 from snappy.view.common.dialogs import (
     apply_fluent_dialog_theme,
     choose_three,

@@ -6,12 +6,12 @@ from zipfile import ZipFile
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.model.script_management import execution_zip
 from snappy.model.script_management.execution_file_action import FileActionCancelled
 from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 from snappy.model.script_management.execution_snapshot import PreparedExecution
-from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
 
 
 def _write_zip(path, entries):

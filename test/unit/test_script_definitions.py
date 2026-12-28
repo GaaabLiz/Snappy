@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 import pytest
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.serialization import deserialize_resource, serialize_resource
-from snappy.model.script_management.validation import (
+from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
+from snappy.core.scripts.validation import (
     find_local_problems,
     find_reference_problems,
     validate_event_context,

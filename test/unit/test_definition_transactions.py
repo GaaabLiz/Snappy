@@ -411,7 +411,7 @@ def test_unchanged_dependencies_require_a_preview_revision(tmp_path):
 
 
 def test_partial_publication_retains_previous_and_staged_copies(tmp_path, monkeypatch):
-    from snappy.model.script_management.serialization import deserialize_resource
+    from snappy.core.scripts.serialization import deserialize_resource
 
     store = DefinitionStore(tmp_path, environment=ENVIRONMENT)
     variable, command, script = store.save_many(bundle())
