@@ -13,7 +13,8 @@ Il package `snappy.core.scripts` contiene il dominio Scripts e i servizi sulle d
 | `storage` | `paths` raccoglie i percorsi gestiti e `locking` coordina l’accesso ai dati. |
 | `history` | `store` salva lo storico locale, `inspection` ne legge le esecuzioni e `retention` applica le regole di conservazione. |
 | `recovery` | `publication` e `deferred` coordinano pubblicazione e completamento differito. `tree_publication`, `tree_versions` e `tree_cleanup` gestiscono pubblicazione, versioni e pulizia degli alberi. `sources` individua i dati per il recupero. `cleanup` e `maintenance` gestiscono pulizia e manutenzione. |
-| `actions` | `files`, `file_rules` e `file_target` definiscono le operazioni e le destinazioni sui file. `local_copy` gestisce le copie locali e `archives` gli archivi. |
-| `execution` | `directory` prepara la directory di esecuzione. `preparation` raccoglie i dati necessari all’avvio, `output` gestisce i risultati e `resolution` risolve le azioni da eseguire. |
+| `actions` | `files`, `file_rules` e `file_target` definiscono le operazioni e le destinazioni sui file. `local_copy` gestisce le copie locali, `archives` gli archivi e `shell` prepara l’esecuzione di comandi. Il runner Qt resta in `snappy.model.script_management`. |
+| `execution` | `engine.ExecutionEngine` governa il ciclo di vita usando uno scheduler iniettato, callback dell’observer e un executor conforme a `execution.contracts`. `scheduling` suddivide il lavoro in segmenti, `interaction` gestisce gli input, `directory` prepara la directory, `preparation` raccoglie i dati d’avvio, `output` gestisce i risultati e `resolution` risolve le azioni. |
+| `catalogue`, `events` | `catalogue.access`, `catalogue.associations` e `catalogue.backup` gestiscono accesso, associazioni e backup dei cataloghi. `events.capture` acquisisce gli eventi in ingresso. |
 
 Il core fornisce operazioni e dati senza presentare finestre Qt.
