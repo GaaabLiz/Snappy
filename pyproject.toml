@@ -10,7 +10,7 @@ dependencies = [
     "loguru>=0.7.3",
     "loguru-logging-intercept>=0.1.5",
     "mcp>=1.26,<2",
-    "pylizlib[qt]>=1.1.0,<2",
+    "pylizlib[qt]>=1.1.0,<3",
     "pyte>=0.8.2",
     "pyside6>=6.11.0",
     "pyside6-fluent-widgets[full]>=1.11.2",
@@ -30,7 +30,7 @@ include = ["snappy*"]
 
 [project.optional-dependencies]
 qtfw = [
-    "pylizlib[qtfw]>=1.1.0,<2",
+    "pylizlib[qtfw]>=1.1.0,<3",
 ]
 
 [dependency-groups]
@@ -54,4 +54,4 @@ graphics = [
 ]
 
 [tool.uv.sources]
-pylizlib = { git = "https://github.com/GaaabLiz/pyliz.git", rev = "6551dd4dcd8e3e9145276ebc5c80d6ac1acd6626" }
+pylizlib = { git = "https://github.com/GaaabLiz/pyliz.git", rev = "2c389e3fa8df3d61ad32d1225266b0ad2cf9c0a2" }

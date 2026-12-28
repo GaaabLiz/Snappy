@@ -1325,8 +1325,8 @@ crypto = [
 
 [[package]]
 name = "pylizlib"
-version = "1.1.0"
-source = { git = "https://github.com/GaaabLiz/pyliz.git?rev=6551dd4dcd8e3e9145276ebc5c80d6ac1acd6626#6551dd4dcd8e3e9145276ebc5c80d6ac1acd6626" }
+version = "2.0.0"
+source = { git = "https://github.com/GaaabLiz/pyliz.git?rev=2c389e3fa8df3d61ad32d1225266b0ad2cf9c0a2#2c389e3fa8df3d61ad32d1225266b0ad2cf9c0a2" }
 dependencies = [
     { name = "psutil" },
     { name = "pydantic" },
@@ -1335,7 +1335,6 @@ dependencies = [
     { name = "regex" },
     { name = "requests" },
     { name = "rich" },
-    { name = "send2trash" },
     { name = "typer" },
 ]
 
@@ -4950,8 +4949,8 @@ requires-dist = [
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "loguru-logging-intercept", specifier = ">=0.1.5" },
     { name = "mcp", specifier = ">=1.26,<2" },
-    { name = "pylizlib", extras = ["qt"], git = "https://github.com/GaaabLiz/pyliz.git?rev=6551dd4dcd8e3e9145276ebc5c80d6ac1acd6626" },
-    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", git = "https://github.com/GaaabLiz/pyliz.git?rev=6551dd4dcd8e3e9145276ebc5c80d6ac1acd6626" },
+    { name = "pylizlib", extras = ["qt"], git = "https://github.com/GaaabLiz/pyliz.git?rev=2c389e3fa8df3d61ad32d1225266b0ad2cf9c0a2" },
+    { name = "pylizlib", extras = ["qtfw"], marker = "extra == 'qtfw'", git = "https://github.com/GaaabLiz/pyliz.git?rev=2c389e3fa8df3d61ad32d1225266b0ad2cf9c0a2" },
     { name = "pyside6", specifier = ">=6.11.0" },
     { name = "pyside6-fluent-widgets", extras = ["full"], specifier = ">=1.11.2" },
     { name = "pyte", specifier = ">=0.8.2" },

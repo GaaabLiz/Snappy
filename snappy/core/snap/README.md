@@ -709,7 +709,7 @@ tests; it should not be bundled into a code move.
 
 ## Checks before making changes
 
-The engine requires PylizLib 1.1.0 or a compatible 1.x release.
+The engine supports PylizLib >=1.1.0,<3 and is tested with 2.0.0.
 Development builds use the Git revision pinned in pyproject.toml. Publish
 PylizLib before releasing Snappy, then remove the Git source and refresh uv.lock.
 
