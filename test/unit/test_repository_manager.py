@@ -4,8 +4,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
 from snappy.core.scripts.domain import Repository
-from snappy.model.script_management.repository_checkout import CheckoutList, CreatedCheckout
-from snappy.model.script_management.repository_content import RepositoryContent
+from snappy.core.scripts.repositories.checkout import CheckoutList, CreatedCheckout
+from snappy.core.scripts.repositories.content import RepositoryContent
 from snappy.view.repository_manager import RepositoryInputDialog, RepositoryManagerDialog
 
 
@@ -50,7 +50,7 @@ def test_repository_manager_selects_and_disables_actions_when_busy(qtbot, tmp_pa
 
 def test_repository_columns_and_conflict_banner(qtbot, tmp_path, monkeypatch):
     from snappy.application.app import app_settings
-    from snappy.model.script_management.repository_operations import CheckoutStatus
+    from snappy.core.scripts.repositories.operations import CheckoutStatus
 
     hidden = ["description"]
     monkeypatch.setattr(app_settings, "get", lambda _item: hidden.copy())
@@ -94,7 +94,7 @@ def test_repository_columns_and_conflict_banner(qtbot, tmp_path, monkeypatch):
 
 
 def test_repository_details_filter_and_report_missing_dependencies(qtbot, tmp_path):
-    from snappy.model.script_management.repository_content import MissingReference
+    from snappy.core.scripts.repositories.content import MissingReference
     from snappy.view.repository_manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import CMD, REPO, SCRIPT
 

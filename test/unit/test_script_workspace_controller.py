@@ -275,9 +275,9 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
-    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.dependency_review import DependencyReviewDialog
     from test.unit.test_script_definitions import REPO
 
@@ -350,9 +350,9 @@ def test_script_export_to_repository_publishes_separate_file(qtbot, tmp_path, mo
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
-    from snappy.model.script_management.repository_edits import RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.edits import RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.exchange_options import ExchangeOptionsDialog
     from test.unit.test_script_definitions import REPO
 
@@ -397,9 +397,9 @@ def test_script_repository_collision_requires_explicit_review(
 
     from snappy.controller import script_workspace
     from snappy.core.scripts.definitions.store import DefinitionKey, DefinitionKind
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
-    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.exchange_options import ExchangeOptionsDialog
     from test.unit.test_script_definitions import REPO
 
@@ -470,9 +470,9 @@ def test_variable_import_from_repository_rechecks_source(qtbot, tmp_path, monkey
     from snappy.controller import script_workspace
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
-    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.definition_manager import DefinitionManagerDialog
     from snappy.view.variable_definition_editor import VariableDefinitionEditor
     from test.unit.test_script_definitions import REPO, VAR
@@ -583,9 +583,9 @@ def test_cancel_template_selection_never_publishes(qtbot, tmp_path, monkeypatch,
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
-    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.dependency_review import DependencyReviewDialog
     from test.unit.test_script_definitions import REPO
 
@@ -807,9 +807,9 @@ def test_cancel_repository_export_leaves_checkout_unchanged(
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import script_workspace
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
-    from snappy.model.script_management.repository_edits import RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.edits import RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.exchange_options import ExchangeOptionsDialog
     from test.unit.test_script_definitions import REPO
 
@@ -906,9 +906,9 @@ def test_repository_pull_does_not_start_scripts(qtbot, tmp_path):
 
     from pylizlib.core.os.git import resolve_git
 
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.core.scripts.serialization import serialize_resource
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
-    from snappy.model.script_management.repository_operations import RepositoryOperations
     from test.unit.test_repository_checkout import git
     from test.unit.test_script_definitions import REPO
 

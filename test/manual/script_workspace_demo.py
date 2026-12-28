@@ -34,12 +34,12 @@ def main():
 
         from snappy.core.scripts import domain as d
         from snappy.core.scripts.definitions.store import DefinitionChange
+        from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+        from snappy.core.scripts.repositories.edits import RepositoryEdits
+        from snappy.core.scripts.repositories.exchange import plan_repository_exchange
+        from snappy.core.scripts.repositories.operations import RepositoryOperations
         from snappy.core.snap import SnapshotCatalogue
         from snappy.model.script_management.event_bridge import CatalogueEventRequest
-        from snappy.model.script_management.repository_checkout import RepositoryCheckout
-        from snappy.model.script_management.repository_edits import RepositoryEdits
-        from snappy.model.script_management.repository_exchange import plan_repository_exchange
-        from snappy.model.script_management.repository_operations import RepositoryOperations
         from snappy.model.script_management.runtime import ScriptRuntime
         from snappy.view.dashboard import DashboardView
 

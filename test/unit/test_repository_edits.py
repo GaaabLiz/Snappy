@@ -9,13 +9,13 @@ from snappy.core.scripts.definitions.journal import (
     DefinitionJournal,
     PendingTransactionError,
 )
-from snappy.model.script_management.repository_checkout import RepositoryCheckout
-from snappy.model.script_management.repository_edits import (
+from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+from snappy.core.scripts.repositories.edits import (
     RepositoryEdit,
     RepositoryEditConflict,
     RepositoryEdits,
 )
-from snappy.model.script_management.repository_operations import RepositoryOperations
+from snappy.core.scripts.repositories.operations import RepositoryOperations
 from test.unit.test_script_definitions import CMD, REPO, SCRIPT, VAR
 
 

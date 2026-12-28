@@ -5,7 +5,7 @@ from threading import Event
 from snappy.application.i18n import tr
 from snappy.controller.repositories import RepositoryManagerController
 from snappy.controller.script_workspace import ScriptWorkspaceController
-from snappy.model.script_management.repository_checkout import (
+from snappy.core.scripts.repositories.checkout import (
     RemoteRepositoryHasNoDefaultBranchError,
 )
 from test.unit.test_script_workspace_controller import setup_workspace
@@ -114,7 +114,7 @@ def test_manager_confirms_reviewed_removal_before_deleting(qtbot, tmp_path, monk
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import repositories
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from test.unit.test_script_definitions import REPO
 
     if not shutil.rmtree.avoids_symlink_attacks:
@@ -154,11 +154,11 @@ def test_metadata_editor_saves_with_revision_and_keeps_details_open(qtbot, tmp_p
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import repositories
-    from snappy.model.script_management.repository_checkout import (
+    from snappy.core.scripts.repositories.checkout import (
         RepositoryCheckout,
     )
-    from snappy.model.script_management.repository_edits import RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.edits import RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.repository_manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import REPO
 
@@ -208,12 +208,12 @@ def test_shared_variable_edit_and_dependency_guard(qtbot, tmp_path, monkeypatch)
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import repositories
-    from snappy.model.script_management.repository_checkout import (
+    from snappy.core.scripts.repositories.checkout import (
         CreatedCheckout,
         RepositoryCheckout,
     )
-    from snappy.model.script_management.repository_edits import RepositoryEdit, RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.repository_manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import CMD, REPO, VAR
 
@@ -271,12 +271,12 @@ def test_shared_command_and_new_variable_are_saved_together(qtbot, tmp_path, mon
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import repositories
-    from snappy.model.script_management.repository_checkout import (
+    from snappy.core.scripts.repositories.checkout import (
         CreatedCheckout,
         RepositoryCheckout,
     )
-    from snappy.model.script_management.repository_edits import RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.edits import RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.repository_manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import CMD, REPO, VAR
 
@@ -330,12 +330,12 @@ def test_template_editor_creates_script_through_background_transaction(
 
     from snappy.controller import repositories
     from snappy.core.scripts import domain as d
-    from snappy.model.script_management.repository_checkout import (
+    from snappy.core.scripts.repositories.checkout import (
         CreatedCheckout,
         RepositoryCheckout,
     )
-    from snappy.model.script_management.repository_edits import RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.edits import RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.repository_manager import RepositoryDetailsDialog
     from snappy.view.repository_template_editor import RepositoryTemplateEditor
     from test.unit.test_script_definitions import REPO
@@ -394,7 +394,7 @@ def test_manager_sets_remote_without_showing_url(qtbot, tmp_path, monkeypatch):
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import repositories
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)
@@ -434,12 +434,12 @@ def test_template_editor_recovers_when_background_job_cannot_start(qtbot, tmp_pa
     from pylizlib.core.os.git import resolve_git
 
     from snappy.core.scripts import domain as d
-    from snappy.model.script_management.repository_checkout import (
+    from snappy.core.scripts.repositories.checkout import (
         CreatedCheckout,
         RepositoryCheckout,
     )
-    from snappy.model.script_management.repository_edits import RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.edits import RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view import repository_template_editor
     from snappy.view.repository_manager import RepositoryDetailsDialog
     from snappy.view.repository_template_editor import RepositoryTemplateEditor
@@ -489,9 +489,9 @@ def test_metadata_editor_retains_text_after_save_conflict(qtbot, tmp_path, monke
     from pylizlib.core.os.git import resolve_git
 
     from snappy.controller import repositories
-    from snappy.model.script_management.repository_checkout import RepositoryCheckout
-    from snappy.model.script_management.repository_edits import RepositoryEdits
-    from snappy.model.script_management.repository_operations import RepositoryOperations
+    from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+    from snappy.core.scripts.repositories.edits import RepositoryEdits
+    from snappy.core.scripts.repositories.operations import RepositoryOperations
     from snappy.view.repository_manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import REPO
 

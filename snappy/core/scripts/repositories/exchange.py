@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.store import DefinitionKey, definition_key
-from snappy.model.script_management.repository_edits import RepositoryEdit, repository_resource_path
+from snappy.core.scripts.repositories.edits import RepositoryEdit, repository_resource_path
 
 
 @dataclass(frozen=True)

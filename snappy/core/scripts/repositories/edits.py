@@ -19,14 +19,14 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.journal import JournalEntry
-from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
-from snappy.model.script_management.repository_content import (
+from snappy.core.scripts.repositories.content import (
     RepositoryContent,
     _portable_name,
     read_repository,
 )
-from snappy.model.script_management.repository_journal import repository_journal
-from snappy.model.script_management.repository_operations import RepositoryOperations
+from snappy.core.scripts.repositories.journal import repository_journal
+from snappy.core.scripts.repositories.operations import RepositoryOperations
+from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 
 _TYPES = {
     "metadata": d.Repository,

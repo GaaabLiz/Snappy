@@ -8,13 +8,13 @@ from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.git import resolve_git
 
 from snappy.core.scripts.definitions.journal import JournalEntry, PendingTransactionError
-from snappy.core.scripts.serialization import serialize_resource
-from snappy.model.script_management.repository_checkout import RepositoryCheckout
-from snappy.model.script_management.repository_journal import (
+from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+from snappy.core.scripts.repositories.journal import (
     RepositoryRecoveryError,
     repository_journal,
 )
-from snappy.model.script_management.repository_operations import RepositoryOperations
+from snappy.core.scripts.repositories.operations import RepositoryOperations
+from snappy.core.scripts.serialization import serialize_resource
 from test.unit.test_script_definitions import REPO
 
 

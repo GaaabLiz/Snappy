@@ -34,6 +34,16 @@ from snappy.core.scripts.exchange.files import (
     verify_exchange_preview,
 )
 from snappy.core.scripts.exchange.importing import ImportedScriptSession
+from snappy.core.scripts.repositories.checkout import RepositoryCheckout
+from snappy.core.scripts.repositories.edits import RepositoryEdits
+from snappy.core.scripts.repositories.exchange import (
+    missing_exchange_references,
+    repository_collision_differences,
+    repository_exchange_collisions,
+    resolve_repository_exchange,
+    verify_repository_snapshot,
+)
+from snappy.core.scripts.repositories.operations import RepositoryOperations
 from snappy.model.script_management.execution_history import (
     LIVE_EXECUTION_PHASES,
     ExecutionSummary,
@@ -56,16 +66,6 @@ from snappy.model.script_management.execution_tree_versions import (
     retained_tree_version,
     retained_tree_versions,
 )
-from snappy.model.script_management.repository_checkout import RepositoryCheckout
-from snappy.model.script_management.repository_edits import RepositoryEdits
-from snappy.model.script_management.repository_exchange import (
-    missing_exchange_references,
-    repository_collision_differences,
-    repository_exchange_collisions,
-    resolve_repository_exchange,
-    verify_repository_snapshot,
-)
-from snappy.model.script_management.repository_operations import RepositoryOperations
 from snappy.view.common.dialogs import (
     choose_detailed_item,
     choose_item,
