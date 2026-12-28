@@ -1059,7 +1059,8 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
 
     target.unlink()
     controller.view.tree_recovery_action.trigger()
-    qtbot.waitUntil(lambda: not journal.exists(), timeout=5000)
+    qtbot.waitUntil(lambda: bool(messages), timeout=5000)
+    assert not journal.exists()
     assert target.read_text() == "original"
     assert stage.exists()
     [version] = retained_tree_versions(history.locks)
