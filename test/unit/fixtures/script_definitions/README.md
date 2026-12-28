@@ -1,6 +1,6 @@
 # Scripts v2 — contratto della fase 1
 
-Il dominio `snappy.domain.script_definitions` e i moduli `serialization` e `validation` sono indipendenti da Qt e dall'archivio v1. Non attivano script, aprono cataloghi o effettuano I/O. La persistenza e l'integrazione con l'appartenenza a cataloghi e profili reali sono responsabilità delle fasi successive.
+Il dominio `snappy.core.scripts.domain` e i moduli `snappy.core.scripts.serialization` e `snappy.core.scripts.validation` sono indipendenti da Qt e dall'archivio v1. Non attivano script, aprono cataloghi o effettuano I/O. La persistenza e l'integrazione con l'appartenenza a cataloghi e profili reali sono responsabilità delle fasi successive.
 
 ## Come leggere le classi
 
