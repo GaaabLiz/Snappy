@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from snappy.core.scripts.domain import PreviousValue, Variable, VariableType
-from snappy.model.script_management.variable_editing import compatible_history, update_variable
+from snappy.core.scripts.editing.variables import compatible_history, update_variable
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 VAR = Variable(

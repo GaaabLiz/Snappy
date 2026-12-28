@@ -6,7 +6,7 @@ import pytest
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.definitions.store import DefinitionStore, RevisionConflict
-from snappy.model.script_management.script_editing import ScriptEditingSession
+from snappy.core.scripts.editing.session import ScriptEditingSession
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

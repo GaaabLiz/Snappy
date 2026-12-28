@@ -1,7 +1,7 @@
 """Keep a file import tied to the exact content the user reviewed."""
 
+from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.model.script_management.exchange_file import verify_exchange_preview
-from snappy.model.script_management.script_editing import ScriptEditingSession
 
 
 class ImportedScriptSession(ScriptEditingSession):

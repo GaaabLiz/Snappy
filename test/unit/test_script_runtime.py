@@ -177,7 +177,7 @@ def test_fresh_runtime_recovers_unfinished_run_without_replaying(qtbot, tmp_path
 
 def test_local_mixed_script_editor_play_and_event(qtbot, monkeypatch, tmp_path):
     from snappy.core.scripts.definitions.draft import DefinitionDraft
-    from snappy.model.script_management.script_editing import ScriptEditingSession
+    from snappy.core.scripts.editing.session import ScriptEditingSession
     from snappy.view import script_editor
     from snappy.view.script_editor import ScriptEditor
 
