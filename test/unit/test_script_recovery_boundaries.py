@@ -11,6 +11,7 @@ from snappy.domain import script_definitions as d
 from snappy.model import catalogue_commands
 from snappy.model.script_management.catalogue_backup import CatalogueBackupHandler
 from snappy.model.script_management.execution_local_copy import (
+    restore_retained_tree_version,
     run_local_backup,
     run_local_replacement,
 )
@@ -233,3 +234,43 @@ def test_recursive_copy_and_zip_omit_library_original(layout):
         assert archive.read("clone/a") == b"original"
         assert not any(b"displaced" == archive.read(name) for name in archive.namelist())
     assert original.retained_path.read_text() == "displaced"
+
+
+@pytest.mark.parametrize("library", [False, True])
+def test_restore_outer_then_backup_excludes_relocated_recovery(layout, library):
+    if library:
+        (layout.source / "a").write_text("displaced")
+        layout.catalogue.install(layout.snapshot, clear_destination=False)
+        [inner] = layout.catalogue.list_retained_originals()
+        inner_path = inner.retained_path
+        expected, preserved = "original", "displaced"
+    else:
+        replace(layout.incoming / "a", layout.source / "a", layout.locks)
+        [inner] = retained_tree_versions(layout.locks)
+        inner_path = inner.recovery_path
+        expected, preserved = "current", "original"
+
+    relative = inner_path.relative_to(layout.source)
+    (layout.source / ".snappy-copy-user").mkdir()
+    replace(layout.incoming, layout.source, layout.locks)
+    outer = next(v for v in retained_tree_versions(layout.locks) if v.destination == layout.source)
+    restore_retained_tree_version(outer.id, TASK, protected=(), locks=layout.locks)
+
+    result = run_local_backup(
+        d.CreateBackup(
+            "backup",
+            "Backup",
+            source=d.TargetSource.LOCAL_FOLDER,
+            local_folder=str(layout.source),
+            backup_directory=str(layout.backups),
+        ),
+        TASK,
+        protected=(),
+        locks=layout.locks,
+    )
+    with ZipFile(result.archive) as archive:
+        assert archive.read("source/a") == expected.encode()
+        assert "source/.snappy-copy-user/" in archive.namelist()
+        assert f"source/{relative.as_posix()}" not in archive.namelist()
+        assert all(archive.read(name) != preserved.encode() for name in archive.namelist())
+    assert (outer.recovery_path / relative).read_text() == preserved

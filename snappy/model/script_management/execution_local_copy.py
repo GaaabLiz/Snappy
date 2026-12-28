@@ -342,7 +342,12 @@ def restore_retained_tree_version(version_id, task, *, protected, locks):
         destination=str(version.destination),
     )
     return run_local_replacement(
-        action, task, protected=protected, locks=locks, allow_kind_change=True, restore_recovery=True
+        action,
+        task,
+        protected=protected,
+        locks=locks,
+        allow_kind_change=True,
+        restore_recovery=True,
     )
 
 
