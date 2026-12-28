@@ -7,8 +7,9 @@ from zipfile import ZipFile
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.actions import archives as execution_zip
+from snappy.core.scripts.actions import local_copy as execution_local_copy
 from snappy.core.scripts.recovery.tree_versions import retained_tree_versions
-from snappy.model.script_management import execution_local_copy, execution_zip
 
 
 @pytest.mark.parametrize("kind", ["copy", "zip"])

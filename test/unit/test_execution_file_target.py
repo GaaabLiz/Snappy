@@ -3,7 +3,7 @@ from contextlib import contextmanager
 import pytest
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_file_target import resolve_file_target
+from snappy.core.scripts.actions.file_target import resolve_file_target
 
 
 def test_local_and_working_directory_targets(tmp_path):

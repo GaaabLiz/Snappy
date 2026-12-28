@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 from snappy.core.scripts import domain as d
-from snappy.model.script_management import execution_local_copy, execution_zip
+from snappy.core.scripts.actions import local_copy as execution_local_copy
+from snappy.core.scripts.actions import archives as execution_zip
 
 root = Path(sys.argv[1])
 kind = sys.argv[2]

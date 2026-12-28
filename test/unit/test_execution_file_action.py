@@ -5,12 +5,12 @@ from uuid import uuid4
 import pytest
 
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.history.store import ExecutionHistory
-from snappy.core.scripts.recovery.publication import ExecutionPublications
-from snappy.model.script_management.execution_file_action import (
+from snappy.core.scripts.actions.files import (
     FileActionCancelled,
     FileActionHandler,
 )
+from snappy.core.scripts.history.store import ExecutionHistory
+from snappy.core.scripts.recovery.publication import ExecutionPublications
 
 
 def test_publish_file_action_records_recovery_copy(tmp_path):

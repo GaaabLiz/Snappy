@@ -12,6 +12,19 @@ from pylizlib.qt.processes import CommandCancelled, CommandError, CommandResult
 from PySide6.QtCore import QObject, QRunnable, Qt, Signal
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.actions.archives import ZipExtractionResult, run_zip_extraction
+from snappy.core.scripts.actions.file_target import resolve_file_target
+from snappy.core.scripts.actions.files import (
+    FileActionCancelled,
+    FileActionHandler,
+    FileActionResult,
+)
+from snappy.core.scripts.actions.local_copy import (
+    LocalBackupResult,
+    LocalReplacementResult,
+    run_local_backup,
+    run_local_replacement,
+)
 from snappy.core.scripts.execution.directory import select_working_directory
 from snappy.core.scripts.execution.output import (
     FileBackedText,
@@ -37,21 +50,8 @@ from snappy.model.script_management.event_capture import (
 from snappy.model.script_management.event_capture import (
     verify_event_snapshot as verify_captured_snapshot,
 )
-from snappy.model.script_management.execution_file_action import (
-    FileActionCancelled,
-    FileActionHandler,
-    FileActionResult,
-)
-from snappy.model.script_management.execution_file_target import resolve_file_target
-from snappy.model.script_management.execution_local_copy import (
-    LocalBackupResult,
-    LocalReplacementResult,
-    run_local_backup,
-    run_local_replacement,
-)
 from snappy.model.script_management.execution_pool import ExecutionPool
 from snappy.model.script_management.execution_shell import ShellActionHandler
-from snappy.model.script_management.execution_zip import ZipExtractionResult, run_zip_extraction
 
 
 class _WorkerSignals(QObject):

@@ -6,6 +6,7 @@ from zipfile import ZipFile
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.actions import local_copy as execution_local_copy
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.core.scripts.recovery import tree_cleanup as execution_tree_cleanup
@@ -20,7 +21,6 @@ from snappy.core.scripts.recovery.tree_versions import (
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 from snappy.model.catalogue_commands import sync_snapshot
-from snappy.model.script_management import execution_local_copy
 from snappy.model.script_management.execution_service import ExecutionService
 
 
@@ -186,7 +186,7 @@ def test_replacement_rejects_a_source_tree_changed_during_copy(tmp_path, monkeyp
 
 
 def test_replacement_stop_during_large_file_copy_keeps_old_target(tmp_path, monkeypatch):
-    from snappy.model.script_management.execution_file_action import FileActionCancelled
+    from snappy.core.scripts.actions.files import FileActionCancelled
 
     source_dir = tmp_path / "source"
     source_dir.mkdir()
@@ -341,7 +341,7 @@ def test_retained_tree_size_scan_can_be_cancelled(tmp_path):
 
 
 def test_manual_restore_retains_the_current_destination(tmp_path):
-    from snappy.model.script_management.execution_local_copy import restore_retained_tree_version
+    from snappy.core.scripts.actions.local_copy import restore_retained_tree_version
 
     target, _, locks = _replace_existing_entry(tmp_path)
     [previous] = retained_tree_versions(locks)
@@ -368,10 +368,10 @@ def test_manual_restore_retains_the_current_destination(tmp_path):
 
 @pytest.mark.parametrize("previous_is_directory", [False, True])
 def test_restore_zip_previous_version_allows_entry_kind_changes(tmp_path, previous_is_directory):
-    from snappy.model.script_management.execution_local_copy import (
+    from snappy.core.scripts.actions.archives import run_zip_extraction
+    from snappy.core.scripts.actions.local_copy import (
         restore_retained_tree_version,
     )
-    from snappy.model.script_management.execution_zip import run_zip_extraction
 
     destination = tmp_path / "destination"
     destination.mkdir()
