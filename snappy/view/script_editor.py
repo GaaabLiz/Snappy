@@ -47,6 +47,7 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.graph import check_links, inputs, outputs
 from snappy.model.script_management.definition_draft import AutomationChoiceRequired
 from snappy.model.script_management.definition_store import (
     DefinitionKind,
@@ -55,7 +56,6 @@ from snappy.model.script_management.definition_store import (
     SnapshotConflict,
 )
 from snappy.model.script_management.dependencies import DependencyStatus, analyze_dependencies
-from snappy.model.script_management.node_data import check_links, inputs, outputs
 from snappy.model.script_management.script_editing import ScriptEditingSession
 from snappy.model.script_management.validation import (
     ScriptTemplateValidationError,

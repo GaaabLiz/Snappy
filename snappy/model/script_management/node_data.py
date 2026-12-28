@@ -1,4 +1,4 @@
-"""Fixed port types, data graph validation, and field expression resolution."""
+"""Field expression editing and action resolution."""
 
 import json
 import re
@@ -7,100 +7,19 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.domain import NodeValueType as T
+from snappy.core.scripts.graph import compatible, inputs, outputs
 from snappy.model.script_management.execution_output import (
     LINKED_OUTPUT_LIMIT_MESSAGE,
     MAX_LINKED_OUTPUT_BYTES,
     FileBackedText,
 )
 
-T = d.NodeValueType
-FILE_ACTIONS = (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson)
-INPUTS = {
-    d.ShowAlert: {"message": T.STRING},
-    d.ReplaceText: {"path": T.PATH, "find": T.STRING, "replacement": T.STRING},
-    d.ReplaceRegex: {
-        "path": T.PATH,
-        "pattern": T.STRING,
-        "replacement": T.STRING,
-        "first_only": T.BOOLEAN,
-    },
-    d.SetIni: {"path": T.PATH, "section": T.STRING, "key": T.STRING, "value": T.STRING},
-    d.SetJson: {"path": T.PATH, "key": T.STRING, "value": (T.STRING, T.NUMBER, T.BOOLEAN)},
-    d.CreateBackup: {"snapshot": T.SNAPSHOT},
-    d.ExtractZip: {"archive": T.PATH},
-    d.ReplaceLocalEntry: {"source_directory": T.PATH},
-}
 REFERENCE_TOKEN = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
 
 
 def _noop():
     return None
-
-
-def inputs(node):
-    return INPUTS.get(type(node), {})
-
-
-def outputs(node):
-    if isinstance(node, d.InputNode):
-        return {"value": node.value_type}
-    if isinstance(node, d.RunCommand):
-        return {"output": T.STRING, "exit_code": T.NUMBER}
-    if isinstance(node, FILE_ACTIONS):
-        return {"path": T.PATH, "changed": T.BOOLEAN}
-    if isinstance(node, d.CreateBackup):
-        return {"archive": T.PATH}
-    if isinstance(node, d.ExtractZip):
-        return {"directory": T.PATH}
-    return {}
-
-
-def compatible(source, target):
-    if target is T.STRING:
-        return True
-    if isinstance(target, tuple):
-        return source in target
-    return source is target
-
-
-def check_links(nodes, links):
-    by_id = {node.id: (index, node) for index, node in enumerate(nodes)}
-    seen = set()
-    for link in links:
-        source = by_id.get(link.source_id)
-        target = by_id.get(link.target_id)
-        if source is None or target is None or source[0] >= target[0]:
-            raise ValueError("Data links must point from an earlier node to a later node")
-        if link in seen:
-            raise ValueError("Duplicate data link")
-        seen.add(link)
-        if not any(
-            compatible(output, field)
-            for output in outputs(source[1]).values()
-            for field in inputs(target[1]).values()
-        ):
-            raise ValueError("These nodes have no compatible data ports")
-
-
-def validate_graph(script):
-    check_links(script.nodes, script.data_links)
-    nodes = {node.id: node for node in script.nodes}
-    seen = set()
-    for binding in script.field_bindings:
-        target = inputs(nodes.get(binding.node_id)).get(binding.field)
-        key = (binding.node_id, binding.field)
-        if target is None or key in seen:
-            raise ValueError("Invalid or duplicate bound field")
-        seen.add(key)
-        refs = [part for part in binding.parts if isinstance(part, d.OutputReference)]
-        if not refs or (target is not T.STRING and len(binding.parts) != 1):
-            raise ValueError("This field requires one compatible output")
-        for ref in refs:
-            if d.DataLink(ref.node_id, binding.node_id) not in script.data_links:
-                raise ValueError("Connect the output to this node before using it")
-            output = outputs(nodes[ref.node_id]).get(ref.output)
-            if output is None or not compatible(output, target):
-                raise ValueError("The output type is incompatible with the field")
 
 
 def aliases(script: d.Script) -> dict[d.OutputReference, str]:
