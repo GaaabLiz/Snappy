@@ -9,46 +9,20 @@ from pylizlib.core.log.run_logs import RunLogStore
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.actions.archives import ZipExtractionResult, run_zip_extraction
-from snappy.core.scripts.actions.file_target import resolve_file_target
 from snappy.core.scripts.actions.files import (
     FileActionCancelled,
-    FileActionHandler,
-    FileActionResult,
-)
-from snappy.core.scripts.actions.local_copy import (
-    LocalBackupResult,
-    LocalReplacementResult,
-    run_local_backup,
-    run_local_replacement,
-)
-from snappy.core.scripts.actions.shell import ShellActionHandler
-from snappy.core.scripts.catalogue.access import (
-    CatalogueActionCancelled,
-    run_catalogue_action,
-)
-from snappy.core.scripts.catalogue.associations import run_associated_action
-from snappy.core.scripts.catalogue.backup import (
-    CatalogueBackupHandler,
-    ScriptBackupResult,
 )
 from snappy.core.scripts.events.capture import (
     verify_event_snapshot as verify_captured_snapshot,
 )
 from snappy.core.scripts.execution.contracts import (
-    CommandCancelled,
-    CommandError,
     CommandExecutor,
-    CommandResult,
     ExecutionObserver,
     ExecutionScheduler,
 )
 from snappy.core.scripts.execution.directory import select_working_directory
+from snappy.core.scripts.execution.dispatch import ActionDispatcher
 from snappy.core.scripts.execution.interaction import capture_snapshot_input
-from snappy.core.scripts.execution.output import (
-    FileBackedText,
-    command_output_encoding,
-)
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.execution.resolution import resolve_action
 from snappy.core.scripts.execution.scheduling import (
@@ -58,8 +32,6 @@ from snappy.core.scripts.execution.scheduling import (
     validate_actions,
 )
 from snappy.core.scripts.history.store import ExecutionHistory
-from snappy.core.scripts.recovery.deferred import DeferredPublication
-from snappy.core.scripts.recovery.publication import ExecutionPublications
 
 
 class ExecutionEngine:
@@ -190,304 +162,31 @@ class ExecutionEngine:
             state["lease"] = lease
             state["capture_context"] = capture_context
             state["phase"] = "running"
-            actions = [
-                node
-                for node in prepared.execution.script.nodes
-                if isinstance(node, (d.Action, d.InputNode))
-            ]
-            values = {}
-            linked_command_outputs = {
-                part.node_id
-                for binding in prepared.execution.script.field_bindings
-                for part in binding.parts
-                if isinstance(part, d.OutputReference) and part.output == "output"
-            }
-            outputs = {node.id: "" for node in actions}
-            details = {node.id: "" for node in actions}
-            truncated = {node.id: False for node in actions}
-            indices = {node.id: index for index, node in enumerate(actions)}
-            state["outputs"] = outputs
-            state["details"] = details
-            state["truncated"] = truncated
-
-            def emit_output(node_id, text):
-                remaining = max(0, 65536 - len(outputs[node_id]))
-                outputs[node_id] += text[:remaining]
-                truncated[node_id] |= len(text) > remaining
-                self.observer.output(run_id, node_id, text)
-                node = next(item for item in actions if item.id == node_id)
-                lease.update_action(
-                    d.ActionResult(
-                        node.id, node.name, d.ActionStatus.RUNNING, output=outputs[node.id]
-                    )
-                )
-
-            handler = ShellActionHandler(
-                prepared, directory.path, output=emit_output, runner=self.executor
-            )
-
-            def run_action(action, task):
-                def check_stop():
-                    if task.is_cancelled:
-                        raise FileActionCancelled("Script action cancelled")
-
-                lease.update_action(
-                    d.ActionResult(
-                        action.id, action.name, d.ActionStatus.RUNNING, output=outputs[action.id]
-                    )
-                )
-                handler.on_terminal = lambda session: self.observer.terminal_requested(
-                    run_id, action.id, session
-                )
-                try:
-                    action, snapshot_value = resolve_action(
-                        prepared.execution.script, action, values, check_stop=check_stop
-                    )
-                    if isinstance(action, d.RunCommand):
-                        output_reference = d.OutputReference(action.id, "output")
-                        code_reference = d.OutputReference(action.id, "exit_code")
-                        linked_output = action.id in linked_command_outputs
-                        linked_text = (
-                            FileBackedText(
-                                self.logs.paths(capture.identifier, indices[action.id])["stdout"],
-                                command_output_encoding(handler.commands[action.command_id]),
-                            )
-                            if linked_output
-                            else None
-                        )
-                        with capture.open_command(indices[action.id]) as stream:
-                            handler.stream_output = lambda node_id, name, data: stream(name, data)
-                            try:
-                                value = handler(action, task)
-                            except CommandError as failure:
-                                if failure.code is not None:
-                                    values[code_reference] = failure.code
-                                    if linked_text is not None:
-                                        values[output_reference] = linked_text
-                                raise
-                        values[code_reference] = value.exit_code
-                        if linked_text is not None:
-                            values[output_reference] = linked_text
-                    elif isinstance(action, d.ExtractZip):
-                        value = run_zip_extraction(
-                            action,
-                            directory.path,
-                            task,
-                            protected=(*self.protected, *self.storage_paths),
-                            locks=self.history.locks,
-                        )
-                    elif isinstance(action, d.ReplaceLocalEntry) or (
-                        isinstance(action, d.CreateBackup)
-                        and action.source is d.TargetSource.LOCAL_FOLDER
-                    ):
-                        operation_arguments = {
-                            "locks": self.history.locks,
-                            "protected": (
-                                *self.protected,
-                                *self.storage_paths,
-                                directory.path / ".snappy-execution",
-                            ),
-                        }
-                        if isinstance(action, d.ReplaceLocalEntry):
-                            value = run_local_replacement(action, task, **operation_arguments)
-                        else:
-                            retained_original_entries = ()
-                            catalogue = state["current_catalogue"]
-                            if not action.include_previous_versions and catalogue is not None:
-                                retained_originals = run_catalogue_action(
-                                    catalogue,
-                                    catalogue.list_retained_originals,
-                                    is_cancelled=lambda: task.is_cancelled,
-                                    on_update=lambda update: self.observer.catalogue_update(
-                                        run_id, action.id, update
-                                    ),
-                                )
-                                retained_original_entries = tuple(
-                                    (record.retained_path, record.device, record.inode)
-                                    for record in retained_originals
-                                )
-                            value = run_local_backup(
-                                action,
-                                task,
-                                **operation_arguments,
-                                retained_original_entries=retained_original_entries,
-                            )
-                    elif isinstance(action, d.CreateBackup):
-                        if self.resolve_catalogue is None:
-                            raise ValueError("Catalogue service is unavailable")
-                        backup = CatalogueBackupHandler(
-                            self.resolve_catalogue,
-                            prepared.execution.context,
-                            verify_event_snapshot=self.verify_event_snapshot,
-                            retained_tree_locks=self.history.locks,
-                            on_update=lambda update: self.observer.catalogue_update(
-                                run_id, action.id, update
-                            ),
-                        )
-                        value = (
-                            backup(action, task, snapshot_value=snapshot_value)
-                            if snapshot_value is not None
-                            else backup(action, task)
-                        )
-                    else:
-                        target = action.target
-                        associated = (
-                            target is not None and target.location is d.FileLocation.SNAPSHOT_FOLDER
-                        )
-                        publication = (
-                            DeferredPublication(self.history, run_id, action.id)
-                            if associated
-                            else ExecutionPublications(self.history)
-                        )
-                        protected = (*self.protected, *self.storage_paths)
-                        resolve_catalogue = self.resolve_catalogue
-                        if associated and resolve_catalogue is not None:
-                            catalogue_id = (
-                                target.catalogue_id
-                                if target.association_source
-                                is d.AssociationSource.CONFIGURED_SNAPSHOT
-                                else prepared.execution.context.catalogue_id
-                                if prepared.execution.context is not None
-                                else ""
-                            )
-                            selected_catalogue = resolve_catalogue(catalogue_id)
-                            if selected_catalogue is None:
-                                raise ValueError("The selected catalogue is unavailable")
-                            protected = (*protected, selected_catalogue.path_catalogue)
-                        association_scope = None
-                        resolve_association = self.association_scope
-                        if resolve_association is not None:
-
-                            def association_scope(item):
-                                return resolve_association(item, prepared.execution.context)
-
-                        file_handler = FileActionHandler(
-                            publication,
-                            run_id,
-                            directory.path,
-                            protected=protected,
-                            association_scope=association_scope,
-                            confirmed_targets=state["confirmed_targets"],
-                        )
-                        try:
-                            if associated and resolve_catalogue is not None:
-
-                                def edit_associated(folder):
-                                    relative = d.FileTarget(
-                                        d.FileLocation.WORKING_DIRECTORY, target.path
-                                    )
-                                    with resolve_file_target(relative, folder) as path:
-                                        local = replace(
-                                            action,
-                                            target=d.FileTarget(d.FileLocation.LOCAL, str(path)),
-                                        )
-                                        return file_handler(local, task)
-
-                                def resolve_selected(identity):
-                                    current = resolve_catalogue(identity)
-                                    return current if current is selected_catalogue else None
-
-                                value = run_associated_action(
-                                    target,
-                                    prepared.execution.context,
-                                    resolve_selected,
-                                    edit_associated,
-                                    is_cancelled=lambda: task.is_cancelled,
-                                    verify_event_snapshot=self.verify_event_snapshot,
-                                    on_update=lambda update: self.observer.catalogue_update(
-                                        run_id, action.id, update
-                                    ),
-                                )
-                            else:
-                                value = file_handler(action, task)
-                        finally:
-                            if isinstance(publication, DeferredPublication):
-                                publication.flush()
-                except (CommandCancelled, FileActionCancelled, CatalogueActionCancelled):
-                    lease.update_action(
-                        d.ActionResult(
-                            action.id,
-                            action.name,
-                            d.ActionStatus.CANCELLED,
-                            output=outputs[action.id],
-                        )
-                    )
-                    raise
-                except Exception as failure:
-                    details[action.id] = str(failure)
-                    if isinstance(failure, CommandError) and failure.code is not None:
-                        details[action.id] += f" Exit code: {failure.code}"
-                    lease.update_action(
-                        d.ActionResult(
-                            action.id,
-                            action.name,
-                            d.ActionStatus.FAILED,
-                            detail=details[action.id],
-                            output=outputs[action.id],
-                        )
-                    )
-                    raise
-                if isinstance(value, CommandResult):
-                    details[action.id] = f"Exit code: {value.exit_code}"
-                elif isinstance(value, ZipExtractionResult):
-                    values[d.OutputReference(action.id, "directory")] = str(value.directory)
-                    details[action.id] = f"Extracted to: {value.directory}"
-                    if value.recovery_path:
-                        details[action.id] += f"; previous versions: {value.recovery_path}"
-                elif isinstance(value, LocalReplacementResult):
-                    details[action.id] = f"Copied to: {value.path}"
-                    if value.recovery_path:
-                        details[action.id] += f"; previous version: {value.recovery_path}"
-                elif isinstance(value, LocalBackupResult) and value.archive is None:
-                    details[action.id] = (
-                        f"Backup skipped because the folder does not exist: {value.source}"
-                    )
-                elif isinstance(value, (ScriptBackupResult, LocalBackupResult)):
-                    values[d.OutputReference(action.id, "archive")] = str(value.archive)
-                    details[action.id] = f"Backup archive: {value.archive}"
-                elif isinstance(value, FileActionResult):
-                    values[d.OutputReference(action.id, "path")] = str(value.path)
-                    values[d.OutputReference(action.id, "changed")] = value.changed
-                    details[action.id] = f"File: {value.path}"
-                    if value.recovery_path:
-                        details[action.id] += f"; recovery copy: {value.recovery_path}"
-                    elif not value.changed:
-                        details[action.id] += "; unchanged"
-                if truncated[action.id]:
-                    details[action.id] += " (output preview truncated; see logs)"
-                status = (
-                    d.ActionStatus.CANCELLED
-                    if task.is_cancelled
-                    and not isinstance(
-                        value,
-                        (
-                            CommandResult,
-                            FileActionResult,
-                            ScriptBackupResult,
-                            ZipExtractionResult,
-                            LocalBackupResult,
-                            LocalReplacementResult,
-                        ),
-                    )
-                    else d.ActionStatus.COMPLETED
-                )
-                lease.update_action(
-                    d.ActionResult(
-                        action.id,
-                        action.name,
-                        status,
-                        detail=details[action.id],
-                        output=outputs[action.id],
-                    )
-                )
-                return value
-
             try:
+                dispatcher = ActionDispatcher(
+                    prepared,
+                    directory,
+                    lease,
+                    capture,
+                    executor=self.executor,
+                    observer=self.observer,
+                    history=self.history,
+                    logs=self.logs,
+                    protected=lambda: (*self.protected, *self.storage_paths),
+                    catalogue=state["current_catalogue"],
+                    confirmed_targets=state["confirmed_targets"],
+                    resolve_catalogue=self.resolve_catalogue,
+                    verify_event_snapshot=self.verify_event_snapshot,
+                    association_scope=self.association_scope,
+                )
                 state.update(
+                    outputs=dispatcher.outputs,
+                    details=dispatcher.details,
+                    truncated=dispatcher.truncated,
                     prepared=prepared,
-                    run_action=run_action,
-                    values=values,
-                    segments=execution_segments(actions),
+                    run_action=dispatcher,
+                    values=dispatcher.values,
+                    segments=execution_segments(dispatcher.actions),
                     results={},
                     errors=False,
                 )
