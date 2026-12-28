@@ -11,6 +11,10 @@ from pylizlib.core.data.gen import gen_random_string
 from pylizlib.core.os.system import get_system_username
 
 from snappy.application.i18n import tr
+from snappy.core.scripts.recovery.sources import exclude_script_recovery
+from snappy.core.scripts.recovery.tree_versions import (
+    retained_tree_exclusion_entries,
+)
 from snappy.core.snap import (
     BackupType,
     Snapshot,
@@ -22,10 +26,6 @@ from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.domain.data import SnapshotFormData
 from snappy.model.associated_folders import delete_associated_folders, install_confirmed_snapshot
 from snappy.model.history import ActionCategory, ActionType, log_action
-from snappy.model.script_management.execution_tree_versions import (
-    retained_tree_exclusion_entries,
-)
-from snappy.model.script_management.recovery_sources import exclude_script_recovery
 
 if TYPE_CHECKING:
     from snappy.core.snap.operations.sync import SnapshotSyncPlan

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pylizlib.core.os.filesystem.tree import exclude_source_directories
 
-from snappy.model.script_management.execution_tree_versions import retained_tree_exclusion_entries
+from snappy.core.scripts.recovery.tree_versions import retained_tree_exclusion_entries
 
 
 def exclude_script_recovery(

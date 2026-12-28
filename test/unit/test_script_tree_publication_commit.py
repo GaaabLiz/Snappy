@@ -10,7 +10,7 @@ import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management import execution_tree_publication
+from snappy.core.scripts.recovery import tree_publication as execution_tree_publication
 from snappy.model.script_management.execution_local_copy import run_local_replacement
 from snappy.model.script_management.execution_zip import run_zip_extraction
 
@@ -92,11 +92,11 @@ def test_late_write_before_journal_commit_remains_in_recovery_copy(tmp_path, mon
 @pytest.mark.skipif(os.name == "nt", reason="Windows sharing flags prevent this open-handle race.")
 @pytest.mark.parametrize("kind", ["copy", "zip"])
 def test_rollback_cleanup_keeps_late_write_in_registered_recovery_copy(tmp_path, monkeypatch, kind):
-    from snappy.model.script_management import execution_local_copy, execution_zip
-    from snappy.model.script_management.execution_tree_versions import (
+    from snappy.core.scripts.recovery.tree_versions import (
         delete_retained_tree_version,
         retained_tree_versions,
     )
+    from snappy.model.script_management import execution_local_copy, execution_zip
 
     destination = tmp_path / "destination"
     destination.mkdir()
@@ -185,8 +185,8 @@ def test_rollback_cleanup_keeps_late_write_in_registered_recovery_copy(tmp_path,
 def test_retained_version_registration_failure_remains_visible_and_retryable(
     tmp_path, monkeypatch, kind
 ):
-    from snappy.model.script_management import execution_tree_versions
-    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+    from snappy.core.scripts.recovery import tree_versions as execution_tree_versions
+    from snappy.core.scripts.recovery.tree_versions import retained_tree_versions
 
     destination = tmp_path / "destination"
     destination.mkdir()
@@ -341,7 +341,7 @@ def test_recovery_preserves_edited_published_tree(
 
 
 def test_retained_version_registration_is_idempotent_after_recovery(tmp_path, monkeypatch):
-    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+    from snappy.core.scripts.recovery.tree_versions import retained_tree_versions
 
     destination = tmp_path / "destination"
     destination.mkdir()
@@ -380,7 +380,7 @@ def test_retained_version_registration_is_idempotent_after_recovery(tmp_path, mo
 
 
 def test_partial_zip_rollback_retains_only_an_entry_that_reached_publication(tmp_path, monkeypatch):
-    from snappy.model.script_management.execution_tree_versions import retained_tree_versions
+    from snappy.core.scripts.recovery.tree_versions import retained_tree_versions
 
     locks = tmp_path / "locks"
     locks.mkdir()

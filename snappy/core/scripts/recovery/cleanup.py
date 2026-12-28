@@ -15,11 +15,11 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 from snappy.core.scripts.domain import ExecutionStatus
 from snappy.core.scripts.execution.directory import working_directories_overlap
 from snappy.core.scripts.history.store import ExecutionHistory
-from snappy.model.script_management.execution_tree_cleanup import (
+from snappy.core.scripts.recovery.tree_cleanup import (
     ReparsePointError,
     remove_directory_tree,
 )
-from snappy.model.script_management.execution_tree_cleanup import (
+from snappy.core.scripts.recovery.tree_cleanup import (
     is_reparse_point as _is_reparse_point,
 )
 

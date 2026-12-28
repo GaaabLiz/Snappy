@@ -14,6 +14,10 @@ from snappy.application.app import AppSettings, app, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.client_paths import ensure_client_paths
 from snappy.core.scripts.domain import EventType as Trigger
+from snappy.core.scripts.recovery.tree_versions import (
+    delete_catalogue_retained_original,
+    retained_tree_exclusion_entries,
+)
 from snappy.core.snap import BackupType, Snapshot, SnapshotInstallationPlan
 from snappy.domain.data import DuplicateMode, SnappySnapshotData, SnapshotFormData
 from snappy.model import catalogue_commands, catalogue_transfer
@@ -32,10 +36,6 @@ from snappy.model.script_management.event_bridge import (
 )
 from snappy.model.script_management.event_bridge import (
     with_catalogue_event as with_script_event,
-)
-from snappy.model.script_management.execution_tree_versions import (
-    delete_catalogue_retained_original,
-    retained_tree_exclusion_entries,
 )
 from snappy.view.catalogue import RetainedOriginalsDialog, SnapshotCatalogueWidget
 from snappy.view.catalogue_imp_dialog import DialogConfig

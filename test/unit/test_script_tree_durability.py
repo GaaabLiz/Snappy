@@ -6,7 +6,7 @@ import stat
 import pytest
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 
-from snappy.model.script_management import execution_tree_publication as publication
+from snappy.core.scripts.recovery import tree_publication as publication
 from snappy.model.script_management.execution_file_action import FileActionCancelled
 
 

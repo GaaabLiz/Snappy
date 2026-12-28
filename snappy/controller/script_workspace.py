@@ -42,6 +42,19 @@ from snappy.core.scripts.history.store import (
     ExecutionSummary,
 )
 from snappy.core.scripts.recovery.publication import ExecutionPublications
+from snappy.core.scripts.recovery.tree_publication import (
+    pending_tree_publications,
+    recover_tree_publication,
+    recover_tree_publications,
+)
+from snappy.core.scripts.recovery.tree_versions import (
+    RetainedTreeSizeCancelled,
+    delete_retained_tree_version,
+    measure_retained_tree_version_size,
+    remove_retained_tree_version_reference,
+    retained_tree_version,
+    retained_tree_versions,
+)
 from snappy.core.scripts.repositories.checkout import RepositoryCheckout
 from snappy.core.scripts.repositories.edits import RepositoryEdits
 from snappy.core.scripts.repositories.exchange import (
@@ -53,19 +66,6 @@ from snappy.core.scripts.repositories.exchange import (
 )
 from snappy.core.scripts.repositories.operations import RepositoryOperations
 from snappy.model.script_management.execution_local_copy import restore_retained_tree_version
-from snappy.model.script_management.execution_tree_publication import (
-    pending_tree_publications,
-    recover_tree_publication,
-    recover_tree_publications,
-)
-from snappy.model.script_management.execution_tree_versions import (
-    RetainedTreeSizeCancelled,
-    delete_retained_tree_version,
-    measure_retained_tree_version_size,
-    remove_retained_tree_version_reference,
-    retained_tree_version,
-    retained_tree_versions,
-)
 from snappy.view.common.dialogs import (
     choose_detailed_item,
     choose_item,

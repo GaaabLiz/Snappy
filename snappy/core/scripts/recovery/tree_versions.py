@@ -14,17 +14,17 @@ from pylizlib.core.os.filesystem.durability import sync_directory
 from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
-from snappy.core.scripts.storage.locking import repository_lock
-from snappy.core.snap import SnapshotCatalogue
-from snappy.core.snap.storage.coordination import catalogue_access
-from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
-from snappy.model.script_management.execution_tree_cleanup import remove_directory_tree
-from snappy.model.script_management.execution_tree_publication import (
+from snappy.core.scripts.recovery.tree_cleanup import remove_directory_tree
+from snappy.core.scripts.recovery.tree_identity import (
     _identity,
     _paths,
     _valid_tree_identity,
     _verify_stage,
 )
+from snappy.core.scripts.storage.locking import repository_lock
+from snappy.core.snap import SnapshotCatalogue
+from snappy.core.snap.storage.coordination import catalogue_access
+from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
 
 _REGISTRY_NAME = "tree-retained-versions.json"
 _REGISTRY_VERSION = 1

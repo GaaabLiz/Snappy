@@ -17,20 +17,20 @@ from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical_system_path
 
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.storage.paths import relative_entry_parts
-from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
-from snappy.model.script_management.execution_file_action import FileActionCancelled
-from snappy.model.script_management.execution_tree_publication import (
+from snappy.core.scripts.recovery.tree_publication import (
     _descriptor_matches,
     capture_destination,
     publish_tree,
 )
-from snappy.model.script_management.execution_tree_versions import (
+from snappy.core.scripts.recovery.tree_versions import (
     registered_tree_stage_identities,
     retained_tree_exclusion_entries,
     retained_tree_exclusion_paths,
     retained_tree_version,
 )
+from snappy.core.scripts.storage.paths import relative_entry_parts
+from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
+from snappy.model.script_management.execution_file_action import FileActionCancelled
 
 
 @dataclass(frozen=True)
