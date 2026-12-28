@@ -9,13 +9,13 @@ from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner
 from PySide6.QtCore import QObject, Signal
 
-from snappy.model.script_management.execution_cleanup import clean_expired_directories
-from snappy.model.script_management.execution_deferred_publication import (
+from snappy.core.scripts.history.retention import expire_execution_logs
+from snappy.core.scripts.history.store import ExecutionHistory
+from snappy.core.scripts.recovery.deferred import (
     recover_deferred_publications,
 )
-from snappy.model.script_management.execution_history import ExecutionHistory
-from snappy.model.script_management.execution_log_retention import expire_execution_logs
-from snappy.model.script_management.execution_publication import ExecutionPublications
+from snappy.core.scripts.recovery.publication import ExecutionPublications
+from snappy.model.script_management.execution_cleanup import clean_expired_directories
 from snappy.model.script_management.execution_tree_publication import (
     pending_tree_publications,
     recover_tree_publications,

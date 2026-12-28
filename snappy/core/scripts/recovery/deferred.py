@@ -7,7 +7,7 @@ from pathlib import Path
 from pylizlib.core.os.filesystem.atomic import AtomicFile
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
-from snappy.model.script_management.execution_publication import ExecutionPublications
+from snappy.core.scripts.recovery.publication import ExecutionPublications
 
 
 class DeferredPublication:

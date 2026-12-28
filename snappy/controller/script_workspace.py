@@ -34,6 +34,14 @@ from snappy.core.scripts.exchange.files import (
     verify_exchange_preview,
 )
 from snappy.core.scripts.exchange.importing import ImportedScriptSession
+from snappy.core.scripts.history.inspection import (
+    inspect_execution,
+)
+from snappy.core.scripts.history.store import (
+    LIVE_EXECUTION_PHASES,
+    ExecutionSummary,
+)
+from snappy.core.scripts.recovery.publication import ExecutionPublications
 from snappy.core.scripts.repositories.checkout import RepositoryCheckout
 from snappy.core.scripts.repositories.edits import RepositoryEdits
 from snappy.core.scripts.repositories.exchange import (
@@ -44,15 +52,7 @@ from snappy.core.scripts.repositories.exchange import (
     verify_repository_snapshot,
 )
 from snappy.core.scripts.repositories.operations import RepositoryOperations
-from snappy.model.script_management.execution_history import (
-    LIVE_EXECUTION_PHASES,
-    ExecutionSummary,
-)
-from snappy.model.script_management.execution_inspection import (
-    inspect_execution,
-)
 from snappy.model.script_management.execution_local_copy import restore_retained_tree_version
-from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.execution_tree_publication import (
     pending_tree_publications,
     recover_tree_publication,

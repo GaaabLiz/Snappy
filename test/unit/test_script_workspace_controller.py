@@ -13,7 +13,7 @@ from snappy.core.scripts.definitions.store import (
     LocalEnvironment,
 )
 from snappy.core.scripts.execution.preparation import prepare_execution
-from snappy.model.script_management.execution_history import ExecutionHistory
+from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.model.script_management.execution_service import ExecutionService
 
 
@@ -938,7 +938,7 @@ def test_history_reviews_previously_dismissed_publication(qtbot, tmp_path, monke
 
     from pylizlib.core.os.filesystem.text_replacement import replace_text_files
 
-    from snappy.model.script_management.execution_publication import ExecutionPublications
+    from snappy.core.scripts.recovery.publication import ExecutionPublications
 
     store, history, service = setup_workspace(tmp_path)
     run = prepare_execution(store, "job", "play").execution

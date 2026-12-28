@@ -5,8 +5,8 @@ from uuid import uuid4
 from pylizlib.core.log.run_logs import RunLogStore
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_history import ExecutionHistory
-from snappy.model.script_management.execution_log_retention import expire_execution_logs
+from snappy.core.scripts.history.retention import expire_execution_logs
+from snappy.core.scripts.history.store import ExecutionHistory
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 SCRIPT = d.Script(

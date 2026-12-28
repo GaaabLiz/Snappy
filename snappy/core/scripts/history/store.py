@@ -22,6 +22,7 @@ from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.recovery.publication import ExecutionPublications
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 
 LIVE_EXECUTION_PHASES = frozenset(
@@ -570,8 +571,6 @@ class ExecutionHistory:
         if now.utcoffset() is None:
             raise ValueError("Current time must be timezone aware")
         from pylizlib.core.log.run_logs import RunLogStore
-
-        from snappy.model.script_management.execution_publication import ExecutionPublications
 
         publications = ExecutionPublications(self)
         log_store = None

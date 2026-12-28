@@ -4,9 +4,9 @@ from uuid import uuid4
 from pylizlib.core.os.filesystem.text_replacement import replace_text_files
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.execution_deferred_publication import DeferredPublication
-from snappy.model.script_management.execution_history import ExecutionHistory
-from snappy.model.script_management.execution_publication import ExecutionPublications
+from snappy.core.scripts.history.store import ExecutionHistory
+from snappy.core.scripts.recovery.deferred import DeferredPublication
+from snappy.core.scripts.recovery.publication import ExecutionPublications
 
 
 def test_deferred_publication_records_then_imports_after_exchange(tmp_path):
@@ -40,7 +40,7 @@ def test_deferred_publication_records_then_imports_after_exchange(tmp_path):
 
 
 def test_maintenance_imports_unfinished_intent_after_process_exit(tmp_path):
-    from snappy.model.script_management.execution_deferred_publication import (
+    from snappy.core.scripts.recovery.deferred import (
         recover_deferred_publications,
     )
 
@@ -78,7 +78,7 @@ def test_forced_exit_during_associated_exchange_retains_recovery():
     from pathlib import Path
     from tempfile import TemporaryDirectory
 
-    from snappy.model.script_management.execution_deferred_publication import (
+    from snappy.core.scripts.recovery.deferred import (
         recover_deferred_publications,
     )
 
@@ -91,7 +91,7 @@ def test_forced_exit_during_associated_exchange_retains_recovery():
         from snappy.core.snap import SnapshotCatalogue
         from pylizlib.core.os.filesystem import text_replacement
         from snappy.core.scripts import domain as d
-        from snappy.model.script_management.execution_history import ExecutionHistory
+        from snappy.core.scripts.history.store import ExecutionHistory
         from snappy.model.script_management.execution_service import ExecutionService
         from snappy.core.scripts.execution.preparation import PreparedExecution
 

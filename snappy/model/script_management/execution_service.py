@@ -19,6 +19,9 @@ from snappy.core.scripts.execution.output import (
 )
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.execution.resolution import resolve_action
+from snappy.core.scripts.history.store import ExecutionHistory
+from snappy.core.scripts.recovery.deferred import DeferredPublication
+from snappy.core.scripts.recovery.publication import ExecutionPublications
 from snappy.model.script_management.catalogue_access import (
     CatalogueActionCancelled,
     run_catalogue_action,
@@ -34,14 +37,12 @@ from snappy.model.script_management.event_capture import (
 from snappy.model.script_management.event_capture import (
     verify_event_snapshot as verify_captured_snapshot,
 )
-from snappy.model.script_management.execution_deferred_publication import DeferredPublication
 from snappy.model.script_management.execution_file_action import (
     FileActionCancelled,
     FileActionHandler,
     FileActionResult,
 )
 from snappy.model.script_management.execution_file_target import resolve_file_target
-from snappy.model.script_management.execution_history import ExecutionHistory
 from snappy.model.script_management.execution_local_copy import (
     LocalBackupResult,
     LocalReplacementResult,
@@ -49,7 +50,6 @@ from snappy.model.script_management.execution_local_copy import (
     run_local_replacement,
 )
 from snappy.model.script_management.execution_pool import ExecutionPool
-from snappy.model.script_management.execution_publication import ExecutionPublications
 from snappy.model.script_management.execution_shell import ShellActionHandler
 from snappy.model.script_management.execution_zip import ZipExtractionResult, run_zip_extraction
 
