@@ -8,7 +8,7 @@ from snappy.core.snap import (
     SnapshotCatalogueStatistics,
     SnapshotFileInfo,
 )
-from snappy.domain.data import SnappySnapshotData
+from snappy.model.catalogue.data import SnappySnapshotData
 
 
 def test_home_displays_catalogue_statistics(qtbot, monkeypatch, tmp_path):
