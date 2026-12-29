@@ -15,9 +15,9 @@ from qfluentwidgets import (
 )
 
 from snappy.core.scripts import domain as d
-from snappy.view.script_card import ScriptCard
-from snappy.view.script_editor import ScriptEditor
-from snappy.view.script_workspace import ScriptWorkspace
+from snappy.view.scripts.common.card import ScriptCard
+from snappy.view.scripts.editor.dialog import ScriptEditor
+from snappy.view.scripts.workspace import ScriptWorkspace
 from test.unit.test_script_editor import make_session
 
 
@@ -45,7 +45,7 @@ def test_workspace_and_cards_use_fluent_page_template(qtbot):
 
 
 def test_script_and_node_editors_use_fluent_controls(qtbot, tmp_path, monkeypatch):
-    monkeypatch.setattr("snappy.view.script_editor.choose_three", lambda *args: 2)
+    monkeypatch.setattr("snappy.view.scripts.editor.dialog.choose_three", lambda *args: 2)
     _, session = make_session(tmp_path)
     editor = ScriptEditor(None, session)
     qtbot.addWidget(editor)
