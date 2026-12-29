@@ -1,4 +1,4 @@
-from snappy.domain.data import SnappySnapshotData
+from snappy.model.catalogue.data import SnappySnapshotData
 from snappy.model.home import HomeModel
 from snappy.view.home import HomeView
 

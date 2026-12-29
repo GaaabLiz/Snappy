@@ -19,7 +19,7 @@ from snappy.controller.catalogue import (
 )
 from snappy.controller.client_paths import ensure_client_paths
 from snappy.core.snap import BackupType, Snapshot
-from snappy.domain.data import SnappySnapshotData
+from snappy.model.catalogue.data import SnappySnapshotData
 from snappy.model.catalogue.model import CatalogueModel
 from snappy.model.dashboard import DashboardModel
 from snappy.model.scripts.events import (
