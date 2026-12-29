@@ -21,6 +21,7 @@ from snappy.core.scripts.definitions.store import (
     DefinitionKey,
     DefinitionKind,
 )
+from snappy.core.scripts.editing.remapping import MixedCataloguesError, remap_template_snapshots
 from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.core.scripts.editing.template_copy import copy_template
 from snappy.core.scripts.editing.templates import TemplateScriptSession
@@ -381,28 +382,7 @@ class ScriptWorkspaceController(QObject):
         )
 
     def _remap_template_snapshots(self, script):
-        environment = self.store.environment
-        if environment is None:
-            return script
-        available = environment.catalogues
-        options = {
-            (catalogue.id, snapshot.id): snapshot
-            for catalogue in environment.action_catalogues
-            for snapshot in catalogue.snapshots
-        }
-        pairs = [
-            (catalogue, snapshot)
-            for catalogue, snapshots in available.items()
-            for snapshot in sorted(snapshots)
-        ]
-        remapped = {}
-
-        def select(node, catalogue, snapshot):
-            key = (catalogue, snapshot)
-            if snapshot in available.get(catalogue, ()):
-                return key
-            if key in remapped:
-                return remapped[key]
+        def choose_snapshot(node, snapshot, pairs, options):
             if not pairs:
                 show_message(
                     self.view,
@@ -424,82 +404,35 @@ class ScriptWorkspaceController(QObject):
             choice = choose_item(self.view, title, labels)
             if choice is None:
                 return None
-            remapped[key] = pairs[labels.index(choice)]
-            return remapped[key]
+            return pairs[labels.index(choice)]
 
-        nodes = []
-        for node in script.nodes:
-            bound = {item.field for item in script.field_bindings if item.node_id == node.id}
-            if isinstance(node, d.AutomaticTrigger) and node.snapshot_ids:
-                selected = [select(node, node.catalogue_id, value) for value in node.snapshot_ids]
-                if None in selected:
-                    return None
-                catalogues = {item[0] for item in selected}
-                if len(catalogues) != 1:
-                    show_message(
-                        self.view,
-                        tr("From repository"),
-                        tr("The replacement snapshots must belong to one catalogue."),
-                    )
-                    return None
-                node = replace(
-                    node,
-                    catalogue_id=selected[0][0],
-                    snapshot_ids=tuple(dict.fromkeys(item[1] for item in selected)),
+        def choose_folder(node, folders):
+            if not folders:
+                show_message(
+                    self.view,
+                    tr("From repository"),
+                    tr("The replacement snapshot has no selectable folders.") + "\n" + node.name,
                 )
-            elif isinstance(node, d.InstallSnapshot) or (
-                isinstance(node, d.CreateBackup)
-                and node.source is d.TargetSource.CONFIGURED
-                and "snapshot" not in bound
-            ):
-                selected = select(node, node.catalogue_id, node.snapshot_id)
-                if selected is None:
-                    return None
-                node = replace(node, catalogue_id=selected[0], snapshot_id=selected[1])
-            elif (
-                "path" not in bound
-                and isinstance(node, (d.ReplaceText, d.ReplaceRegex, d.SetIni, d.SetJson))
-                and node.target is not None
-                and node.target.location is d.FileLocation.SNAPSHOT_FOLDER
-                and node.target.association_source is d.AssociationSource.CONFIGURED_SNAPSHOT
-            ):
-                target = node.target
-                selected = select(node, target.catalogue_id, target.snapshot_id)
-                if selected is None:
-                    return None
-                snapshot = options.get(selected)
-                folders = snapshot.folders if snapshot else ()
-                folder_id = target.folder_id
-                if selected != (target.catalogue_id, target.snapshot_id) and folder_id not in {
-                    key for key, _ in folders
-                }:
-                    if not folders:
-                        show_message(
-                            self.view,
-                            tr("From repository"),
-                            tr("The replacement snapshot has no selectable folders.")
-                            + "\n"
-                            + node.name,
-                        )
-                        return None
-                    labels = [f"{path} — {key}" for key, path in folders]
-                    folder = choose_item(
-                        self.view, tr("Select a folder in the replacement snapshot"), labels
-                    )
-                    if folder is None:
-                        return None
-                    folder_id = folders[labels.index(folder)][0]
-                node = replace(
-                    node,
-                    target=replace(
-                        target,
-                        catalogue_id=selected[0],
-                        snapshot_id=selected[1],
-                        folder_id=folder_id,
-                    ),
-                )
-            nodes.append(node)
-        return replace(script, nodes=tuple(nodes))
+                return None
+            labels = [f"{path} — {key}" for key, path in folders]
+            folder = choose_item(
+                self.view, tr("Select a folder in the replacement snapshot"), labels
+            )
+            if folder is None:
+                return None
+            return folders[labels.index(folder)][0]
+
+        try:
+            return remap_template_snapshots(
+                script, self.store.environment, choose_snapshot, choose_folder
+            )
+        except MixedCataloguesError:
+            show_message(
+                self.view,
+                tr("From repository"),
+                tr("The replacement snapshots must belong to one catalogue."),
+            )
+            return None
 
     def _open_editor(self, script):
         self._submit(
