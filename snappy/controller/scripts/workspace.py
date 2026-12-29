@@ -1,16 +1,15 @@
 """Connect the unified script view to published definitions and execution services."""
 
-from dataclasses import replace
-from datetime import datetime, timezone
-
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 from shiboken6 import isValid
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.controller.scripts.definitions import DefinitionsController
 from snappy.controller.scripts.editor import EditorController
 from snappy.controller.scripts.exchange import ExchangeController
+from snappy.controller.scripts.execution import ExecutionController
+from snappy.controller.scripts.history import HistoryController
 from snappy.controller.scripts.recovery import RecoveryController
 from snappy.controller.scripts.repositories import RepositoryManagerController
 from snappy.core.scripts import domain as d
@@ -23,14 +22,12 @@ from snappy.core.scripts.history.store import (
     LIVE_EXECUTION_PHASES,
     ExecutionSummary,
 )
-from snappy.core.scripts.recovery.publication import ExecutionPublications
 from snappy.model.scripts.history import read_execution_history
 from snappy.view.common.dialogs import (
     confirm,
     show_message,
 )
 from snappy.view.common.script_errors import describe_script_error, unavailable_definition_detail
-from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_interactions import ScriptInteractions
 from snappy.view.script_workspace import ScriptWorkspace
@@ -88,7 +85,7 @@ class ScriptWorkspaceController(QObject):
         self._editors = set()
         self._refresh_version = 0
         self._refresh_pending = False
-        self._pending_starts = {}
+
         self._repository_jobs = 0
         self._repository_manager = None
         self.editor = EditorController(
@@ -103,6 +100,28 @@ class ScriptWorkspaceController(QObject):
             submit=self._submit,
             show_editor=lambda session: self._show_editor(session),
         )
+        self.definitions = DefinitionsController(
+            store=store,
+            view=self.view,
+            submit=self._submit,
+            refresh=self.refresh,
+            exchange=self.exchange,
+        )
+        self.execution = ExecutionController(
+            store=store,
+            service=service,
+            submit=self._submit,
+            refresh=self.refresh,
+            show_error=self.show_error,
+        )
+        self.history_controller = HistoryController(
+            history=history,
+            service=service,
+            view=self.view,
+            submit=self._submit,
+            refresh=self.refresh,
+            show_error=self.show_error,
+        )
         self.view.create_requested.connect(self.editor.create)
         self.view.import_requested.connect(self.exchange.import_script)
         self.view.template_requested.connect(self.editor.create_from_template)
@@ -111,15 +130,15 @@ class ScriptWorkspaceController(QObject):
         self.view.export_requested.connect(self.exchange.export_script)
         self.view.remove_requested.connect(self.remove)
         self.view.play_requested.connect(self.play)
-        self.view.enabled_requested.connect(self.set_enabled)
-        self.view.stop_requested.connect(self.stop)
-        self.view.dismiss_requested.connect(self.dismiss)
+        self.view.enabled_requested.connect(self.definitions.set_enabled)
+        self.view.stop_requested.connect(self.execution.stop)
+        self.view.dismiss_requested.connect(self.history_controller.dismiss)
         self.view.detail_requested.connect(self.detail)
         self.view.history_refresh_requested.connect(self._poll_history)
         self.view.history_page_requested.connect(lambda: self.refresh(history_poll=True))
         self.view.history_detail_requested.connect(lambda _: self.refresh(history_poll=True))
-        self.view.history_folder_requested.connect(self._open_run_folder)
-        self.view.history_logs_requested.connect(self._open_run_logs)
+        self.view.history_folder_requested.connect(self.history_controller.open_run_folder)
+        self.view.history_logs_requested.connect(self.history_controller.open_run_logs)
         self.recovery = RecoveryController(
             history,
             service,
@@ -131,8 +150,12 @@ class ScriptWorkspaceController(QObject):
         self.view.history_recovery_requested.connect(self.recovery.review)
         self.view.tree_recovery_requested.connect(self.recovery.review_trees)
         self.view.history_terminal_requested.connect(self.terminals.reopen)
-        self.view.variables_requested.connect(lambda: self.manage(DefinitionKind.VARIABLE))
-        self.view.commands_requested.connect(lambda: self.manage(DefinitionKind.COMMAND))
+        self.view.variables_requested.connect(
+            lambda: self.definitions.manage(DefinitionKind.VARIABLE)
+        )
+        self.view.commands_requested.connect(
+            lambda: self.definitions.manage(DefinitionKind.COMMAND)
+        )
         self.view.repositories_requested.connect(self.manage_repositories)
         service.finished.connect(self._run_finished)
         service.start_failed.connect(self._start_failed)
@@ -321,25 +344,13 @@ class ScriptWorkspaceController(QObject):
         manager.view.destroyed.connect(lambda *_: setattr(self, "_repository_manager", None))
         manager.open()
 
-    def manage(self, kind):
-        self._submit(
-            lambda: DefinitionDraft(self.store), lambda draft: self._show_manager(draft, kind)
-        )
-
-    def _show_manager(self, draft, kind):
-        manager = DefinitionManagerDialog(self.view, draft, kind, publish_immediately=True)
-        manager.published.connect(self.refresh)
-        manager.export_requested.connect(lambda key: self.exchange.export_definition(key, manager))
-        manager.import_requested.connect(lambda: self.exchange.import_definition(manager))
-        manager.exec()
-
     def remove(self, script_id):
-        if self.service.active_ids(script_id) or self._pending_starts.get(script_id, 0):
+        if self.service.active_ids(script_id) or self.execution.pending(script_id):
             self._error(tr("Stop active executions before removing this script."))
             return
         if not confirm(self.view, tr("Remove script"), tr("Remove the selected script?")):
             return
-        if self._pending_starts.get(script_id, 0) or not self.service.block_script(script_id):
+        if self.execution.pending(script_id) or not self.service.block_script(script_id):
             self._error(tr("An execution started. Stop it before removing this script."))
             return
 
@@ -364,88 +375,9 @@ class ScriptWorkspaceController(QObject):
             self.service.unblock_script(script_id)
             raise
 
-    def set_enabled(self, script_id, enabled):
-        """Publish the single automatic-start switch without stopping active runs."""
-
-        def save():
-            if not enabled:
-                self.store.disable_automation(script_id)
-                return
-            draft = DefinitionDraft(self.store)
-            key = DefinitionKey(DefinitionKind.SCRIPT, script_id)
-            record = draft.base.definitions.get(key)
-            if record is None:
-                raise ValueError(tr("The script is no longer available."))
-            draft.put(
-                replace(
-                    record.definition,
-                    automatic_enabled=enabled,
-                    modified_at=datetime.now(timezone.utc),
-                )
-            )
-            draft.save()
-
-        self.view.set_automatic_pending(script_id)
-        self._submit(save, lambda _: None, finally_call=self.refresh)
-
-    def play(self, script_id):
-        def prepare():
-            snapshot = self.store.snapshot()
-            record = snapshot.definitions.get(DefinitionKey(DefinitionKind.SCRIPT, script_id))
-            if record is None:
-                raise ValueError(tr("The script is no longer available."))
-            trigger = next(
-                (node for node in record.definition.nodes if isinstance(node, d.ManualTrigger)),
-                None,
-            )
-            if trigger is None:
-                raise ValueError(tr("This script has no manual start."))
-            from snappy.core.scripts.execution.preparation import prepare_from_snapshot
-
-            return prepare_from_snapshot(snapshot, script_id, trigger.id)
-
-        def start(prepared):
-            self.service.start(prepared)
-            self.refresh()
-
-        self._pending_starts[script_id] = self._pending_starts.get(script_id, 0) + 1
-
-        def finished_preparing():
-            self._pending_starts[script_id] -= 1
-            if not self._pending_starts[script_id]:
-                del self._pending_starts[script_id]
-
-        try:
-            self._submit(prepare, start, finally_call=finished_preparing)
-        except Exception:
-            finished_preparing()
-            raise
-
     def has_active_work(self):
         """Include launches still preparing as well as running executions."""
-        return bool(self._pending_starts or self._repository_jobs or self.service.active_ids())
-
-    def stop(self, run_id):
-        if not self.service.stop(run_id):
-            self._error(tr("This execution is no longer active."))
-        self.refresh()
-
-    def dismiss(self, run_id):
-        if run_id in self.service.active_ids():
-            self._error(tr("An active execution cannot be removed."))
-            return
-
-        def dismiss_finished():
-            if ExecutionPublications(self.history).has_unresolved(run_id):
-                raise ValueError(tr("Review the recovery copies before removing this execution."))
-            return self.history.dismiss_finished(run_id)
-
-        self._submit(dismiss_finished, self._dismissed)
-
-    def _dismissed(self, removed):
-        if not removed:
-            self._error(tr("This execution is active or no longer available."))
-        self.refresh()
+        return bool(self.execution.pending() or self._repository_jobs or self.service.active_ids())
 
     def _poll_history(self):
         # Wait for the current refresh so polling cannot invalidate a slow read.
@@ -455,32 +387,18 @@ class ScriptWorkspaceController(QObject):
         ):
             self.refresh(history_poll=True)
 
-    def detail(self, run_id):
-        self.view.open_history(run_id)
-        self.refresh()
-
-    def _open_run_folder(self, run_id):
-        run = next((run for run in self.view.runs if run.id == run_id), None)
-        if run and run.working_directory:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(run.working_directory))
-
-    def _open_run_logs(self, run_id):
-        run = next((run for run in self.view.runs if run.id == run_id), None)
-        if run and run.log_identifier:
-            paths = self.service.logs.paths(run.log_identifier)
-            if paths:
-                QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths["stdout"].parent)))
-            else:
-                self._error(tr("Logs are no longer available for this execution."))
-
-    def show_history(self):
-        """Open execution history from the dashboard or Scripts command bar."""
-        self.view.open_history()
-        self.refresh()
-
     def _run_finished(self, *_):
         self.refresh()
 
     def _start_failed(self, run_id, error):
         self._error(error)
         self.refresh()
+
+    def play(self, script_id):
+        self.execution.play(script_id)
+
+    def detail(self, run_id):
+        self.history_controller.detail(run_id)
+
+    def show_history(self):
+        self.history_controller.show_history()
