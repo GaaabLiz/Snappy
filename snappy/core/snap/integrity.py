@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
-from typing import TypeAlias
+from typing import TypeAlias, cast
 
 from pylizlib.core.os.filesystem.fingerprints import fingerprint_tree
 
@@ -130,7 +130,9 @@ def integrity_manifest_size_mb(manifest: IntegrityManifest) -> float:
         zero.
     """
     validate_integrity_manifest(manifest)
-    total_bytes = sum(entry["size"] for entry in manifest.values() if entry["type"] == "file")
+    total_bytes = sum(
+        cast(int, entry["size"]) for entry in manifest.values() if entry["type"] == "file"
+    )
     return total_bytes / (1024 * 1024)
 
 
