@@ -23,7 +23,14 @@ from snappy.application.app import (
     app_settings,
 )
 from snappy.application.i18n import tr
-from snappy.core.updates import GitHubReleaseUpdater, ReleaseUpdate, launch_update
+from snappy.core.updates import (
+    GitHubReleaseUpdater,
+    ReleaseUpdate,
+    install_location_is_writable,
+    install_target,
+    launch_update,
+    platform_asset_name,
+)
 from snappy.model.updates import UpdateWorker
 
 
@@ -44,18 +51,6 @@ class AutoUpdateController(QObject):
         application = QApplication.instance()
         if application is not None:
             application.aboutToQuit.connect(self._install_pending_update)
-
-    @staticmethod
-    def _platform_asset_name() -> str | None:
-        machine = platform.machine().lower()
-        if sys.platform == "win32":
-            return "snappy-setup.exe" if machine in {"amd64", "x86_64", "x64"} else None
-        if sys.platform == "darwin":
-            architecture = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "x86_64"}.get(machine)
-            return f"snappy-macos-{architecture}.app.zip" if architecture else None
-        if sys.platform.startswith("linux"):
-            return "snappy-linux-x86_64.AppImage" if machine in {"x86_64", "amd64"} else None
-        return None
 
     @staticmethod
     def _frozen_build() -> bool:
@@ -105,7 +100,7 @@ class AutoUpdateController(QObject):
                     tr("Automatic updates"), tr("An update check is already running."), False
                 )
             return
-        asset_name = self._platform_asset_name()
+        asset_name = platform_asset_name(sys.platform, platform.machine())
         if asset_name is None:
             self.notification.emit(
                 tr("Automatic updates"),
@@ -152,7 +147,7 @@ class AutoUpdateController(QObject):
                     tr("Automatic updates"), tr("You are using the latest Snappy version."), False
                 )
             return
-        if not self._install_location_is_writable():
+        if not install_location_is_writable():
             self.status_changed.emit(
                 tr("The update was downloaded, but its install folder is not writable.")
             )
@@ -192,25 +187,6 @@ class AutoUpdateController(QObject):
         if manual:
             self.notification.emit(tr("Update check failed"), message, True)
 
-    @staticmethod
-    def _install_target() -> Path | None:
-        if sys.platform == "darwin":
-            executable = Path(sys.executable)
-            return next((parent for parent in executable.parents if parent.suffix == ".app"), None)
-        if sys.platform.startswith("linux"):
-            appimage = os.environ.get("APPIMAGE")
-            return Path(appimage) if appimage else Path(sys.executable)
-        if sys.platform == "win32":
-            return Path(sys.executable)
-        return None
-
-    @classmethod
-    def _install_location_is_writable(cls) -> bool:
-        target = cls._install_target()
-        if target is None:
-            return False
-        return os.access(target.parent, os.W_OK) or sys.platform == "darwin"
-
     def _install_pending_update(self) -> None:
         worker = self._worker
         if worker is not None and worker.isRunning():
@@ -221,7 +197,7 @@ class AutoUpdateController(QObject):
         if self._pending_update is None:
             return
         update, downloaded_file = self._pending_update
-        target = self._install_target()
+        target = install_target()
         if target is None or not downloaded_file.is_file():
             logger.error("The downloaded Snappy update cannot be installed on this platform.")
             return

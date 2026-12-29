@@ -184,3 +184,22 @@ def _linux_install_script(target: Path, appimage: Path, wait_for_pid: int) -> st
 
 def _applescript_literal(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def install_target() -> Path | None:
+    if sys.platform == "darwin":
+        executable = Path(sys.executable)
+        return next((parent for parent in executable.parents if parent.suffix == ".app"), None)
+    if sys.platform.startswith("linux"):
+        appimage = os.environ.get("APPIMAGE")
+        return Path(appimage) if appimage else Path(sys.executable)
+    if sys.platform == "win32":
+        return Path(sys.executable)
+    return None
+
+
+def install_location_is_writable() -> bool:
+    target = install_target()
+    if target is None:
+        return False
+    return os.access(target.parent, os.W_OK) or sys.platform == "darwin"

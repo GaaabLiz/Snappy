@@ -191,3 +191,15 @@ class GitHubReleaseUpdater:
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
+
+
+def platform_asset_name(system: str, machine: str) -> str | None:
+    machine = machine.lower()
+    if system == "win32":
+        return "snappy-setup.exe" if machine in {"amd64", "x86_64", "x64"} else None
+    if system == "darwin":
+        architecture = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "x86_64"}.get(machine)
+        return f"snappy-macos-{architecture}.app.zip" if architecture else None
+    if system.startswith("linux"):
+        return "snappy-linux-x86_64.AppImage" if machine in {"x86_64", "amd64"} else None
+    return None
