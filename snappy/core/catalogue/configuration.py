@@ -91,7 +91,7 @@ class CatalogueLoader:
                 raise PermissionError(self.tr("The private catalogue state folder is not private."))
         return directory
 
-    def _settings_for(
+    def settings_for(
         self, configuration: CatalogueConfiguration, base: SnapshotSettings
     ) -> SnapshotSettings:
         settings = copy.copy(base)
@@ -168,14 +168,14 @@ class CatalogueLoader:
             path, RemoteCatalogueIdentity(filesystem, source, catalogue_id)
         )
 
-    def _open_catalogue(
+    def open_catalogue(
         self,
         configuration: CatalogueConfiguration,
         *,
         base_settings: SnapshotSettings,
         create_default_local: bool = False,
     ) -> PreparedCatalogueConfiguration:
-        settings = self._settings_for(configuration, base_settings)
+        settings = self.settings_for(configuration, base_settings)
         if configuration.is_remote:
             catalogue = SnapshotCatalogue(
                 configuration.path,
@@ -228,7 +228,7 @@ class CatalogueLoader:
         else:
             configuration = CatalogueConfiguration(selected)
 
-        prepared = self._open_catalogue(configuration, base_settings=settings)
+        prepared = self.open_catalogue(configuration, base_settings=settings)
         logger.info(
             "Validated {} catalogue path={}",
             "remote" if remote else "local",

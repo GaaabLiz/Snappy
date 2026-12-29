@@ -39,7 +39,7 @@ def test_private_client_state_is_profile_local_and_owner_only(monkeypatch, tmp_p
     state_directory = tmp_path / "private-state"
     monkeypatch.setattr(catalogue_config, "PATH_CATALOGUE_CLIENT_STATE", state_directory)
 
-    result = catalogue_config._loader()._settings_for(
+    result = catalogue_config._loader().settings_for(
         catalogue_config.CatalogueConfiguration(tmp_path, _identity()),
         SnapshotSettings(),
     )
@@ -116,7 +116,7 @@ def test_existing_remote_catalogue_is_verified_before_permission_probe(monkeypat
     )
     monkeypatch.setattr(
         loading.CatalogueLoader,
-        "_open_catalogue",
+        "open_catalogue",
         lambda *_args, **_kwargs: events.append("open") or prepared,
     )
     provision = Mock(side_effect=AssertionError("existing identity must not be provisioned"))
@@ -159,7 +159,7 @@ def test_new_remote_selection_provisions_only_during_explicit_configuration(monk
     )
     monkeypatch.setattr(
         loading.CatalogueLoader,
-        "_open_catalogue",
+        "open_catalogue",
         lambda _self, configuration, **_kwargs: events.append("open") or prepared,
     )
 
@@ -217,7 +217,7 @@ def test_opening_saved_catalogue_does_not_provision_or_change_remote_identity(
     prepared = catalogue_config.PreparedCatalogueConfiguration(configuration, catalogue, settings)
     monkeypatch.setattr(catalogue_config, "_configuration_from_settings", lambda: configuration)
     monkeypatch.setattr(
-        loading.CatalogueLoader, "_open_catalogue", lambda *_args, **_kwargs: prepared
+        loading.CatalogueLoader, "open_catalogue", lambda *_args, **_kwargs: prepared
     )
     monkeypatch.setattr(catalogue_config, "snap_settings", settings)
     provision = Mock(side_effect=AssertionError("startup must not provision"))
