@@ -1,82 +1,17 @@
-"""Authenticated Streamable HTTP transport and the three Snappy MCP tools."""
+"""Authenticated Streamable HTTP transport for the local MCP server."""
 
-from collections.abc import Callable
-from contextvars import ContextVar
 from os import name as os_name
 from socket import AF_INET, SO_REUSEADDR, SOCK_STREAM, SOL_SOCKET, socket
 from threading import Thread
-from typing import Annotated, Any, Literal
 
 import uvicorn
-from loguru import logger
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
-from mcp.types import ToolAnnotations
-from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
-from snappy.core.mcp.audit import McpStore, record_request
-from snappy.core.mcp.catalogue import MAX_SEARCH_OFFSET, CatalogueReader
-
-HOST = "127.0.0.1"
-_client = ContextVar("snappy_mcp_client")
-READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
-
-
-def create_protocol(reader: CatalogueReader, store: McpStore, port: int):
-    mcp = FastMCP("Snappy", host=HOST, port=port, stateless_http=True, json_response=True)
-
-    def invoke(tool: str, action: Callable, *args) -> dict[str, Any]:
-        try:
-            return record_request(store, _client.get(), tool, action, *args)
-        except ValueError as error:
-            raise ToolError(str(error)) from None
-        except Exception as error:
-            logger.error("MCP tool {} failed ({})", tool, type(error).__name__)
-            raise ToolError("The catalogue request failed. Check Snappy and try again.") from None
-
-    @mcp.tool(structured_output=True, annotations=READ_ONLY)
-    async def list_snapshots(
-        offset: Annotated[int, Field(ge=0)] = 0,
-        limit: Annotated[int, Field(ge=1, le=200)] = 50,
-    ) -> dict[str, Any]:
-        """List snapshot metadata in Snappy's active catalogue. Continue with next_offset."""
-        return await run_in_threadpool(
-            invoke, "list_snapshots", reader.list_snapshots, offset, limit
-        )
-
-    @mcp.tool(structured_output=True, annotations=READ_ONLY)
-    async def get_snapshot(
-        snapshot_id: Annotated[str, Field(min_length=1, max_length=255)],
-    ) -> dict[str, Any]:
-        """Get a snapshot's metadata, associated folders and custom fields by ID."""
-        return await run_in_threadpool(invoke, "get_snapshot", reader.get_snapshot, snapshot_id)
-
-    @mcp.tool(structured_output=True, annotations=READ_ONLY)
-    async def search_snapshots(
-        query: Annotated[str, Field(min_length=1, max_length=2048)],
-        mode: Literal["text", "regex"] = "text",
-        target: Literal["content", "name"] = "content",
-        snapshot_ids: Annotated[list[str], Field(max_length=100)] | None = None,
-        offset: Annotated[int, Field(ge=0, le=MAX_SEARCH_OFFSET)] = 0,
-        limit: Annotated[int, Field(ge=1, le=200)] = 50,
-    ) -> dict[str, Any]:
-        """Search stored snapshot contents or names. Omit IDs to search the active catalogue."""
-        return await run_in_threadpool(
-            invoke,
-            "search_snapshots",
-            reader.search,
-            query,
-            mode,
-            target,
-            snapshot_ids or [],
-            offset,
-            limit,
-        )
-
-    return mcp
+from snappy.core.mcp.audit import McpStore
+from snappy.core.mcp.catalogue import CatalogueReader
+from snappy.core.mcp.protocol import HOST, client_scope, create_protocol
 
 
 def create_app(reader: CatalogueReader, store: McpStore, port: int):
@@ -101,11 +36,8 @@ def create_app(reader: CatalogueReader, store: McpStore, port: int):
             )
             await response(scope, receive, send)
             return
-        reset = _client.set(client)
-        try:
+        with client_scope(client):
             await app(scope, receive, send)
-        finally:
-            _client.reset(reset)
 
     return authenticated
 

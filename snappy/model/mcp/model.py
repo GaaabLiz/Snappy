@@ -5,7 +5,8 @@ from asyncio import run
 from snappy.application.app import PATH_MCP, AppSettings, app_settings
 from snappy.core.mcp.audit import McpStore
 from snappy.core.mcp.catalogue import CatalogueContext, CatalogueReader
-from snappy.core.mcp.server import HOST, McpHttpServer, create_protocol
+from snappy.core.mcp.protocol import HOST, create_protocol
+from snappy.core.mcp.server import McpHttpServer
 from snappy.domain.data import SnappyData
 from snappy.model.history import ActionCategory, ActionType, log_action
 
