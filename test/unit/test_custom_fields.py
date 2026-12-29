@@ -9,7 +9,8 @@ from qfluentwidgets import ComboBox, MessageBox
 from snappy.application.app import AppSettings
 from snappy.core.catalogue.custom_fields import CustomField
 from snappy.core.snap import Snapshot
-from snappy.model import catalogue_commands, setting
+from snappy.model import setting
+from snappy.model.catalogue import commands as catalogue_commands
 from snappy.view.catalogue_imp_tab_details import TabDetails
 from snappy.view.setting_custom import CustomFieldEditor, CustomFieldsDialog
 

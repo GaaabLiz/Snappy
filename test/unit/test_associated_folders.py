@@ -8,8 +8,8 @@ import pytest
 from snappy.core.snap import SnapshotBusyError, SnapshotCatalogue, SnapshotSettings
 from snappy.core.snap.operations.install import SnapshotInstaller
 from snappy.core.snap.storage.install_registry import InstalledCopyRegistry
-from snappy.model import associated_folders
-from snappy.model.associated_folders import (
+from snappy.model.catalogue import associations as associated_folders
+from snappy.model.catalogue.associations import (
     delete_associated_folders,
     get_associated_folders_to_delete,
     get_installation_plan,

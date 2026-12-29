@@ -186,7 +186,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     view_mod.RetainedOriginalsDialog = object
     monkeypatch.setitem(sys.modules, "snappy.view.catalogue", view_mod)
 
-    model_mod = types.ModuleType("snappy.model.catalogue")
+    model_mod = types.ModuleType("snappy.model.catalogue.model")
 
     class FakeTM:
         def update_headers(self):
@@ -208,7 +208,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             pass
 
     model_mod.CatalogueModel = FakeModel
-    monkeypatch.setitem(sys.modules, "snappy.model.catalogue", model_mod)
+    monkeypatch.setitem(sys.modules, "snappy.model.catalogue.model", model_mod)
 
     # Mock DashboardModel
     dash_mod = types.ModuleType("snappy.model.dashboard")

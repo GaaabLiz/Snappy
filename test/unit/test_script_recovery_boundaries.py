@@ -20,7 +20,7 @@ from snappy.core.scripts.recovery.tree_versions import (
     retained_tree_versions,
 )
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
-from snappy.model import catalogue_commands
+from snappy.model.catalogue import commands as catalogue_commands
 
 TASK = SimpleNamespace(is_cancelled=False)
 

@@ -17,7 +17,7 @@ from snappy.core.snap import (
     SnapshotBusyError,
     SnapshotSettings,
 )
-from snappy.model import catalogue_config
+from snappy.model.catalogue import configuration as catalogue_config
 
 
 def _identity():

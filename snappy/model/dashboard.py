@@ -8,8 +8,8 @@ from PySide6.QtCore import QObject, Signal, Slot
 from snappy.application.i18n import tr
 from snappy.core.snap import SnapshotCatalogue, SnapshotInstallMetadataError
 from snappy.domain.data import SnappyData
-from snappy.model.catalogue_config import catalogue_from_saved_configuration
-from snappy.model.catalogue_operations import CatalogueOperationCoordinator
+from snappy.model.catalogue.configuration import catalogue_from_saved_configuration
+from snappy.model.catalogue.operations import CatalogueOperationCoordinator
 from snappy.model.operation import CatalogueTask
 from snappy.model.snappy_update import TaskGetMonitoredSoftware, TaskGetSnapshots
 
