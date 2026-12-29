@@ -18,7 +18,8 @@ from snappy.model.search.model import (
     SearchOutcome,
 )
 from snappy.model.search.results import SearchResultsTreeModel
-from snappy.view.search.page import CatalogueSearcherView, SearchResultsWindow
+from snappy.view.search.page import CatalogueSearcherView
+from snappy.view.search.results import SearchResultsWindow
 
 
 class CatalogueSearcherController:
