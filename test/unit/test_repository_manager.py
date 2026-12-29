@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QWidget
 from snappy.core.scripts.domain import Repository
 from snappy.core.scripts.repositories.checkout import CheckoutList, CreatedCheckout
 from snappy.core.scripts.repositories.content import RepositoryContent
-from snappy.view.repository_manager import RepositoryInputDialog, RepositoryManagerDialog
+from snappy.view.scripts.repositories.manager import RepositoryInputDialog, RepositoryManagerDialog
 
 
 def test_repository_form_validates_required_fields(qtbot):
@@ -95,7 +95,7 @@ def test_repository_columns_and_conflict_banner(qtbot, tmp_path, monkeypatch):
 
 def test_repository_details_filter_and_report_missing_dependencies(qtbot, tmp_path):
     from snappy.core.scripts.repositories.content import MissingReference
-    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from snappy.view.scripts.repositories.manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import CMD, REPO, SCRIPT
 
     parent = QWidget()

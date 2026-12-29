@@ -159,7 +159,7 @@ def test_metadata_editor_saves_with_revision_and_keeps_details_open(qtbot, tmp_p
     )
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from snappy.view.scripts.repositories.manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)
@@ -214,7 +214,7 @@ def test_shared_variable_edit_and_dependency_guard(qtbot, tmp_path, monkeypatch)
     )
     from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from snappy.view.scripts.repositories.manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import CMD, REPO, VAR
 
     store, history, service = setup_workspace(tmp_path)
@@ -277,7 +277,7 @@ def test_shared_command_and_new_variable_are_saved_together(qtbot, tmp_path, mon
     )
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from snappy.view.scripts.repositories.manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import CMD, REPO, VAR
 
     store, history, service = setup_workspace(tmp_path)
@@ -336,8 +336,8 @@ def test_template_editor_creates_script_through_background_transaction(
     )
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.repository_manager import RepositoryDetailsDialog
-    from snappy.view.repository_template_editor import RepositoryTemplateEditor
+    from snappy.view.scripts.repositories.manager import RepositoryDetailsDialog
+    from snappy.view.scripts.repositories.template import RepositoryTemplateEditor
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)
@@ -440,9 +440,9 @@ def test_template_editor_recovers_when_background_job_cannot_start(qtbot, tmp_pa
     )
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view import repository_template_editor
-    from snappy.view.repository_manager import RepositoryDetailsDialog
-    from snappy.view.repository_template_editor import RepositoryTemplateEditor
+    from snappy.view.scripts.repositories import template as repository_template_editor
+    from snappy.view.scripts.repositories.manager import RepositoryDetailsDialog
+    from snappy.view.scripts.repositories.template import RepositoryTemplateEditor
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)
@@ -492,7 +492,7 @@ def test_metadata_editor_retains_text_after_save_conflict(qtbot, tmp_path, monke
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.repository_manager import RepositoryDetailsDialog
+    from snappy.view.scripts.repositories.manager import RepositoryDetailsDialog
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)

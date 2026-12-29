@@ -177,7 +177,7 @@ def test_preparing_launch_blocks_script_removal(qtbot, tmp_path, monkeypatch):
 def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monkeypatch):
     from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.exchange.files import preview_exchange
-    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from snappy.view.scripts.definitions.exchange import ExchangeOptionsDialog
 
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -204,8 +204,8 @@ def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.core.scripts.exchange.files import preview_exchange
-    from snappy.view.definition_manager import DefinitionManagerDialog
-    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from snappy.view.scripts.definitions.exchange import ExchangeOptionsDialog
+    from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
 
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -242,7 +242,7 @@ def test_script_import_opens_unsaved_editor_with_automation_off(qtbot, tmp_path,
 
     from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.serialization import serialize_resource
-    from snappy.view.dependency_review import DependencyReviewDialog
+    from snappy.view.scripts.definitions.dependencies import DependencyReviewDialog
 
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -281,7 +281,7 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.dependency_review import DependencyReviewDialog
+    from snappy.view.scripts.definitions.dependencies import DependencyReviewDialog
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)
@@ -319,8 +319,8 @@ def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeyp
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.core.scripts.serialization import serialize_resource
-    from snappy.view.definition_manager import DefinitionManagerDialog
-    from snappy.view.variable_definition_editor import VariableDefinitionEditor
+    from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
+    from snappy.view.scripts.definitions.variable import VariableDefinitionEditor
     from test.unit.test_script_definitions import VAR
 
     store, history, service = setup_workspace(tmp_path)
@@ -355,7 +355,7 @@ def test_script_export_to_repository_publishes_separate_file(qtbot, tmp_path, mo
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from snappy.view.scripts.definitions.exchange import ExchangeOptionsDialog
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)
@@ -402,7 +402,7 @@ def test_script_repository_collision_requires_explicit_review(
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from snappy.view.scripts.definitions.exchange import ExchangeOptionsDialog
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)
@@ -475,8 +475,8 @@ def test_variable_import_from_repository_rechecks_source(qtbot, tmp_path, monkey
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.definition_manager import DefinitionManagerDialog
-    from snappy.view.variable_definition_editor import VariableDefinitionEditor
+    from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
+    from snappy.view.scripts.definitions.variable import VariableDefinitionEditor
     from test.unit.test_script_definitions import REPO, VAR
 
     store, history, service = setup_workspace(tmp_path)
@@ -516,7 +516,7 @@ def test_export_does_not_replace_destination_changed_during_confirmation(
     qtbot, tmp_path, monkeypatch
 ):
     from snappy.controller.scripts import exchange as script_workspace
-    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from snappy.view.scripts.definitions.exchange import ExchangeOptionsDialog
 
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -563,7 +563,7 @@ def test_cancel_import_file_picker_leaves_definitions_unchanged(qtbot, tmp_path,
 
 
 def test_cancel_export_options_creates_no_file(qtbot, tmp_path, monkeypatch):
-    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from snappy.view.scripts.definitions.exchange import ExchangeOptionsDialog
 
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -588,7 +588,7 @@ def test_cancel_template_selection_never_publishes(qtbot, tmp_path, monkeypatch,
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.dependency_review import DependencyReviewDialog
+    from snappy.view.scripts.definitions.dependencies import DependencyReviewDialog
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)
@@ -639,7 +639,7 @@ def test_cancel_script_dependency_review_leaves_store_unchanged(qtbot, tmp_path,
 
     from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.serialization import serialize_resource
-    from snappy.view.dependency_review import DependencyReviewDialog
+    from snappy.view.scripts.definitions.dependencies import DependencyReviewDialog
 
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -669,7 +669,7 @@ def test_cancel_script_dependency_review_leaves_store_unchanged(qtbot, tmp_path,
 
 def test_cancel_existing_file_replacement_preserves_contents(qtbot, tmp_path, monkeypatch):
     from snappy.controller.scripts import exchange as script_workspace
-    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from snappy.view.scripts.definitions.exchange import ExchangeOptionsDialog
 
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -696,7 +696,7 @@ def test_cancel_existing_file_replacement_preserves_contents(qtbot, tmp_path, mo
 def test_import_duplicate_variable_does_not_replace_local(qtbot, tmp_path, monkeypatch):
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
-    from snappy.view.definition_manager import DefinitionManagerDialog
+    from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
     from test.unit.test_script_definitions import VAR
 
     store, history, service = setup_workspace(tmp_path)
@@ -731,7 +731,7 @@ def test_definition_import_collision_is_reviewed_before_draft_changes(
         DefinitionKey,
         DefinitionKind,
     )
-    from snappy.view.definition_manager import DefinitionManagerDialog
+    from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
     from test.unit.test_script_definitions import VAR
 
     store, history, service = setup_workspace(tmp_path)
@@ -812,7 +812,7 @@ def test_cancel_repository_export_leaves_checkout_unchanged(
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
-    from snappy.view.exchange_options import ExchangeOptionsDialog
+    from snappy.view.scripts.definitions.exchange import ExchangeOptionsDialog
     from test.unit.test_script_definitions import REPO
 
     store, history, service = setup_workspace(tmp_path)
@@ -881,7 +881,7 @@ def test_cancel_variable_import_preview_preserves_draft(qtbot, tmp_path, monkeyp
     from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
-    from snappy.view.definition_manager import DefinitionManagerDialog
+    from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
     from test.unit.test_script_definitions import VAR
 
     store, history, service = setup_workspace(tmp_path)

@@ -10,7 +10,7 @@ from snappy.core.scripts.definitions.store import (
     DefinitionStore,
     LocalEnvironment,
 )
-from snappy.view.definition_manager import DefinitionManagerDialog
+from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 VAR = d.Variable("ROOT", d.VariableType.STRING, "Ada", NOW, NOW, value="root")
@@ -155,7 +155,7 @@ def test_cancel_nested_manager_restores_enclosing_draft(qtbot, tmp_path):
 
 
 def test_cancel_dependency_review_keeps_previous_draft(qtbot, tmp_path, monkeypatch):
-    from snappy.view import definition_manager as module
+    from snappy.view.scripts.definitions import manager as module
 
     store = DefinitionStore(tmp_path)
     draft = DefinitionDraft(store)
@@ -190,7 +190,7 @@ def test_automation_choice_in_manager(qtbot, tmp_path, monkeypatch, disable):
     from dataclasses import replace
 
     from snappy.core.scripts.definitions.store import DefinitionChange, LocalEnvironment
-    from snappy.view import definition_manager
+    from snappy.view.scripts.definitions import manager as definition_manager
 
     env = LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
     store = DefinitionStore(tmp_path, environment=env)
@@ -222,7 +222,7 @@ def test_automation_choice_in_manager(qtbot, tmp_path, monkeypatch, disable):
 def test_real_command_editor_callback_keeps_cancelled_variable_out_of_draft(
     qtbot, tmp_path, monkeypatch
 ):
-    from snappy.view import definition_manager as module
+    from snappy.view.scripts.definitions import manager as module
 
     draft = DefinitionDraft(DefinitionStore(tmp_path))
     parent = QWidget()
@@ -244,7 +244,7 @@ def test_real_command_editor_callback_keeps_cancelled_variable_out_of_draft(
 
 def test_import_origin_is_rechecked_after_automation_question(qtbot, tmp_path, monkeypatch):
     from snappy.core.scripts.definitions.draft import AutomationChoiceRequired
-    from snappy.view import definition_manager
+    from snappy.view.scripts.definitions import manager as definition_manager
 
     store = DefinitionStore(tmp_path)
     draft = DefinitionDraft(store)
@@ -284,7 +284,7 @@ def test_profile_definition_is_exportable_immediately(
     qtbot, tmp_path, monkeypatch, kind, definition
 ):
     from snappy.core.scripts.definitions.store import LocalEnvironment, definition_key
-    from snappy.view.definition_manager import DependencyReviewDialog
+    from snappy.view.scripts.definitions.manager import DependencyReviewDialog
 
     environment = LocalEnvironment(frozenset({("sh", "/bin/sh")}), {})
     store = DefinitionStore(tmp_path, environment=environment)
