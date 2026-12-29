@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from importlib.util import resolve_name
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -22,11 +23,10 @@ def _imports(path: Path) -> list[str]:
         if isinstance(node, ast.Import):
             names.extend(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
-            names.append(("." * node.level) + (node.module or ""))
-            if node.module in {"snappy", "pylizlib"}:
-                names.extend(
-                    f"{'.' * node.level}{node.module}.{alias.name}" for alias in node.names
-                )
+            package = ".".join(path.parent.relative_to(REPO_ROOT).parts)
+            module = resolve_name("." * node.level + (node.module or ""), package)
+            names.append(module)
+            names.extend(f"{module}.{alias.name}" for alias in node.names)
     return names
 
 
@@ -57,17 +57,38 @@ def test_script_model_does_not_import_views_controllers_or_widgets() -> None:
     )
 
 
-def test_script_views_do_not_import_controllers() -> None:
+def test_views_do_not_import_controllers() -> None:
     violations = []
     for source in _sources(VIEW_ROOT):
-        if not (source.parent.name == "scripts" or "script" in source.stem):
-            continue
         violations.extend(
             f"{source.relative_to(REPO_ROOT)} imports {name}"
             for name in _imports(source)
             if _blocked(name, ("snappy.controller",))
         )
     assert not violations, "Views must not depend on controllers:\n" + "\n".join(violations)
+
+
+def test_views_do_not_access_or_import_concrete_stores() -> None:
+    violations = []
+    for source in _sources(VIEW_ROOT):
+        tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and node.attr == "store":
+                violations.append(f"{source.relative_to(REPO_ROOT)} accesses .store")
+            elif isinstance(node, ast.ImportFrom):
+                imported = [node.module or ""] + [alias.name for alias in node.names]
+                for name in imported:
+                    if name.endswith("Store") or ".stores." in name or name.endswith(".stores"):
+                        violations.append(
+                            f"{source.relative_to(REPO_ROOT)} imports concrete store {name}"
+                        )
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if ".stores." in alias.name or alias.name.endswith(".stores"):
+                        violations.append(
+                            f"{source.relative_to(REPO_ROOT)} imports concrete store {alias.name}"
+                        )
+    assert not violations, "Views must avoid direct access to stores:\n" + "\n".join(violations)
 
 
 def test_production_has_no_script_management_package_or_script_runtime() -> None:
