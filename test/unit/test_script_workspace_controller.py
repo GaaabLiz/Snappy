@@ -175,7 +175,7 @@ def test_preparing_launch_blocks_script_removal(qtbot, tmp_path, monkeypatch):
 
 
 def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monkeypatch):
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.exchange.files import preview_exchange
     from snappy.view.exchange_options import ExchangeOptionsDialog
 
@@ -200,7 +200,7 @@ def test_script_export_uses_sharing_dialog_and_writes_json(qtbot, tmp_path, monk
 
 
 def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.core.scripts.exchange.files import preview_exchange
@@ -214,7 +214,9 @@ def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
         controller.view, DefinitionDraft(store), DefinitionKind.COMMAND
     )
     qtbot.addWidget(manager)
-    manager.export_requested.connect(lambda key: controller.export_definition(key, manager))
+    manager.export_requested.connect(
+        lambda key: controller.exchange.export_definition(key, manager)
+    )
     target = tmp_path / "command.json"
     monkeypatch.setattr(ExchangeOptionsDialog, "exec", lambda self: True)
     monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
@@ -238,7 +240,7 @@ def test_command_export_from_definition_manager(qtbot, tmp_path, monkeypatch):
 def test_script_import_opens_unsaved_editor_with_automation_off(qtbot, tmp_path, monkeypatch):
     from dataclasses import replace
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.serialization import serialize_resource
     from snappy.view.dependency_review import DependencyReviewDialog
 
@@ -314,7 +316,7 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
 
 
 def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeypatch):
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.core.scripts.serialization import serialize_resource
@@ -329,7 +331,7 @@ def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeyp
         controller.view, DefinitionDraft(store), DefinitionKind.VARIABLE
     )
     qtbot.addWidget(manager)
-    manager.import_requested.connect(lambda: controller.import_definition(manager))
+    manager.import_requested.connect(lambda: controller.exchange.import_definition(manager))
     path = tmp_path / "variable.json"
     path.write_bytes(serialize_resource(VAR))
     monkeypatch.setattr(
@@ -350,7 +352,7 @@ def test_variable_import_stays_in_draft_until_confirmed(qtbot, tmp_path, monkeyp
 def test_script_export_to_repository_publishes_separate_file(qtbot, tmp_path, monkeypatch):
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
@@ -396,7 +398,7 @@ def test_script_repository_collision_requires_explicit_review(
 
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.definitions.store import DefinitionKey, DefinitionKind
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
@@ -468,7 +470,7 @@ def test_script_repository_collision_requires_explicit_review(
 def test_variable_import_from_repository_rechecks_source(qtbot, tmp_path, monkeypatch):
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
@@ -490,7 +492,7 @@ def test_variable_import_from_repository_rechecks_source(qtbot, tmp_path, monkey
         controller.view, DefinitionDraft(store), DefinitionKind.VARIABLE
     )
     qtbot.addWidget(manager)
-    manager.import_requested.connect(lambda: controller.import_definition(manager))
+    manager.import_requested.connect(lambda: controller.exchange.import_definition(manager))
     monkeypatch.setattr(
         script_workspace,
         "choose_item",
@@ -514,7 +516,7 @@ def test_variable_import_from_repository_rechecks_source(qtbot, tmp_path, monkey
 def test_export_does_not_replace_destination_changed_during_confirmation(
     qtbot, tmp_path, monkeypatch
 ):
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.view.exchange_options import ExchangeOptionsDialog
 
     store, history, service = setup_workspace(tmp_path)
@@ -545,7 +547,7 @@ def test_export_does_not_replace_destination_changed_during_confirmation(
 
 
 def test_cancel_import_file_picker_leaves_definitions_unchanged(qtbot, tmp_path, monkeypatch):
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
 
     store, history, service = setup_workspace(tmp_path)
     controller = ScriptWorkspaceController(store, history, service)
@@ -636,7 +638,7 @@ def test_cancel_template_selection_never_publishes(qtbot, tmp_path, monkeypatch,
 def test_cancel_script_dependency_review_leaves_store_unchanged(qtbot, tmp_path, monkeypatch):
     from dataclasses import replace
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.serialization import serialize_resource
     from snappy.view.dependency_review import DependencyReviewDialog
 
@@ -667,7 +669,7 @@ def test_cancel_script_dependency_review_leaves_store_unchanged(qtbot, tmp_path,
 
 
 def test_cancel_existing_file_replacement_preserves_contents(qtbot, tmp_path, monkeypatch):
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.view.exchange_options import ExchangeOptionsDialog
 
     store, history, service = setup_workspace(tmp_path)
@@ -709,7 +711,7 @@ def test_import_duplicate_variable_does_not_replace_local(qtbot, tmp_path, monke
     before = store.snapshot()
     errors = []
     monkeypatch.setattr(manager, "show_error", errors.append)
-    controller._review_imported_definition(manager, d.Exchange(VAR), lambda: None)
+    controller.exchange.review_imported_definition(manager, d.Exchange(VAR), lambda: None)
     assert errors and not manager.draft.changes
     assert store.snapshot() == before
     controller.pool.waitForDone(5000)
@@ -723,7 +725,7 @@ def test_definition_import_collision_is_reviewed_before_draft_changes(
 ):
     from dataclasses import replace
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import (
         DefinitionChange,
@@ -775,7 +777,7 @@ def test_definition_import_collision_is_reviewed_before_draft_changes(
         script_workspace, "confirm", lambda *args: confirmations.append(args) or True
     )
     monkeypatch.setattr(script_workspace.DependencyReviewDialog, "exec", lambda self: True)
-    controller._review_imported_definition(
+    controller.exchange.review_imported_definition(
         manager, d.Exchange(incoming), lambda: None, "test source"
     )
     changes = manager.draft.changes
@@ -807,7 +809,7 @@ def test_cancel_repository_export_leaves_checkout_unchanged(
 ):
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
@@ -849,7 +851,7 @@ def test_cancel_script_import_preview_displays_source_and_preserves_store(
 ):
     from dataclasses import replace
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.serialization import serialize_resource
 
     store, history, service = setup_workspace(tmp_path)
@@ -877,7 +879,7 @@ def test_cancel_script_import_preview_displays_source_and_preserves_store(
 
 
 def test_cancel_variable_import_preview_preserves_draft(qtbot, tmp_path, monkeypatch):
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import exchange as script_workspace
     from snappy.core.scripts.definitions.draft import DefinitionDraft
     from snappy.core.scripts.definitions.store import DefinitionKind
     from snappy.view.definition_manager import DefinitionManagerDialog
@@ -893,7 +895,7 @@ def test_cancel_variable_import_preview_preserves_draft(qtbot, tmp_path, monkeyp
     before = store.snapshot()
     prompts = []
     monkeypatch.setattr(script_workspace, "confirm", lambda *args: prompts.append(args) and False)
-    controller._review_imported_definition(
+    controller.exchange.review_imported_definition(
         manager, d.Exchange(VAR), lambda: None, "/tmp/share.json"
     )
     assert "/tmp/share.json" in prompts[0][2] and VAR.key in prompts[0][2]
