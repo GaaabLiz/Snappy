@@ -1,5 +1,3 @@
-from snappy.core.search.previews import read_truncated_result_lines
-
 """Build the grouped search preview as a Qt item model."""
 
 from collections import Counter
@@ -10,6 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 
 from snappy.application.i18n import tr
+from snappy.core.search.previews import read_truncated_result_lines
 from snappy.core.snap import Snapshot, SnapshotSearchResult
 from snappy.model.search.history import SearchSnapshot
 
