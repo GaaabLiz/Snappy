@@ -15,10 +15,10 @@ from snappy.application.app import (
     snap_settings,
 )
 from snappy.application.i18n import tr
-from snappy.core.catalogue.configuration import CatalogueConfiguration as CatalogueConfiguration
-from snappy.core.catalogue.configuration import CatalogueLoader
 from snappy.core.catalogue.configuration import (
-    PreparedCatalogueConfiguration as PreparedCatalogueConfiguration,
+    CatalogueConfiguration,
+    CatalogueLoader,
+    PreparedCatalogueConfiguration,
 )
 from snappy.core.snap import (
     RemoteCatalogueMismatch,
