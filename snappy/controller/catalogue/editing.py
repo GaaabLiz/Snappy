@@ -8,6 +8,7 @@ from pylizlib.qtfw.util.ui import UiUtils
 
 from snappy.application.i18n import tr
 from snappy.controller.client_paths import ensure_client_paths
+from snappy.core.catalogue.custom_fields import merge_custom_data
 from snappy.core.catalogue.domain import DuplicateMode
 from snappy.core.scripts.domain import EventType as Trigger
 from snappy.core.snap import Snapshot
@@ -257,10 +258,9 @@ class EditingController:
             return None
 
         form = dialog.output_data
-        # Keep the original values and apply explicit changes and enum removals.
-        custom_data = draft["custom_data"] | form["custom_data"]
-        for key in form.get("custom_data_remove", ()):
-            custom_data.pop(key, None)
+        custom_data = merge_custom_data(
+            draft["custom_data"], form["custom_data"], form.get("custom_data_remove", ())
+        )
         return {**form, "custom_data": custom_data}
 
     def duplicate_snapshot(self, snap: Snapshot, mode: DuplicateMode):

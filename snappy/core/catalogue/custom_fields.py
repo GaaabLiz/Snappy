@@ -46,3 +46,13 @@ def encode_custom_fields(fields: tuple[CustomField, ...]) -> list[dict[str, str 
             entry["values"] = list(field.values)
         encoded.append(entry)
     return encoded
+
+
+def merge_custom_data(
+    original: dict[str, str], updates: dict[str, str], removed: tuple[str, ...]
+) -> dict[str, str]:
+    """Preserve hidden fields on duplication and honor explicit removals."""
+    values = original | updates
+    for key in removed:
+        values.pop(key, None)
+    return values
