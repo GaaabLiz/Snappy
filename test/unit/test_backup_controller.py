@@ -8,7 +8,7 @@ from snappy.core.snap import BackupType, SnapshotBackupInfo
 
 def test_backup_controller(monkeypatch):
     # Mock action history
-    import snappy.model.history as hist_mod
+    import snappy.core.history as hist_mod
 
     actions = []
 

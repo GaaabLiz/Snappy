@@ -365,7 +365,7 @@ def test_setting_controller(monkeypatch, tmp_path):
     dash = FakeDash()
     ctrl = controller_module.SettingController(dash)
 
-    from snappy.model.history import ActionType
+    from snappy.core.history import ActionType
 
     # theme/lang changed
     ctrl.view.signal_language_changed.emit()

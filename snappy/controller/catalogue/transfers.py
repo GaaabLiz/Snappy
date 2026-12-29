@@ -11,9 +11,9 @@ from PySide6.QtWidgets import QFileDialog
 from snappy.application.app import app
 from snappy.application.i18n import tr
 from snappy.controller.client_paths import ensure_client_paths
+from snappy.core.history import ActionType
 from snappy.core.snap import Snapshot
 from snappy.model.catalogue import transfers as catalogue_transfer
-from snappy.model.history import ActionType
 from snappy.view.common.dialogs import choose_item
 from snappy.view.util.confirmation import ConfirmationSection
 

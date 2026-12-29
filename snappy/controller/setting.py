@@ -14,8 +14,9 @@ from snappy.application.app import RESOURCE_ID_LOGO, AppSettings, app, app_setti
 from snappy.application.i18n import tr
 from snappy.application.startup import configure_startup
 from snappy.controller.updates import AutoUpdateController
+from snappy.core.history import ActionCategory, ActionType
 from snappy.model.dashboard import DashboardModel
-from snappy.model.history import ActionCategory, ActionType, clear_action_history, log_action
+from snappy.model.history import clear_action_history, log_action
 from snappy.model.setting import SettingModel
 from snappy.view.settings.catalogue import CatalogueStorageDialog
 from snappy.view.settings.custom_fields import CustomFieldsDialog

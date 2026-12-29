@@ -2,9 +2,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelInd
 
 from snappy.application.app import HISTORY_DATABASE_FILENAME, PATH_HISTORY
 from snappy.application.i18n import tr
-from snappy.core.history import ActionCategory as ActionCategory
 from snappy.core.history import ActionHistoryStore, ActionRecorder
-from snappy.core.history import ActionType as ActionType
 
 _store = ActionHistoryStore(PATH_HISTORY / HISTORY_DATABASE_FILENAME)
 init_action_history_db = _store.initialize

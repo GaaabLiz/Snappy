@@ -29,10 +29,11 @@ from snappy.core.snap import (
 
 if TYPE_CHECKING:
     from snappy.model.dashboard import SnappyData
+from snappy.core.history import ActionCategory, ActionType
 from snappy.model.catalogue.data import SnappySnapshotData
 from snappy.model.catalogue.tasks import operation_status
 from snappy.model.dashboard import DashboardModel
-from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.model.history import log_action
 from snappy.model.scripts.shells import shell_profiles
 from snappy.view.dashboard import DashboardView
 
