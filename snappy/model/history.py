@@ -1,12 +1,9 @@
-from contextlib import contextmanager
-from contextvars import ContextVar
-
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
 
 from snappy.application.app import HISTORY_DATABASE_FILENAME, PATH_HISTORY
 from snappy.application.i18n import tr
 from snappy.core.history import ActionCategory as ActionCategory
-from snappy.core.history import ActionHistoryStore
+from snappy.core.history import ActionHistoryStore, ActionRecorder
 from snappy.core.history import ActionType as ActionType
 
 _store = ActionHistoryStore(PATH_HISTORY / HISTORY_DATABASE_FILENAME)
@@ -14,46 +11,9 @@ init_action_history_db = _store.initialize
 list_actions = _store.list_actions
 clear_action_history = _store.clear
 
-_deferred_actions: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
-    "deferred_action_history", default=None
-)
-
-
-@contextmanager
-def defer_action_history():
-    """Delay action-history writes until the enclosing catalogue work returns.
-
-    Nested users share the same queue. Even on failure, already observed action
-    records are flushed only after the outer context has released its lock.
-    """
-    existing = _deferred_actions.get()
-    if existing is not None:
-        yield
-        return
-    pending: list[tuple[str, str, str]] = []
-    token = _deferred_actions.set(pending)
-    try:
-        yield
-    finally:
-        _deferred_actions.reset(token)
-        for screen_key, action_key, details in pending:
-            log_action(screen_key, action_key, details)
-
-
-def log_action(screen_key: ActionCategory | str, action_key: ActionType | str, details: str = ""):
-    """
-    Logs an action without letting history storage errors affect the operation.
-
-    Args:
-        screen_key (ActionCategory | str): The screen or category where the action occurred.
-        action_key (ActionType | str): The specific action that was performed.
-        details (str, optional): Additional details about the action. Defaults to an empty string.
-    """
-    deferred = _deferred_actions.get()
-    if deferred is not None:
-        deferred.append((screen_key, action_key, details))
-        return
-    _store.append(screen_key, action_key, details)
+_recorder = ActionRecorder(_store)
+log_action = _recorder.log_action
+defer_action_history = _recorder.defer
 
 
 class ActionHistoryTableModel(QAbstractTableModel):
