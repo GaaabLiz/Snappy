@@ -57,7 +57,7 @@ from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.domain.scripts import Command, Shell, ShellProfile, Variable
-from snappy.model.script_management.shells import shell_profiles
+from snappy.model.scripts.shells import shell_profiles
 from snappy.view.common.script_font import script_text_font
 from snappy.view.scripts_variables import VariableEditor
 

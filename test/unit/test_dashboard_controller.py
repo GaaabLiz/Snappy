@@ -365,9 +365,9 @@ def _import_dashboard_module(monkeypatch):
         setattr(module, cls_name, cls)
         monkeypatch.setitem(sys.modules, module_name, module)
 
-    shells_module = types.ModuleType("snappy.model.script_management.shells")
+    shells_module = types.ModuleType("snappy.model.scripts.shells")
     shells_module.shell_profiles = lambda: []
-    monkeypatch.setitem(sys.modules, "snappy.model.script_management.shells", shells_module)
+    monkeypatch.setitem(sys.modules, "snappy.model.scripts.shells", shells_module)
 
     sys.modules.pop("snappy.controller.dashboard", None)
     import snappy.controller.dashboard as dashboard_module

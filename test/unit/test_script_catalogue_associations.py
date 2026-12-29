@@ -225,7 +225,7 @@ def test_execution_edits_real_association_without_history_under_catalogue_lock(q
     from snappy.core.scripts.execution.preparation import PreparedExecution
     from snappy.core.scripts.history.store import ExecutionHistory
     from snappy.core.snap import SnapshotCatalogue
-    from snappy.model.script_management.execution_service import ExecutionService
+    from snappy.model.scripts.execution import ExecutionService
 
     project = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(prefix=".script-association-test-", dir=project) as temp:
@@ -302,7 +302,7 @@ def test_event_association_rejects_recreated_snapshot(qtbot):
     from snappy.core.scripts.execution.preparation import PreparedExecution
     from snappy.core.scripts.history.store import ExecutionHistory
     from snappy.core.snap import SnapshotCatalogue
-    from snappy.model.script_management.execution_service import ExecutionService
+    from snappy.model.scripts.execution import ExecutionService
 
     project = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(prefix=".script-association-event-", dir=project) as temp:

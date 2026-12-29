@@ -80,7 +80,7 @@ def test_cancel_worker_waiting_for_catalogue(qtbot, tmp_path, script_stop):
     from snappy.core.scripts.domain import EventType
     from snappy.core.snap import SnapshotCatalogue, SnapshotOperationPhase
     from snappy.core.snap.storage.coordination import catalogue_access
-    from snappy.model.script_management.event_bridge import (
+    from snappy.model.scripts.events import (
         CatalogueEventBridge,
         CatalogueEventRequest,
     )

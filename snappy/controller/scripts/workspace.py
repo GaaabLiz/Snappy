@@ -16,7 +16,7 @@ from shiboken6 import isValid
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
-from snappy.controller.repositories import RepositoryManagerController
+from snappy.controller.scripts.repositories import RepositoryManagerController
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.actions.local_copy import restore_retained_tree_version
 from snappy.core.scripts.definitions.draft import DefinitionDraft

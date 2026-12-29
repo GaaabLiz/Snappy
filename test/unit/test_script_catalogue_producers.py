@@ -123,8 +123,8 @@ def test_created_event_starts_one_real_backup_without_manual_recursion(qtbot):
     )
     from snappy.core.scripts.history.store import ExecutionHistory
     from snappy.core.snap import SnapshotSettings
-    from snappy.model.script_management.event_delivery import EventDelivery
-    from snappy.model.script_management.execution_service import ExecutionService
+    from snappy.model.scripts.delivery import EventDelivery
+    from snappy.model.scripts.execution import ExecutionService
 
     project = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(prefix=".script-event-run-test-", dir=project) as temp:

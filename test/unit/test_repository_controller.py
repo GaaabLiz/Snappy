@@ -3,8 +3,8 @@
 from threading import Event
 
 from snappy.application.i18n import tr
-from snappy.controller.repositories import RepositoryManagerController
-from snappy.controller.script_workspace import ScriptWorkspaceController
+from snappy.controller.scripts.repositories import RepositoryManagerController
+from snappy.controller.scripts.workspace import ScriptWorkspaceController
 from snappy.core.scripts.repositories.checkout import (
     RemoteRepositoryHasNoDefaultBranchError,
 )
@@ -14,7 +14,7 @@ from test.unit.test_script_workspace_controller import setup_workspace
 def test_manager_creates_checkout_and_blocks_close_during_git_work(qtbot, tmp_path, monkeypatch):
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller import repositories
+    from snappy.controller.scripts import repositories
 
     store, history, service = setup_workspace(tmp_path)
     workspace = ScriptWorkspaceController(store, history, service)
@@ -113,7 +113,7 @@ def test_manager_confirms_reviewed_removal_before_deleting(qtbot, tmp_path, monk
     import pytest
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller import repositories
+    from snappy.controller.scripts import repositories
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from test.unit.test_script_definitions import REPO
 
@@ -153,7 +153,7 @@ def test_metadata_editor_saves_with_revision_and_keeps_details_open(qtbot, tmp_p
 
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller import repositories
+    from snappy.controller.scripts import repositories
     from snappy.core.scripts.repositories.checkout import (
         RepositoryCheckout,
     )
@@ -207,7 +207,7 @@ def test_shared_variable_edit_and_dependency_guard(qtbot, tmp_path, monkeypatch)
 
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller import repositories
+    from snappy.controller.scripts import repositories
     from snappy.core.scripts.repositories.checkout import (
         CreatedCheckout,
         RepositoryCheckout,
@@ -270,7 +270,7 @@ def test_shared_command_and_new_variable_are_saved_together(qtbot, tmp_path, mon
 
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller import repositories
+    from snappy.controller.scripts import repositories
     from snappy.core.scripts.repositories.checkout import (
         CreatedCheckout,
         RepositoryCheckout,
@@ -328,7 +328,7 @@ def test_template_editor_creates_script_through_background_transaction(
 
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller import repositories
+    from snappy.controller.scripts import repositories
     from snappy.core.scripts import domain as d
     from snappy.core.scripts.repositories.checkout import (
         CreatedCheckout,
@@ -393,7 +393,7 @@ def test_template_editor_creates_script_through_background_transaction(
 def test_manager_sets_remote_without_showing_url(qtbot, tmp_path, monkeypatch):
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller import repositories
+    from snappy.controller.scripts import repositories
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from test.unit.test_script_definitions import REPO
 
@@ -488,7 +488,7 @@ def test_template_editor_recovers_when_background_job_cannot_start(qtbot, tmp_pa
 def test_metadata_editor_retains_text_after_save_conflict(qtbot, tmp_path, monkeypatch):
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller import repositories
+    from snappy.controller.scripts import repositories
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations

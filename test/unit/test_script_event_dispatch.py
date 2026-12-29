@@ -141,7 +141,7 @@ def test_event_delivery_selects_in_worker_and_starts_on_gui(qtbot, tmp_path):
     from PySide6.QtCore import QObject
 
     from snappy.core.scripts.definitions.store import LocalEnvironment
-    from snappy.model.script_management.event_delivery import EventDelivery
+    from snappy.model.scripts.delivery import EventDelivery
 
     trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
     script = d.Script(
@@ -190,7 +190,7 @@ def test_automatic_admission_waits_for_definition_lock_off_gui(qtbot, tmp_path):
     from PySide6.QtCore import QTimer
 
     from snappy.core.scripts.definitions.store import DefinitionStore
-    from snappy.model.script_management.event_delivery import EventDelivery
+    from snappy.model.scripts.delivery import EventDelivery
 
     trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
     script = d.Script(
@@ -447,7 +447,7 @@ def test_delivery_discards_selection_after_another_store_disables_automation(
     reenable,
 ):
     from snappy.core.scripts.definitions.store import DefinitionKey, DefinitionKind
-    from snappy.model.script_management import event_delivery
+    from snappy.model.scripts import delivery as event_delivery
 
     trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_CREATED)
     script = d.Script(

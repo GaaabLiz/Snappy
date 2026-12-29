@@ -85,7 +85,7 @@ def test_automatic_event_runs_captured_command_and_saves_context(qtbot, tmp_path
     import shutil
 
     from snappy.core.scripts.history.store import ExecutionHistory
-    from snappy.model.script_management.execution_service import ExecutionService
+    from snappy.model.scripts.execution import ExecutionService
 
     shell = shutil.which("sh")
     if not shell:

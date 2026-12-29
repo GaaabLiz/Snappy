@@ -12,7 +12,7 @@ from snappy.core.scripts.actions.local_copy import run_local_replacement
 from snappy.core.scripts.execution.directory import select_working_directory
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.history.store import ExecutionHistory
-from snappy.model.script_management.execution_maintenance import ExecutionMaintenance
+from snappy.model.scripts.maintenance import ExecutionMaintenance
 
 
 def test_unresolved_tree_recovery_only_blocks_affected_maintenance(qtbot, tmp_path, monkeypatch):

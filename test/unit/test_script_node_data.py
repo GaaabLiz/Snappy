@@ -23,7 +23,7 @@ from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.execution.resolution import resolve_action
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
-from snappy.model.script_management.execution_service import ExecutionService
+from snappy.model.scripts.execution import ExecutionService
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_node_editor import ScriptNodeForm
 
@@ -332,7 +332,7 @@ def test_resolve_action_limits_distinct_linked_outputs_per_action(tmp_path, monk
 
 
 def test_import_remaps_missing_snapshot_and_preserves_links(qtbot, tmp_path, monkeypatch):
-    from snappy.controller import script_workspace as workspace
+    from snappy.controller.scripts import workspace
 
     store = DefinitionStore(tmp_path)
     store.environment = LocalEnvironment(

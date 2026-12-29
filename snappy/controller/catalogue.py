@@ -28,13 +28,13 @@ from snappy.model.associated_folders import (
 from snappy.model.catalogue import CatalogueModel
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
-from snappy.model.script_management.event_bridge import (
+from snappy.model.scripts.events import (
     CatalogueEventBridge as ScriptService,
 )
-from snappy.model.script_management.event_bridge import (
+from snappy.model.scripts.events import (
     CatalogueEventRequest as ScriptEvent,
 )
-from snappy.model.script_management.event_bridge import (
+from snappy.model.scripts.events import (
     with_catalogue_event as with_script_event,
 )
 from snappy.view.catalogue import RetainedOriginalsDialog, SnapshotCatalogueWidget

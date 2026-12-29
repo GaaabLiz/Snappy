@@ -11,7 +11,7 @@ from snappy.core.scripts import domain as d
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.core.snap import SnapshotCatalogue
-from snappy.model.script_management.execution_service import ExecutionService
+from snappy.model.scripts.execution import ExecutionService
 
 
 def test_service_runs_shell_and_records_output(qtbot, tmp_path):
@@ -658,7 +658,7 @@ def test_forced_process_exit_marks_actual_running_command_interrupted(tmp_path):
         from PySide6.QtWidgets import QApplication
         from snappy.core.scripts import domain as d
         from snappy.core.scripts.history.store import ExecutionHistory
-        from snappy.model.script_management.execution_service import ExecutionService
+        from snappy.model.scripts.execution import ExecutionService
         from snappy.core.scripts.execution.preparation import PreparedExecution
 
         app = QApplication([])

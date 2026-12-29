@@ -8,8 +8,8 @@ from snappy.core.scripts.execution.contracts import ExecutionObserver
 from snappy.core.scripts.execution.engine import ExecutionEngine
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.history.store import ExecutionHistory
-from snappy.model.script_management.execution_pool import ExecutionPool
-from snappy.model.script_management.execution_shell import QtCommandExecutor
+from snappy.model.scripts.pool import ExecutionPool
+from snappy.model.scripts.shell import QtCommandExecutor
 
 
 class ExecutionService(QObject):

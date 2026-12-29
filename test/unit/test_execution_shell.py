@@ -5,8 +5,8 @@ import pytest
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.execution.preparation import PreparedExecution
-from snappy.model.script_management.execution_operation import build_operation, summarize_operation
-from snappy.model.script_management.execution_shell import ShellActionHandler
+from snappy.model.scripts.operations import build_operation, summarize_operation
+from snappy.model.scripts.shell import ShellActionHandler
 
 
 def test_real_shell_receives_only_selected_variables(qtbot, tmp_path, monkeypatch):
@@ -50,7 +50,7 @@ def test_real_shell_receives_only_selected_variables(qtbot, tmp_path, monkeypatc
 def test_two_shells_stop_only_one(qtbot, tmp_path):
     from dataclasses import replace
 
-    from snappy.model.script_management.execution_pool import ExecutionPool
+    from snappy.model.scripts.pool import ExecutionPool
 
     executable = shutil.which("sh")
     if not executable:

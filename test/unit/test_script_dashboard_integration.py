@@ -4,8 +4,8 @@ from PySide6.QtWidgets import QWidget
 
 from snappy.controller import dashboard
 from snappy.core.snap import SnapshotCatalogue
-from snappy.model.script_management.event_bridge import CatalogueEventBridge
 from snappy.model.script_management.runtime import ScriptRuntime
+from snappy.model.scripts.events import CatalogueEventBridge
 
 
 def test_dashboard_uses_one_new_script_runtime(qtbot, tmp_path, monkeypatch):
@@ -49,7 +49,7 @@ def test_dashboard_event_bridge_runs_one_automatic_script(qtbot, tmp_path, monke
 
     from snappy.core.scripts import domain as d
     from snappy.core.scripts.definitions.store import DefinitionChange
-    from snappy.model.script_management.event_bridge import CatalogueEventRequest
+    from snappy.model.scripts.events import CatalogueEventRequest
 
     shell = shutil.which("sh")
     if not shell:
