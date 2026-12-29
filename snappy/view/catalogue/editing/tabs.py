@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from loguru import logger
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
@@ -7,7 +11,9 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.core.catalogue.custom_fields import CustomField
 from snappy.core.snap import Snapshot
-from snappy.domain.data import SnappyData
+
+if TYPE_CHECKING:
+    from snappy.model.dashboard import SnappyData
 from snappy.model.catalogue.forms import SnapshotFormData
 from snappy.view.catalogue.editing.details import TabDetails
 from snappy.view.catalogue.editing.directories import TabDirectories

@@ -2,7 +2,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog
 
-from snappy.domain.data import SnappyData
+from snappy.model.dashboard import SnappyData
 from snappy.view.catalogue.editing.dialog import DialogConfig
 
 

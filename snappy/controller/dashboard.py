@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from collections import deque
+from typing import TYPE_CHECKING
 
 from loguru import logger
 from pylizlib.qt.domain.view import UiWidgetMode
@@ -23,7 +26,9 @@ from snappy.core.snap import (
     SnapshotOperationPhase,
     SnapshotOperationUpdate,
 )
-from snappy.domain.data import SnappyData
+
+if TYPE_CHECKING:
+    from snappy.model.dashboard import SnappyData
 from snappy.model.catalogue.data import SnappySnapshotData
 from snappy.model.catalogue.tasks import operation_status
 from snappy.model.dashboard import DashboardModel
