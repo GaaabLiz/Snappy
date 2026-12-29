@@ -3,9 +3,11 @@
 import hashlib
 import secrets
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from time import monotonic
 from uuid import uuid4
 
 
@@ -88,3 +90,18 @@ class McpStore:
                 "WHERE date >= ? ORDER BY rowid DESC LIMIT 500",
                 (cutoff,),
             ).fetchall()
+
+
+def record_request(
+    store: McpStore, client: str, tool: str, action: Callable[..., dict], *args
+) -> dict:
+    """Track duration and outcome without storing arguments or results."""
+    started = monotonic()
+    identifier = store.start(client, tool)
+    status = "failed"
+    try:
+        result = action(*args)
+        status = "partial" if result.get("partial") else "completed"
+        return result
+    finally:
+        store.finish(identifier, status, round((monotonic() - started) * 1000))
