@@ -52,6 +52,7 @@ class SnapshotTextOptions:
 
     @query.setter
     def query(self, value: str) -> None:
+        """Update the query option on the underlying search parameters."""
         self.params.query = value
 
     @property
@@ -67,6 +68,7 @@ class SnapshotTextOptions:
 
     @literal.setter
     def literal(self, value: bool) -> None:
+        """Update the literal option on the underlying search parameters."""
         from snappy.core.snap.searcher import QueryType
 
         self.params.query_type = QueryType.TEXT if value else QueryType.REGEX
@@ -82,6 +84,7 @@ class SnapshotTextOptions:
 
     @ignore_case.setter
     def ignore_case(self, value: bool) -> None:
+        """Update the ignore case option on the underlying search parameters."""
         self.params.ignore_case = value
 
     @property
@@ -95,6 +98,7 @@ class SnapshotTextOptions:
 
     @encoding.setter
     def encoding(self, value: str | None) -> None:
+        """Update the encoding option on the underlying search parameters."""
         self.params.encoding = value
 
     @property
@@ -108,6 +112,7 @@ class SnapshotTextOptions:
 
     @chunk_size.setter
     def chunk_size(self, value: int) -> None:
+        """Update the chunk size option on the underlying search parameters."""
         self.params.chunk_size = value
 
     @property
@@ -121,6 +126,7 @@ class SnapshotTextOptions:
 
     @max_context_chars.setter
     def max_context_chars(self, value: int) -> None:
+        """Update the max context chars option on the underlying search parameters."""
         self.params.max_context_chars = value
 
     @property
@@ -134,6 +140,7 @@ class SnapshotTextOptions:
 
     @max_line_preview_chars.setter
     def max_line_preview_chars(self, value: int) -> None:
+        """Update the max line preview chars option on the underlying search parameters."""
         self.params.max_line_preview_chars = value
 
     @property
@@ -147,6 +154,7 @@ class SnapshotTextOptions:
 
     @regex_timeout_seconds.setter
     def regex_timeout_seconds(self, value: float) -> None:
+        """Update the regex timeout seconds option on the underlying search parameters."""
         self.params.regex_timeout_seconds = value
 
 

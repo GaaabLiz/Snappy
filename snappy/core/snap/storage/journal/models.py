@@ -199,12 +199,12 @@ class JournalCodec:
         operation = payload.get("operation")
         if type(version) is not int or version not in (1, PORTABLE_JOURNAL_VERSION):
             raise TransactionRecoveryError("Unsupported snapshot transaction journal version.")
-        if not isinstance(operation, str):
-            raise TransactionRecoveryError("Transaction journal operation must be a string.")
-        if (operation in PORTABLE_JOURNAL_OPERATIONS) != (version == PORTABLE_JOURNAL_VERSION):
+        if isinstance(operation, str) and (operation in PORTABLE_JOURNAL_OPERATIONS) != (
+            version == PORTABLE_JOURNAL_VERSION
+        ):
             raise TransactionRecoveryError("Unsupported snapshot transaction journal version.")
         expected_scope = (
-            JournalCodec.scope_name(scope_root, operation)
+            JournalCodec.scope_name(scope_root, operation if isinstance(operation, str) else "")
             if version in PORTABLE_JOURNAL_VERSIONS
             else scope_root.as_posix()
         )
@@ -216,6 +216,8 @@ class JournalCodec:
                 raise TransactionRecoveryError(
                     "Local-folder transaction journal is missing a valid origin computer."
                 )
+        if not isinstance(payload.get("operation"), str):
+            raise TransactionRecoveryError("Transaction journal operation must be a string.")
         if payload.get("state") not in VALID_STATES:
             raise TransactionRecoveryError("Transaction journal has an invalid state.")
         if not isinstance(payload.get("payload"), dict):
