@@ -1,57 +1,56 @@
 # Esecuzione degli script
 
 La pagina Scripts è integrata nel Dashboard. `DashboardController` crea
-`ScriptRuntime`, aggiunge il workspace alla navigazione e collega un solo
-`CatalogueEventBridge` ai controller Catalogo e Backup. Il runtime possiede
+`ScriptController`, aggiunge il workspace alla navigazione e collega un solo
+`CatalogueEventBridge` ai controller Catalogo e Backup. Il controller compone
 archivio locale, storico, servizio di esecuzione, consegna degli eventi e
 manutenzione. Gli eventi del catalogo vengono raccolti sotto lock e passano al
 nuovo workspace, senza avviare il dispatcher precedente.
 
 ## Componenti
 
-- `runtime.py` assembla archivio, storico, esecuzione, workspace e bridge nel
-  Dashboard. All'avvio mantiene la pagina Scripts e la consegna automatica
+- `snappy.controller.scripts.controller.ScriptController` assembla workspace e servizi nel Dashboard. All'avvio mantiene la pagina Scripts e la consegna automatica
   disabilitate finché il recupero iniziale non è terminato; poi ripete la
   manutenzione ogni ora e dopo i cambi alle preferenze di conservazione.
-- `execution_snapshot.py` prepara un'esecuzione acquisendo una copia della
+- `snappy.core.scripts.execution.preparation` prepara un'esecuzione acquisendo una copia della
   definizione pubblicata, delle dipendenze, del trigger e del contesto. Le
   modifiche successive alla definizione non cambiano l'esecuzione già avviata.
-- `execution_operation.py` traduce le azioni ordinate in un'Operation PylizLib,
+- `snappy.core.scripts.execution.dispatch` traduce le azioni ordinate in un'Operation PylizLib,
   con un Task per azione. Ogni esecuzione e ogni nodo usano un identificativo
   proprio, anche quando due nodi hanno lo stesso nome.
-- `execution_service.py` prepara cartella e storico in un worker, avvia le
+- `snappy.model.scripts` prepara cartella e storico in un worker, avvia le
   operazioni su un pool condiviso e pubblica il risultato fuori dal thread
   grafico. `stop(id)` riguarda soltanto l'esecuzione indicata; il segnale
   `stopping` permette all'interfaccia di mostrare «Arresto in corso» fino a
   `finished`. Gli errori di avvio e di storico hanno segnali distinti.
-- `execution_shell.py` riusa ShellRunner PylizLib per profilo, timeout,
+- `snappy.core.scripts.actions.shell` riusa ShellRunner PylizLib per profilo, timeout,
   encoding, processi e terminali interattivi. `terminal_manager.py` associa
   ogni finestra alla coppia esecuzione/nodo e permette di riaprire una sessione
   nascosta quando è scelta la modalità che la mantiene attiva.
-- `execution_file_rules.py` applica le quattro trasformazioni: testo con una
+- `snappy.core.scripts.actions.file_rules` applica le quattro trasformazioni: testo con una
   sola corrispondenza, regex con prima/tutte, chiave INI esistente e proprietà
   JSON esistente preservando tipo e formattazione circostante.
-- `execution_file_target.py` risolve file locali e relativi alla cartella di
+- `snappy.core.scripts.actions.file_target` risolve file locali e relativi alla cartella di
   lavoro, rifiutando collegamenti e percorsi fuori dalla cartella. Per uno
   snapshot richiede un servizio che mantenga l'accesso coordinato fino al termine
   della sostituzione; in assenza del servizio l'azione viene rifiutata.
-- `execution_file_action.py` riusa la sostituzione di PylizLib, che controlla
+- `snappy.core.scripts.actions.files` riusa la sostituzione di PylizLib, che controlla
   dimensione, codifica, identità, destinazioni protette e scritture concorrenti.
   Conserva una copia originale accanto al file e riporta il percorso nel risultato.
-- `execution_publication.py` registra nello storico le identità prima dello
+- `snappy.core.scripts.recovery.publication` registra nello storico le identità prima dello
   scambio atomico. Dopo un'interruzione permette di distinguere una sostituzione
   pubblicata, non pubblicata o non accertabile, senza rieseguirla. L'esame
   dall'interfaccia marca una copia come esaminata ma non la elimina.
-- `execution_history.py` conserva su SQLite la definizione acquisita, trigger,
+- `snappy.core.scripts.history.store` conserva su SQLite la definizione acquisita, trigger,
   contesto, risultati, directory e riferimento ai log. Ogni esecuzione attiva
   mantiene un lock; al recupero solo i record senza lock diventano interrotti.
   Il recupero non riavvia le azioni: un nodo registrato come in corso conserva
   un esito esterno sconosciuto, perché Snappy non può verificare gli effetti di
   un comando CLI.
-- `execution_maintenance.py` esegue recupero e pulizia in background.
-  `execution_cleanup.py` rimuove solo directory gestite, scadute e riconosciute;
+- `snappy.core.scripts.recovery.maintenance` esegue recupero e pulizia in background.
+  `snappy.core.scripts.recovery.cleanup` rimuove solo directory gestite, scadute e riconosciute;
   occorre fornire una verifica che escluda i dati ancora necessari al recupero.
-  `execution_log_retention.py` usa RunLogStore PylizLib per eliminare i log
+  `snappy.core.scripts.history.retention` usa RunLogStore PylizLib per eliminare i log
   scaduti lasciando nello storico il riepilogo e l'anteprima dell'output.
 
 ## Integrazione e conservazione
@@ -149,14 +148,14 @@ una verifica manuale della finestra nativa né a prove su Windows o Linux.
 
 ## Catalogo condiviso
 
-`catalogue_event_producers.py` cattura gli otto eventi supportati sotto il lock
+`snappy.core.scripts.events.producers` cattura gli otto eventi supportati sotto il lock
 del catalogo e pubblica solo dopo il completamento riuscito dell'operazione.
-`event_dispatch.py` seleziona i trigger da una singola fotografia delle
-definizioni; `event_delivery.py` prepara le esecuzioni in background.
+`snappy.core.scripts.events.dispatch` seleziona i trigger da una singola fotografia delle
+definizioni; `snappy.model.scripts.delivery` prepara le esecuzioni in background.
 `DashboardController` collega un solo bridge ai controller Catalogo e Backup,
 quindi gli eventi non vengono consegnati due volte dal vecchio dispatcher.
 
-`catalogue_backup.py` esegue i backup sotto lo stesso lock. Per gli eventi con
+`snappy.core.scripts.catalogue.backup` esegue i backup sotto lo stesso lock. Per gli eventi con
 snapshot, PylizLib registra un'identità persistente dell'incarnazione e Snappy
 la ricontrolla sotto lock prima di una modifica o di un backup associato. Tutti
 i client che usano lo stesso catalogo devono adottare il protocollo: Snappy
