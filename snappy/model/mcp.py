@@ -1,6 +1,9 @@
 """Connect the MCP listener and its request history to the Snappy dashboard."""
 
+from __future__ import annotations
+
 from asyncio import run
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Signal
 
@@ -9,7 +12,9 @@ from snappy.core.mcp.audit import McpStore
 from snappy.core.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.core.mcp.protocol import HOST, create_protocol
 from snappy.core.mcp.server import McpHttpServer
-from snappy.domain.data import SnappyData
+
+if TYPE_CHECKING:
+    from snappy.model.dashboard import SnappyData
 from snappy.model.history import ActionCategory, ActionType, log_action
 
 

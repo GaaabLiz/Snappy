@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pylizlib.qtfw.util.ui import UiUtils
 from PySide6.QtCore import Qt, Signal
@@ -9,7 +12,9 @@ from qfluentwidgets import FluentStyleSheet, PrimaryPushButton, PushButton
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.core.snap import Snapshot
-from snappy.domain.data import SnappyData
+
+if TYPE_CHECKING:
+    from snappy.model.dashboard import SnappyData
 from snappy.model.catalogue.forms import SnapshotFormData, validate_installation_folders
 from snappy.view.catalogue.editing.tabs import DialogConfigTabs
 

@@ -1,4 +1,9 @@
+from __future__ import annotations
+
 from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from loguru import logger
 from pylizlib.qt.handler.operation_domain import OperationInfo
@@ -7,12 +12,35 @@ from PySide6.QtCore import QObject, Signal, Slot
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.monitoring import SoftwareData
 from snappy.core.snap import SnapshotCatalogue, SnapshotInstallMetadataError
-from snappy.domain.data import SnappyData
 from snappy.model.catalogue.configuration import catalogue_from_saved_configuration
 from snappy.model.catalogue.operations import CatalogueOperationCoordinator
 from snappy.model.catalogue.tasks import CatalogueTask
 from snappy.model.snappy_update import TaskGetMonitoredSoftware, TaskGetSnapshots
+
+if TYPE_CHECKING:
+    from snappy.core.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics
+
+
+@dataclass
+class SnappyData:
+    """
+    Data class representing the overall application data model.
+
+    This class holds the state for monitored software, monitored services,
+    and all tracked snapshot data.
+    """
+
+    monitored_software: list[SoftwareData] | None = None
+    monitored_services: list[SoftwareData] | None = None
+    snapshots: list[Snapshot] = field(default_factory=list)
+    home_statistics: SnapshotCatalogueStatistics | None = None
+    backup_count: int | None = None
+    backups: list[SnapshotBackupInfo] | None = None
+    unreadable_snapshots: tuple[tuple[Path, str], ...] = ()
+    associated_folder_availability: dict[str, tuple[int, int]] = field(default_factory=dict)
+    installed_copy_paths: dict[str, list[Path] | None] = field(default_factory=dict)
 
 
 # noinspection PyMethodMayBeStatic

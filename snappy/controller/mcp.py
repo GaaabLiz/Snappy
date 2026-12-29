@@ -1,6 +1,9 @@
 """Connect the MCP listener and its request history to the Snappy dashboard."""
 
+from __future__ import annotations
+
 from sqlite3 import Error as DatabaseError
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QApplication
@@ -8,7 +11,9 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
-from snappy.domain.data import SnappyData
+
+if TYPE_CHECKING:
+    from snappy.model.dashboard import SnappyData
 from snappy.model.mcp import McpModel
 from snappy.view.mcp import McpView
 
