@@ -4,7 +4,7 @@ import pytest
 from PySide6.QtCore import QObject, QTimer
 
 from snappy.controller.dashboard import DashboardController
-from snappy.model.catalogue_operations import CatalogueOperationCoordinator
+from snappy.model.catalogue.operations import CatalogueOperationCoordinator
 from snappy.model.dashboard import DashboardModel
 
 

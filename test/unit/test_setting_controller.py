@@ -174,13 +174,13 @@ def test_setting_controller(monkeypatch, tmp_path):
     app_mod.app = FakeApp()
     monkeypatch.setitem(sys.modules, "snappy.application.app", app_mod)
 
-    catalogue_config_mod = types.ModuleType("snappy.model.catalogue_config")
+    catalogue_config_mod = types.ModuleType("snappy.model.catalogue.configuration")
     catalogue_config_mod.PreparedCatalogueConfiguration = type(
         "PreparedCatalogueConfiguration", (), {}
     )
     catalogue_config_mod.prepare_catalogue_configuration = lambda *_args, **_kwargs: None
     catalogue_config_mod.save_catalogue_configuration = lambda _configuration: None
-    monkeypatch.setitem(sys.modules, "snappy.model.catalogue_config", catalogue_config_mod)
+    monkeypatch.setitem(sys.modules, "snappy.model.catalogue.configuration", catalogue_config_mod)
 
     # Mock View & Model
     view_mod = types.ModuleType("snappy.view.setting")

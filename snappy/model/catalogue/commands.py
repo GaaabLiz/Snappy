@@ -24,7 +24,10 @@ from snappy.core.snap import (
 )
 from snappy.core.snap.storage.coordination import catalogue_access
 from snappy.domain.data import SnapshotFormData
-from snappy.model.associated_folders import delete_associated_folders, install_confirmed_snapshot
+from snappy.model.catalogue.associations import (
+    delete_associated_folders,
+    install_confirmed_snapshot,
+)
 from snappy.model.history import ActionCategory, ActionType, log_action
 
 if TYPE_CHECKING:

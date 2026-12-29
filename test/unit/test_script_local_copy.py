@@ -20,7 +20,7 @@ from snappy.core.scripts.recovery.tree_versions import (
 )
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
-from snappy.model.catalogue_commands import sync_snapshot
+from snappy.model.catalogue.commands import sync_snapshot
 from snappy.model.scripts.execution import ExecutionService
 
 
@@ -567,7 +567,7 @@ def test_catalogue_sync_excludes_registered_snappy_previous_versions(tmp_path, m
     entries = execution_tree_versions.retained_tree_exclusion_entries(locks)
     assert len(entries) == 1
     plan = catalogue.get_sync_plan(snapshot.id, additional_excluded_source_entries=entries)
-    monkeypatch.setattr("snappy.model.catalogue_commands.log_action", lambda *_args: None)
+    monkeypatch.setattr("snappy.model.catalogue.commands.log_action", lambda *_args: None)
     sync_snapshot(catalogue, snapshot, plan, retained_tree_locks=locks)
 
     updated = catalogue.get_by_id(snapshot.id)

@@ -14,8 +14,8 @@ from snappy.application.i18n import tr
 from snappy.controller.client_paths import ensure_client_paths
 from snappy.core.scripts.domain import EventType as Trigger
 from snappy.core.snap import BackupType, Snapshot, SnapshotBackupInfo
-from snappy.model import backup_commands
 from snappy.model.backup import BackupModel
+from snappy.model.catalogue import backups as backup_commands
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.scripts.events import (

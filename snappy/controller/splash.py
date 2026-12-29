@@ -5,7 +5,7 @@ from PySide6.QtCore import QEventLoop, QThread, QTimer, Signal
 
 from snappy.application.i18n import tr
 from snappy.core.snap import SnapshotCatalogue
-from snappy.model.catalogue_config import catalogue_error_message
+from snappy.model.catalogue.configuration import catalogue_error_message
 from snappy.model.scripts.shells import discover_shells
 from snappy.model.splash import SplashModel
 from snappy.view.splash import SplashWindow

@@ -20,12 +20,13 @@ from snappy.core.scripts.recovery.tree_versions import (
 )
 from snappy.core.snap import BackupType, Snapshot, SnapshotInstallationPlan
 from snappy.domain.data import DuplicateMode, SnappySnapshotData, SnapshotFormData
-from snappy.model import catalogue_commands, catalogue_transfer
-from snappy.model.associated_folders import (
+from snappy.model.catalogue import commands as catalogue_commands
+from snappy.model.catalogue import transfers as catalogue_transfer
+from snappy.model.catalogue.associations import (
     get_associated_folders_to_delete,
     get_installation_plan,
 )
-from snappy.model.catalogue import CatalogueModel
+from snappy.model.catalogue.model import CatalogueModel
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.scripts.events import (

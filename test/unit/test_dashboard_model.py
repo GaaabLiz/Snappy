@@ -188,7 +188,7 @@ def _import_dashboard_model_module(monkeypatch):
     fake_app_module.PATH_BACKUPS = "/tmp/backups"
     fake_app_module.snap_settings = "snap-settings"
 
-    fake_catalogue_config_module = types.ModuleType("snappy.model.catalogue_config")
+    fake_catalogue_config_module = types.ModuleType("snappy.model.catalogue.configuration")
 
     def fake_catalogue_from_saved_configuration():
         path = Path(fake_app_module.app_settings.get("catalogue_path"))
@@ -227,7 +227,9 @@ def _import_dashboard_model_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "snappy.model.snappy_update", fake_update_module)
     monkeypatch.setitem(sys.modules, "snappy.view.dashboard", fake_view_module)
     monkeypatch.setitem(sys.modules, "snappy.application.app", fake_app_module)
-    monkeypatch.setitem(sys.modules, "snappy.model.catalogue_config", fake_catalogue_config_module)
+    monkeypatch.setitem(
+        sys.modules, "snappy.model.catalogue.configuration", fake_catalogue_config_module
+    )
     monkeypatch.setitem(sys.modules, "snappy.application.i18n", fake_i18n_module)
     monkeypatch.setitem(sys.modules, "pylizlib.qt.domain.view", fake_ui_mode_module)
     monkeypatch.setitem(sys.modules, "loguru", fake_logger_module)
@@ -236,7 +238,7 @@ def _import_dashboard_model_module(monkeypatch):
     fake_catalogue_task_module.CatalogueTask = FakeCatalogueTask
     monkeypatch.setitem(sys.modules, "snappy.model.operation", fake_catalogue_task_module)
 
-    for name in ("snappy.model.catalogue_operations", "snappy.model.dashboard"):
+    for name in ("snappy.model.catalogue.operations", "snappy.model.dashboard"):
         spec = importlib.util.find_spec(name)
         module = importlib.util.module_from_spec(spec)
         monkeypatch.setitem(sys.modules, name, module)
@@ -502,7 +504,7 @@ def test_heavy_operation_blocks_refresh_and_recovers_from_launch_error(monkeypat
 @pytest.mark.parametrize("configured_path", ["", "  ", "catalogue"])
 def test_dashboard_rejects_non_absolute_catalogue_before_construction(monkeypatch, configured_path):
     _module, _logs = _import_dashboard_model_module(monkeypatch)
-    catalogue_config = sys.modules["snappy.model.catalogue_config"]
+    catalogue_config = sys.modules["snappy.model.catalogue.configuration"]
     monkeypatch.setattr(catalogue_config.app_settings, "get", lambda _key: configured_path)
 
     with pytest.raises(ValueError, match="absolute catalogue path"):
