@@ -9,8 +9,8 @@ from snappy.core.catalogue.custom_fields import CustomField
 from snappy.core.snap import Snapshot
 from snappy.domain.data import SnappyData
 from snappy.model.catalogue.forms import SnapshotFormData
-from snappy.view.catalogue_imp_tab_details import TabDetails
-from snappy.view.catalogue_imp_tab_directories import TabDirectories
+from snappy.view.catalogue.editing.details import TabDetails
+from snappy.view.catalogue.editing.directories import TabDirectories
 
 
 class DialogConfigTabs(QWidget):

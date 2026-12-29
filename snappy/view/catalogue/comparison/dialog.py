@@ -32,7 +32,7 @@ from snappy.core.snap import (
     SnapshotFileComparison,
     SnapshotModifiedFile,
 )
-from snappy.view.catalogue_snapshot_file_diff import SnapshotFileDiffWindow
+from snappy.view.catalogue.comparison.diff import SnapshotFileDiffWindow
 from snappy.view.common.table import SnappyTableWidget
 
 

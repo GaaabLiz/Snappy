@@ -6,7 +6,7 @@ from snappy.application.i18n import tr
 from snappy.core.scripts.recovery.tree_versions import (
     delete_catalogue_retained_original,
 )
-from snappy.view.catalogue import RetainedOriginalsDialog
+from snappy.view.catalogue.catalogue import RetainedOriginalsDialog
 from snappy.view.util.confirmation import ConfirmationSection
 
 if TYPE_CHECKING:

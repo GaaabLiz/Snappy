@@ -25,7 +25,7 @@ from snappy.model.dashboard import DashboardModel
 from snappy.model.scripts.events import (
     CatalogueEventBridge as ScriptService,
 )
-from snappy.view.catalogue import SnapshotCatalogueWidget
+from snappy.view.catalogue.catalogue import SnapshotCatalogueWidget
 from snappy.view.util.confirmation import ConfirmationSection, confirm_operation
 
 

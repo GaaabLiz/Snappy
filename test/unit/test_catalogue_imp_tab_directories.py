@@ -3,7 +3,7 @@ from pathlib import Path
 from PySide6.QtCore import QPoint
 
 from snappy.core.snap import SnapDirAssociation, Snapshot
-from snappy.view.catalogue_imp_tab_directories import TabDirectories
+from snappy.view.catalogue.editing.directories import TabDirectories
 
 
 def test_tab_directories(qtbot, monkeypatch):
@@ -24,7 +24,7 @@ def test_tab_directories(qtbot, monkeypatch):
     assert tab._check_directories_changed() is None  # it emits signal internally
 
     # Test context menu deletion
-    import snappy.view.catalogue_imp_tab_directories
+    import snappy.view.catalogue.editing.directories
 
     class FakeRoundMenu:
         def __init__(self, parent=None):
@@ -37,7 +37,7 @@ def test_tab_directories(qtbot, monkeypatch):
             for a in self.acts:
                 a.trigger()
 
-    monkeypatch.setattr(snappy.view.catalogue_imp_tab_directories, "RoundMenu", FakeRoundMenu)
+    monkeypatch.setattr(snappy.view.catalogue.editing.directories, "RoundMenu", FakeRoundMenu)
 
     tab._TabDirectories__show_context_menu(QPoint(0, 0))
     # It deletes selected item if one is selected, but let's mock itemAt
@@ -52,7 +52,7 @@ def test_tab_directories(qtbot, monkeypatch):
         def getExistingDirectory(cls, *args):
             return "/tmp/dir4"
 
-    monkeypatch.setattr(snappy.view.catalogue_imp_tab_directories, "QFileDialog", FakeQFileDialog)
+    monkeypatch.setattr(snappy.view.catalogue.editing.directories, "QFileDialog", FakeQFileDialog)
 
     # mock exists
     monkeypatch.setattr(Path, "exists", lambda self: True)
@@ -67,7 +67,7 @@ def test_tab_directories(qtbot, monkeypatch):
             return ""
 
     monkeypatch.setattr(
-        snappy.view.catalogue_imp_tab_directories, "QFileDialog", FakeQFileDialogEmpty
+        snappy.view.catalogue.editing.directories, "QFileDialog", FakeQFileDialogEmpty
     )
     tab._TabDirectories__on_add_directory_request()
 
@@ -91,7 +91,7 @@ def test_tab_directories_compares_paths_in_selection_order(qtbot, monkeypatch, t
     qtbot.addWidget(tab)
     messages = []
     monkeypatch.setattr(
-        "snappy.view.catalogue_imp_tab_directories.UiUtils.show_message",
+        "snappy.view.catalogue.editing.directories.UiUtils.show_message",
         lambda *args: messages.append(args),
     )
 

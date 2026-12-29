@@ -20,7 +20,7 @@ from snappy.model.scripts.events import (
 from snappy.model.scripts.events import (
     with_catalogue_event as with_script_event,
 )
-from snappy.view.catalogue_imp_dialog import DialogConfig
+from snappy.view.catalogue.editing.dialog import DialogConfig
 from snappy.view.util.confirmation import ConfirmationSection
 
 if TYPE_CHECKING:
