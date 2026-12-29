@@ -2,7 +2,8 @@
 
 import json
 import sqlite3
-from contextlib import closing, suppress
+from collections.abc import Callable
+from contextlib import AbstractContextManager, closing, nullcontext, suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -48,7 +49,14 @@ class SearchRun:
 class SearchHistory:
     """Manage search runs and their SQLite and portable JSON copies."""
 
-    def __init__(self, path: Path, searches_path: Path):
+    def __init__(
+        self,
+        path: Path,
+        searches_path: Path,
+        *,
+        removing: Callable[[int, int], AbstractContextManager] | None = None,
+    ):
+        self._removing = removing or (lambda first, last: nullcontext())
         self.path = path
         self.searches_path = searches_path
         self.runs: list[SearchRun] = []
@@ -264,7 +272,8 @@ class SearchHistory:
                 self._export_run(run, stored_results, destination)
             raise
 
-        self.runs.pop(row_index)
+        with self._removing(row_index, row_index):
+            self.runs.pop(row_index)
         return True
 
     def clear_all(self) -> None:
@@ -276,7 +285,8 @@ class SearchHistory:
             db.execute("DELETE FROM search_runs")
 
         if self.runs:
-            self.runs.clear()
+            with self._removing(0, len(self.runs) - 1):
+                self.runs.clear()
 
         for result_file in self.searches_path.glob("*.json"):
             result_file.unlink(missing_ok=True)
