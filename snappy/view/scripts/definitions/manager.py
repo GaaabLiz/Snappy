@@ -245,11 +245,7 @@ class DefinitionManagerDialog(FormDialog):
         self.draft.removals = dict(self._initial_removals)
 
     def _resources(self):
-        result = {key: item.definition for key, item in self.draft.base.definitions.items()}
-        result.update(self.draft.changes)
-        for key in self.draft.removals:
-            result.pop(key, None)
-        return result
+        return self.draft.resources()
 
     def _refresh(self):
         if self._card_mode:
