@@ -1,13 +1,14 @@
 """Run catalogue archive transfers and report their outcomes."""
 
-from collections.abc import Callable
 from pathlib import Path
 
-from loguru import logger
-
 from snappy.application.i18n import tr
-from snappy.core.snap import Snapshot, SnapshotCatalogue
-from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.core.catalogue.transfers import ArchiveTransfers
+from snappy.core.snap import SnapshotCatalogue
+from snappy.model.history import log_action
+
+_service = ArchiveTransfers(lambda category, action, details: log_action(category, action, details))
+export_snapshot_content = _service.export_snapshot_content
 
 
 def import_archive(
@@ -16,11 +17,8 @@ def import_archive(
     """Import the selected ZIP and return the title and body for the result message."""
     title = tr("Import complete")
     message = tr("Imported snapshots are available in the catalogue.")
-    if single_snapshot:
-        catalogue.import_snapshot(archive)
-        count = 1
-    else:
-        report = catalogue.import_catalogue_with_report(archive)
+    report = _service.import_archive(catalogue, archive, single_snapshot=single_snapshot)
+    if report is not None:
         count = len(report.imported)
         message = tr(
             "Imported: {imported}. Already present: {skipped}. Failed: {failed}.",
@@ -36,32 +34,11 @@ def import_archive(
             )
             if len(report.failed) > 1:
                 message += "\n" + tr("See the log for the other failures.")
-    if count:
-        log_action(
-            ActionCategory.CATALOGUE,
-            ActionType.CATALOGUE_SNAPSHOTS_IMPORTED,
-            f"{archive.name} ({count})",
-        )
     return title, message
 
 
 def export_catalogue(catalogue: SnapshotCatalogue, destination: Path) -> tuple[str, str]:
-    archive = catalogue.export_catalogue(destination.parent, destination.name)
+    archive = _service.export_catalogue(catalogue, destination)
     if archive is None:
         return tr("Export catalogue"), tr("There are no snapshots to export.")
-    log_action(ActionCategory.CATALOGUE, ActionType.CATALOGUE_EXPORTED, str(archive))
     return tr("Export complete"), tr("Catalogue exported to {path}.", path=str(archive))
-
-
-def export_snapshot_content(
-    snap: Snapshot,
-    directory: str,
-    export_method: Callable[[str, Path], object],
-    *,
-    action_type: ActionType,
-    log_prefix: str,
-) -> None:
-    """Write the selected export and record the directory chosen in the dialog."""
-    export_method(snap.id, Path(directory))
-    logger.info(f"{log_prefix} of {snap.name} to {directory} completed.")
-    log_action(ActionCategory.CATALOGUE, action_type, f"{snap.name} -> {directory}")
