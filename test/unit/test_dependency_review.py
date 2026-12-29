@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QWidget
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.definitions.store import DefinitionStore
-from snappy.view.dependency_review import DependencyReviewDialog
+from snappy.view.scripts.definitions.dependencies import DependencyReviewDialog
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 VAR = d.Variable("ROOT", d.VariableType.STRING, "Ada", NOW, NOW, value="")
@@ -77,7 +77,7 @@ def test_conflicting_command_can_be_copied_with_new_reference(qtbot, tmp_path, m
     from dataclasses import replace
 
     from snappy.core.scripts.definitions.store import definition_key
-    from snappy.view import dependency_review
+    from snappy.view.scripts.definitions import dependencies as dependency_review
 
     draft = DefinitionDraft(DefinitionStore(tmp_path))
     draft.put(CMD)
@@ -99,7 +99,7 @@ def test_conflicting_command_can_be_copied_with_new_reference(qtbot, tmp_path, m
 def test_shared_variable_requires_explicit_confirmation(qtbot, tmp_path, monkeypatch):
     from dataclasses import replace
 
-    from snappy.view import dependency_review as module
+    from snappy.view.scripts.definitions import dependencies as module
 
     draft = DefinitionDraft(DefinitionStore(tmp_path))
     parent = QWidget()

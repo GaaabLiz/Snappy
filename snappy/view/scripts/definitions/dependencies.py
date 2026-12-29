@@ -15,9 +15,9 @@ from snappy.core.scripts.dependencies import (
     copy_command_for_script,
     usages,
 )
-from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import choose_three, confirm
-from snappy.view.variable_definition_editor import VariableDefinitionEditor
+from snappy.view.scripts.definitions.command import CommandDefinitionEditor
+from snappy.view.scripts.definitions.variable import VariableDefinitionEditor
 
 
 class DependencyReviewDialog(FormDialog):

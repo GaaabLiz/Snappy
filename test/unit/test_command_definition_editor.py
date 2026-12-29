@@ -4,8 +4,8 @@ from pylizlib.core.os.shells import Shell, ShellProfile
 from PySide6.QtWidgets import QWidget
 
 from snappy.core.scripts.domain import Command
-from snappy.view import command_definition_editor as editor_module
-from snappy.view import scripts_commands
+from snappy.view.scripts.definitions import command as editor_module
+from snappy.view.scripts.definitions import commands as scripts_commands
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 COMMAND = Command("cmd", "Prepare", "Ada", NOW, NOW, "echo hi", "sh", "/bin/sh")

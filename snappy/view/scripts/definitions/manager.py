@@ -36,13 +36,13 @@ from snappy.core.scripts.definitions.store import (
     SnapshotConflict,
     definition_key,
 )
-from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import choose_three
 from snappy.view.common.page_layout import PageLayoutWidget
 from snappy.view.common.script_errors import describe_script_error
-from snappy.view.dependency_review import DependencyReviewDialog
-from snappy.view.variable_definition_editor import VariableDefinitionEditor
-from snappy.view.variable_info_dialog import VariableInfoDialog
+from snappy.view.scripts.definitions.command import CommandDefinitionEditor
+from snappy.view.scripts.definitions.dependencies import DependencyReviewDialog
+from snappy.view.scripts.definitions.info import VariableInfoDialog
+from snappy.view.scripts.definitions.variable import VariableDefinitionEditor
 
 
 class DefinitionManagerDialog(FormDialog):

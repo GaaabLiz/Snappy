@@ -16,8 +16,8 @@ from snappy.domain.scripts import Command as ExistingCommand
 from snappy.domain.scripts import Shell
 from snappy.domain.scripts import Variable as ExistingVariable
 from snappy.view.common.script_errors import describe_script_error
-from snappy.view.scripts_commands import CommandEditor, shell_profiles
-from snappy.view.variable_definition_editor import VariableDefinitionEditor
+from snappy.view.scripts.definitions.commands import CommandEditor, shell_profiles
+from snappy.view.scripts.definitions.variable import VariableDefinitionEditor
 
 
 class CommandDefinitionEditor(CommandEditor):
