@@ -1,7 +1,8 @@
 """Prepare literal and regular expression searches and their history parameters."""
 
 import re
-from dataclasses import replace
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 
 from snappy.core.snap import QueryType, SearchTarget, SnapshotSearcher, SnapshotSearchParams
 
@@ -63,3 +64,44 @@ def validate_query(params: SnapshotSearchParams) -> None:
         SnapshotSearcher.validate_query(params)
     except ValueError as error:
         raise InvalidRegexError(str(error)) from error
+
+
+@dataclass(frozen=True)
+class SavedQuery:
+    query_type: QueryType
+    search_target: SearchTarget
+    extensions: list[str]
+    ignore_case: bool
+    match_whole_word: bool
+    snapshot_ids: set[str] | None
+
+
+def restore_query(parameters: dict, tr: Callable[[str], str]) -> SavedQuery:
+    """Validate persisted options before applying any of them to the current scope."""
+    query_type = QueryType[parameters["query_type"]]
+    search_target = SearchTarget[parameters["search_target"]]
+    extensions = parameters["extensions"]
+    snapshot_ids = parameters["snapshot_ids"]
+    ignore_case = parameters.get("ignore_case", False)
+    match_whole_word = parameters.get("match_whole_word", False)
+    if not isinstance(extensions, list) or not all(
+        isinstance(extension, str) for extension in extensions
+    ):
+        raise ValueError(tr("Invalid extension filters"))
+    if not isinstance(ignore_case, bool):
+        raise ValueError(tr("Invalid case-insensitive search setting"))
+    if not isinstance(match_whole_word, bool):
+        raise ValueError(tr("Invalid whole-word search setting"))
+    if snapshot_ids is not None and (
+        not isinstance(snapshot_ids, list)
+        or not all(isinstance(snapshot_id, str) for snapshot_id in snapshot_ids)
+    ):
+        raise ValueError(tr("Invalid snapshot selection"))
+    return SavedQuery(
+        query_type,
+        search_target,
+        extensions,
+        ignore_case,
+        match_whole_word,
+        None if snapshot_ids is None else set(snapshot_ids),
+    )
