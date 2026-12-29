@@ -24,15 +24,6 @@ def _import_snappy_update_module(monkeypatch, starred_exes=None):
         def __init__(self, name):
             self.name = name
 
-    class FakeSoftwareData:
-        def __init__(self, path, is_service, icon, installed, running, version):
-            self.path = path
-            self.is_service = is_service
-            self.icon = icon
-            self.installed = installed
-            self.running = running
-            self.version = version
-
     class FakeWindowsOsUtils:
         @staticmethod
         def is_exe_running(path):
@@ -56,9 +47,6 @@ def _import_snappy_update_module(monkeypatch, starred_exes=None):
     class FakeAppSettingsKeys:
         starred_exes = "starred_exes"
 
-    class FakeFluentIcon:
-        APPLICATION = "APPLICATION"
-
     fake_snap_module = types.ModuleType("snappy.core.snap")
     fake_snap_module.Snapshot = Snapshot
     fake_snap_module.SnapshotBackupInfo = SnapshotBackupInfo
@@ -74,12 +62,6 @@ def _import_snappy_update_module(monkeypatch, starred_exes=None):
     fake_task_module = types.ModuleType("pylizlib.qt.handler.operation_core")
     fake_task_module.Task = FakeTask
 
-    fake_sw_module = types.ModuleType("pylizlib.qtfw.domain.sw")
-    fake_sw_module.SoftwareData = FakeSoftwareData
-
-    fake_qfluentwidgets_module = types.ModuleType("qfluentwidgets")
-    fake_qfluentwidgets_module.FluentIcon = FakeFluentIcon
-
     fake_app_module = types.ModuleType("snappy.application.app")
     fake_app_module.app_settings = FakeAppSettings()
     fake_app_module.AppSettings = FakeAppSettingsKeys
@@ -91,8 +73,6 @@ def _import_snappy_update_module(monkeypatch, starred_exes=None):
     monkeypatch.setitem(sys.modules, "pylizlib.core.os.commands", fake_commands_module)
     monkeypatch.setitem(sys.modules, "pylizlib.core.os.windows.processes", fake_processes_module)
     monkeypatch.setitem(sys.modules, "pylizlib.qt.handler.operation_core", fake_task_module)
-    monkeypatch.setitem(sys.modules, "pylizlib.qtfw.domain.sw", fake_sw_module)
-    monkeypatch.setitem(sys.modules, "qfluentwidgets", fake_qfluentwidgets_module)
     monkeypatch.setitem(sys.modules, "snappy.application.app", fake_app_module)
     monkeypatch.setitem(sys.modules, "snappy.application.i18n", fake_i18n_module)
 
@@ -117,7 +97,6 @@ def test_task_get_monitored_software_execute_builds_objects(monkeypatch):
     first = result[0]
     assert isinstance(first.path, Path)
     assert first.path == Path("/apps/run_tool.exe")
-    assert first.icon == "APPLICATION"
     assert first.is_service is False
     assert first.installed is True
     assert first.running is True
