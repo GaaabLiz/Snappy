@@ -3,7 +3,7 @@ from pathlib import Path
 from snappy.core.snap import QueryType, SearchTarget, SnapshotSearchResult
 from snappy.model.search.history import SearchSnapshot
 from snappy.model.search.results import SearchResultsTreeModel
-from snappy.view.catalogue_searcher import CatalogueSearcherView, SearchResultsWindow
+from snappy.view.search.page import CatalogueSearcherView, SearchResultsWindow
 
 
 def test_text_matching_options_apply_only_to_text_searches(qtbot):

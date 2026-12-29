@@ -10,8 +10,8 @@ from qfluentwidgets import FluentIcon, PushButton, PushSettingCard, SwitchSettin
 from snappy.application.app import PATH_SCRIPTS, AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.view.common.setting import ComboSettingCard
-from snappy.view.setting_custom import _ScriptsShellSettingsCard
 from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
+from snappy.view.settings.custom_fields import _ScriptsShellSettingsCard
 
 
 class _GitProbeSignals(QObject):
