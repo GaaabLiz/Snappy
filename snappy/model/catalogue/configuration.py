@@ -72,7 +72,7 @@ def catalogue_configuration_label(configuration: CatalogueConfiguration) -> str:
 def open_configured_catalogue() -> PreparedCatalogueConfiguration:
     """Open the saved selection without provisioning or changing its identity."""
     configuration = _configuration_from_settings()
-    prepared = _loader()._open_catalogue(
+    prepared = _loader().open_catalogue(
         configuration, base_settings=snap_settings, create_default_local=True
     )
     snap_settings.client_state_directory = prepared.settings.client_state_directory
@@ -84,7 +84,7 @@ def open_configured_catalogue() -> PreparedCatalogueConfiguration:
 def catalogue_from_saved_configuration() -> SnapshotCatalogue:
     """Construct the saved catalogue for non-startup callers and test fixtures."""
     configuration = _configuration_from_settings()
-    settings = _loader()._settings_for(configuration, snap_settings)
+    settings = _loader().settings_for(configuration, snap_settings)
     snap_settings.client_state_directory = settings.client_state_directory
     return SnapshotCatalogue(
         configuration.path,
