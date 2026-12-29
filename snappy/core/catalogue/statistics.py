@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Protocol
 
-from snappy.core.catalogue.domain import SnappySnapshotData
-from snappy.core.snap import BackupType
+from snappy.core.snap import BackupType, Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics
 from snappy.core.snap.sorting import chronological_key
 
 
@@ -15,7 +15,14 @@ class HomeSnapshotSummary:
     largest_file_snapshot: str | None
 
 
-def summarize(snapshot_data: SnappySnapshotData):
+class StatisticsSource(Protocol):
+    snapshot_list: list[Snapshot]
+    home_statistics: SnapshotCatalogueStatistics | None
+    backup_count: int | None
+    backups: list[SnapshotBackupInfo] | None
+
+
+def summarize(snapshot_data: StatisticsSource):
     stats = snapshot_data.home_statistics
     backup_count = snapshot_data.backup_count
     summary = None

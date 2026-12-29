@@ -326,7 +326,8 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             labels[FakeQInputDialog.source_index] if FakeQInputDialog.accepted else None
         ),
     )
-    from snappy.domain.data import DuplicateMode, SnappySnapshotData
+    from snappy.core.catalogue.domain import DuplicateMode
+    from snappy.model.catalogue.data import SnappySnapshotData
 
     monkeypatch.setattr(
         catalogue_module, "tr", lambda text, **kwargs: text.format(**kwargs) if kwargs else text
