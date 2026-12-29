@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from snappy.core.updates.releases import GitHubReleaseUpdater, platform_asset_name
+from snappy.core.updates import CheckSchedule, GitHubReleaseUpdater, platform_asset_name
 
 
 def test_updates_and_monitoring_import_without_qt_or_mvc_dependencies():
@@ -30,7 +30,9 @@ sys.meta_path.insert(0, Block())
 import snappy.core.updates as updates
 import snappy.core.monitoring as monitoring
 update_modules = [m.name for m in pkgutil.walk_packages(updates.__path__, updates.__name__ + ".")]
-monitoring_modules = [m.name for m in pkgutil.walk_packages(monitoring.__path__, monitoring.__name__ + ".")]
+monitoring_modules = [
+    m.name for m in pkgutil.walk_packages(monitoring.__path__, monitoring.__name__ + ".")
+]
 for name in update_modules + monitoring_modules:
     __import__(name)
 assert "snappy.core.updates.releases" in update_modules
