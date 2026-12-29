@@ -6,7 +6,8 @@ import stat
 import zipfile
 from collections.abc import Mapping
 from pathlib import Path
-from zipfile import ZipFile, ZipInfo
+from typing import cast
+from zipfile import ZipExtFile, ZipFile, ZipInfo
 
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
@@ -56,7 +57,7 @@ def validate_archived_associations(
             observed[root][relative_path] = {"type": "directory", "size": 0, "sha256": None}
         else:
             with archive.open(member) as stream:
-                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                digest = hashlib.file_digest(cast(ZipExtFile, stream), "sha256").hexdigest()
             observed[root][relative_path] = {
                 "type": "file",
                 "size": member.file_size,
@@ -151,7 +152,7 @@ def verify_displaced_sources(
             with source.open("rb") as current_file, archive.open(member) as backed_up_file:
                 if (
                     hashlib.file_digest(current_file, "sha256").digest()
-                    != hashlib.file_digest(backed_up_file, "sha256").digest()
+                    != hashlib.file_digest(cast(ZipExtFile, backed_up_file), "sha256").digest()
                 ):
                     raise SourceChangedError(f"{subject} changed after backup: '{name}'.")
     if paths:
