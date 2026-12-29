@@ -32,6 +32,7 @@ def main():
         from pylizlib.core.os.git import resolve_git
         from pylizlib.core.os.shells import Shell, ShellProfile
 
+        from snappy.controller.scripts.controller import ScriptController
         from snappy.core.scripts import domain as d
         from snappy.core.scripts.definitions.store import DefinitionChange
         from snappy.core.scripts.repositories.checkout import RepositoryCheckout
@@ -39,7 +40,6 @@ def main():
         from snappy.core.scripts.repositories.exchange import plan_repository_exchange
         from snappy.core.scripts.repositories.operations import RepositoryOperations
         from snappy.core.snap import SnapshotCatalogue
-        from snappy.model.script_management.runtime import ScriptRuntime
         from snappy.model.scripts.events import CatalogueEventRequest
         from snappy.view.dashboard import DashboardView
 
@@ -52,7 +52,7 @@ def main():
         profile = root / "profile"
         profile.mkdir()
         catalogue = SnapshotCatalogue(root / "catalogue")
-        runtime = ScriptRuntime(
+        runtime = ScriptController(
             profile, catalogue, shells=(ShellProfile("Shell", shell, Shell.POSIX),)
         )
         now = datetime.now(timezone.utc)
@@ -98,15 +98,15 @@ def main():
             ),
             automatic_enabled=True,
         )
-        runtime.store.save_many(
+        runtime.model.store.save_many(
             tuple(DefinitionChange(item, None) for item in (command, interactive_command, script))
         )
         git = resolve_git()
-        checkout = RepositoryCheckout(runtime.store.repositories_dir, git).create(
+        checkout = RepositoryCheckout(runtime.model.store.repositories_dir, git).create(
             d.Repository("Fixture templates", now, now, "Disposable phase 9 walkthrough")
         )
         repository = RepositoryEdits(
-            RepositoryOperations(runtime.store.repositories_dir, checkout.identity, git)
+            RepositoryOperations(runtime.model.store.repositories_dir, checkout.identity, git)
         )
         reviewed = repository.inspect()
         shared = plan_repository_exchange(d.Exchange(script, commands=(command,)), reviewed)
@@ -143,7 +143,7 @@ def main():
             )
 
             def work():
-                runtime.bridge.perform(
+                runtime.model.bridge.perform(
                     catalogue,
                     request,
                     lambda: catalogue.create_snapshot(
@@ -157,8 +157,8 @@ def main():
         window.show()
         app.exec()
         runtime.workspace.pool.waitForDone(5000)
-        runtime.delivery.pool.waitForDone(5000)
-        runtime.service.pool.pool.waitForDone(5000)
+        runtime.model.delivery.pool.waitForDone(5000)
+        runtime.model.service.pool.pool.waitForDone(5000)
 
 
 if __name__ == "__main__":

@@ -2,15 +2,9 @@
 
 from pathlib import Path
 
-from pylizlib.qtfw.ui.notifications import notify
-from PySide6.QtCore import QObject, QTimer
-from PySide6.QtWidgets import QWidget
-from qfluentwidgets import InfoBarIcon
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from snappy.application.app import AppSettings, app_settings
-from snappy.application.i18n import tr
-from snappy.controller.scripts.workspace import ScriptWorkspaceController
-from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.store import (
     ActionCatalogueOption,
     ActionSnapshotOption,
@@ -24,14 +18,11 @@ from snappy.model.scripts.execution import ExecutionService
 from snappy.model.scripts.maintenance import ExecutionMaintenance
 
 
-class ScriptRuntime(QObject):
-    """Own the local store, workspace, execution service and event delivery.
+class ScriptModel(QObject):
+    """Own script state and block event admission until initial recovery succeeds."""
 
-    ``data_root`` must be an existing application profile directory. The caller
-    supplies the currently selected catalogue and refreshes its snapshot and
-    shell information when the dashboard changes. No old dispatcher is started
-    by this object.
-    """
+    ready = Signal()
+    warning = Signal(str)
 
     def __init__(self, data_root: Path, catalogue, *, shells=(), snapshots=(), parent=None):
         super().__init__(parent)
@@ -39,8 +30,6 @@ class ScriptRuntime(QObject):
         self._ready = False
         self._maintenance_pending = False
         self._unresolved_recovery = ()
-        self._history_errors: dict[str, str] = {}
-        self._notification_parent = parent if isinstance(parent, QWidget) else None
         self.store = DefinitionStore(data_root)
         self.update_environment(catalogue, shells=shells, snapshots=snapshots)
         self.history = ExecutionHistory(self.store.history_path)
@@ -52,18 +41,9 @@ class ScriptRuntime(QObject):
             current_catalogue=catalogue,
             parent=self,
         )
-        self.workspace = ScriptWorkspaceController(
-            self.store, self.history, self.service, parent=self
-        )
         self.delivery = EventDelivery(self.store, self.service, parent=self)
         self.delivery.pause()
-        self.workspace.view.setEnabled(False)
         self.bridge = CatalogueEventBridge(self.delivery, parent=self)
-        self.delivery.accepted.connect(lambda *_: self.workspace.refresh())
-        self.service.history_error.connect(self._remember_history_error)
-        self.service.finished.connect(self._notify_result)
-        self.delivery.failed.connect(lambda _, __, error: self.workspace._error(error))
-        self.bridge.warning.connect(self.workspace._error)
         self.maintenance = ExecutionMaintenance(self.history, self.store.execution_dir, parent=self)
         self.maintenance.completed.connect(self._maintenance_complete)
         self.maintenance.failed.connect(self._maintenance_failed)
@@ -73,7 +53,6 @@ class ScriptRuntime(QObject):
         self._maintenance_timer.setInterval(60 * 60 * 1000)
         self._maintenance_timer.timeout.connect(self.start_maintenance)
         self._maintenance_timer.start()
-        self.start_maintenance()
 
     def _protected_paths(self):
         return (
@@ -122,11 +101,11 @@ class ScriptRuntime(QObject):
         self._unresolved_recovery = tuple(unresolved)
         if not self._ready:
             self._ready = True
-            self.workspace.view.setEnabled(True)
+            self.ready.emit()
             self.delivery.resume()
-            self.workspace.refresh()
+
         if self._unresolved_recovery and self._unresolved_recovery != previously_unresolved:
-            self.workspace._error("Some interrupted script executions require recovery.")
+            self.warning.emit("Some interrupted script executions require recovery.")
         self._continue_maintenance()
 
     def _continue_maintenance(self):
@@ -137,47 +116,15 @@ class ScriptRuntime(QObject):
     def _maintenance_failed(self, error):
         if not self._ready:
             self.delivery.disable(str(error))
-        self.workspace._error(error)
+        self.warning.emit(error)
         self._continue_maintenance()
 
     def _request_maintenance(self, *_):
         self.start_maintenance()
 
-    def _remember_history_error(self, run_id, error):
-        # ExecutionService emits this before finished on the same thread.
-        self._history_errors[run_id] = error
-
-    def _notify_result(self, run_id, execution):
-        history_error = self._history_errors.pop(run_id, None)
-        if execution.status is d.ExecutionStatus.SUCCEEDED:
-            icon, title, duration = InfoBarIcon.SUCCESS, tr("Script completed"), 6000
-        elif execution.status is d.ExecutionStatus.CANCELLED:
-            icon, title, duration = InfoBarIcon.INFORMATION, tr("Script cancelled"), 6000
-        else:
-            icon, title, duration = InfoBarIcon.ERROR, tr("Script completed with errors"), -1
-
-        if history_error is not None:
-            message = f"{execution.script.name} — {title}\n{history_error}"
-            title = tr("Execution history could not be saved")
-            if self._notification_parent is None:
-                self.workspace._error(f"{title}\n{message}")
-            else:
-                notify(self._notification_parent, InfoBarIcon.WARNING, title, message, duration=-1)
-            return
-
-        if self._notification_parent is None:
-            return
-        if (
-            execution.status is d.ExecutionStatus.SUCCEEDED
-            and execution.context is not None
-            and not app_settings.get(AppSettings.script_notify_automatic_success)
-        ):
-            return
-        notify(self._notification_parent, icon, title, execution.script.name, duration=duration)
-
     def start_maintenance(self):
         """Recover interrupted work and clean expired managed data in a worker."""
-        if self.maintenance._runner is not None:
+        if self.maintenance.running:
             self._maintenance_pending = True
             return
         self.maintenance.start(
@@ -188,9 +135,4 @@ class ScriptRuntime(QObject):
         )
 
     def has_active_work(self):
-        """Block shutdown while starts, event selection or executions remain active."""
-        return (
-            self.workspace.has_active_work()
-            or self.delivery.pending_count() > 0
-            or self.maintenance._runner is not None
-        )
+        return self.delivery.pending_count() > 0 or self.maintenance.running

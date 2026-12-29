@@ -15,6 +15,7 @@ from snappy.controller.help import HelpController
 from snappy.controller.history import ActionHistoryController
 from snappy.controller.home import HomeController
 from snappy.controller.mcp import McpController
+from snappy.controller.scripts.controller import ScriptController
 from snappy.controller.setting import SettingController
 from snappy.core.snap import (
     SnapshotCatalogue,
@@ -25,7 +26,6 @@ from snappy.domain.data import SnappyData, SnappySnapshotData
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.operation import operation_status
-from snappy.model.script_management.runtime import ScriptRuntime
 from snappy.model.scripts.shells import shell_profiles
 from snappy.model.self_updater import AutoUpdateController
 from snappy.view.dashboard import DashboardView
@@ -61,18 +61,18 @@ class DashboardController:
         self.help = HelpController()
         self.catalogue = CatalogueController(self.model, self.__open_search_page)
         self.backup = BackupController(self.model, self.catalogue.create_manual_backup)
-        self.script_runtime = ScriptRuntime(
+        self.script_controller = ScriptController(
             PATH_SCRIPTS.parent,
             self.model.snap_catalogue,
             shells=shell_profiles(),
             parent=self.view,
         )
         self._setup_script_install_queue()
-        self.script_runtime.service.install_snapshot = self._install_script_snapshot
-        self.scripts = self.script_runtime.workspace
-        self.catalogue.scripts = self.script_runtime.bridge
-        self.catalogue.retained_tree_locks = self.script_runtime.history.locks
-        self.backup.scripts = self.script_runtime.bridge
+        self.script_controller.model.service.install_snapshot = self._install_script_snapshot
+        self.scripts = self.script_controller.workspace
+        self.catalogue.scripts = self.script_controller.model.bridge
+        self.catalogue.retained_tree_locks = self.script_controller.model.history.locks
+        self.backup.scripts = self.script_controller.model.bridge
         self.home.view.set_script_counts(0, 0)
         self.home.view.set_running_scripts(0)
         self.scripts.scripts_changed.connect(self.home.update_script_definitions)
@@ -82,11 +82,11 @@ class DashboardController:
         )
         self.home.view.scripts_requested.connect(lambda: self.view.switchTo(self.scripts.view))
         self.home.view.script_history_requested.connect(self.__open_script_history)
-        self.view.scripts_active = self.script_runtime.has_active_work
+        self.view.scripts_active = self.script_controller.has_active_work
         self.view.close_script_editors = self.scripts.close_editors
         self.settings = SettingController(
             self.model,
-            cli_running=self.script_runtime.has_active_work,
+            cli_running=self.script_controller.has_active_work,
             auto_updater=self.auto_updater,
         )
         self.settings.view.signal_clear_search_history_request.connect(
@@ -199,7 +199,7 @@ class DashboardController:
             complete(error)
 
     def _begin_script_install(self, node, on_done, is_active):
-        catalogue = self.script_runtime.resolve_catalogue(node.catalogue_id)
+        catalogue = self.script_controller.model.resolve_catalogue(node.catalogue_id)
         if catalogue is None:
             on_done(ValueError(tr("The selected catalogue is unavailable")))
             return
@@ -254,7 +254,7 @@ class DashboardController:
             installed_copy_paths=data.installed_copy_paths,
         )
         self.cached_data = data
-        self.script_runtime.update_environment(
+        self.script_controller.model.update_environment(
             self.model.snap_catalogue, shells=shell_profiles(), snapshots=data.snapshots
         )
         self.scripts.refresh()
@@ -269,7 +269,7 @@ class DashboardController:
     def __handle_catalogue_invalidated(self):
         """Clear every view that could still reference the previous catalogue."""
         self.cached_data = None
-        self.script_runtime.update_environment(
+        self.script_controller.model.update_environment(
             self.model.snap_catalogue, shells=shell_profiles(), snapshots=()
         )
         self.scripts.refresh()

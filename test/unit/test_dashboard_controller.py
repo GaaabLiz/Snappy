@@ -156,7 +156,11 @@ def _import_dashboard_module(monkeypatch):
         def show_history(self):
             pass
 
-    class FakeScriptRuntime:
+    class FakeScriptController:
+        @property
+        def model(self):
+            return self
+
         def __init__(self, *args, **kwargs):
             self.workspace = FakeScriptsController()
             self.bridge = object()
@@ -345,7 +349,7 @@ def _import_dashboard_module(monkeypatch):
 
     for module_name, cls_name, cls in [
         ("snappy.controller.mcp", "McpController", FakeMcpController),
-        ("snappy.model.script_management.runtime", "ScriptRuntime", FakeScriptRuntime),
+        ("snappy.controller.scripts.controller", "ScriptController", FakeScriptController),
         ("snappy.model.self_updater", "AutoUpdateController", FakeAutoUpdater),
         ("snappy.controller.history", "ActionHistoryController", FakeActionHistoryController),
         (
@@ -390,7 +394,7 @@ def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
     assert controller.model.update_count == 1
     assert controller.catalogue.init_count == 1
     assert controller.view.scripts_active() is False
-    assert controller.script_runtime.service.install_snapshot.__self__ is controller
+    assert controller.script_controller.model.service.install_snapshot.__self__ is controller
     assert ("Dashboard", "dashboard.application.started", "") in actions
 
     controller.view.f5_pressed.emit()

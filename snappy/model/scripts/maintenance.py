@@ -31,6 +31,10 @@ class ExecutionMaintenance(QObject):
         self._runner: OperationRunner | None = None
         self._operation: Operation | None = None
 
+    @property
+    def running(self) -> bool:
+        return self._runner is not None
+
     def start(
         self,
         *,
