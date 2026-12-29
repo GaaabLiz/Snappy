@@ -9,9 +9,8 @@ from qfluentwidgets import FluentStyleSheet, PrimaryPushButton, PushButton
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.core.snap import Snapshot
-from snappy.core.snap.operations.destinations import validate_destructive_destinations
 from snappy.domain.data import SnappyData
-from snappy.model.catalogue.forms import SnapshotFormData
+from snappy.model.catalogue.forms import SnapshotFormData, validate_installation_folders
 from snappy.view.catalogue.editing.tabs import DialogConfigTabs
 
 
@@ -176,11 +175,8 @@ class DialogConfig(QDialog):
 
         if not self.edit_mode or data["directories_changed"]:
             try:
-                validate_destructive_destinations(
-                    ((str(number), path) for number, path in enumerate(data["directories"], 1)),
-                    catalogue_path=self.catalogue_path,
-                    origin_os=self.edit_data.os_created if self.edit_data else None,
-                    operation="install snapshot",
+                validate_installation_folders(
+                    data, self.catalogue_path, self.edit_data.os_created if self.edit_data else None
                 )
             except (OSError, RuntimeError, ValueError) as error:
                 UiUtils.show_message(

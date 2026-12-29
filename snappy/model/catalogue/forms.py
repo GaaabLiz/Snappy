@@ -1,8 +1,10 @@
 """Map mutable dialog values to catalogue command inputs."""
 
+from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from snappy.core.catalogue.domain import SnapshotInput
+from snappy.core.snap.operations.destinations import validate_destructive_destinations
 
 
 class SnapshotFormData(TypedDict):
@@ -40,4 +42,16 @@ def duplicate_form(draft: SnapshotInput) -> SnapshotFormData:
         custom_data=draft.custom_data,
         directories=draft.directories,
         directories_changed=draft.directories_changed,
+    )
+
+
+def validate_installation_folders(
+    data: SnapshotFormData, catalogue_path: Path, origin_os: str | None
+) -> None:
+    """Check all submitted paths as one installation plan before accepting the form."""
+    validate_destructive_destinations(
+        ((str(number), path) for number, path in enumerate(data["directories"], 1)),
+        catalogue_path=catalogue_path,
+        origin_os=origin_os,
+        operation="install snapshot",
     )
