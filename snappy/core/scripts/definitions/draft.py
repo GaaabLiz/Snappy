@@ -44,6 +44,18 @@ class DefinitionDraft:
         self.changes: dict[DefinitionKey, d.Variable | d.Command | d.Script] = {}
         self.removals: dict[DefinitionKey, DefinitionRemoval] = {}
 
+    @property
+    def environment(self):
+        return self.store.environment
+
+    def resources(self):
+        """Overlay unsaved edits and removals on the base snapshot."""
+        result = {key: item.definition for key, item in self.base.definitions.items()}
+        result.update(self.changes)
+        for key in self.removals:
+            result.pop(key, None)
+        return result
+
     def put(self, resource: d.Variable | d.Command | d.Script) -> None:
         """Add or replace a definition in the draft only."""
         key = definition_key(resource)
