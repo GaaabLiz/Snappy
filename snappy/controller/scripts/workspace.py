@@ -254,6 +254,9 @@ class ScriptWorkspaceController(QObject):
             if finally_call is not None:
                 finally_call()
 
+    def show_error(self, error):
+        self._error(error)
+
     def _error(self, error):
         if isValid(self.view):
             show_message(self.view, tr("Scripts"), describe_script_error(error))
