@@ -22,7 +22,7 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.core.snap import QueryType, SearchTarget
-from snappy.model.search_results import RESULT_FILE_PATH_ROLE, SearchResultsTreeModel
+from snappy.model.search.results import RESULT_FILE_PATH_ROLE, SearchResultsTreeModel
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableView
 

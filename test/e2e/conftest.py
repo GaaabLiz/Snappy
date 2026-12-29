@@ -74,7 +74,7 @@ def running_dashboard(qtbot, monkeypatch, dashboard_catalogue):
     monkeypatch.setattr(
         "snappy.controller.dashboard.UiUtils.show_message", lambda *_args, **_kwargs: None
     )
-    import snappy.model.catalogue_searcher as searcher_model_module
+    import snappy.model.search.model as searcher_model_module
 
     history_model = searcher_model_module.SearchHistoryModel
     monkeypatch.setattr(

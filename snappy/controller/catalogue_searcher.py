@@ -10,13 +10,13 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.core.snap import QueryType, SearchTarget, Snapshot, SnapshotCatalogue
-from snappy.model.catalogue_searcher import (
+from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.model.search.model import (
     CatalogueSearcherModel,
     InvalidRegexError,
     SearchOutcome,
 )
-from snappy.model.history import ActionCategory, ActionType, log_action
-from snappy.model.search_results import SearchResultsTreeModel
+from snappy.model.search.results import SearchResultsTreeModel
 from snappy.view.catalogue_searcher import CatalogueSearcherView, SearchResultsWindow
 
 

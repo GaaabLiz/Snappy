@@ -20,8 +20,8 @@ from snappy.core.snap import (
     SnapshotSearchResult,
 )
 from snappy.core.snap.storage.coordination import catalogue_access
-from snappy.model.catalogue_searcher import CatalogueSearcherModel
-from snappy.model.search_results import SearchResultsTreeModel
+from snappy.model.search.model import CatalogueSearcherModel
+from snappy.model.search.results import SearchResultsTreeModel
 
 
 @pytest.fixture
@@ -154,7 +154,7 @@ def test_search_timeout_stops_worker_and_saves_partial_results(
         assert release.wait(5)
         return SnapshotSearchReport([match], cancelled=not on_progress("partial.txt", 1, 1))
 
-    monkeypatch.setattr("snappy.model.search_task.SnapshotSearcher.search_with_report", slow_search)
+    monkeypatch.setattr("snappy.model.search.task.SnapshotSearcher.search_with_report", slow_search)
     dashboard = SimpleNamespace(operation_active=False)
     model = CatalogueSearcherModel(catalogue, dashboard)
     assert model.set_snapshots([snapshot])

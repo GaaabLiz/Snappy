@@ -19,13 +19,13 @@ from snappy.core.snap import (
     SnapshotSearcher,
     SnapshotSearchParams,
 )
-from snappy.model.search_history import SearchHistoryModel
-from snappy.model.search_reports import (
+from snappy.model.search.history import SearchHistoryModel
+from snappy.model.search.reports import (
     SearchOutcome,
     collect_search_results,
     operation_search_report,
 )
-from snappy.model.search_task import SnapSearchTask
+from snappy.model.search.task import SnapSearchTask
 
 
 class InvalidRegexError(ValueError):
