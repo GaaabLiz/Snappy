@@ -6,7 +6,7 @@ from snappy.model.history import log_action
 
 _service = BackupCommands(
     tr=lambda *args, **kwargs: tr(*args, **kwargs),
-    log_action=lambda *args, **kwargs: log_action(*args, **kwargs),
+    log_action=lambda category, action, details: log_action(category, action, details),
 )
 require_current_backup = _service.require_current_backup
 plan_restore = _service.plan_restore

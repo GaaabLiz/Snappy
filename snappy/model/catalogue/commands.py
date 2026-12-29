@@ -16,13 +16,11 @@ from snappy.model.history import log_action
 
 _service = CatalogueCommands(
     tr=lambda *args, **kwargs: tr(*args, **kwargs),
-    log_action=lambda *args, **kwargs: log_action(*args, **kwargs),
-    get_system_username=lambda *args, **kwargs: get_system_username(*args, **kwargs),
-    exclude_script_recovery=lambda *args, **kwargs: exclude_script_recovery(*args, **kwargs),
-    retained_tree_exclusion_entries=lambda *args, **kwargs: retained_tree_exclusion_entries(
-        *args, **kwargs
-    ),
-    install_confirmed_snapshot=lambda *args, **kwargs: install_confirmed_snapshot(*args, **kwargs),
+    log_action=lambda category, action, details: log_action(category, action, details),
+    get_system_username=lambda: get_system_username(),
+    exclude_script_recovery=exclude_script_recovery,
+    retained_tree_exclusion_entries=lambda locks: retained_tree_exclusion_entries(locks),
+    install_confirmed_snapshot=install_confirmed_snapshot,
     delete_associated_folders=lambda *args, **kwargs: delete_associated_folders(*args, **kwargs),
 )
 create_snapshot = _service.create_snapshot
