@@ -2,9 +2,9 @@
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QStackedWidget, QWidget
-from qfluentwidgets import SegmentedWidget
+from qfluentwidgets import InfoBar, InfoBarPosition, SegmentedWidget
 
 from snappy.application.i18n import tr
 from snappy.core.catalogue.custom_fields import CustomField
@@ -107,3 +107,16 @@ class WidgetSettings(SnappyQFrame):
     @staticmethod
     def _catalogue_content(path: str) -> str:
         return SnapshotsSettingsTab.catalogue_content(path)
+
+    def show_update_notification(self, title: str, content: str, warning: bool):
+        """Display status messages from the background release updater."""
+        show_message = InfoBar.warning if warning else InfoBar.info
+        show_message(
+            title=title,
+            content=content,
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP_RIGHT,
+            duration=10000,
+            parent=self,
+        )
