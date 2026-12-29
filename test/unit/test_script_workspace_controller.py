@@ -277,7 +277,7 @@ def test_script_import_opens_unsaved_editor_with_automation_off(qtbot, tmp_path,
 def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, monkeypatch):
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import editor as script_workspace
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
@@ -298,7 +298,6 @@ def test_repository_template_opens_independent_inactive_draft(qtbot, tmp_path, m
     )
     edits.save((RepositoryEdit("scripts/template.json", None, source),))
     monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, choices: choices[0])
-    monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
     monkeypatch.setattr(DependencyReviewDialog, "exec", lambda self: True)
     sessions = []
     monkeypatch.setattr(controller, "_show_editor", sessions.append)
@@ -585,7 +584,7 @@ def test_cancel_export_options_creates_no_file(qtbot, tmp_path, monkeypatch):
 def test_cancel_template_selection_never_publishes(qtbot, tmp_path, monkeypatch, cancel_at):
     from pylizlib.core.os.git import resolve_git
 
-    from snappy.controller.scripts import workspace as script_workspace
+    from snappy.controller.scripts import editor as script_workspace
     from snappy.core.scripts.repositories.checkout import RepositoryCheckout
     from snappy.core.scripts.repositories.edits import RepositoryEdit, RepositoryEdits
     from snappy.core.scripts.repositories.operations import RepositoryOperations
