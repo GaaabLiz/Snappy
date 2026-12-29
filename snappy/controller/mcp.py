@@ -1,98 +1,68 @@
 """Connect the MCP listener and its request history to the Snappy dashboard."""
 
-from asyncio import run
 from sqlite3 import Error as DatabaseError
 
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
-from snappy.application.app import PATH_MCP, AppSettings, app_settings
+from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
-from snappy.core.mcp.audit import McpStore
-from snappy.core.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.domain.data import SnappyData
 from snappy.model.history import ActionCategory, ActionType, log_action
-from snappy.model.mcp.server import HOST, McpHttpServer, create_protocol
+from snappy.model.mcp.model import McpModel
 from snappy.view.mcp import McpView
 
 
 class McpController(QObject):
     def __init__(self, dashboard):
         super().__init__(dashboard)
-        self._reader = CatalogueReader()
-        self._store = McpStore(PATH_MCP / "requests.sqlite3")
-        self._server = McpHttpServer(self._reader, self._store)
-        port = app_settings.get(AppSettings.mcp_port)
-        self.view = McpView(run(create_protocol(self._reader, self._store, port).list_tools()))
-        self._port = None
-        self._start_pending = True
+        self.model = McpModel()
+        self.view = McpView(self.model.tools())
         self._timer = QTimer(self, interval=1000)
         self._timer.timeout.connect(self._tick)
         AppSettings.mcp_enabled.valueChanged.connect(self._restart)
         AppSettings.mcp_port.valueChanged.connect(self._restart)
         application = QApplication.instance()
         if application is not None:
-            application.aboutToQuit.connect(self._server.stop)
+            application.aboutToQuit.connect(self.model.stop)
 
     def start(self):
         self._timer.start()
         self._tick()
 
     def update_catalogue(self, catalogue, data: SnappyData):
-        self._reader.update(
-            CatalogueContext.capture(
-                catalogue,
-                data.snapshots,
-                (path for path, _ in data.unreadable_snapshots),
-                regex_timeout=app_settings.get(AppSettings.search_regex_timeout),
-                max_results=app_settings.get(AppSettings.search_max_results),
-            )
-        )
+        self.model.update_catalogue(catalogue, data)
 
     def clear_catalogue(self):
-        self._reader.update(None)
+        self.model.clear_catalogue()
 
     def _restart(self, _):
-        self._start_pending = True
-        self._server.stop()
+        self.model.request_restart()
         self._tick()
 
     def _tick(self):
-        enabled = app_settings.get(AppSettings.mcp_enabled)
-        port = app_settings.get(AppSettings.mcp_port)
-        if enabled and self._start_pending and not self._server.active:
-            self._start_pending = False
-            try:
-                self._server.start(port)
-                self._port = port
-            except (OSError, RuntimeError) as error:
-                self.show_error(tr("Could not start MCP on port {port}.", port=port), error)
-        if not enabled:
-            status = "disabled"
-        elif not self._server.active:
-            status = "failed"
-        elif self._start_pending or not self._server.ready or self._port != port:
-            status = "starting"
-        else:
-            status = "ready"
-        self.view.show_server(status, f"http://{HOST}:{port}/mcp")
+        try:
+            self.model.poll()
+        except (OSError, RuntimeError) as error:
+            self.show_error(tr("Could not start MCP on port {port}.", port=self.model.port), error)
+        self.view.show_server(*self.model.server_info())
         if self.view.isVisible():
             try:
-                self.view.show_requests(self._store.requests())
+                self.view.show_requests(self.model.store.requests())
             except (OSError, DatabaseError):
                 self.view.show_requests(None)
 
     def clients(self) -> list[str]:
         try:
-            return self._store.clients()
+            return self.model.store.clients()
         except (OSError, DatabaseError) as error:
             self.show_error(tr("Could not open MCP client credentials."), error)
             return []
 
     def issue_token(self, name: str):
         try:
-            token = self._store.issue(name)
+            token = self.model.store.issue(name)
         except (OSError, DatabaseError) as error:
             self.show_error(tr("Could not create an MCP client token."), error)
             return
@@ -109,7 +79,7 @@ class McpController(QObject):
 
     def revoke_token(self, name: str):
         try:
-            self._store.revoke(name)
+            self.model.store.revoke(name)
         except (OSError, DatabaseError) as error:
             self.show_error(tr("Could not revoke the MCP client token."), error)
             return
@@ -118,8 +88,8 @@ class McpController(QObject):
     def clear_request_history(self) -> bool:
         """Clear stored request metadata and immediately refresh the MCP history view."""
         try:
-            self._store.clear_requests()
-            self.view.show_requests(self._store.requests())
+            self.model.store.clear_requests()
+            self.view.show_requests(self.model.store.requests())
         except (OSError, DatabaseError) as error:
             self.show_error(tr("Could not clear MCP request history."), error)
             return False

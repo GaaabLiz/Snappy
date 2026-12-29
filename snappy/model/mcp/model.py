@@ -1,0 +1,72 @@
+"""Connect the MCP listener and its request history to the Snappy dashboard."""
+
+from asyncio import run
+
+from snappy.application.app import PATH_MCP, AppSettings, app_settings
+from snappy.core.mcp.audit import McpStore
+from snappy.core.mcp.catalogue import CatalogueContext, CatalogueReader
+from snappy.domain.data import SnappyData
+from snappy.model.mcp.server import HOST, McpHttpServer, create_protocol
+
+
+class McpModel:
+    """Bind the active profile to the read-only server and track restarts."""
+
+    def __init__(self):
+        self._reader = CatalogueReader()
+        self.store = McpStore(PATH_MCP / "requests.sqlite3")
+        self._server = McpHttpServer(self._reader, self.store)
+        self._port: int | None = None
+        self._start_pending = True
+
+    @property
+    def port(self) -> int:
+        return app_settings.get(AppSettings.mcp_port)
+
+    def tools(self):
+        return run(create_protocol(self._reader, self.store, self.port).list_tools())
+
+    def update_catalogue(self, catalogue, data: SnappyData):
+        self._reader.update(
+            CatalogueContext.capture(
+                catalogue,
+                data.snapshots,
+                (path for path, _ in data.unreadable_snapshots),
+                regex_timeout=app_settings.get(AppSettings.search_regex_timeout),
+                max_results=app_settings.get(AppSettings.search_max_results),
+            )
+        )
+
+    def clear_catalogue(self):
+        self._reader.update(None)
+
+    def stop(self):
+        self._server.stop()
+
+    def request_restart(self):
+        self._start_pending = True
+        self.stop()
+
+    def poll(self):
+        if (
+            app_settings.get(AppSettings.mcp_enabled)
+            and self._start_pending
+            and not self._server.active
+        ):
+            self._start_pending = False
+            port = self.port
+            self._server.start(port)
+            self._port = port
+
+    def server_info(self) -> tuple[str, str]:
+        port = self.port
+        enabled = app_settings.get(AppSettings.mcp_enabled)
+        if not enabled:
+            status = "disabled"
+        elif not self._server.active:
+            status = "failed"
+        elif self._start_pending or not self._server.ready or self._port != port:
+            status = "starting"
+        else:
+            status = "ready"
+        return status, f"http://{HOST}:{port}/mcp"
