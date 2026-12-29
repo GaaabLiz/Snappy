@@ -800,7 +800,7 @@ class ScriptEditor(QDialog):
             return
         form = self._node_forms.get(node.id)
         if form is None:
-            environment = self.session.draft.store.environment
+            environment = self.session.draft.environment
             form = ScriptNodeForm(
                 self.node_pages,
                 self._commands(),
@@ -853,7 +853,7 @@ class ScriptEditor(QDialog):
 
     def _refresh_problems(self):
         resources = self._draft_resources()
-        environment = self.session.draft.store.environment
+        environment = self.session.draft.environment
         issues = find_editor_problems(
             self.session.script,
             commands=tuple(item for item in resources if isinstance(item, d.Command)),
@@ -937,13 +937,7 @@ class ScriptEditor(QDialog):
                 self.add_node.setFocus()
 
     def _draft_resources(self):
-        resources = {
-            key: item.definition for key, item in self.session.draft.base.definitions.items()
-        }
-        resources.update(self.session.draft.changes)
-        for key in self.session.draft.removals:
-            resources.pop(key, None)
-        return tuple(resources.values())
+        return tuple(self.session.draft.resources().values())
 
     def _commands(self):
         return tuple(item for item in self._draft_resources() if isinstance(item, d.Command))
@@ -983,7 +977,7 @@ class ScriptEditor(QDialog):
         dialog.exec()
 
     def _catalogues(self):
-        environment = self.session.draft.store.environment
+        environment = self.session.draft.environment
         return environment.catalogues if environment is not None else {}
 
     def _pick_node(self):
