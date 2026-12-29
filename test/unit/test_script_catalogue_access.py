@@ -327,10 +327,10 @@ def test_source_action_history_is_written_after_catalogue_unlock(tmp_path, monke
 
     catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
     database = tmp_path / "actions.sqlite"
-    monkeypatch.setattr(history_module, "PATH_ACTION_HISTORY_DB", database)
+    monkeypatch.setattr(history_module._store, "path", database)
     assert history_module.init_action_history_db()
     checks = []
-    original_connection = history_module._get_connection
+    original_connection = history_module._store._connect
 
     def checked_connection():
         acquired = []
@@ -348,7 +348,7 @@ def test_source_action_history_is_written_after_catalogue_unlock(tmp_path, monke
         checks.extend(acquired)
         return original_connection()
 
-    monkeypatch.setattr(history_module, "_get_connection", checked_connection)
+    monkeypatch.setattr(history_module._store, "_connect", checked_connection)
 
     def operation():
         history_module.log_action("Catalogue", "test", "done")

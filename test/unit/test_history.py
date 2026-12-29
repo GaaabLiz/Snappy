@@ -7,14 +7,9 @@ import pytest
 def test_history(monkeypatch, tmp_path):
     db_path = tmp_path / "test_history.db"
 
-    # Need to patch app before importing action_history because it's imported at module level
-    import snappy.application.app
-
-    monkeypatch.setattr(snappy.application.app.app, "get_path", lambda: str(tmp_path))
-
     import snappy.model.history as ah
 
-    monkeypatch.setattr(ah, "PATH_ACTION_HISTORY_DB", db_path)
+    monkeypatch.setattr(ah._store, "path", db_path)
 
     ah.init_action_history_db()
 
@@ -49,9 +44,11 @@ def test_log_action_storage_failure_is_logged_without_raising(monkeypatch, stage
         connection.__exit__.side_effect = error
     else:
         getattr(connection, stage).side_effect = error
-    monkeypatch.setattr(history, "_get_connection", get_connection)
+    monkeypatch.setattr(history._store, "_connect", get_connection)
+    from snappy.core.history import store
+
     warning = Mock()
-    monkeypatch.setattr(history.logger, "warning", warning)
+    monkeypatch.setattr(store.logger, "warning", warning)
 
     history.log_action(
         history.ActionCategory.CATALOGUE,
