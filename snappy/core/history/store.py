@@ -70,7 +70,8 @@ class ActionHistoryStore:
             with closing(self._connect()) as conn:
                 with conn:
                     conn.execute(
-                        "INSERT INTO action_history (screen_key, action_key, details) VALUES (?, ?, ?)",
+                        "INSERT INTO action_history (screen_key, action_key, details) "
+                        "VALUES (?, ?, ?)",
                         (
                             (
                                 screen_key.value
