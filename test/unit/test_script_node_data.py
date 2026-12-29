@@ -365,7 +365,7 @@ def test_import_remaps_missing_snapshot_and_preserves_links(qtbot, tmp_path, mon
 def test_stopping_queued_input_keeps_the_visible_dialog(qtbot, tmp_path):
     from PySide6.QtWidgets import QWidget
 
-    from snappy.view.script_interactions import ScriptInteractions
+    from snappy.view.scripts.execution.interactions import ScriptInteractions
 
     root = tmp_path / "runs"
     root.mkdir()
