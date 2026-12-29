@@ -10,7 +10,8 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.core.snap import Snapshot
 from snappy.core.snap.operations.destinations import validate_destructive_destinations
-from snappy.domain.data import SnappyData, SnapshotFormData
+from snappy.domain.data import SnappyData
+from snappy.model.catalogue.forms import SnapshotFormData
 from snappy.view.catalogue_imp_tabs import DialogConfigTabs
 
 

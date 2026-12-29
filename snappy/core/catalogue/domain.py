@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
-from typing import NotRequired, TypedDict
 
 from snappy.core.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics
 
@@ -12,17 +11,18 @@ class DuplicateMode(Enum):
     LOCAL_MANUAL = auto()
 
 
-class SnapshotFormData(TypedDict):
-    """Values collected by the snapshot form for creation or editing."""
+@dataclass(frozen=True)
+class SnapshotInput:
+    """Snapshot metadata and source selections for a catalogue command."""
 
     id: str
     name: str
     desc: str
     tags: list[str]
     custom_data: dict[str, str]
-    custom_data_remove: NotRequired[tuple[str, ...]]
     directories: list[str]
     directories_changed: bool
+    custom_data_remove: tuple[str, ...] = ()
 
 
 @dataclass

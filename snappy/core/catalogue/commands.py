@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, TypedDict
 from loguru import logger
 from pylizlib.core.data.gen import gen_random_string
 
-from snappy.core.catalogue.domain import SnapshotFormData
+from snappy.core.catalogue.domain import SnapshotInput
 from snappy.core.history import ActionCategory, ActionType
 from snappy.core.snap import (
     BackupType,
@@ -59,21 +59,21 @@ class CatalogueCommands:
     def create_snapshot(
         self,
         catalogue: SnapshotCatalogue,
-        form: SnapshotFormData,
+        form: SnapshotInput,
         *,
         retained_tree_locks: Path | None = None,
         action_type: ActionType = ActionType.CATALOGUE_SNAPSHOT_CREATED,
     ) -> Snapshot:
         """Capture the selected folders and record the name of the saved snapshot."""
-        with self.exclude_script_recovery(form["directories"], retained_tree_locks):
+        with self.exclude_script_recovery(form.directories, retained_tree_locks):
             snapshot = catalogue.create_snapshot(
-                snap_id=form["id"],
-                name=form["name"],
-                desc=form["desc"],
+                snap_id=form.id,
+                name=form.name,
+                desc=form.desc,
                 author=self.get_system_username(),
-                tags=form["tags"],
-                directory_paths=form["directories"],
-                data=form["custom_data"],
+                tags=form.tags,
+                directory_paths=form.directories,
+                data=form.custom_data,
             )
         self.log_action(ActionCategory.CATALOGUE, action_type, snapshot.name)
         return snapshot
@@ -82,24 +82,24 @@ class CatalogueCommands:
         self,
         catalogue: SnapshotCatalogue,
         original: Snapshot,
-        form: SnapshotFormData,
+        form: SnapshotInput,
         *,
         retained_tree_locks: Path | None = None,
     ) -> None:
         """Send only edited values and let the catalogue verify the original snapshot."""
         fields: _SnapshotFieldChanges = {}
-        if form["name"] != original.name:
-            fields["name"] = form["name"]
-        if form["desc"] != original.desc:
-            fields["desc"] = form["desc"]
-        tags = form["tags"] if set(form["tags"]) != set(original.tags) else None
+        if form.name != original.name:
+            fields["name"] = form.name
+        if form.desc != original.desc:
+            fields["desc"] = form.desc
+        tags = form.tags if set(form.tags) != set(original.tags) else None
         custom = {
             key: value
-            for key, value in form["custom_data"].items()
+            for key, value in form.custom_data.items()
             if value != original.data.get(key, "")
         }
-        directories = form["directories"] if form["directories_changed"] else None
-        if custom_removals := form.get("custom_data_remove"):
+        directories = form.directories if form.directories_changed else None
+        if custom_removals := form.custom_data_remove:
             fields["data_remove"] = custom_removals
         with self.exclude_script_recovery(directories or (), retained_tree_locks):
             result = catalogue.update_snapshot_with_result(
@@ -193,38 +193,38 @@ class CatalogueCommands:
         )
         return archive
 
-    def local_duplicate_form(
+    def local_duplicate_input(
         self,
         catalogue: SnapshotCatalogue,
         snap: Snapshot,
         *,
         local_paths: dict[str, Path] | None = None,
-    ) -> SnapshotFormData:
+    ) -> SnapshotInput:
         """Prepare a fresh snapshot from the original metadata and live source paths."""
         snap_id = gen_random_string(catalogue.settings.snap_id_length)
         while snap_id == snap.id:
             snap_id = gen_random_string(catalogue.settings.snap_id_length)
-        return {
-            "id": snap_id,
-            "name": self.tr("{name} Copy", name=snap.name),
-            "desc": snap.desc,
-            "tags": list(snap.tags),
-            "custom_data": dict(snap.data),
-            "directories": [
+        return SnapshotInput(
+            id=snap_id,
+            name=self.tr("{name} Copy", name=snap.name),
+            desc=snap.desc,
+            tags=list(snap.tags),
+            custom_data=dict(snap.data),
+            directories=[
                 str(local_paths[association.folder_id])
                 if local_paths is not None
                 else association.original_path
                 for association in snap.directories
             ],
-            "directories_changed": True,
-        }
+            directories_changed=True,
+        )
 
     def duplicate_snapshot(
         self,
         catalogue: SnapshotCatalogue,
         snap: Snapshot,
         *,
-        local_form: SnapshotFormData | None = None,
+        local_form: SnapshotInput | None = None,
         retained_tree_locks: Path | None = None,
     ) -> Snapshot | None:
         """Duplicate the selected catalogue entry and record the source name."""

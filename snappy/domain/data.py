@@ -5,7 +5,6 @@ from pylizlib.qtfw.domain.sw import SoftwareData
 
 from snappy.core.catalogue.domain import DuplicateMode as DuplicateMode
 from snappy.core.catalogue.domain import SnappySnapshotData as SnappySnapshotData
-from snappy.core.catalogue.domain import SnapshotFormData as SnapshotFormData
 from snappy.core.snap import Snapshot, SnapshotBackupInfo, SnapshotCatalogueStatistics
 
 
