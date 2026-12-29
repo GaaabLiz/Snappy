@@ -16,8 +16,9 @@ from snappy.view.mcp import McpView
 class McpController(QObject):
     def __init__(self, dashboard):
         super().__init__(dashboard)
-        self.model = McpModel()
+        self.model = McpModel(self)
         self.view = McpView(self.model.tools())
+        self.model.server_changed.connect(self.view.show_server)
         self._timer = QTimer(self, interval=1000)
         self._timer.timeout.connect(self._tick)
         AppSettings.mcp_enabled.valueChanged.connect(self._restart)
@@ -45,7 +46,6 @@ class McpController(QObject):
             self.model.poll()
         except (OSError, RuntimeError) as error:
             self.show_error(tr("Could not start MCP on port {port}.", port=self.model.port), error)
-        self.view.show_server(*self.model.server_info())
         if self.view.isVisible():
             try:
                 self.view.show_requests(self.model.requests())
