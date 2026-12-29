@@ -1,10 +1,7 @@
 """Connect the unified script view to published definitions and execution services."""
 
-import getpass
 from dataclasses import replace
 from datetime import datetime, timezone
-from pathlib import Path
-from uuid import uuid4
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
@@ -12,6 +9,7 @@ from shiboken6 import isValid
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.controller.scripts.editor import EditorController
 from snappy.controller.scripts.exchange import ExchangeController
 from snappy.controller.scripts.recovery import RecoveryController
 from snappy.controller.scripts.repositories import RepositoryManagerController
@@ -21,27 +19,18 @@ from snappy.core.scripts.definitions.store import (
     DefinitionKey,
     DefinitionKind,
 )
-from snappy.core.scripts.editing.remapping import MixedCataloguesError, remap_template_snapshots
-from snappy.core.scripts.editing.session import ScriptEditingSession
-from snappy.core.scripts.editing.template_copy import copy_template
-from snappy.core.scripts.editing.templates import TemplateScriptSession
 from snappy.core.scripts.history.store import (
     LIVE_EXECUTION_PHASES,
     ExecutionSummary,
 )
 from snappy.core.scripts.recovery.publication import ExecutionPublications
-from snappy.core.scripts.repositories.checkout import RepositoryCheckout
-from snappy.core.scripts.repositories.edits import RepositoryEdits
-from snappy.core.scripts.repositories.operations import RepositoryOperations
 from snappy.model.scripts.history import read_execution_history
 from snappy.view.common.dialogs import (
-    choose_item,
     confirm,
     show_message,
 )
 from snappy.view.common.script_errors import describe_script_error, unavailable_definition_detail
 from snappy.view.definition_manager import DefinitionManagerDialog
-from snappy.view.dependency_review import DependencyReviewDialog
 from snappy.view.script_editor import ScriptEditor
 from snappy.view.script_interactions import ScriptInteractions
 from snappy.view.script_workspace import ScriptWorkspace
@@ -102,17 +91,23 @@ class ScriptWorkspaceController(QObject):
         self._pending_starts = {}
         self._repository_jobs = 0
         self._repository_manager = None
+        self.editor = EditorController(
+            store,
+            self.view,
+            submit=self._submit,
+            show_editor=lambda session: self._show_editor(session),
+        )
         self.exchange = ExchangeController(
             store,
             self.view,
             submit=self._submit,
             show_editor=lambda session: self._show_editor(session),
         )
-        self.view.create_requested.connect(self.create)
+        self.view.create_requested.connect(self.editor.create)
         self.view.import_requested.connect(self.exchange.import_script)
-        self.view.template_requested.connect(self.create_from_template)
+        self.view.template_requested.connect(self.editor.create_from_template)
         self.view.history_requested.connect(self.show_history)
-        self.view.edit_requested.connect(self.edit)
+        self.view.edit_requested.connect(self.editor.edit)
         self.view.export_requested.connect(self.exchange.export_script)
         self.view.remove_requested.connect(self.remove)
         self.view.play_requested.connect(self.play)
@@ -292,152 +287,6 @@ class ScriptWorkspaceController(QObject):
                 self._refresh_pending = False
 
         self._submit(read, display, finally_call=finish)
-
-    def create(self):
-        now = datetime.now(timezone.utc)
-        script = d.Script(
-            uuid4().hex,
-            "",
-            getpass.getuser(),
-            now,
-            now,
-            (),
-            automatic_enabled=True,
-            working_directory=app_settings.get(AppSettings.script_default_working_directory),
-        )
-        self._open_editor(script)
-
-    def edit(self, script_id):
-        def make():
-            draft = DefinitionDraft(self.store)
-            record = draft.base.definitions.get(DefinitionKey(DefinitionKind.SCRIPT, script_id))
-            if record is None:
-                raise ValueError(tr("The script is no longer available."))
-            if not isinstance(record.definition, d.Script):
-                raise TypeError("The selected definition is not a script")
-            return ScriptEditingSession(draft, record.definition)
-
-        self._submit(make, self._show_editor)
-
-    def create_from_template(self):
-        """Select a reviewed template and open an independent local draft."""
-
-        root = self.store.repositories_dir
-
-        def choose_repository(listing):
-            entries = listing.ready
-            if not entries:
-                message = (
-                    tr(
-                        "The connected repositories are unavailable or busy. "
-                        "Check Manage repositories and try again."
-                    )
-                    if listing.issues
-                    else tr(
-                        "Connect a repository in Manage repositories before importing a script."
-                    )
-                )
-                show_message(self.view, tr("From repository"), message)
-                return
-            labels = [f"{item.content.metadata.name} — {item.identity}" for item in entries]
-            selected = choose_item(self.view, tr("Select repository"), labels)
-            if selected is None:
-                return
-            identity = entries[labels.index(selected)].identity
-            edits = RepositoryEdits(RepositoryOperations(root, identity, Path("git")))
-
-            def choose_template(result):
-                snapshot, draft = result
-                records = [item for item in snapshot.files if isinstance(item.definition, d.Script)]
-                if not records:
-                    show_message(
-                        self.view, tr("From repository"), tr("No script templates available.")
-                    )
-                    return
-                names = [f"{item.definition.name} — {item.definition.id}" for item in records]
-                choice = choose_item(self.view, tr("Select template"), names)
-                if choice is None:
-                    return
-                record = records[names.index(choice)]
-                script = copy_template(record.definition, identity, record.revision)
-                script = self._remap_template_snapshots(script)
-                if script is None:
-                    return
-                review = DependencyReviewDialog(
-                    self.view,
-                    script,
-                    draft,
-                    commands=snapshot.content.commands,
-                    variables=snapshot.content.variables,
-                )
-                if review.exec():
-                    self._show_editor(
-                        TemplateScriptSession(draft, review.resource, edits, snapshot)
-                    )
-
-            self._submit(lambda: (edits.inspect(), DefinitionDraft(self.store)), choose_template)
-
-        self._submit(
-            lambda: RepositoryCheckout(root, Path("git")).list_checkouts(), choose_repository
-        )
-
-    def _remap_template_snapshots(self, script):
-        def choose_snapshot(node, snapshot, pairs, options):
-            if not pairs:
-                show_message(
-                    self.view,
-                    tr("From repository"),
-                    tr("No snapshot is available to replace the missing snapshot.")
-                    + "\n"
-                    + node.name
-                    + ": "
-                    + snapshot,
-                )
-                return None
-            labels = [
-                f"{options[pair].name if pair in options else pair[1]} — {pair[1]} ({pair[0]})"
-                for pair in pairs
-            ]
-            title = (
-                tr("Select a replacement for the missing snapshot") + f" — {node.name}: {snapshot}"
-            )
-            choice = choose_item(self.view, title, labels)
-            if choice is None:
-                return None
-            return pairs[labels.index(choice)]
-
-        def choose_folder(node, folders):
-            if not folders:
-                show_message(
-                    self.view,
-                    tr("From repository"),
-                    tr("The replacement snapshot has no selectable folders.") + "\n" + node.name,
-                )
-                return None
-            labels = [f"{path} — {key}" for key, path in folders]
-            folder = choose_item(
-                self.view, tr("Select a folder in the replacement snapshot"), labels
-            )
-            if folder is None:
-                return None
-            return folders[labels.index(folder)][0]
-
-        try:
-            return remap_template_snapshots(
-                script, self.store.environment, choose_snapshot, choose_folder
-            )
-        except MixedCataloguesError:
-            show_message(
-                self.view,
-                tr("From repository"),
-                tr("The replacement snapshots must belong to one catalogue."),
-            )
-            return None
-
-    def _open_editor(self, script):
-        self._submit(
-            lambda: ScriptEditingSession(DefinitionDraft(self.store), script), self._show_editor
-        )
 
     def _show_editor(self, session):
         editor = ScriptEditor(self.view, session)
