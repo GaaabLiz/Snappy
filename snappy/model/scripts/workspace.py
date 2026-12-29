@@ -5,10 +5,8 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from snappy.application.app import AppSettings, app_settings
+from snappy.core.scripts.definitions import DefinitionStore
 from snappy.core.scripts.definitions.environment import definition_environment
-from snappy.core.scripts.definitions.store import (
-    DefinitionStore,
-)
 from snappy.core.scripts.events.request import catalogue_identity
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.model.scripts.delivery import EventDelivery
