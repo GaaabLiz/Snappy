@@ -1,7 +1,6 @@
 """Connect the MCP listener and its request history to the Snappy dashboard."""
 
 from asyncio import run
-from copy import copy
 from sqlite3 import Error as DatabaseError
 
 from PySide6.QtCore import QObject, QTimer
@@ -42,14 +41,12 @@ class McpController(QObject):
 
     def update_catalogue(self, catalogue, data: SnappyData):
         self._reader.update(
-            CatalogueContext(
-                catalogue.path_catalogue,
-                copy(catalogue.settings),
-                copy(catalogue.remote_identity),
-                tuple(sorted(data.snapshots, key=lambda snapshot: snapshot.id)),
-                tuple(sorted({path.name for path, _ in data.unreadable_snapshots})),
-                app_settings.get(AppSettings.search_regex_timeout),
-                app_settings.get(AppSettings.search_max_results),
+            CatalogueContext.capture(
+                catalogue,
+                data.snapshots,
+                (path for path, _ in data.unreadable_snapshots),
+                regex_timeout=app_settings.get(AppSettings.search_regex_timeout),
+                max_results=app_settings.get(AppSettings.search_max_results),
             )
         )
 

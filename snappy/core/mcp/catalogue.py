@@ -1,5 +1,7 @@
 """Read the active catalogue independently of the search screen."""
 
+from collections.abc import Iterable
+from copy import copy
 from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Lock
@@ -28,6 +30,27 @@ class CatalogueContext:
     unreadable_ids: tuple[str, ...]
     regex_timeout: float
     max_results: int
+
+    @classmethod
+    def capture(
+        cls,
+        catalogue: SnapshotCatalogue,
+        snapshots: Iterable[Snapshot],
+        unreadable_paths: Iterable[Path],
+        *,
+        regex_timeout: float,
+        max_results: int,
+    ) -> "CatalogueContext":
+        """Keep pagination stable and isolate settings from later profile changes."""
+        return cls(
+            catalogue.path_catalogue,
+            copy(catalogue.settings),
+            copy(catalogue.remote_identity),
+            tuple(sorted(snapshots, key=lambda snapshot: snapshot.id)),
+            tuple(sorted({path.name for path in unreadable_paths})),
+            regex_timeout,
+            max_results,
+        )
 
 
 def _metadata(snapshot: Snapshot) -> dict:
