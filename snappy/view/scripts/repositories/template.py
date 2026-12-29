@@ -1,14 +1,8 @@
 """Reuse the script editor for a repository template with asynchronous saving."""
 
-from datetime import datetime, timezone
-
 from PySide6.QtCore import Signal
 
 from snappy.application.i18n import tr
-from snappy.core.scripts import domain as d
-from snappy.core.scripts.editing.session import ScriptEditingSession
-from snappy.core.scripts.repositories.templates import RepositoryTemplateDraft
-from snappy.core.scripts.validation import validate_template
 from snappy.view.common.dialogs import show_message
 from snappy.view.scripts.editor.dialog import ScriptEditor
 
@@ -34,12 +28,8 @@ class RepositoryTemplateEditor(ScriptEditor):
             return False
         if not self.session.dirty:
             return True
-        self.session.update(modified_at=datetime.now(timezone.utc))
         try:
-            validate_template(self.session.script)
-            if not isinstance(self.session.draft, RepositoryTemplateDraft):
-                raise TypeError("Repository template drafts are required")
-            changes = self.session.draft.proposed_edits(self.session.script)
+            changes = self.editor_model.template_changes()
         except (ValueError, TypeError) as error:
             self._show_save_error(error)
             return False
@@ -51,13 +41,7 @@ class RepositoryTemplateEditor(ScriptEditor):
 
     def saved_snapshot(self, snapshot):
         """Replace the saved base only after the transaction succeeded."""
-        script = next(
-            item.definition
-            for item in snapshot.files
-            if isinstance(item.definition, d.Script)
-            and item.definition.id == self.session.script.id
-        )
-        self.session = ScriptEditingSession(RepositoryTemplateDraft(snapshot), script)
+        self.editor_model.accept_template(snapshot)
         self._saving = False
         self.setEnabled(True)
         self._refresh(self.selected_node_index)

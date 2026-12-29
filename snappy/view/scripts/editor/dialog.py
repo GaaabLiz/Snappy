@@ -1,6 +1,5 @@
 """Create and edit scripts in a Fluent flow workspace."""
 
-from datetime import datetime, timezone
 from uuid import uuid4
 
 from pylizlib.qtfw.ui.forms import FormDialog
@@ -53,14 +52,14 @@ from snappy.core.scripts.definitions.store import (
     RevisionConflict,
     SnapshotConflict,
 )
-from snappy.core.scripts.dependencies import DependencyStatus, analyze_dependencies
+from snappy.core.scripts.dependencies import DependencyStatus
 from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.core.scripts.graph import check_links, inputs, outputs
 from snappy.core.scripts.validation import (
     ScriptTemplateValidationError,
     ValidationProblem,
-    find_editor_problems,
 )
+from snappy.model.scripts.editor import ScriptEditorModel
 from snappy.view.common.dialogs import (
     apply_fluent_dialog_theme,
     choose_three,
@@ -87,6 +86,10 @@ class ScriptEditor(QDialog):
 
     saved = Signal()
 
+    @property
+    def session(self):
+        return self.editor_model.session
+
     def __init__(
         self,
         parent: QWidget,
@@ -98,7 +101,7 @@ class ScriptEditor(QDialog):
         super().__init__(parent)
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
         apply_fluent_dialog_theme(self)
-        self.session = session
+        self.editor_model = ScriptEditorModel(session)
         self.shareable = shareable
         self.action_catalogues = action_catalogues
         self._selected_node_id: str | None = None
@@ -853,14 +856,7 @@ class ScriptEditor(QDialog):
 
     def _refresh_problems(self):
         resources = self._draft_resources()
-        environment = self.session.draft.environment
-        issues = find_editor_problems(
-            self.session.script,
-            commands=tuple(item for item in resources if isinstance(item, d.Command)),
-            variables=tuple(item for item in resources if isinstance(item, d.Variable)),
-            available_shells=environment.shell_profiles if environment is not None else None,
-            available_catalogues=environment.catalogues if environment is not None else None,
-        )
+        issues = self.editor_model.problems(resources)
         if self._needs_working_directory():
             issues += (
                 ValidationProblem(
@@ -943,10 +939,7 @@ class ScriptEditor(QDialog):
         return tuple(item for item in self._draft_resources() if isinstance(item, d.Command))
 
     def _show_dependencies(self):
-        resources = self._draft_resources()
-        commands = tuple(item for item in resources if isinstance(item, d.Command))
-        variables = tuple(item for item in resources if isinstance(item, d.Variable))
-        dependencies = analyze_dependencies(self.session.script, (), (), commands, variables)
+        dependencies = self.editor_model.dependencies()
         dialog = FormDialog(tr("Used commands and variables"), self, translate=tr)
         dialog.yesButton.hide()
         dialog.cancelButton.setText(tr("Close"))
@@ -1149,8 +1142,7 @@ class ScriptEditor(QDialog):
         if not self.session.dirty:
             return True
         try:
-            self.session.update(modified_at=datetime.now(timezone.utc))
-            self.session.save()
+            self.editor_model.publish()
         except AutomationChoiceRequired as error:
             choice = choose_three(
                 self,
@@ -1162,7 +1154,7 @@ class ScriptEditor(QDialog):
             if choice == 0:
                 return False
             try:
-                self.session.save(disable_automations=choice == 1)
+                self.editor_model.publish(disable_automations=choice == 1)
             except (
                 ValueError,
                 OSError,
