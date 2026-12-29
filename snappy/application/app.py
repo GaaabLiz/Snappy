@@ -24,6 +24,7 @@ from qfluentwidgets import (
 
 from snappy.application.logger import configure_logging
 from snappy.application.palette import AppColor
+from snappy.core.catalogue.custom_fields import decode_custom_fields, encode_custom_fields
 from snappy.core.snap import (
     CopyMetadataMode,
     DirectoryCopyStrategy,
@@ -37,7 +38,6 @@ from snappy.core.snap.storage.archive_limits import (
     DEFAULT_MAX_ARCHIVE_UNCOMPRESSED_BYTES,
 )
 from snappy.core.snap.storage.layout import REMOVAL_RECOVERY_PREFIX
-from snappy.domain.custom_fields import decode_custom_fields, encode_custom_fields
 from snappy.project import authors, name, version
 
 # Application object

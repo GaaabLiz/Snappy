@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QStackedWidget, QWidget
 from qfluentwidgets import SegmentedWidget
 
 from snappy.application.i18n import tr
-from snappy.domain.custom_fields import CustomField
+from snappy.core.catalogue.custom_fields import CustomField
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.settings.application import ApplicationSettingsTab
 from snappy.view.settings.backups import BackupsSettingsTab
