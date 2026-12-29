@@ -18,7 +18,7 @@ nuovo workspace, senza avviare il dispatcher precedente.
 - `snappy.core.scripts.execution.dispatch` traduce le azioni ordinate in un'Operation PylizLib,
   con un Task per azione. Ogni esecuzione e ogni nodo usano un identificativo
   proprio, anche quando due nodi hanno lo stesso nome.
-- `snappy.model.scripts` prepara cartella e storico in un worker, avvia le
+- `snappy.model.scripts.execution` prepara cartella e storico in un worker, avvia le
   operazioni su un pool condiviso e pubblica il risultato fuori dal thread
   grafico. `stop(id)` riguarda soltanto l'esecuzione indicata; il segnale
   `stopping` permette all'interfaccia di mostrare «Arresto in corso» fino a
