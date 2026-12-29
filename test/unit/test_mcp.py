@@ -7,8 +7,8 @@ import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from snappy.core.mcp import CatalogueContext, CatalogueReader
 from snappy.core.mcp.audit import McpStore
-from snappy.core.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.core.mcp.server import McpHttpServer
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 

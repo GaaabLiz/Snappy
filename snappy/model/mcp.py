@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QObject, Signal
 
 from snappy.application.app import PATH_MCP, AppSettings, app_settings
+from snappy.core.mcp import CatalogueContext, CatalogueReader
 from snappy.core.mcp.audit import McpStore
-from snappy.core.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.core.mcp.protocol import HOST, create_protocol
 from snappy.core.mcp.server import McpHttpServer
 
