@@ -12,7 +12,7 @@ def test_catalogue_searcher_controller(monkeypatch):
     # Mocks removed from here
 
     # Mock log_action
-    import snappy.core.history as hist_mod
+    import snappy.model.history as hist_mod
 
     actions = []
 
