@@ -6,7 +6,8 @@ from qfluentwidgets import BodyLabel, CheckBox, SingleDirectionScrollArea
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.exchange.preparation import VariableSharing, prepare_exchange
+from snappy.core.scripts.exchange.preparation import VariableSharing
+from snappy.model.scripts.exchange import ExchangeOptionsModel
 from snappy.view.common.script_errors import describe_script_error
 
 
@@ -19,7 +20,7 @@ class ExchangeOptionsDialog(FormDialog):
 
     def __init__(self, parent, resource, commands=(), variables=()):
         super().__init__(tr("Share definition"), parent, translate=tr)
-        self.resource, self.commands, self.variables = resource, tuple(commands), tuple(variables)
+        self.options = ExchangeOptionsModel(resource, commands, variables)
         self.yesButton.setText(tr("Continue"))
         is_variable = isinstance(resource, d.Variable)
         self.include_dependencies = CheckBox(tr("Include dependencies"), self)
@@ -69,20 +70,13 @@ class ExchangeOptionsDialog(FormDialog):
                 child.deleteLater()
         self.checks = {}
         try:
-            exchange = prepare_exchange(
-                self.resource,
-                self.commands,
-                self.variables,
-                include_dependencies=self.include_dependencies.isChecked(),
-            )
+            variables = self.options.shared_variables(self.include_dependencies.isChecked())
         except (ValueError, TypeError) as error:
             self.show_error(describe_script_error(error))
             return
         self.show_error("")
-        keys = {item.key for item in exchange.variables}
-        variables = {item.key: item for item in self.variables}
-        for key in sorted(keys):
-            variable = variables[key]
+        for variable in variables:
+            key = variable.key
             self.values_layout.addWidget(BodyLabel(key, self.values_widget))
             label = tr("Include current value")
             if variable.value is not None:
@@ -101,12 +95,14 @@ class ExchangeOptionsDialog(FormDialog):
 
     def exchange(self):
         """Return the selected exchange; unselected values stay private."""
-        if isinstance(self.resource, d.Variable):
+        if isinstance(self.options.resource, d.Variable):
             history = ()
             if self.include_history.isChecked():
-                history = tuple(range(len(self.resource.history)))
+                history = tuple(range(len(self.options.resource.history)))
             sharing = {
-                self.resource.key: VariableSharing(self.include_current.isChecked(), history)
+                self.options.resource.key: VariableSharing(
+                    self.include_current.isChecked(), history
+                )
             }
         else:
             sharing = {
@@ -116,13 +112,7 @@ class ExchangeOptionsDialog(FormDialog):
                 )
                 for key, (current, history) in self.checks.items()
             }
-        return prepare_exchange(
-            self.resource,
-            self.commands,
-            self.variables,
-            include_dependencies=self.include_dependencies.isChecked(),
-            sharing=sharing,
-        )
+        return self.options.prepare(self.include_dependencies.isChecked(), sharing)
 
     def validate(self):
         try:
