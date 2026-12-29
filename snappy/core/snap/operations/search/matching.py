@@ -50,6 +50,10 @@ class SnapshotTextOptions:
         """
         return self.params.query
 
+    @query.setter
+    def query(self, value: str) -> None:
+        self.params.query = value
+
     @property
     def literal(self) -> bool:
         """Return bool: whether the current query mode is literal text.
@@ -61,6 +65,12 @@ class SnapshotTextOptions:
 
         return self.params.query_type == QueryType.TEXT
 
+    @literal.setter
+    def literal(self, value: bool) -> None:
+        from snappy.core.snap.searcher import QueryType
+
+        self.params.query_type = QueryType.TEXT if value else QueryType.REGEX
+
     @property
     def ignore_case(self) -> bool:
         """Return bool: whether literal matching should ignore letter case.
@@ -69,6 +79,10 @@ class SnapshotTextOptions:
             bool: Whether literal matching should apply Unicode case folding.
         """
         return self.params.ignore_case
+
+    @ignore_case.setter
+    def ignore_case(self, value: bool) -> None:
+        self.params.ignore_case = value
 
     @property
     def encoding(self) -> str | None:
@@ -79,6 +93,10 @@ class SnapshotTextOptions:
         """
         return self.params.encoding
 
+    @encoding.setter
+    def encoding(self, value: str | None) -> None:
+        self.params.encoding = value
+
     @property
     def chunk_size(self) -> int:
         """Return int: decoded characters requested from each stream read.
@@ -87,6 +105,10 @@ class SnapshotTextOptions:
             int: Decoded characters requested from each stream read.
         """
         return self.params.chunk_size
+
+    @chunk_size.setter
+    def chunk_size(self, value: int) -> None:
+        self.params.chunk_size = value
 
     @property
     def max_context_chars(self) -> int:
@@ -97,6 +119,10 @@ class SnapshotTextOptions:
         """
         return self.params.max_context_chars
 
+    @max_context_chars.setter
+    def max_context_chars(self, value: int) -> None:
+        self.params.max_context_chars = value
+
     @property
     def max_line_preview_chars(self) -> int:
         """Return int: current preview width before any truncation ellipses.
@@ -106,6 +132,10 @@ class SnapshotTextOptions:
         """
         return self.params.max_line_preview_chars
 
+    @max_line_preview_chars.setter
+    def max_line_preview_chars(self, value: int) -> None:
+        self.params.max_line_preview_chars = value
+
     @property
     def regex_timeout_seconds(self) -> float:
         """Return float: timeout for each regex matching operation in seconds.
@@ -114,6 +144,10 @@ class SnapshotTextOptions:
             float: Timeout for each regex matching operation in seconds.
         """
         return self.params.regex_timeout_seconds
+
+    @regex_timeout_seconds.setter
+    def regex_timeout_seconds(self, value: float) -> None:
+        self.params.regex_timeout_seconds = value
 
 
 class SnapshotMatchPage:
