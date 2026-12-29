@@ -72,7 +72,7 @@ class SettingController:
         self.view.signal_open_about_dialog_request.connect(self.__open_info_dialog)
         if self.auto_updater is not None:
             self.view.signal_check_updates_request.connect(self.auto_updater.check_now)
-            self.auto_updater.notification.connect(self.__show_update_notification)
+            self.auto_updater.notification.connect(self.view.show_update_notification)
         self.view.signal_language_changed.connect(self.__on_language_or_theme_changed)
         self.view.signal_theme_changed.connect(self.__on_language_or_theme_changed)
         AppSettings.start_with_system.valueChanged.connect(self.__on_startup_changed)
@@ -83,19 +83,6 @@ class SettingController:
         # Connections: Model -> View/Controller
         self.model.catalogue_path_updated.connect(self.__on_catalogue_path_updated)
         self.model.backup_path_updated.connect(self.__on_backup_path_updated)
-
-    def __show_update_notification(self, title: str, content: str, warning: bool):
-        """Display status messages from the background release updater."""
-        show_message = InfoBar.warning if warning else InfoBar.info
-        show_message(
-            title=title,
-            content=content,
-            orient=Qt.Orientation.Horizontal,
-            isClosable=True,
-            position=InfoBarPosition.TOP_RIGHT,
-            duration=10000,
-            parent=self.view,
-        )
 
     def __configure_custom_fields(self):
         dialog = CustomFieldsDialog(
