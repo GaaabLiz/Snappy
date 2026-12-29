@@ -1,7 +1,7 @@
 # Server MCP
 
-La fase 9 aggiunge il contesto di `core.mcp.catalogue` e un lettore in sola lettura per esporre al server le informazioni del catalogo. Il livello core fornisce accesso ai dati senza avviare modifiche al catalogo.
+La fase 9 registra in `core.mcp.protocol` gli strumenti FastMCP di sola lettura per accedere al catalogo. Il protocollo espone le operazioni disponibili senza consentire modifiche ai dati.
 
-`core.mcp.audit` gestisce un database SQLite con le credenziali dei client e i metadati delle richieste. `record_request` registra le richieste ricevute per mantenerne la traccia.
+`core.mcp.server` gestisce il server HTTP locale, l’autenticazione e il ciclo di vita del thread. `model/mcp.py` espone lo stato osservabile del servizio e collega le impostazioni del server.
 
-`model.mcp` gestisce il server HTTP basato su FastMCP e il suo ciclo di vita in un thread. Le impostazioni configurano il servizio. `controller.mcp` collega server e impostazioni ai componenti Qt.
+`controller.mcp` gestisce timer, avvio e arresto del server e collega lo stato del modello all’interfaccia Qt.
