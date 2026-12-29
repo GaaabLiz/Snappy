@@ -300,3 +300,24 @@ def test_mcp_settings_group_and_history_view(qtbot):
     toggle.click()
     assert not schema.parentWidget().isHidden()
     assert "offset" in schema.toPlainText()
+
+
+def test_mcp_model_emits_server_info_once_when_disabled(monkeypatch):
+    from PySide6.QtCore import QObject
+
+    from snappy.application.app import AppSettings, app_settings
+    from snappy.model.mcp import McpModel
+
+    monkeypatch.setattr(
+        app_settings, "get", lambda setting: False if setting is AppSettings.mcp_enabled else 8765
+    )
+    model = McpModel()
+    assert isinstance(model, QObject)
+    changes = []
+    model.server_changed.connect(lambda status, url: changes.append((status, url)))
+
+    model.poll()
+    model.poll()
+
+    assert len(changes) == 1
+    assert changes[0][0] == "disabled"

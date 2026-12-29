@@ -29,14 +29,14 @@ def test_record_request_tracks_completed_partial_and_failed_actions(tmp_path):
     assert store.requests()[0][1:4] == ("client", "failure", "failed")
 
 
-def test_mcp_modules_import_without_server_qt_or_mvc_dependencies():
+def test_mcp_modules_import_without_qt_or_mvc_dependencies():
     repo_root = Path(__file__).resolve().parents[2]
     script = """
 import importlib.abc
 import pkgutil
 import sys
 blocked = (
-    "fastmcp", "mcp", "uvicorn", "PySide6", "PyQt5", "PyQt6", "qfluentwidgets",
+    "PySide6", "PyQt5", "PyQt6", "qfluentwidgets",
     "pylizlib.qt", "pylizlib.qtfw", "snappy.view", "snappy.controller", "snappy.model",
     "snappy.application", "snappy.core.scripts",
 )
@@ -47,8 +47,11 @@ class Block(importlib.abc.MetaPathFinder):
         return None
 sys.meta_path.insert(0, Block())
 import snappy.core.mcp as mcp
-for module in pkgutil.walk_packages(mcp.__path__, mcp.__name__ + "."):
-    __import__(module.name)
+modules = [m.name for m in pkgutil.walk_packages(mcp.__path__, mcp.__name__ + ".")]
+for name in modules:
+    __import__(name)
+assert "snappy.core.mcp.protocol" in modules
+assert "snappy.core.mcp.server" in modules
 """
     env = os.environ.copy()
     env["PYTHONPATH"] = str(repo_root)
