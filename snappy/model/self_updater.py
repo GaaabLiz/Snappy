@@ -23,7 +23,7 @@ from snappy.application.app import (
     app_settings,
 )
 from snappy.application.i18n import tr
-from snappy.updater import GitHubReleaseUpdater, ReleaseUpdate, launch_update
+from snappy.core.updates import GitHubReleaseUpdater, ReleaseUpdate, launch_update
 
 
 class _UpdateWorker(QThread):
