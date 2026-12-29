@@ -54,7 +54,7 @@ from snappy.core.scripts.definitions.store import (
 )
 from snappy.core.scripts.dependencies import DependencyStatus
 from snappy.core.scripts.editing.session import ScriptEditingSession
-from snappy.core.scripts.graph import check_links, inputs, outputs
+from snappy.core.scripts.graph import inputs, outputs
 from snappy.core.scripts.validation import (
     ScriptTemplateValidationError,
     ValidationProblem,
@@ -1010,24 +1010,11 @@ class ScriptEditor(QDialog):
         self._refresh()
 
     def _connect_data(self, source, target):
-        link = d.DataLink(source, target)
-        links = self.session.script.data_links
-        if link in links:
-            return
-        nodes = list(self.session.script.nodes)
-        positions = {node.id: index for index, node in enumerate(nodes)}
-        if positions[source] > positions[target] and isinstance(
-            nodes[positions[source]], d.InputNode
-        ):
-            # A newly added Input starts at the end of the sequence. Move it before its consumer.
-            nodes.insert(positions[target], nodes.pop(positions[source]))
         try:
-            check_links(nodes, (*links, link))
+            if self.session.connect_data(source, target):
+                self._refresh(target)
         except ValueError as error:
             show_message(self, tr("Data links"), describe_script_error(error))
-            return
-        self.session.update(nodes=tuple(nodes), data_links=(*links, link))
-        self._refresh(target)
 
     def _data_menu(self, source, target, position):
         menu = RoundMenu(parent=self)
@@ -1037,16 +1024,7 @@ class ScriptEditor(QDialog):
         menu.exec(position)
 
     def _remove_data_link(self, source, target):
-        script = self.session.script
-        fields = [
-            item.field
-            for item in script.field_bindings
-            if item.node_id == target
-            and any(
-                isinstance(part, d.OutputReference) and part.node_id == source
-                for part in item.parts
-            )
-        ]
+        fields = self.session.disconnect_data(source, target)
         if fields:
             show_message(
                 self,
@@ -1054,11 +1032,6 @@ class ScriptEditor(QDialog):
                 tr("Update the linked fields first.") + "\n" + ", ".join(fields),
             )
             return
-        self.session.update(
-            data_links=tuple(
-                link for link in script.data_links if link != d.DataLink(source, target)
-            )
-        )
         self._refresh()
 
     def _add_input(self, value_type):
@@ -1100,21 +1073,11 @@ class ScriptEditor(QDialog):
             self._swap_nodes(node_id, siblings[target_index])
 
     def _swap_nodes(self, source_id: str, target_id: str):
-        nodes = list(self.session.script.nodes)
-        positions = {node.id: index for index, node in enumerate(nodes)}
-        if source_id not in positions or target_id not in positions or source_id == target_id:
-            return
-        left, right = positions[source_id], positions[target_id]
-        if isinstance(nodes[left], d.Trigger) != isinstance(nodes[right], d.Trigger):
-            return
-        nodes[left], nodes[right] = nodes[right], nodes[left]
         try:
-            check_links(nodes, self.session.script.data_links)
+            if self.session.swap_nodes(source_id, target_id):
+                self._refresh(source_id)
         except ValueError as error:
             show_message(self, tr("Data links"), str(error))
-            return
-        self.session.update(nodes=tuple(nodes))
-        self._refresh(source_id)
 
     def _manage(self, kind):
         DefinitionManagerDialog(

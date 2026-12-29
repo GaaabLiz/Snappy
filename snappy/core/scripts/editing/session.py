@@ -6,6 +6,7 @@ from dataclasses import replace
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.definitions.store import definition_key
+from snappy.core.scripts.graph import check_links
 from snappy.core.scripts.validation import validate_structure
 
 
@@ -92,6 +93,55 @@ class ScriptEditingSession:
         if 0 <= destination < len(nodes):
             nodes[index], nodes[destination] = nodes[destination], nodes[index]
             self.update(nodes=tuple(nodes))
+
+    def connect_data(self, source: str, target: str) -> bool:
+        link = d.DataLink(source, target)
+        links = self.script.data_links
+        if link in links:
+            return False
+        nodes = list(self.script.nodes)
+        positions = {node.id: index for index, node in enumerate(nodes)}
+        if positions[source] > positions[target] and isinstance(
+            nodes[positions[source]], d.InputNode
+        ):
+            # A newly added Input starts at the end of the sequence. Move it before its consumer.
+            nodes.insert(positions[target], nodes.pop(positions[source]))
+        check_links(nodes, (*links, link))
+        self.update(nodes=tuple(nodes), data_links=(*links, link))
+        return True
+
+    def disconnect_data(self, source: str, target: str) -> list[str]:
+        script = self.script
+        fields = [
+            item.field
+            for item in script.field_bindings
+            if item.node_id == target
+            and any(
+                isinstance(part, d.OutputReference) and part.node_id == source
+                for part in item.parts
+            )
+        ]
+        if fields:
+            return fields
+        self.update(
+            data_links=tuple(
+                link for link in script.data_links if link != d.DataLink(source, target)
+            )
+        )
+        return []
+
+    def swap_nodes(self, source_id: str, target_id: str) -> bool:
+        nodes = list(self.script.nodes)
+        positions = {node.id: index for index, node in enumerate(nodes)}
+        if source_id not in positions or target_id not in positions or source_id == target_id:
+            return False
+        left, right = positions[source_id], positions[target_id]
+        if isinstance(nodes[left], d.Trigger) != isinstance(nodes[right], d.Trigger):
+            return False
+        nodes[left], nodes[right] = nodes[right], nodes[left]
+        check_links(nodes, self.script.data_links)
+        self.update(nodes=tuple(nodes))
+        return True
 
     def save(self, *, disable_automations: bool | None = None):
         """Validate and publish, keeping the editor and its new saved base open."""
