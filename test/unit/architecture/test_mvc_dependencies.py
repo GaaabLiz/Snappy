@@ -34,7 +34,7 @@ def _blocked(name: str, prefixes: tuple[str, ...]) -> bool:
     return any(name == prefix or name.startswith(prefix + ".") for prefix in prefixes)
 
 
-def test_script_model_does_not_import_views_controllers_or_widgets() -> None:
+def test_model_does_not_import_views_controllers_or_widgets() -> None:
     forbidden = (
         "snappy.view",
         "snappy.controller",
@@ -42,19 +42,17 @@ def test_script_model_does_not_import_views_controllers_or_widgets() -> None:
         "PyQt5",
         "PyQt6",
         "qfluentwidgets",
+        "pylizlib.qtfw",
+        "pylizlib.qt.widget",
     )
     violations = []
     for source in _sources(MODEL_ROOT):
-        if not (source.parent.name in {"scripts", "script_management"} or "script" in source.stem):
-            continue
         violations.extend(
             f"{source.relative_to(REPO_ROOT)} imports {name}"
             for name in _imports(source)
             if _blocked(name, forbidden)
         )
-    assert not violations, "Script model must not depend on views or widgets:\n" + "\n".join(
-        violations
-    )
+    assert not violations, "Model must not depend on views or widgets:\n" + "\n".join(violations)
 
 
 def test_views_do_not_import_controllers() -> None:
