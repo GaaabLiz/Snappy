@@ -13,6 +13,7 @@ from functools import wraps
 from operator import attrgetter
 from pathlib import Path
 from time import sleep
+from types import FunctionType
 from typing import Any
 from weakref import WeakValueDictionary
 
@@ -464,7 +465,7 @@ def coordinated(scope_attribute: str) -> Callable:
     """
     get_scope = attrgetter(scope_attribute)
 
-    def decorate(method: Callable) -> Callable:
+    def decorate(method: FunctionType) -> Callable:
         """Bind one internal method signature and catalogue accessor.
 
         Args:

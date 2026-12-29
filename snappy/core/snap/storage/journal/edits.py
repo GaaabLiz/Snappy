@@ -211,7 +211,10 @@ class EditRecordValidator:
         if not isinstance(item, dict):
             raise TransactionRecoveryError("Edit journal entry must be an object.")
         if not is_addition:
-            source = validate_directory_component(item.get("source"), "edit transaction source")
+            source = item.get("source")
+            if not isinstance(source, str):
+                raise TypeError("edit transaction source must be a string.")
+            source = validate_directory_component(source, "edit transaction source")
             if source in self.seen_sources:
                 raise TransactionRecoveryError("Edit journal contains duplicate source names.")
             self.seen_sources.add(source)
@@ -231,7 +234,10 @@ class EditRecordValidator:
             if target in self.seen_targets:
                 raise TransactionRecoveryError("Edit journal contains duplicate destination names.")
             self.seen_targets.add(target)
-        staged = validate_directory_component(item.get("staged"), "edit transaction staging name")
+        staged = item.get("staged")
+        if not isinstance(staged, str):
+            raise TypeError("edit transaction staging name must be a string.")
+        staged = validate_directory_component(staged, "edit transaction staging name")
         if staged in self.seen_staged:
             raise TransactionRecoveryError("Edit journal contains duplicate staging names.")
         self.seen_staged.add(staged)
