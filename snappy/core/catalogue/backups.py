@@ -2,21 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from loguru import logger
 
+from snappy.core.history import ActionCategory, ActionType
 from snappy.core.snap import SnapshotBackupInfo, SnapshotCatalogue
 
 if TYPE_CHECKING:
     from snappy.core.snap.domain import SnapshotBackupCleanupPlan, SnapshotRestorePlan
-
-
-from collections.abc import Callable
-from dataclasses import dataclass
-
-from snappy.core.history import ActionCategory, ActionType
 
 
 @dataclass(frozen=True)

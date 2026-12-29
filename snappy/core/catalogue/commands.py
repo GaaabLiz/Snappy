@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
@@ -10,12 +12,14 @@ from loguru import logger
 from pylizlib.core.data.gen import gen_random_string
 
 from snappy.core.catalogue.domain import SnapshotFormData
+from snappy.core.history import ActionCategory, ActionType
 from snappy.core.snap import (
     BackupType,
     Snapshot,
     SnapshotCatalogue,
     SnapshotInstallationPlan,
     SnapshotManager,
+    SnapshotOperationResult,
 )
 from snappy.core.snap.storage.coordination import catalogue_access
 
@@ -31,21 +35,15 @@ class _SnapshotFieldChanges(TypedDict, total=False):
     data_remove: tuple[str, ...]
 
 
-from collections.abc import Callable
-from dataclasses import dataclass
-
-from snappy.core.history import ActionCategory, ActionType
-
-
 @dataclass(frozen=True)
 class CatalogueCommands:
     tr: Callable[..., str]
     log_action: Callable[[ActionCategory, ActionType, str], None]
     get_system_username: Callable[[], str]
-    exclude_script_recovery: Callable[..., object]
+    exclude_script_recovery: Callable[..., AbstractContextManager]
     retained_tree_exclusion_entries: Callable[[Path], tuple[tuple[Path, int, int], ...]]
-    install_confirmed_snapshot: Callable[..., object]
-    delete_associated_folders: Callable[..., object]
+    install_confirmed_snapshot: Callable[..., SnapshotOperationResult]
+    delete_associated_folders: Callable[..., Path | None]
 
     def _log_automatic_backup(
         self, snap: Snapshot, backup_path: Path | None, operation: str
