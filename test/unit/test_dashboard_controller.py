@@ -61,6 +61,7 @@ def _import_dashboard_module(monkeypatch):
             pass
 
         def __init__(self):
+            self.window_size_changed = FakeSignal()
             self.f5_pressed = FakeSignal()
             self.stop_cli_requested = FakeSignal()
             self.stackedWidget = FakeStackedWidget()
@@ -218,6 +219,9 @@ def _import_dashboard_module(monkeypatch):
 
         def cancel_catalogue_wait(self):
             self.cancel_count += 1
+
+        def save_window_size(self, width, height):
+            self.window_size = (width, height)
 
         def update(self):
             self.update_count += 1
@@ -397,6 +401,8 @@ def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
     assert controller.script_controller.model.service.install_snapshot.__self__ is controller
     assert ("Dashboard", "dashboard.application.started", "") in actions
 
+    controller.view.window_size_changed.emit(900, 600)
+    assert controller.model.window_size == (900, 600)
     controller.view.f5_pressed.emit()
     assert controller.model.update_count == 2
     assert not any(action[1] == "dashboard.f5.pressed" for action in actions)

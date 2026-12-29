@@ -339,6 +339,7 @@ class DashboardController:
         """
         Connects all UI and model signals to their respective handler slots.
         """
+        self.view.window_size_changed.connect(self.model.save_window_size)
         self.view.f5_pressed.connect(self.__on_f5_pressed)
         self.model.signal_on_update_started.connect(self.__handle_update_started)
         self.model.signal_on_update_complete.connect(self.__handle_update_complete)
