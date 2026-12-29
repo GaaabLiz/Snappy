@@ -3,7 +3,7 @@
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 
-from snappy.view.script_terminal import ScriptTerminal
+from snappy.view.scripts.execution.terminal import ScriptTerminal
 
 
 class TerminalManager(QObject):

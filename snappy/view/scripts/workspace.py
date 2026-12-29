@@ -18,8 +18,8 @@ from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.history.store import ExecutionSummary
 from snappy.view.common.frame import SnappyQFrame
-from snappy.view.execution_history import ExecutionHistoryDialog
 from snappy.view.scripts.common.card import ScriptCard
+from snappy.view.scripts.execution.history import ExecutionHistoryDialog
 
 
 class ScriptWorkspace(SnappyQFrame):
