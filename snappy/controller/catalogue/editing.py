@@ -8,8 +8,8 @@ from pylizlib.qtfw.util.ui import UiUtils
 
 from snappy.application.i18n import tr
 from snappy.controller.client_paths import ensure_client_paths
+from snappy.core.catalogue import DuplicateMode
 from snappy.core.catalogue.custom_fields import merge_custom_data
-from snappy.core.catalogue.domain import DuplicateMode
 from snappy.core.scripts.domain import EventType as Trigger
 from snappy.core.snap import Snapshot
 from snappy.model.catalogue import commands as catalogue_commands

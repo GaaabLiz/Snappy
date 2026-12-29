@@ -8,7 +8,6 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from snappy.application.app import HISTORY_DATABASE_FILENAME, PATH_SEARCHES
 from snappy.application.i18n import tr
 from snappy.core.search.history import SearchHistory, SearchRun
-from snappy.core.search.history import SearchSnapshot as SearchSnapshot
 from snappy.core.search.reports import SearchOutcome
 from snappy.core.snap import Snapshot, SnapshotSearchResult
 

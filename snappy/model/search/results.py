@@ -8,9 +8,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 
 from snappy.application.i18n import tr
+from snappy.core.search import SearchSnapshot
 from snappy.core.search.previews import read_truncated_result_lines
 from snappy.core.snap import Snapshot, SnapshotSearchResult
-from snappy.model.search.history import SearchSnapshot
 
 RESULT_FILE_PATH_ROLE = Qt.ItemDataRole.UserRole + 1
 

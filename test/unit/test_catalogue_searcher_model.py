@@ -140,7 +140,9 @@ def test_catalogue_searcher_model(searcher_module):
     model.set_snapshots([Snapshot("s2", "S2", "")])
     assert not model.search("text", QueryType.TEXT, SearchTarget.FILE_NAME, [])
     dash.operation_active = False
-    with pytest.raises(searcher_module.InvalidRegexError):
+    from snappy.core.search import InvalidRegexError
+
+    with pytest.raises(InvalidRegexError):
         model.search("[", QueryType.REGEX, SearchTarget.FILE_NAME, [])
     assert not model.history.runs
 
