@@ -10,7 +10,7 @@ from loguru import logger
 from PySide6.QtCore import QIODevice, QObject, QSaveFile, Signal
 
 from snappy.application.app import AppSettings, app_settings, snap_settings
-from snappy.domain.custom_fields import CustomField, encode_custom_fields
+from snappy.core.catalogue.custom_fields import CustomField, encode_custom_fields
 from snappy.model import backup_commands
 from snappy.model.catalogue_config import (
     PreparedCatalogueConfiguration,

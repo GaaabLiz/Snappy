@@ -5,8 +5,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 
+from snappy.core.catalogue.custom_fields import CustomField
 from snappy.core.snap import Snapshot, SnapshotCatalogueStatistics, SnapshotSortKey
-from snappy.domain.custom_fields import CustomField
 
 
 def _import_catalogue_module(monkeypatch):
