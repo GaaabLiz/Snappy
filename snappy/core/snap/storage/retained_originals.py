@@ -233,8 +233,8 @@ class RetainedOriginalRegistry:
         Args:
             operation_id (str): Transaction workspace identifier used for idempotent records.
             operation (str): Operation label stored for diagnostics.
-            entries (Iterable[Mapping[str, object]]): Validated replacement entries whose staged trees now occupy their
-                backup paths.
+            entries (Iterable[Mapping[str, object]]): Validated entries whose staged trees
+                now occupy their backup paths.
 
         Returns:
             None: Every present rollback copy is atomically registered by exact path and identity.
