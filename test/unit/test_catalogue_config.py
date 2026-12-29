@@ -8,6 +8,7 @@ from uuid import UUID
 from pylizlib.core.os.filesystem.mounts import MountIdentity
 
 from snappy.application.app import AppSettings
+from snappy.core.catalogue import configuration as loading
 from snappy.core.snap import (
     RemoteCatalogueIdentity,
     RemoteCatalogueMismatch,
@@ -29,7 +30,7 @@ def _identity():
 
 
 def test_share_permission_probe_creates_modifies_renames_reads_and_removes(tmp_path):
-    catalogue_config._check_share_file_operations(tmp_path)
+    catalogue_config._loader()._check_share_file_operations(tmp_path)
 
     assert list(tmp_path.iterdir()) == []
 
@@ -38,7 +39,7 @@ def test_private_client_state_is_profile_local_and_owner_only(monkeypatch, tmp_p
     state_directory = tmp_path / "private-state"
     monkeypatch.setattr(catalogue_config, "PATH_CATALOGUE_CLIENT_STATE", state_directory)
 
-    result = catalogue_config._settings_for(
+    result = catalogue_config._loader()._settings_for(
         catalogue_config.CatalogueConfiguration(tmp_path, _identity()),
         SnapshotSettings(),
     )
@@ -98,7 +99,7 @@ def test_existing_remote_catalogue_is_verified_before_permission_probe(monkeypat
         configuration, object(), SnapshotSettings()
     )
     monkeypatch.setattr(
-        catalogue_config,
+        loading,
         "get_mount_identity",
         lambda _path: MountIdentity("cifs", "//server/share"),
     )
@@ -109,12 +110,12 @@ def test_existing_remote_catalogue_is_verified_before_permission_probe(monkeypat
         lambda _identity, _path: events.append("verify"),
     )
     monkeypatch.setattr(
-        catalogue_config,
+        loading.CatalogueLoader,
         "_check_share_file_operations",
-        lambda _path: events.append("permission-probe"),
+        lambda _self, _path: events.append("permission-probe"),
     )
     monkeypatch.setattr(
-        catalogue_config,
+        loading.CatalogueLoader,
         "_open_catalogue",
         lambda *_args, **_kwargs: events.append("open") or prepared,
     )
@@ -133,7 +134,7 @@ def test_new_remote_selection_provisions_only_during_explicit_configuration(monk
     identity = _identity()
     events = []
     monkeypatch.setattr(
-        catalogue_config,
+        loading,
         "get_mount_identity",
         lambda _path: MountIdentity("cifs", "//server/share"),
     )
@@ -143,9 +144,9 @@ def test_new_remote_selection_provisions_only_during_explicit_configuration(monk
         lambda: catalogue_config.CatalogueConfiguration(tmp_path / "other"),
     )
     monkeypatch.setattr(
-        catalogue_config,
+        loading.CatalogueLoader,
         "_check_share_file_operations",
-        lambda _path: events.append("permission-probe"),
+        lambda _self, _path: events.append("permission-probe"),
     )
 
     def provision(_class, root, *, filesystem, source):
@@ -157,9 +158,9 @@ def test_new_remote_selection_provisions_only_during_explicit_configuration(monk
         catalogue_config.CatalogueConfiguration(path, identity), object(), SnapshotSettings()
     )
     monkeypatch.setattr(
-        catalogue_config,
+        loading.CatalogueLoader,
         "_open_catalogue",
-        lambda configuration, **_kwargs: events.append("open") or prepared,
+        lambda _self, configuration, **_kwargs: events.append("open") or prepared,
     )
 
     result = catalogue_config.prepare_catalogue_configuration(path, remote=True)
@@ -215,7 +216,9 @@ def test_opening_saved_catalogue_does_not_provision_or_change_remote_identity(
     catalogue = SimpleNamespace(settings=settings, remote_identity=identity)
     prepared = catalogue_config.PreparedCatalogueConfiguration(configuration, catalogue, settings)
     monkeypatch.setattr(catalogue_config, "_configuration_from_settings", lambda: configuration)
-    monkeypatch.setattr(catalogue_config, "_open_catalogue", lambda *_args, **_kwargs: prepared)
+    monkeypatch.setattr(
+        loading.CatalogueLoader, "_open_catalogue", lambda *_args, **_kwargs: prepared
+    )
     monkeypatch.setattr(catalogue_config, "snap_settings", settings)
     provision = Mock(side_effect=AssertionError("startup must not provision"))
     monkeypatch.setattr(RemoteCatalogueIdentity, "provision", provision)
