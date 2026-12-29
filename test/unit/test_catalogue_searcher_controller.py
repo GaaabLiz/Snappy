@@ -12,7 +12,7 @@ def test_catalogue_searcher_controller(monkeypatch):
     # Mocks removed from here
 
     # Mock log_action
-    import snappy.model.history as hist_mod
+    import snappy.core.history as hist_mod
 
     actions = []
 
@@ -192,7 +192,7 @@ def test_catalogue_searcher_controller(monkeypatch):
     # Mock OS path
     import os
 
-    from snappy.model.history import ActionType
+    from snappy.core.history import ActionType
 
     old_isfile = os.path.isfile
     old_isdir = os.path.isdir

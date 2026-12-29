@@ -3,6 +3,8 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 
+from snappy.core.history import ActionCategory, ActionType
+
 
 def test_history(monkeypatch, tmp_path):
     db_path = tmp_path / "test_history.db"
@@ -14,7 +16,7 @@ def test_history(monkeypatch, tmp_path):
     ah.init_action_history_db()
 
     # enum
-    ah.log_action(ah.ActionCategory.DASHBOARD, ah.ActionType.DASHBOARD_F5_PRESSED, "details")
+    ah.log_action(ActionCategory.DASHBOARD, ActionType.DASHBOARD_F5_PRESSED, "details")
 
     # str
     ah.log_action("CustomScreen", "CustomAction", "CustomDetails")
@@ -51,8 +53,8 @@ def test_log_action_storage_failure_is_logged_without_raising(monkeypatch, stage
     monkeypatch.setattr(store.logger, "warning", warning)
 
     history.log_action(
-        history.ActionCategory.CATALOGUE,
-        history.ActionType.CATALOGUE_SNAPSHOT_INSTALLED,
+        ActionCategory.CATALOGUE,
+        ActionType.CATALOGUE_SNAPSHOT_INSTALLED,
         "Snapshot",
     )
     warning.assert_called_once()

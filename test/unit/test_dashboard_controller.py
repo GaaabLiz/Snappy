@@ -279,7 +279,7 @@ def _import_dashboard_module(monkeypatch):
         )
 
     fake_action_history_module.log_action = fake_log_action
-    from snappy.model.history import ActionCategory, ActionType
+    from snappy.core.history import ActionCategory, ActionType
 
     fake_action_history_module.ActionCategory = ActionCategory
     fake_action_history_module.ActionType = ActionType

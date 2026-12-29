@@ -10,13 +10,14 @@ from qfluentwidgets import InfoBar, InfoBarPosition
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.controller.client_paths import ensure_client_paths
+from snappy.core.history import ActionCategory, ActionType
 from snappy.core.scripts.domain import EventType as Trigger
 from snappy.core.scripts.recovery.tree_versions import (
     retained_tree_exclusion_entries,
 )
 from snappy.core.snap import Snapshot
 from snappy.model.catalogue import commands as catalogue_commands
-from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.model.history import log_action
 from snappy.model.scripts.events import (
     CatalogueEventRequest as ScriptEvent,
 )

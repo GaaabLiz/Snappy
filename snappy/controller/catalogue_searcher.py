@@ -9,9 +9,10 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.history import ActionCategory, ActionType
 from snappy.core.search.query import restore_query
 from snappy.core.snap import QueryType, Snapshot, SnapshotCatalogue
-from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.model.history import log_action
 from snappy.model.search.model import (
     CatalogueSearcherModel,
     InvalidRegexError,
