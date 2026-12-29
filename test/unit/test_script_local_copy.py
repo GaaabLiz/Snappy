@@ -21,7 +21,7 @@ from snappy.core.scripts.recovery.tree_versions import (
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
 from snappy.model.catalogue_commands import sync_snapshot
-from snappy.model.script_management.execution_service import ExecutionService
+from snappy.model.scripts.execution import ExecutionService
 
 
 @pytest.mark.parametrize("existing", [False, True])

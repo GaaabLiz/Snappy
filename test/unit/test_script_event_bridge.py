@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 
 from snappy.core.scripts import domain as d
 from snappy.core.snap import SnapshotCatalogue
-from snappy.model.script_management.event_bridge import CatalogueEventBridge, CatalogueEventRequest
+from snappy.model.scripts.events import CatalogueEventBridge, CatalogueEventRequest
 
 
 def test_bridge_delivers_only_once_after_success():

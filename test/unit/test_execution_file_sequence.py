@@ -10,7 +10,7 @@ import pytest
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.history.store import ExecutionHistory
-from snappy.model.script_management.execution_service import ExecutionService
+from snappy.model.scripts.execution import ExecutionService
 
 
 @pytest.mark.parametrize("custom", [False, True])

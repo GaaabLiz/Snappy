@@ -4,7 +4,7 @@ from threading import Event
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.execution.preparation import PreparedExecution
-from snappy.model.script_management.execution_pool import ExecutionPool
+from snappy.model.scripts.pool import ExecutionPool
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 SCRIPT = d.Script(

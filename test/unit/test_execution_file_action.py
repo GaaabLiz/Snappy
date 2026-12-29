@@ -80,7 +80,7 @@ def test_stop_after_exchange_keeps_published_action_result(tmp_path, monkeypatch
     from pylizlib.core.os.filesystem import text_replacement
 
     from snappy.core.scripts.execution.preparation import PreparedExecution
-    from snappy.model.script_management.execution_operation import (
+    from snappy.model.scripts.operations import (
         build_operation,
         summarize_operation,
     )

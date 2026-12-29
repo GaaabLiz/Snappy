@@ -39,8 +39,8 @@ def main():
         from snappy.core.scripts.repositories.exchange import plan_repository_exchange
         from snappy.core.scripts.repositories.operations import RepositoryOperations
         from snappy.core.snap import SnapshotCatalogue
-        from snappy.model.script_management.event_bridge import CatalogueEventRequest
         from snappy.model.script_management.runtime import ScriptRuntime
+        from snappy.model.scripts.events import CatalogueEventRequest
         from snappy.view.dashboard import DashboardView
 
         app = QApplication.instance() or QApplication(sys.argv)

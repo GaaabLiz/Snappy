@@ -92,7 +92,7 @@ def test_forced_exit_during_associated_exchange_retains_recovery():
         from pylizlib.core.os.filesystem import text_replacement
         from snappy.core.scripts import domain as d
         from snappy.core.scripts.history.store import ExecutionHistory
-        from snappy.model.script_management.execution_service import ExecutionService
+        from snappy.model.scripts.execution import ExecutionService
         from snappy.core.scripts.execution.preparation import PreparedExecution
 
         app = QApplication([])

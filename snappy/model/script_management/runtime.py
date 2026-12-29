@@ -9,7 +9,7 @@ from qfluentwidgets import InfoBarIcon
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
-from snappy.controller.script_workspace import ScriptWorkspaceController
+from snappy.controller.scripts.workspace import ScriptWorkspaceController
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.store import (
     ActionCatalogueOption,
@@ -18,10 +18,10 @@ from snappy.core.scripts.definitions.store import (
     LocalEnvironment,
 )
 from snappy.core.scripts.history.store import ExecutionHistory
-from snappy.model.script_management.event_bridge import CatalogueEventBridge, catalogue_identity
-from snappy.model.script_management.event_delivery import EventDelivery
-from snappy.model.script_management.execution_maintenance import ExecutionMaintenance
-from snappy.model.script_management.execution_service import ExecutionService
+from snappy.model.scripts.delivery import EventDelivery
+from snappy.model.scripts.events import CatalogueEventBridge, catalogue_identity
+from snappy.model.scripts.execution import ExecutionService
+from snappy.model.scripts.maintenance import ExecutionMaintenance
 
 
 class ScriptRuntime(QObject):

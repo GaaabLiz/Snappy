@@ -5,7 +5,7 @@ import pytest
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.execution.preparation import PreparedExecution
-from snappy.model.script_management.execution_operation import build_operation, summarize_operation
+from snappy.model.scripts.operations import build_operation, summarize_operation
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 SCRIPT = d.Script(

@@ -9,13 +9,13 @@ from pylizlib.core.os.shells import Shell, ShellProfile
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.store import DefinitionChange
 from snappy.core.snap import SnapshotCatalogue
-from snappy.model.script_management.event_bridge import CatalogueEventRequest
 from snappy.model.script_management.runtime import ScriptRuntime
+from snappy.model.scripts.events import CatalogueEventRequest
 
 
 @pytest.fixture(autouse=True)
 def fail_on_unexpected_runtime_dialog(monkeypatch):
-    from snappy.controller.script_workspace import ScriptWorkspaceController
+    from snappy.controller.scripts.workspace import ScriptWorkspaceController
 
     def unexpected_error(_controller, error):
         pytest.fail(f"Unexpected script workspace error: {error}")
@@ -94,7 +94,7 @@ def test_fresh_profile_runs_event_once_and_updates_workspace(qtbot, tmp_path):
 
 
 def test_event_delivery_waits_for_startup_recovery(qtbot, tmp_path):
-    from snappy.model.script_management.event_delivery import EventDelivery
+    from snappy.model.scripts.delivery import EventDelivery
 
     class Store:
         def snapshot(self):
@@ -119,7 +119,7 @@ def test_event_delivery_waits_for_startup_recovery(qtbot, tmp_path):
 
 
 def test_failed_startup_rejects_queued_and_future_events(qtbot):
-    from snappy.model.script_management.event_delivery import EventDelivery
+    from snappy.model.scripts.delivery import EventDelivery
 
     delivery = EventDelivery(object(), object())
     delivery.pause()
@@ -256,7 +256,7 @@ def test_runtime_delivers_events_after_partial_or_retried_recovery(
     monkeypatch,
     initial_failure,
 ):
-    from snappy.controller.script_workspace import ScriptWorkspaceController
+    from snappy.controller.scripts.workspace import ScriptWorkspaceController
     from snappy.core.scripts.definitions.store import DefinitionStore
     from snappy.core.scripts.history.store import ExecutionHistory
 
