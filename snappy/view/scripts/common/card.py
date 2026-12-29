@@ -35,8 +35,8 @@ from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.core.scripts import domain as d
 from snappy.view.common.formatting import format_long_datetime
-from snappy.view.script_action_presentation import action_summary, action_type_label
-from snappy.view.script_appearance import script_appearance
+from snappy.view.scripts.common.appearance import script_appearance
+from snappy.view.scripts.nodes.presentation import action_summary, action_type_label
 
 _ICON_BACKGROUNDS = {
     AppColor.SCRIPT_PURPLE: AppColor.SCRIPT_PURPLE_TILE,

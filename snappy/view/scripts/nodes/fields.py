@@ -19,7 +19,7 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
-from snappy.view.script_inspector_section import ScriptInspectorSection
+from snappy.view.scripts.editor.inspector import ScriptInspectorSection
 
 
 class ZipParameters(TypedDict):

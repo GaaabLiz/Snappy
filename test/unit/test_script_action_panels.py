@@ -6,9 +6,9 @@ from snappy.core.scripts.definitions.store import (
     ActionCatalogueOption,
     ActionSnapshotOption,
 )
-from snappy.view import script_editor
-from snappy.view.script_action_presentation import ACTION_CHOICES
-from snappy.view.script_editor import ScriptEditor
+from snappy.view.scripts.editor import dialog as script_editor
+from snappy.view.scripts.editor.dialog import ScriptEditor
+from snappy.view.scripts.nodes.presentation import ACTION_CHOICES
 from test.unit.test_script_editor import make_session
 
 
@@ -85,7 +85,7 @@ def test_json_draft_keeps_invalid_text_across_selection_and_blocks_save(editor):
 
 
 def test_select_snapshot_and_folder_by_name(editor, monkeypatch):
-    from snappy.view import script_node_editor
+    from snappy.view.scripts.nodes import form as script_node_editor
 
     editor._select_node("edit")
     form = editor.node_pages.currentWidget()

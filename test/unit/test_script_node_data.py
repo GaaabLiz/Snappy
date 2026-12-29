@@ -24,8 +24,8 @@ from snappy.core.scripts.execution.resolution import resolve_action
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.core.scripts.serialization import deserialize_resource, serialize_resource
 from snappy.model.scripts.execution import ExecutionService
-from snappy.view.script_editor import ScriptEditor
-from snappy.view.script_node_editor import ScriptNodeForm
+from snappy.view.scripts.editor.dialog import ScriptEditor
+from snappy.view.scripts.nodes.form import ScriptNodeForm
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 PROMPT = d.InputNode("source", "Fragola", value_type=d.NodeValueType.NUMBER)
@@ -67,7 +67,7 @@ def test_ports_links_and_bindings_round_trip_in_exchange():
 def test_drag_link_and_enter_expression(qtbot, tmp_path, start_from_input_port, monkeypatch):
     from PySide6.QtCore import Qt
 
-    monkeypatch.setattr("snappy.view.script_editor.choose_three", lambda *args: 2)
+    monkeypatch.setattr("snappy.view.scripts.editor.dialog.choose_three", lambda *args: 2)
     definition = script()
     draft = DefinitionDraft(DefinitionStore(tmp_path))
     editor = ScriptEditor(

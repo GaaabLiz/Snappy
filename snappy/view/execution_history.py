@@ -40,8 +40,8 @@ from snappy.application.palette import AppColor
 from snappy.core.scripts.history.inspection import ExecutionInspection, ExecutionNode
 from snappy.core.scripts.history.store import ExecutionSummary
 from snappy.view.common.dialogs import apply_fluent_dialog_theme
-from snappy.view.script_appearance import script_appearance
-from snappy.view.script_card import ScriptIconTile
+from snappy.view.scripts.common.appearance import script_appearance
+from snappy.view.scripts.common.card import ScriptIconTile
 
 
 def status_label(status):

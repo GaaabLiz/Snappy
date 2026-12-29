@@ -10,7 +10,7 @@ from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.core.scripts.repositories.templates import RepositoryTemplateDraft
 from snappy.core.scripts.validation import validate_template
 from snappy.view.common.dialogs import show_message
-from snappy.view.script_editor import ScriptEditor
+from snappy.view.scripts.editor.dialog import ScriptEditor
 
 
 class RepositoryTemplateEditor(ScriptEditor):

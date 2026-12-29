@@ -5,8 +5,8 @@ from qfluentwidgets import FluentIcon, RoundMenu
 
 from snappy.application.palette import AppColor
 from snappy.core.scripts import domain as d
-from snappy.view.script_card import ScriptIconTile
-from snappy.view.script_workspace import ScriptWorkspace
+from snappy.view.scripts.common.card import ScriptIconTile
+from snappy.view.scripts.workspace import ScriptWorkspace
 
 
 def test_scripts_share_one_card_list_and_keep_card_actions(qtbot):

@@ -69,17 +69,17 @@ from snappy.view.common.dialogs import (
 )
 from snappy.view.common.script_errors import describe_script_error
 from snappy.view.definition_manager import DefinitionManagerDialog
-from snappy.view.script_action_presentation import (
+from snappy.view.scripts.common.appearance import SCRIPT_COLORS, SCRIPT_ICONS
+from snappy.view.scripts.common.card import ScriptCardIdentity, ScriptIconTile
+from snappy.view.scripts.editor.canvas import CanvasCard, ScriptCanvas
+from snappy.view.scripts.editor.inspector import ScriptInspectorSection
+from snappy.view.scripts.nodes.choices import TriggerChoiceCard, event_label
+from snappy.view.scripts.nodes.form import ScriptNodeForm
+from snappy.view.scripts.nodes.picker import ScriptNodePicker
+from snappy.view.scripts.nodes.presentation import (
     action_icon,
     action_summary,
 )
-from snappy.view.script_appearance import SCRIPT_COLORS, SCRIPT_ICONS
-from snappy.view.script_canvas import CanvasCard, ScriptCanvas
-from snappy.view.script_card import ScriptCardIdentity, ScriptIconTile
-from snappy.view.script_choices import TriggerChoiceCard, event_label
-from snappy.view.script_inspector_section import ScriptInspectorSection
-from snappy.view.script_node_editor import ScriptNodeForm
-from snappy.view.script_node_picker import ScriptNodePicker
 
 
 class ScriptNodeCard(CanvasCard):
