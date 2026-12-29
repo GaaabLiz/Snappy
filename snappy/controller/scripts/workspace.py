@@ -28,10 +28,10 @@ from snappy.view.common.dialogs import (
     show_message,
 )
 from snappy.view.common.script_errors import describe_script_error, unavailable_definition_detail
-from snappy.view.script_interactions import ScriptInteractions
 from snappy.view.scripts.editor.dialog import ScriptEditor
+from snappy.view.scripts.execution.interactions import ScriptInteractions
+from snappy.view.scripts.execution.manager import TerminalManager
 from snappy.view.scripts.workspace import ScriptWorkspace
-from snappy.view.terminal_manager import TerminalManager
 
 
 class _Signals(QObject):

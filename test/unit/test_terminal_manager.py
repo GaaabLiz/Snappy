@@ -2,7 +2,7 @@ from pylizlib.qt.terminal import TerminalSession
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
-from snappy.view.terminal_manager import TerminalManager
+from snappy.view.scripts.execution.manager import TerminalManager
 
 
 class Service(QObject):
