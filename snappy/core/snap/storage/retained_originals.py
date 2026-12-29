@@ -226,14 +226,14 @@ class RetainedOriginalRegistry:
         self._write(data)
 
     def _register_rollback_transaction(
-        self, operation_id: str, operation: str, entries: list[dict]
+        self, operation_id: str, operation: str, entries: Iterable[Mapping[str, object]]
     ) -> None:
         """Register staged trees parked after rollback for manual recovery.
 
         Args:
             operation_id (str): Transaction workspace identifier used for idempotent records.
             operation (str): Operation label stored for diagnostics.
-            entries (list[dict]): Validated replacement entries whose staged trees now occupy their
+            entries (Iterable[Mapping[str, object]]): Validated replacement entries whose staged trees now occupy their
                 backup paths.
 
         Returns:

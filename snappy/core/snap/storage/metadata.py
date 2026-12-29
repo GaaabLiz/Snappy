@@ -167,7 +167,9 @@ class SnapshotJsonCodec:
             for directory_data in data["directories"]:
                 association_data = dict(directory_data)
                 original_path = association_data.get("original_path")
-                if not is_absolute_original_path(original_path):
+                if not isinstance(original_path, str) or not is_absolute_original_path(
+                    original_path
+                ):
                     raise ValueError(
                         "Snapshot JSON association original_path must be "
                         "absolute; relative paths cannot be resolved safely."
