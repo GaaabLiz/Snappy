@@ -34,7 +34,7 @@ from snappy.core.snap import (
 def _loader() -> CatalogueLoader:
     return CatalogueLoader(
         PATH_CATALOGUE_CLIENT_STATE,
-        DEFAULT_SETTING_CATALOGUE_PATH,
+        Path(DEFAULT_SETTING_CATALOGUE_PATH),
         _configuration_from_settings,
         tr,
     )
