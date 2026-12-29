@@ -185,6 +185,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     view_mod.SnapshotCatalogueWidget = FakeView
     view_mod.RetainedOriginalsDialog = object
     monkeypatch.setitem(sys.modules, "snappy.view.catalogue.catalogue", view_mod)
+    monkeypatch.setitem(sys.modules, "snappy.view.catalogue.dialogs", view_mod)
 
     model_mod = types.ModuleType("snappy.model.catalogue.model")
 
