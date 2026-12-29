@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from loguru import logger
-from PySide6.QtCore import QObject, QThread, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
 from snappy.application.app import (
@@ -24,27 +24,7 @@ from snappy.application.app import (
 )
 from snappy.application.i18n import tr
 from snappy.core.updates import GitHubReleaseUpdater, ReleaseUpdate, launch_update
-
-
-class _UpdateWorker(QThread):
-    completed = Signal(object, object, bool)
-    failed = Signal(str, bool)
-
-    def __init__(self, updater: GitHubReleaseUpdater, *, manual: bool):
-        super().__init__()
-        self.updater = updater
-        self.manual = manual
-        self.update: ReleaseUpdate | None = None
-        self.downloaded_file: Path | None = None
-
-    def run(self) -> None:
-        try:
-            self.update = self.updater.check()
-            if self.update is not None:
-                self.downloaded_file = self.updater.download(self.update)
-            self.completed.emit(self.update, self.downloaded_file, self.manual)
-        except Exception as error:
-            self.failed.emit(str(error), self.manual)
+from snappy.model.updates import UpdateWorker
 
 
 class AutoUpdateController(QObject):
@@ -55,7 +35,7 @@ class AutoUpdateController(QObject):
 
     def __init__(self):
         super().__init__()
-        self._worker: _UpdateWorker | None = None
+        self._worker: UpdateWorker | None = None
         self._pending_update: tuple[ReleaseUpdate, Path] | None = None
         self._daily_timer = QTimer(self)
         self._daily_timer.setInterval(CHECK_INTERVAL_SECONDS * 1000)
@@ -157,7 +137,7 @@ class AutoUpdateController(QObject):
             UPDATE_DIRECTORY,
             user_agent=f"{app.name}/{version}",
         )
-        self._worker = _UpdateWorker(updater, manual=manual)
+        self._worker = UpdateWorker(updater, manual=manual)
         self._worker.completed.connect(self._check_completed)
         self._worker.failed.connect(self._check_failed)
         self._worker.start()
