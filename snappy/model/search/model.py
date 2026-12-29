@@ -1,8 +1,5 @@
 """Coordinate snapshot searches and publish results through the Qt models."""
 
-import re
-from dataclasses import replace
-
 from loguru import logger
 from pylizlib.qt.handler.operation_core import Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
@@ -11,12 +8,13 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.search.query import InvalidRegexError as InvalidRegexError
+from snappy.core.search.query import expanded_query, prepare_query, validate_query
 from snappy.core.snap import (
     QueryType,
     SearchTarget,
     Snapshot,
     SnapshotCatalogue,
-    SnapshotSearcher,
     SnapshotSearchParams,
 )
 from snappy.model.search.history import SearchHistoryModel
@@ -26,10 +24,6 @@ from snappy.model.search.reports import (
     operation_search_report,
 )
 from snappy.model.search.task import SnapSearchTask
-
-
-class InvalidRegexError(ValueError):
-    """The regex query could not be compiled."""
 
 
 class CatalogueSearcherModel(QObject):
@@ -139,31 +133,13 @@ class CatalogueSearcherModel(QObject):
         Returns:
             bool: Whether a new search was started.
         """
-        is_text_query = query_type == QueryType.TEXT
-        history_parameters: dict[str, object] = {
-            "query_type": query_type.name,
-            "search_target": search_target.name,
-            "extensions": list(extensions),
-            "ignore_case": ignore_case if is_text_query else False,
-            "match_whole_word": match_whole_word if is_text_query else False,
-        }
-        effective_query = text
-        effective_query_type = query_type
-        effective_ignore_case = ignore_case if is_text_query else False
-        if is_text_query and match_whole_word:
-            escaped_query = re.escape(text)
-            if ignore_case:
-                escaped_query = f"(?fi:{escaped_query})"
-            effective_query = rf"(?<!\w){escaped_query}(?!\w)"
-            effective_query_type = QueryType.REGEX
-            effective_ignore_case = False
-
-        params = SnapshotSearchParams(
-            query=effective_query,
-            query_type=effective_query_type,
-            search_target=search_target,
-            extensions=extensions,
-            ignore_case=effective_ignore_case,
+        params, history_parameters = prepare_query(
+            text,
+            query_type,
+            search_target,
+            extensions,
+            ignore_case,
+            match_whole_word,
             include_hidden=app_settings.get(AppSettings.search_include_hidden),
             max_results=app_settings.get(AppSettings.search_max_results),
             regex_timeout_seconds=app_settings.get(AppSettings.search_regex_timeout),
@@ -176,7 +152,7 @@ class CatalogueSearcherModel(QObject):
         if params is None:
             return False
         return self._start_search(
-            replace(params, max_files=params.max_files * 2),
+            expanded_query(params),
             self._last_history_query,
             self._last_history_parameters,
         )
@@ -194,10 +170,7 @@ class CatalogueSearcherModel(QObject):
         if self.dash_model and self.dash_model.operation_active:
             return False
 
-        try:
-            SnapshotSearcher.validate_query(params)
-        except ValueError as error:
-            raise InvalidRegexError(str(error)) from error
+        validate_query(params)
 
         try:
             operations = self.__get_runner_operations(params)
