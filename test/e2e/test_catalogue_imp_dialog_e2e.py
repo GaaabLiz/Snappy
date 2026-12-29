@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog
 
 from snappy.domain.data import SnappyData
-from snappy.view.catalogue_imp_dialog import DialogConfig
+from snappy.view.catalogue.editing.dialog import DialogConfig
 
 
 def test_catalogue_import_dialog_e2e(qtbot, monkeypatch, tmp_path):
@@ -31,7 +31,7 @@ def test_catalogue_import_dialog_e2e(qtbot, monkeypatch, tmp_path):
     assert dialog.btn_create.isEnabled()
 
     # Mock UiUtils to track messages
-    import snappy.view.catalogue_imp_dialog
+    import snappy.view.catalogue.editing.dialog
 
     messages = []
 
@@ -40,7 +40,7 @@ def test_catalogue_import_dialog_e2e(qtbot, monkeypatch, tmp_path):
         def show_message(cls, title, text, parent=None):
             messages.append(text)
 
-    monkeypatch.setattr(snappy.view.catalogue_imp_dialog, "UiUtils", FakeUiUtils)
+    monkeypatch.setattr(snappy.view.catalogue.editing.dialog, "UiUtils", FakeUiUtils)
 
     # Click create while empty
     qtbot.mouseClick(dialog.btn_create, Qt.LeftButton)

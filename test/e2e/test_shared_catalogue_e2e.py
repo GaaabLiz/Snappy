@@ -47,7 +47,7 @@ def test_shared_catalogue_mapping_installs_to_this_client_path_e2e(
 ):
     """Read the persisted mapping and complete an install to this profile's folder."""
     import snappy.controller.catalogue
-    from snappy.view.client_paths_dialog import ClientPathsDialog
+    from snappy.view.catalogue.associations.paths import ClientPathsDialog
 
     dashboard = running_dashboard
     setup = shared_catalogue_setup

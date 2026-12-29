@@ -23,7 +23,7 @@ from snappy.model.scripts.events import (
 from snappy.model.scripts.events import (
     with_catalogue_event as with_script_event,
 )
-from snappy.view.catalogue_snapshot_comparison import SnapshotComparisonDialog
+from snappy.view.catalogue.comparison.dialog import SnapshotComparisonDialog
 from snappy.view.util.confirmation import ConfirmationSection
 
 if TYPE_CHECKING:

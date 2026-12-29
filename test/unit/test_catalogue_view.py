@@ -14,7 +14,7 @@ from qfluentwidgets import (
 )
 
 from snappy.core.snap import RetainedOriginal, SnapshotSortKey
-from snappy.view.catalogue import (
+from snappy.view.catalogue.catalogue import (
     RetainedOriginalsDialog,
     SnapshotCatalogueWidget,
     UnreadableSnapshotsDialog,
