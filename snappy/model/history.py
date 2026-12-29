@@ -1,65 +1,18 @@
-import sqlite3
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from contextvars import ContextVar
 
-from loguru import logger
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
 
 from snappy.application.app import HISTORY_DATABASE_FILENAME, PATH_HISTORY
 from snappy.application.i18n import tr
 from snappy.core.history import ActionCategory as ActionCategory
+from snappy.core.history import ActionHistoryStore
 from snappy.core.history import ActionType as ActionType
 
-PATH_ACTION_HISTORY_DB = PATH_HISTORY / HISTORY_DATABASE_FILENAME
-_HIDDEN_ACTION_KEYS = (
-    ActionType.DASHBOARD_DATA_LOADED.value,
-    ActionType.DASHBOARD_REFRESH_STARTED.value,
-    ActionType.DASHBOARD_REFRESH_COMPLETED.value,
-    ActionType.DASHBOARD_F5_PRESSED.value,
-    ActionType.DASHBOARD_PAGE_CHANGED.value,
-    ActionType.SEARCH_PAGE_OPENED.value,
-    ActionType.CATALOGUE_CONFIG_DIALOG_OPENED.value,
-    ActionType.HELP_CARD_OPENED.value,
-)
-
-
-def _get_connection() -> sqlite3.Connection:
-    """
-    Creates and returns a SQLite database connection for the action history database.
-
-    Returns:
-        sqlite3.Connection: The active SQLite database connection.
-    """
-    PATH_ACTION_HISTORY_DB.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(PATH_ACTION_HISTORY_DB, timeout=0.1)
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
-def init_action_history_db() -> bool:
-    """
-    Initializes the action history database by creating the required table if it does not exist.
-    """
-    try:
-        with closing(_get_connection()) as conn:
-            with conn:
-                conn.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS action_history (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-                        screen_key TEXT NOT NULL,
-                        action_key TEXT NOT NULL,
-                        details TEXT NOT NULL DEFAULT ''
-                    )
-                    """
-                )
-                conn.commit()
-    except (sqlite3.Error, OSError) as error:
-        logger.warning("Unable to initialize action history database: {}", error)
-        return False
-    return True
-
+_store = ActionHistoryStore(PATH_HISTORY / HISTORY_DATABASE_FILENAME)
+init_action_history_db = _store.initialize
+list_actions = _store.list_actions
+clear_action_history = _store.clear
 
 _deferred_actions: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
     "deferred_action_history", default=None
@@ -100,70 +53,7 @@ def log_action(screen_key: ActionCategory | str, action_key: ActionType | str, d
     if deferred is not None:
         deferred.append((screen_key, action_key, details))
         return
-    try:
-        with closing(_get_connection()) as conn:
-            with conn:
-                conn.execute(
-                    "INSERT INTO action_history (screen_key, action_key, details) VALUES (?, ?, ?)",
-                    (
-                        (
-                            screen_key.value
-                            if isinstance(screen_key, ActionCategory)
-                            else screen_key
-                        ),
-                        (action_key.value if isinstance(action_key, ActionType) else action_key),
-                        details,
-                    ),
-                )
-                conn.commit()
-    except (sqlite3.Error, OSError) as error:
-        logger.warning("Unable to record action {} / {}: {}", screen_key, action_key, error)
-
-
-def list_actions() -> list[dict[str, str]] | None:
-    """
-    Retrieves a list of all logged actions from the history database.
-
-    Returns:
-        list[dict[str, str]] | None: Logged actions sorted by most recent first, or None if the
-        history is unavailable.
-    """
-    try:
-        with closing(_get_connection()) as conn:
-            placeholders = ", ".join("?" for _ in _HIDDEN_ACTION_KEYS)
-            rows = conn.execute(
-                "SELECT created_at, screen_key, action_key, details FROM action_history "
-                f"WHERE action_key NOT IN ({placeholders}) ORDER BY id DESC",
-                _HIDDEN_ACTION_KEYS,
-            ).fetchall()
-    except (sqlite3.Error, OSError) as error:
-        logger.warning("Unable to read action history: {}", error)
-        return None
-
-    return [
-        {
-            "created_at": str(row["created_at"]),
-            "screen_key": str(row["screen_key"]),
-            "action_key": str(row["action_key"]),
-            "details": str(row["details"]),
-        }
-        for row in rows
-    ]
-
-
-def clear_action_history() -> bool:
-    """Delete every recorded application action and report whether it succeeded."""
-    if not init_action_history_db():
-        return False
-
-    try:
-        with closing(_get_connection()) as conn:
-            with conn:
-                conn.execute("DELETE FROM action_history")
-    except (sqlite3.Error, OSError) as error:
-        logger.warning("Unable to clear action history: {}", error)
-        return False
-    return True
+    _store.append(screen_key, action_key, details)
 
 
 class ActionHistoryTableModel(QAbstractTableModel):
