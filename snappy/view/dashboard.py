@@ -13,6 +13,7 @@ class DashboardView(FluentWindow):
     Inherits from FluentWindow to provide a fluent design interface.
     """
 
+    window_size_changed = Signal(int, int)
     f5_pressed = Signal()
     stop_cli_requested = Signal()
 
@@ -97,14 +98,7 @@ class DashboardView(FluentWindow):
         size = self.size()
         width = size.width()
         height = size.height()
-        if width == app_settings.get(AppSettings.window_width) and height == app_settings.get(
-            AppSettings.window_height
-        ):
-            return
-
-        app_settings.set(AppSettings.window_width, width, save=False)
-        app_settings.set(AppSettings.window_height, height, save=False)
-        app_settings.save()
+        self.window_size_changed.emit(width, height)
 
     @Slot(object)
     def _apply_theme(self, theme: Theme):

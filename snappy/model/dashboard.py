@@ -5,6 +5,7 @@ from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
 from PySide6.QtCore import QObject, Signal, Slot
 
+from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.core.snap import SnapshotCatalogue, SnapshotInstallMetadataError
 from snappy.domain.data import SnappyData
@@ -290,3 +291,15 @@ class DashboardModel(QObject):
             self.signal_on_update_complete.emit()
             if error_to_report is not None:
                 self.__report_update_error(error_to_report)
+
+    @Slot(int, int)
+    def save_window_size(self, width: int, height: int) -> None:
+        """Persist the dimensions together after a manual resize."""
+        if width == app_settings.get(AppSettings.window_width) and height == app_settings.get(
+            AppSettings.window_height
+        ):
+            return
+
+        app_settings.set(AppSettings.window_width, width, save=False)
+        app_settings.set(AppSettings.window_height, height, save=False)
+        app_settings.save()
