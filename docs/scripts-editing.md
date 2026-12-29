@@ -1,7 +1,7 @@
 # Modifica delle definizioni Scripts
 
 Questi componenti lavorano su definizioni non ancora salvate e sono usati
-dall'editor nella pagina Scripts del Dashboard. `DashboardController` crea il
+dall'editor nella pagina Scripts del Dashboard. `snappy.controller.dashboard.DashboardController` crea il
 runtime che collega il workspace all'archivio locale, all'esecuzione e al bridge
 degli eventi del catalogo.
 
