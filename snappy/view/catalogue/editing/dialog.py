@@ -12,7 +12,7 @@ from snappy.core.snap import Snapshot
 from snappy.core.snap.operations.destinations import validate_destructive_destinations
 from snappy.domain.data import SnappyData
 from snappy.model.catalogue.forms import SnapshotFormData
-from snappy.view.catalogue_imp_tabs import DialogConfigTabs
+from snappy.view.catalogue.editing.tabs import DialogConfigTabs
 
 
 class DialogConfig(QDialog):

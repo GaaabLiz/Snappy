@@ -65,7 +65,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     monkeypatch.setattr(pylizlib.qtfw.util.ui, "UiUtils", FakeUiUtils)
 
     # Mock DialogConfig
-    dl_mod = types.ModuleType("snappy.view.catalogue_imp_dialog")
+    dl_mod = types.ModuleType("snappy.view.catalogue.editing.dialog")
 
     class FakeSnapshot:
         def __init__(self, id, name):
@@ -102,7 +102,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
             return self.res
 
     dl_mod.DialogConfig = FakeDialogConfig
-    monkeypatch.setitem(sys.modules, "snappy.view.catalogue_imp_dialog", dl_mod)
+    monkeypatch.setitem(sys.modules, "snappy.view.catalogue.editing.dialog", dl_mod)
 
     # Mock log_action
     actions = []
@@ -136,7 +136,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     monkeypatch.setattr(PySide6.QtGui, "QDesktopServices", FakeQDS)
 
     # Mock View & Model
-    view_mod = types.ModuleType("snappy.view.catalogue")
+    view_mod = types.ModuleType("snappy.view.catalogue.catalogue")
 
     class FakeSignal:
         def __init__(self):
@@ -184,7 +184,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     view_mod.SnapshotCatalogueWidget = FakeView
     view_mod.RetainedOriginalsDialog = object
-    monkeypatch.setitem(sys.modules, "snappy.view.catalogue", view_mod)
+    monkeypatch.setitem(sys.modules, "snappy.view.catalogue.catalogue", view_mod)
 
     model_mod = types.ModuleType("snappy.model.catalogue.model")
 
