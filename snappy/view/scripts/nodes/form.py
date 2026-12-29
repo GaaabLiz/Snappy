@@ -38,10 +38,10 @@ from snappy.core.scripts.storage.paths import relative_entry_parts
 from snappy.core.scripts.validation import validate_structure
 from snappy.view.common.dialogs import choose_item, show_message
 from snappy.view.common.script_errors import describe_script_error
-from snappy.view.script_action_fields import ZipExtractionFields
-from snappy.view.script_choices import EVENTS
-from snappy.view.script_inspector_section import ScriptInspectorSection
-from snappy.view.script_output_picker import OutputPicker
+from snappy.view.scripts.editor.inspector import ScriptInspectorSection
+from snappy.view.scripts.nodes.choices import EVENTS
+from snappy.view.scripts.nodes.fields import ZipExtractionFields
+from snappy.view.scripts.nodes.outputs import OutputPicker
 
 FileNodeType = type[d.ReplaceText] | type[d.ReplaceRegex] | type[d.SetIni] | type[d.SetJson]
 TargetFieldWidget = ComboBox | LineEdit

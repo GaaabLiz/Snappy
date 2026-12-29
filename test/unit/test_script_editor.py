@@ -15,8 +15,8 @@ from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.definitions.store import DefinitionStore
 from snappy.core.scripts.editing.session import ScriptEditingSession
-from snappy.view import script_editor
-from snappy.view.script_editor import ScriptEditor
+from snappy.view.scripts.editor import dialog as script_editor
+from snappy.view.scripts.editor.dialog import ScriptEditor
 
 
 @pytest.fixture(autouse=True)

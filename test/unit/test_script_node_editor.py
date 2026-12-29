@@ -4,7 +4,7 @@ import pytest
 from PySide6.QtWidgets import QWidget
 
 from snappy.core.scripts import domain as d
-from snappy.view.script_node_editor import ScriptNodeForm
+from snappy.view.scripts.nodes.form import ScriptNodeForm
 
 
 def test_manual_and_command_nodes_keep_identity(qtbot):
@@ -77,7 +77,7 @@ def test_local_file_picker_keeps_path_when_cancelled(qtbot, monkeypatch, tmp_pat
 
 
 def test_snapshot_selection_appends_without_duplicates(qtbot, monkeypatch):
-    from snappy.view import script_node_editor
+    from snappy.view.scripts.nodes import form as script_node_editor
 
     parent = QWidget()
     qtbot.addWidget(parent)

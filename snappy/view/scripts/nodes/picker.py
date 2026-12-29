@@ -13,8 +13,8 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
-from snappy.view.script_action_presentation import ACTION_CHOICES
-from snappy.view.script_choices import TriggerChoiceCard
+from snappy.view.scripts.nodes.choices import TriggerChoiceCard
+from snappy.view.scripts.nodes.presentation import ACTION_CHOICES
 
 ACTION_GROUPS = (
     ("Actions · Commands and messages", (d.RunCommand, d.ShowAlert)),

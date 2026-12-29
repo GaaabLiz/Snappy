@@ -19,7 +19,7 @@ from snappy.core.scripts import domain as d
 from snappy.core.scripts.history.store import ExecutionSummary
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.execution_history import ExecutionHistoryDialog
-from snappy.view.script_card import ScriptCard
+from snappy.view.scripts.common.card import ScriptCard
 
 
 class ScriptWorkspace(SnappyQFrame):
