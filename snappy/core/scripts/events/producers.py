@@ -1,10 +1,11 @@
 """Capture the eight supported events from completed catalogue operations."""
 
+from contextlib import nullcontext
 from pathlib import Path
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.catalogue.events import execute_catalogue_event
 from snappy.core.scripts.events.capture import build_event, capture_catalogue_snapshot
-from snappy.model.script_management.catalogue_events import execute_catalogue_event
 
 
 def produce_catalogue_event(
@@ -20,6 +21,7 @@ def produce_catalogue_event(
     associations_from_result=None,
     on_update=None,
     on_delivery_error=None,
+    defer_action_history=nullcontext,
 ):
     """Capture a successful source event and deliver it after the catalogue lock.
 
@@ -110,6 +112,7 @@ def produce_catalogue_event(
         publish,
         is_cancelled=is_cancelled,
         before=before,
+        defer_action_history=defer_action_history,
         on_update=on_update,
         on_delivery_error=on_delivery_error,
     )

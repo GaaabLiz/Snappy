@@ -4,8 +4,8 @@ from tempfile import TemporaryDirectory
 import pytest
 
 from snappy.core.scripts import domain as d
+from snappy.core.scripts.events.producers import produce_catalogue_event
 from snappy.core.snap import SnapshotCatalogue
-from snappy.model.script_management.catalogue_event_producers import produce_catalogue_event
 
 
 @pytest.mark.parametrize("event", list(d.EventType))

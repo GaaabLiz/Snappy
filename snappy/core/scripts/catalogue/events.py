@@ -2,10 +2,10 @@
 
 import logging
 from collections.abc import Callable
+from contextlib import nullcontext
 
 from snappy.core.scripts.catalogue.access import run_catalogue_action
-from snappy.model.history import defer_action_history
-from snappy.model.script_management.event_dispatch import perform_and_publish
+from snappy.core.scripts.events.dispatch import perform_and_publish
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +20,7 @@ def execute_catalogue_event(
     before: Callable | None = None,
     on_update=None,
     on_delivery_error=None,
+    defer_action_history=nullcontext,
 ):
     """Run a source operation and capture its event before releasing the gate.
 

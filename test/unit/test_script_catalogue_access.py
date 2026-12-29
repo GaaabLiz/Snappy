@@ -130,7 +130,7 @@ def test_catalogue_lock_is_shared_between_processes(tmp_path):
 
 def test_event_capture_happens_under_lock_and_delivery_after_release(tmp_path):
     from snappy.core.scripts import domain as d
-    from snappy.model.script_management.catalogue_events import execute_catalogue_event
+    from snappy.core.scripts.catalogue.events import execute_catalogue_event
 
     catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
     observed = []
@@ -171,7 +171,7 @@ def test_event_capture_happens_under_lock_and_delivery_after_release(tmp_path):
 
 
 def test_event_capture_failure_does_not_reverse_source_result(tmp_path):
-    from snappy.model.script_management.catalogue_events import execute_catalogue_event
+    from snappy.core.scripts.catalogue.events import execute_catalogue_event
 
     catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
     errors, delivered = [], []
@@ -196,7 +196,7 @@ def test_event_capture_failure_does_not_reverse_source_result(tmp_path):
 
 def test_deletion_event_uses_metadata_captured_before_removal(tmp_path):
     from snappy.core.scripts import domain as d
-    from snappy.model.script_management.catalogue_events import execute_catalogue_event
+    from snappy.core.scripts.catalogue.events import execute_catalogue_event
 
     catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
     item = tmp_path / "snapshot.txt"
@@ -292,9 +292,9 @@ def test_real_snapshot_deletion_captures_tags_before_removal():
     from tempfile import TemporaryDirectory
 
     from snappy.core.scripts import domain as d
+    from snappy.core.scripts.catalogue.events import execute_catalogue_event
     from snappy.core.scripts.events.capture import build_event, capture_snapshot
     from snappy.core.snap import SnapshotCatalogue
-    from snappy.model.script_management.catalogue_events import execute_catalogue_event
 
     project = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(prefix=".script-event-test-", dir=project) as temp:
@@ -322,8 +322,8 @@ def test_source_action_history_is_written_after_catalogue_unlock(tmp_path, monke
     from contextlib import closing
 
     from snappy.core.scripts import domain as d
+    from snappy.core.scripts.catalogue.events import execute_catalogue_event
     from snappy.model import history as history_module
-    from snappy.model.script_management.catalogue_events import execute_catalogue_event
 
     catalogue = SimpleNamespace(path_catalogue=tmp_path, remote_identity=None)
     database = tmp_path / "actions.sqlite"
@@ -358,7 +358,12 @@ def test_source_action_history_is_written_after_catalogue_unlock(tmp_path, monke
         return d.EventContext(d.EventType.SNAPSHOT_CREATED, "cat", d.SnapshotContext("id", "Name"))
 
     execute_catalogue_event(
-        catalogue, operation, capture, lambda _: None, is_cancelled=lambda: False
+        catalogue,
+        operation,
+        capture,
+        lambda _: None,
+        is_cancelled=lambda: False,
+        defer_action_history=history_module.defer_action_history,
     )
     assert checks == [True]
     with closing(original_connection()) as connection:

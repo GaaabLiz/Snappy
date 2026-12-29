@@ -5,7 +5,7 @@ import pytest
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.store import DefinitionChange, DefinitionStore
-from snappy.model.script_management.event_dispatch import matches_event, select_event_runs
+from snappy.core.scripts.events.dispatch import matches_event, select_event_runs
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -84,7 +84,7 @@ def test_two_matching_triggers_produce_independent_runs(tmp_path):
 
 
 def test_source_failure_never_publishes_and_delivery_failure_is_separate():
-    from snappy.model.script_management.event_dispatch import perform_and_publish
+    from snappy.core.scripts.events.dispatch import perform_and_publish
 
     delivered, errors = [], []
 
@@ -110,7 +110,7 @@ def test_source_failure_never_publishes_and_delivery_failure_is_separate():
 def test_delivery_happens_after_source_access_is_released():
     from contextlib import contextmanager
 
-    from snappy.model.script_management.event_dispatch import perform_and_publish
+    from snappy.core.scripts.events.dispatch import perform_and_publish
 
     held, delivered = [], []
 
