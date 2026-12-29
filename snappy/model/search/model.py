@@ -8,7 +8,6 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
-from snappy.core.search.query import InvalidRegexError as InvalidRegexError
 from snappy.core.search.query import expanded_query, prepare_query, validate_query
 from snappy.core.snap import (
     QueryType,

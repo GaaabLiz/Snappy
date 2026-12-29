@@ -1,7 +1,6 @@
 from PySide6.QtCore import QObject, Signal
 
 from snappy.application.app import AppSettings, app_settings
-from snappy.core.catalogue.statistics import HomeSnapshotSummary as HomeSnapshotSummary
 from snappy.core.catalogue.statistics import summarize
 from snappy.model.catalogue.data import SnappySnapshotData
 

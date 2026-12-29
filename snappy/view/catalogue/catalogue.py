@@ -31,7 +31,7 @@ from qfluentwidgets import (
 
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
-from snappy.core.catalogue.domain import DuplicateMode
+from snappy.core.catalogue import DuplicateMode
 from snappy.core.snap import BackupType, Snapshot, SnapshotSortKey
 from snappy.model.catalogue.model import CatalogueModel
 from snappy.view.catalogue.dialogs import UnreadableSnapshotsDialog

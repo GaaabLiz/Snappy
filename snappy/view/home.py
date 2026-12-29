@@ -29,8 +29,8 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import get_language, tr
 from snappy.application.palette import AppColor
+from snappy.core.catalogue import HomeSnapshotSummary
 from snappy.core.snap import SnapshotBackupInfo, SnapshotCatalogueStatistics
-from snappy.model.home import HomeSnapshotSummary
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.section import SectionWidget
 
