@@ -9,10 +9,9 @@ from qfluentwidgets import LineEdit
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
-from snappy.domain.scripts import Command as ExistingCommand
-from snappy.domain.scripts import Shell
-from snappy.domain.scripts import Variable as ExistingVariable
-from snappy.model.scripts.editor import command_definition
+from snappy.model.scripts.editor import Command as ExistingCommand
+from snappy.model.scripts.editor import Shell, command_definition
+from snappy.model.scripts.editor import Variable as ExistingVariable
 from snappy.view.common.script_errors import describe_script_error
 from snappy.view.scripts.definitions.commands import CommandEditor, shell_profiles
 from snappy.view.scripts.definitions.variable import VariableDefinitionEditor
