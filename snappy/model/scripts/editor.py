@@ -1,14 +1,23 @@
 """Coordinate editor drafts, validation and publication without widget dependencies."""
 
+import getpass
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from datetime import datetime, timezone
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.dependencies import analyze_dependencies
+from snappy.core.scripts.domain import PreviousValue, Variable, validate_variable
 from snappy.core.scripts.editing.session import ScriptEditingSession
+from snappy.core.scripts.editing.variables import update_variable
 from snappy.core.scripts.repositories.templates import RepositoryTemplateDraft
-from snappy.core.scripts.validation import find_editor_problems, validate_template
+from snappy.core.scripts.validation import (
+    find_editor_problems,
+    validate_structure,
+    validate_template,
+)
+from snappy.domain.scripts import Command
 
 
 def publish_definitions(
@@ -60,3 +69,95 @@ class ScriptEditorModel:
             and item.definition.id == self.session.script.id
         )
         self.session = ScriptEditingSession(RepositoryTemplateDraft(snapshot), script)
+
+
+def command_definition(command: Command, original: d.Command | None, description: str) -> d.Command:
+    now = datetime.now(timezone.utc)
+    definition = d.Command(
+        command.id,
+        command.name,
+        original.author if original else getpass.getuser(),
+        original.created_at if original else now,
+        now,
+        command.text,
+        command.shell.value,
+        command.executable,
+        command.variables,
+        description,
+        command.timeout_seconds,
+        command.output_encoding,
+        command.load_profile,
+        command.interactive,
+    )
+    validate_structure(definition)
+    return definition
+
+
+def variable_definition(
+    key: str,
+    kind: d.VariableType,
+    description: str,
+    original: Variable | None,
+    *,
+    shareable: bool,
+    value: str | float | int | None,
+) -> Variable:
+    now = datetime.now(timezone.utc)
+    if value is None:
+        result = Variable(
+            key,
+            kind,
+            original.author if original else getpass.getuser(),
+            original.created_at if original else now,
+            now,
+            description,
+            None,
+            original.history if original else (),
+        )
+        validate_variable(result, local=False)
+        return result
+    if original:
+        if shareable:
+            # The current value is shared only by explicit choice; do not
+            # silently add another value to the repository's history.
+            result = replace(
+                original,
+                type=kind,
+                value=value,
+                modified_at=now,
+                description=description,
+            )
+        else:
+            result = update_variable(original, value=value, kind=kind, changed_at=now)
+            result = replace(result, description=description)
+    else:
+        result = Variable(
+            key,
+            kind,
+            getpass.getuser(),
+            now,
+            now,
+            description,
+            value,
+            () if shareable else (PreviousValue(value, now),),
+        )
+    validate_variable(result, local=True)
+    return result
+
+
+def validate_node_edit(node: d.Node, script: d.Script | None, bindings: tuple) -> None:
+    now = datetime.now(timezone.utc)
+    if script is None:
+        validate_structure(d.Script("preview", "Preview", "", now, now, (node,)))
+    else:
+        validate_structure(
+            replace(
+                script,
+                nodes=tuple(node if item.id == node.id else item for item in script.nodes),
+                field_bindings=tuple(
+                    item for item in script.field_bindings if item.node_id != node.id
+                )
+                + bindings,
+            ),
+            node_id=node.id,
+        )

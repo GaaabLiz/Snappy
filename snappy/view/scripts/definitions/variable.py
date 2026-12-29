@@ -1,8 +1,5 @@
 """Edit one script variable as an unsaved draft."""
 
-import getpass
-from dataclasses import replace
-from datetime import datetime, timezone
 from typing import cast
 
 from pylizlib.qtfw.ui.forms import FormDialog
@@ -21,12 +18,11 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.core.scripts.domain import (
-    PreviousValue,
     Variable,
     VariableType,
-    validate_variable,
 )
-from snappy.core.scripts.editing.variables import compatible_history, update_variable
+from snappy.core.scripts.editing.variables import compatible_history
+from snappy.model.scripts.editor import variable_definition
 from snappy.view.common.script_errors import describe_script_error
 
 
@@ -149,57 +145,21 @@ class VariableDefinitionEditor(FormDialog):
 
     def get_variable(self) -> Variable:
         kind = self.kind.currentData()
-        if self.include_value is not None and not self.include_value.isChecked():
-            now = datetime.now(timezone.utc)
-            original = self.original
-            result = Variable(
-                self.key.text().strip(),
-                kind,
-                original.author if original else getpass.getuser(),
-                original.created_at if original else now,
-                now,
-                self.description.text(),
-                None,
-                original.history if original else (),
-            )
-            validate_variable(result, local=False)
-            return result
-        text = self.value.text()
-        if kind == VariableType.NUMBER:
+        include = self.include_value is None or self.include_value.isChecked()
+        value = self.value.text() if include else None
+        if kind == VariableType.NUMBER and value is not None:
             try:
-                value = int(text) if text.strip().lstrip("+-").isdigit() else float(text)
+                value = int(value) if value.strip().lstrip("+-").isdigit() else float(value)
             except ValueError as error:
                 raise ValueError(tr("Enter a valid number.")) from error
-        else:
-            value = text
-        now = datetime.now(timezone.utc)
-        if self.original:
-            if self.shareable:
-                # The current value is shared only by explicit choice; do not
-                # silently add another value to the repository's history.
-                result = replace(
-                    self.original,
-                    type=kind,
-                    value=value,
-                    modified_at=now,
-                    description=self.description.text(),
-                )
-            else:
-                result = update_variable(self.original, value=value, kind=kind, changed_at=now)
-                result = replace(result, description=self.description.text())
-        else:
-            result = Variable(
-                self.key.text().strip(),
-                kind,
-                getpass.getuser(),
-                now,
-                now,
-                self.description.text(),
-                value,
-                () if self.shareable else (PreviousValue(value, now),),
-            )
-        validate_variable(result, local=True)
-        return result
+        return variable_definition(
+            self.key.text().strip(),
+            kind,
+            self.description.text(),
+            self.original,
+            shareable=self.shareable,
+            value=value,
+        )
 
     def validate(self) -> bool:
         try:

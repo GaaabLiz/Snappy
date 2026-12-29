@@ -1,9 +1,7 @@
 """Edit reusable shell command definitions without publishing their drafts."""
 
 import codecs
-import getpass
 from collections.abc import Callable, Sequence
-from datetime import datetime, timezone
 
 from pylizlib.qtfw.ui.forms import field
 from PySide6.QtWidgets import QWidget
@@ -11,10 +9,10 @@ from qfluentwidgets import LineEdit
 
 from snappy.application.i18n import tr
 from snappy.core.scripts import domain as d
-from snappy.core.scripts.validation import validate_structure
 from snappy.domain.scripts import Command as ExistingCommand
 from snappy.domain.scripts import Shell
 from snappy.domain.scripts import Variable as ExistingVariable
+from snappy.model.scripts.editor import command_definition
 from snappy.view.common.script_errors import describe_script_error
 from snappy.view.scripts.definitions.commands import CommandEditor, shell_profiles
 from snappy.view.scripts.definitions.variable import VariableDefinitionEditor
@@ -89,27 +87,9 @@ class CommandDefinitionEditor(CommandEditor):
             return
 
     def get_definition(self) -> d.Command:
-        command = super().get_command()
-        now = datetime.now(timezone.utc)
-        original = self.original_definition
-        definition = d.Command(
-            command.id,
-            command.name,
-            original.author if original else getpass.getuser(),
-            original.created_at if original else now,
-            now,
-            command.text,
-            command.shell.value,
-            command.executable,
-            command.variables,
-            self.description.text(),
-            command.timeout_seconds,
-            command.output_encoding,
-            command.load_profile,
-            command.interactive,
+        return command_definition(
+            super().get_command(), self.original_definition, self.description.text()
         )
-        validate_structure(definition)
-        return definition
 
     def validate(self) -> bool:
         if not super().validate():

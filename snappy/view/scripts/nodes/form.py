@@ -2,7 +2,6 @@
 
 import json
 from dataclasses import replace
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, cast
 
@@ -35,7 +34,7 @@ from snappy.core.scripts.editing.nodes import (
     render_expression,
 )
 from snappy.core.scripts.storage.paths import relative_entry_parts
-from snappy.core.scripts.validation import validate_structure
+from snappy.model.scripts.editor import validate_node_edit
 from snappy.view.common.dialogs import choose_item, show_message
 from snappy.view.common.script_errors import describe_script_error
 from snappy.view.scripts.editor.inspector import ScriptInspectorSection
@@ -763,23 +762,9 @@ class ScriptNodeForm(QWidget):
     def validate(self) -> bool:
         try:
             node = self.get_node()
-            now = datetime.now(timezone.utc)
-            if self.script is None:
-                validate_structure(d.Script("preview", "Preview", "", now, now, (node,)))
-            else:
-                validate_structure(
-                    replace(
-                        self.script,
-                        nodes=tuple(
-                            node if item.id == node.id else item for item in self.script.nodes
-                        ),
-                        field_bindings=tuple(
-                            item for item in self.script.field_bindings if item.node_id != node.id
-                        )
-                        + self.bindings(),
-                    ),
-                    node_id=node.id,
-                )
+            validate_node_edit(
+                node, self.script, self.bindings() if self.script is not None else ()
+            )
         except (ValueError, TypeError) as error:
             self.show_error(describe_script_error(error))
             return False
