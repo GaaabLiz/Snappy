@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import QDialog
-from snappy.view.catalogue.catalogue.associations import paths as client_paths_dialog
 
 from snappy.core.snap import SnapDirAssociation, Snapshot
+from snappy.view.catalogue.associations import paths as client_paths_dialog
 from snappy.view.catalogue.associations.paths import ClientPathsDialog
 from snappy.view.settings.catalogue import CatalogueStorageDialog
 

@@ -263,7 +263,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
 
     from snappy.controller.mcp import McpController
     from snappy.view.mcp import McpToolCard
-    from snappy.view.setting import WidgetSettings
+    from snappy.view.settings.page import WidgetSettings
 
     dashboard = QWidget()
     settings = WidgetSettings(dashboard)
