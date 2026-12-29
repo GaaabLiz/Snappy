@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from snappy.controller.scripts import recovery
 from snappy.controller.scripts import workspace as script_workspace
 from snappy.controller.scripts.workspace import ScriptWorkspaceController
 from snappy.core.scripts import domain as d
@@ -958,10 +959,10 @@ def test_history_reviews_previously_dismissed_publication(qtbot, tmp_path, monke
 
     opened = []
     choices = iter([1, 2])
-    monkeypatch.setattr(script_workspace, "choose_item", lambda parent, title, labels: labels[0])
-    monkeypatch.setattr(script_workspace, "choose_three", lambda *args: next(choices))
+    monkeypatch.setattr(recovery, "choose_item", lambda parent, title, labels: labels[0])
+    monkeypatch.setattr(recovery, "choose_three", lambda *args: next(choices))
     monkeypatch.setattr(
-        script_workspace.QDesktopServices,
+        recovery.QDesktopServices,
         "openUrl",
         lambda url: opened.append(url.toLocalFile()) or True,
     )
@@ -1028,27 +1029,27 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
     messages = []
     choices = iter(
         (
-            script_workspace.tr("Open recovery folder"),
-            script_workspace.tr("Retry this publication"),
+            recovery.tr("Open recovery folder"),
+            recovery.tr("Retry this publication"),
         )
     )
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_item",
         lambda parent, title, labels: labels[0],
     )
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_detailed_item",
         lambda parent, title, details, labels: next(choices),
     )
     monkeypatch.setattr(
-        script_workspace.QDesktopServices,
+        recovery.QDesktopServices,
         "openUrl",
         lambda url: opened.append(url.toLocalFile()) or True,
     )
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "show_message",
         lambda *args: messages.append(args[-1]),
     )
@@ -1067,7 +1068,7 @@ def test_workspace_reviews_and_retries_tree_publication_recovery(qtbot, tmp_path
     assert version.role == "rollback"
     assert version.recovery_path == replacement
     assert replacement.read_text() == "staged"
-    assert messages == [script_workspace.tr("Selected recovery completed.")]
+    assert messages == [recovery.tr("Selected recovery completed.")]
     assert controller.pool.waitForDone(5000)
 
 
@@ -1130,17 +1131,17 @@ def test_workspace_retries_selected_tree_publication_and_offers_retry_all(
     messages = []
     choices = iter(
         (
-            script_workspace.tr("Retry this publication"),
-            script_workspace.tr("Retry all publications"),
+            recovery.tr("Retry this publication"),
+            recovery.tr("Retry all publications"),
         )
     )
-    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
+    monkeypatch.setattr(recovery, "choose_item", lambda _parent, _title, labels: labels[0])
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_detailed_item",
         lambda _parent, _title, _details, _labels: next(choices),
     )
-    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+    monkeypatch.setattr(recovery, "show_message", lambda *args: messages.append(args[-1]))
 
     controller.view.tree_recovery_action.trigger()
     qtbot.waitUntil(lambda: not selected[3].exists(), timeout=5000)
@@ -1164,8 +1165,8 @@ def test_workspace_retries_selected_tree_publication_and_offers_retry_all(
         "staged-b",
     }
     assert messages == [
-        script_workspace.tr("Selected recovery completed."),
-        f"{other[3]}: {script_workspace.tr('Recovery completed')}",
+        recovery.tr("Selected recovery completed."),
+        f"{other[3]}: {recovery.tr('Recovery completed')}",
     ]
     assert controller.pool.waitForDone(5000)
 
@@ -1238,23 +1239,23 @@ def test_workspace_can_manually_delete_a_registered_previous_version(qtbot, tmp_
     qtbot.addWidget(controller.view)
     messages = []
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_item",
         lambda parent, title, labels: labels[0],
     )
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_detailed_item",
-        lambda parent, title, details, choices: script_workspace.tr("Delete previous version"),
+        lambda parent, title, details, choices: recovery.tr("Delete previous version"),
     )
-    monkeypatch.setattr(script_workspace, "confirm", lambda *args: True)
-    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+    monkeypatch.setattr(recovery, "confirm", lambda *args: True)
+    monkeypatch.setattr(recovery, "show_message", lambda *args: messages.append(args[-1]))
 
     controller.view.tree_recovery_action.trigger()
 
     qtbot.waitUntil(lambda: not recovery_path.exists(), timeout=5000)
     qtbot.waitUntil(lambda: bool(messages), timeout=5000)
-    assert messages == [script_workspace.tr("Previous version deleted.")]
+    assert messages == [recovery.tr("Previous version deleted.")]
     assert retained_tree_versions(history.locks) == ()
     assert controller.pool.waitForDone(5000)
 
@@ -1275,18 +1276,18 @@ def test_workspace_can_reverify_a_retained_copy_after_its_path_returns(
     messages = []
     details_seen = []
     opened = []
-    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
+    monkeypatch.setattr(recovery, "choose_item", lambda _parent, _title, labels: labels[0])
 
     def choose_action(_parent, _title, details, choices):
         details_seen.append((details, choices))
-        if script_workspace.tr("Verify retained copy again") in choices:
-            return script_workspace.tr("Verify retained copy again")
+        if recovery.tr("Verify retained copy again") in choices:
+            return recovery.tr("Verify retained copy again")
         return choices[0]
 
-    monkeypatch.setattr(script_workspace, "choose_detailed_item", choose_action)
-    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+    monkeypatch.setattr(recovery, "choose_detailed_item", choose_action)
+    monkeypatch.setattr(recovery, "show_message", lambda *args: messages.append(args[-1]))
     monkeypatch.setattr(
-        script_workspace.QDesktopServices,
+        recovery.QDesktopServices,
         "openUrl",
         lambda url: opened.append(url.toLocalFile()) or True,
     )
@@ -1294,13 +1295,13 @@ def test_workspace_can_reverify_a_retained_copy_after_its_path_returns(
     controller.view.tree_recovery_action.trigger()
 
     qtbot.waitUntil(lambda: len(messages) == 1, timeout=5000)
-    assert script_workspace.tr("Damaged") in messages[0]
+    assert recovery.tr("Damaged") in messages[0]
     disconnected.rename(recovery)
 
     controller.view.tree_recovery_action.trigger()
 
     qtbot.waitUntil(lambda: len(details_seen) == 2, timeout=5000)
-    assert script_workspace.tr("Ready") in details_seen[1][0]
+    assert recovery.tr("Ready") in details_seen[1][0]
     assert [Path(path) for path in opened] == [recovery]
     assert retained_tree_versions(history.locks)[0].status == "valid"
     assert controller.pool.waitForDone(5000)
@@ -1323,16 +1324,14 @@ def test_workspace_can_remove_damaged_registry_reference_without_deleting_files(
     controller = ScriptWorkspaceController(store, history, service)
     qtbot.addWidget(controller.view)
     messages = []
-    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
+    monkeypatch.setattr(recovery, "choose_item", lambda _parent, _title, labels: labels[0])
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_detailed_item",
-        lambda _parent, _title, _details, _choices: script_workspace.tr(
-            "Remove registry reference"
-        ),
+        lambda _parent, _title, _details, _choices: recovery.tr("Remove registry reference"),
     )
-    monkeypatch.setattr(script_workspace, "confirm", lambda *_: True)
-    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+    monkeypatch.setattr(recovery, "confirm", lambda *_: True)
+    monkeypatch.setattr(recovery, "show_message", lambda *args: messages.append(args[-1]))
 
     controller.view.tree_recovery_action.trigger()
 
@@ -1342,7 +1341,7 @@ def test_workspace_can_remove_damaged_registry_reference_without_deleting_files(
     assert (detached / "state.json").read_text(encoding="utf-8") == "old"
     assert version.stage is not None and version.stage.exists()
     assert messages == [
-        script_workspace.tr("Registry reference removed. The files on disk were left unchanged.")
+        recovery.tr("Registry reference removed. The files on disk were left unchanged.")
     ]
     assert controller.pool.waitForDone(5000)
 
@@ -1379,17 +1378,17 @@ def test_workspace_can_open_a_registered_previous_version_folder(qtbot, tmp_path
     qtbot.addWidget(controller.view)
     opened = []
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_item",
         lambda parent, title, labels: labels[0],
     )
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_detailed_item",
-        lambda parent, title, details, choices: script_workspace.tr("Open previous version folder"),
+        lambda parent, title, details, choices: recovery.tr("Open previous version folder"),
     )
     monkeypatch.setattr(
-        script_workspace.QDesktopServices,
+        recovery.QDesktopServices,
         "openUrl",
         lambda url: opened.append(url.toLocalFile()) or True,
     )
@@ -1443,27 +1442,27 @@ def test_workspace_can_open_and_manually_delete_a_rollback_copy(qtbot, tmp_path,
         choices_seen.append(choices)
         return choices[0] if len(choices_seen) == 1 else choices[-1]
 
-    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
-    monkeypatch.setattr(script_workspace, "choose_detailed_item", choose_action)
-    monkeypatch.setattr(script_workspace, "confirm", lambda *_: True)
+    monkeypatch.setattr(recovery, "choose_item", lambda _parent, _title, labels: labels[0])
+    monkeypatch.setattr(recovery, "choose_detailed_item", choose_action)
+    monkeypatch.setattr(recovery, "confirm", lambda *_: True)
     monkeypatch.setattr(
-        script_workspace.QDesktopServices,
+        recovery.QDesktopServices,
         "openUrl",
         lambda url: opened.append(url.toLocalFile()) or True,
     )
-    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+    monkeypatch.setattr(recovery, "show_message", lambda *args: messages.append(args[-1]))
 
     controller.view.tree_recovery_action.trigger()
     qtbot.waitUntil(lambda: bool(opened), timeout=5000)
     assert [Path(path) for path in opened] == [recovery_path.parent]
-    assert script_workspace.tr("Open retained copy folder") in choices_seen[0]
-    assert script_workspace.tr("Restore previous version") not in choices_seen[0]
+    assert recovery.tr("Open retained copy folder") in choices_seen[0]
+    assert recovery.tr("Restore previous version") not in choices_seen[0]
 
     controller.view.tree_recovery_action.trigger()
     qtbot.waitUntil(lambda: bool(messages), timeout=5000)
     assert not recovery_path.exists()
-    assert choices_seen[1][-1] == script_workspace.tr("Delete retained copy")
-    assert messages == [script_workspace.tr("Retained copy deleted.")]
+    assert choices_seen[1][-1] == recovery.tr("Delete retained copy")
+    assert messages == [recovery.tr("Retained copy deleted.")]
     assert retained_tree_versions(history.locks) == ()
     assert controller.pool.waitForDone(5000)
 
@@ -1498,16 +1497,16 @@ def test_workspace_can_restore_a_registered_previous_version(qtbot, tmp_path, mo
     qtbot.addWidget(controller.view)
     messages = []
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_item",
         lambda parent, title, labels: labels[0],
     )
     monkeypatch.setattr(
-        script_workspace,
+        recovery,
         "choose_detailed_item",
-        lambda parent, title, details, choices: script_workspace.tr("Restore previous version"),
+        lambda parent, title, details, choices: recovery.tr("Restore previous version"),
     )
-    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+    monkeypatch.setattr(recovery, "show_message", lambda *args: messages.append(args[-1]))
 
     controller.view.tree_recovery_action.trigger()
 
@@ -1516,7 +1515,7 @@ def test_workspace_can_restore_a_registered_previous_version(qtbot, tmp_path, mo
     )
     qtbot.waitUntil(lambda: len(retained_tree_versions(history.locks)) == 2, timeout=5000)
     qtbot.waitUntil(lambda: bool(messages), timeout=5000)
-    assert messages == [script_workspace.tr("Previous version restored.")]
+    assert messages == [recovery.tr("Previous version restored.")]
     assert controller.pool.waitForDone(5000)
 
 
@@ -1531,23 +1530,23 @@ def test_workspace_measures_retained_tree_size_on_request(qtbot, tmp_path, monke
 
     def choose_action(_parent, _title, _details, choices):
         choices_seen.extend(choices)
-        return script_workspace.tr("Calculate current size")
+        return recovery.tr("Calculate current size")
 
     def measure(_locks, version_id, *, is_cancelled, on_entry):
         measured.append((version_id, is_cancelled(), on_entry))
         on_entry()
         return 37
 
-    monkeypatch.setattr(script_workspace, "choose_item", lambda _parent, _title, labels: labels[0])
-    monkeypatch.setattr(script_workspace, "choose_detailed_item", choose_action)
-    monkeypatch.setattr(script_workspace, "measure_retained_tree_version_size", measure)
-    monkeypatch.setattr(script_workspace, "show_message", lambda *args: messages.append(args[-1]))
+    monkeypatch.setattr(recovery, "choose_item", lambda _parent, _title, labels: labels[0])
+    monkeypatch.setattr(recovery, "choose_detailed_item", choose_action)
+    monkeypatch.setattr(recovery, "measure_retained_tree_version_size", measure)
+    monkeypatch.setattr(recovery, "show_message", lambda *args: messages.append(args[-1]))
 
     controller.view.tree_recovery_action.trigger()
 
     qtbot.waitUntil(lambda: bool(messages), timeout=5000)
-    assert script_workspace.tr("Calculate current size") in choices_seen
+    assert recovery.tr("Calculate current size") in choices_seen
     assert measured[0][0] == version.id
     assert measured[0][1] is False
-    assert messages == [f"{script_workspace.tr('Measured size:')} 37 bytes"]
+    assert messages == [f"{recovery.tr('Measured size:')} 37 bytes"]
     assert controller.pool.waitForDone(5000)

@@ -85,6 +85,10 @@ class ExecutionService(QObject):
         return self.engine.logs
 
     @property
+    def storage_paths(self):
+        return self.engine.storage_paths
+
+    @property
     def protected(self):
         return self.engine.protected
 
