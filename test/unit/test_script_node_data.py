@@ -332,7 +332,7 @@ def test_resolve_action_limits_distinct_linked_outputs_per_action(tmp_path, monk
 
 
 def test_import_remaps_missing_snapshot_and_preserves_links(qtbot, tmp_path, monkeypatch):
-    from snappy.controller.scripts import workspace
+    from snappy.controller.scripts import editor, workspace
 
     store = DefinitionStore(tmp_path)
     store.environment = LocalEnvironment(
@@ -352,14 +352,14 @@ def test_import_remaps_missing_snapshot_and_preserves_links(qtbot, tmp_path, mon
     definition = script()
     definition = replace(definition, nodes=(*definition.nodes, backup, install))
     assert deserialize_resource(serialize_resource(definition)) == definition
-    monkeypatch.setattr(workspace, "choose_item", lambda parent, title, labels: labels[0])
-    actual = controller._remap_template_snapshots(definition)
+    monkeypatch.setattr(editor, "choose_item", lambda parent, title, labels: labels[0])
+    actual = controller.editor._remap_template_snapshots(definition)
     assert all(node.snapshot_id == "available" for node in actual.nodes[-2:])
     assert all(node.catalogue_id == "local" for node in actual.nodes[-2:])
     assert actual.data_links == definition.data_links
     assert actual.field_bindings == definition.field_bindings
-    monkeypatch.setattr(workspace, "choose_item", lambda *args: None)
-    assert controller._remap_template_snapshots(definition) is None
+    monkeypatch.setattr(editor, "choose_item", lambda *args: None)
+    assert controller.editor._remap_template_snapshots(definition) is None
 
 
 def test_stopping_queued_input_keeps_the_visible_dialog(qtbot, tmp_path):
