@@ -36,6 +36,7 @@ from snappy.core.scripts.definitions.store import (
     SnapshotConflict,
     definition_key,
 )
+from snappy.model.scripts.editor import publish_definitions
 from snappy.view.common.dialogs import choose_three
 from snappy.view.common.page_layout import PageLayoutWidget
 from snappy.view.common.script_errors import describe_script_error
@@ -578,18 +579,14 @@ class DefinitionManagerDialog(FormDialog):
         if not self.draft.changes and not self.draft.removals:
             return True
         try:
-            for check in self.import_checks:
-                check()
-            self.draft.save()
+            publish_definitions(self.draft, self.import_checks)
         except AutomationChoiceRequired as error:
             message = tr("Disable automatic starts for: ") + ", ".join(error.script_ids)
             result = choose_three(self, tr("Affected scripts"), message, tr("Yes"), tr("No"))
             if result == 0:
                 return False
             try:
-                for check in self.import_checks:
-                    check()
-                self.draft.save(disable_automations=result == 1)
+                publish_definitions(self.draft, self.import_checks, disable_automations=result == 1)
             except (
                 ValueError,
                 OSError,
