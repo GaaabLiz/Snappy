@@ -6,6 +6,7 @@ from snappy.application.app import PATH_MCP, AppSettings, app_settings
 from snappy.core.mcp.audit import McpStore
 from snappy.core.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.domain.data import SnappyData
+from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.mcp.server import HOST, McpHttpServer, create_protocol
 
 
@@ -14,8 +15,8 @@ class McpModel:
 
     def __init__(self):
         self._reader = CatalogueReader()
-        self.store = McpStore(PATH_MCP / "requests.sqlite3")
-        self._server = McpHttpServer(self._reader, self.store)
+        self._store = McpStore(PATH_MCP / "requests.sqlite3")
+        self._server = McpHttpServer(self._reader, self._store)
         self._port: int | None = None
         self._start_pending = True
 
@@ -24,7 +25,7 @@ class McpModel:
         return app_settings.get(AppSettings.mcp_port)
 
     def tools(self):
-        return run(create_protocol(self._reader, self.store, self.port).list_tools())
+        return run(create_protocol(self._reader, self._store, self.port).list_tools())
 
     def update_catalogue(self, catalogue, data: SnappyData):
         self._reader.update(
@@ -70,3 +71,22 @@ class McpModel:
         else:
             status = "ready"
         return status, f"http://{HOST}:{port}/mcp"
+
+    def requests(self) -> list[tuple]:
+        return self._store.requests()
+
+    def clients(self) -> list[str]:
+        return self._store.clients()
+
+    def issue_token(self, name: str) -> str:
+        token = self._store.issue(name)
+        log_action(ActionCategory.MCP, ActionType.MCP_CLIENT_TOKEN_ISSUED, name)
+        return token
+
+    def revoke_token(self, name: str):
+        self._store.revoke(name)
+        log_action(ActionCategory.MCP, ActionType.MCP_CLIENT_ACCESS_REVOKED, name)
+
+    def clear_requests(self):
+        self._store.clear_requests()
+        log_action(ActionCategory.MCP, ActionType.MCP_REQUEST_HISTORY_CLEARED)
