@@ -40,8 +40,8 @@ from snappy.view.common.dialogs import (
     show_message,
 )
 from snappy.view.common.script_errors import describe_script_error
-from snappy.view.dependency_review import DependencyReviewDialog
-from snappy.view.exchange_options import ExchangeOptionsDialog
+from snappy.view.scripts.definitions.dependencies import DependencyReviewDialog
+from snappy.view.scripts.definitions.exchange import ExchangeOptionsDialog
 
 
 def _definition_difference_lines(current, incoming):

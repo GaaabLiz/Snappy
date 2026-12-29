@@ -29,8 +29,9 @@ def main():
             DefinitionStore,
             LocalEnvironment,
         )
-        from snappy.view import command_definition_editor, scripts_commands
-        from snappy.view.definition_manager import DefinitionManagerDialog
+        from snappy.view.scripts.definitions import command as command_definition_editor
+        from snappy.view.scripts.definitions import commands as scripts_commands
+        from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
 
         shell_path = shutil.which("sh") or shutil.which("cmd")
         if not shell_path:

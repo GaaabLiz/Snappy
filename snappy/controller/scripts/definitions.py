@@ -9,7 +9,7 @@ from snappy.core.scripts.definitions.store import (
     DefinitionKey,
     DefinitionKind,
 )
-from snappy.view.definition_manager import DefinitionManagerDialog
+from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
 
 
 class DefinitionsController:

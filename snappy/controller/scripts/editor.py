@@ -24,7 +24,7 @@ from snappy.view.common.dialogs import (
     choose_item,
     show_message,
 )
-from snappy.view.dependency_review import DependencyReviewDialog
+from snappy.view.scripts.definitions.dependencies import DependencyReviewDialog
 
 
 class EditorController:

@@ -59,7 +59,7 @@ from snappy.application.palette import AppColor
 from snappy.domain.scripts import Command, Shell, ShellProfile, Variable
 from snappy.model.scripts.shells import shell_profiles
 from snappy.view.common.script_font import script_text_font
-from snappy.view.scripts_variables import VariableEditor
+from snappy.view.scripts.definitions.variables import VariableEditor
 
 
 class ShellComboBox(ComboBox):

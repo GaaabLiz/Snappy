@@ -68,9 +68,9 @@ from snappy.view.common.dialogs import (
     show_message,
 )
 from snappy.view.common.script_errors import describe_script_error
-from snappy.view.definition_manager import DefinitionManagerDialog
 from snappy.view.scripts.common.appearance import SCRIPT_COLORS, SCRIPT_ICONS
 from snappy.view.scripts.common.card import ScriptCardIdentity, ScriptIconTile
+from snappy.view.scripts.definitions.manager import DefinitionManagerDialog
 from snappy.view.scripts.editor.canvas import CanvasCard, ScriptCanvas
 from snappy.view.scripts.editor.inspector import ScriptInspectorSection
 from snappy.view.scripts.nodes.choices import TriggerChoiceCard, event_label

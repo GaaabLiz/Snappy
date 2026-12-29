@@ -35,10 +35,11 @@ from snappy.core.scripts.repositories.operations import (
     RepositoryPushUncertainError,
 )
 from snappy.core.scripts.repositories.templates import RepositoryTemplateDraft
-from snappy.view.command_definition_editor import CommandDefinitionEditor
 from snappy.view.common.dialogs import confirm
 from snappy.view.common.script_errors import describe_script_error
-from snappy.view.repository_manager import (
+from snappy.view.scripts.definitions.command import CommandDefinitionEditor
+from snappy.view.scripts.definitions.variable import VariableDefinitionEditor
+from snappy.view.scripts.repositories.manager import (
     RepositoryDetailsDialog,
     RepositoryInputDialog,
     RepositoryManagerWindow,
@@ -46,8 +47,7 @@ from snappy.view.repository_manager import (
     RepositoryRemoteDialog,
     RepositoryRemovalDialog,
 )
-from snappy.view.repository_template_editor import RepositoryTemplateEditor
-from snappy.view.variable_definition_editor import VariableDefinitionEditor
+from snappy.view.scripts.repositories.template import RepositoryTemplateEditor
 
 
 class RepositoryManagerController(QObject):
