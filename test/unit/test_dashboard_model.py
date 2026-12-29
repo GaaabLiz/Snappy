@@ -234,9 +234,9 @@ def _import_dashboard_model_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "pylizlib.qt.domain.view", fake_ui_mode_module)
     monkeypatch.setitem(sys.modules, "loguru", fake_logger_module)
 
-    fake_catalogue_task_module = types.ModuleType("snappy.model.operation")
+    fake_catalogue_task_module = types.ModuleType("snappy.model.catalogue.tasks")
     fake_catalogue_task_module.CatalogueTask = FakeCatalogueTask
-    monkeypatch.setitem(sys.modules, "snappy.model.operation", fake_catalogue_task_module)
+    monkeypatch.setitem(sys.modules, "snappy.model.catalogue.tasks", fake_catalogue_task_module)
 
     for name in ("snappy.model.catalogue.operations", "snappy.model.dashboard"):
         spec = importlib.util.find_spec(name)
