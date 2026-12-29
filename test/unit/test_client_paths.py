@@ -129,7 +129,7 @@ def test_opening_associated_folder_uses_the_current_client_mapping(monkeypatch, 
     controller.dash_model = object()
     controller.view = object()
     opened = []
-    controller._CatalogueController__open_directory = opened.append
+    controller.open_directory = opened.append
     snapshot = _snapshot()
     mapped_folder = tmp_path / "mapped-folder"
 

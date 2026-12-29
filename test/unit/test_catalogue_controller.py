@@ -304,12 +304,22 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "snappy.model.dashboard", dash_mod)
 
     name = "snappy.controller.catalogue"
+    for feature in (
+        "editing",
+        "installation",
+        "associations",
+        "comparison",
+        "transfers",
+        "backups",
+        "recovery",
+    ):
+        monkeypatch.delitem(sys.modules, f"{name}.{feature}", raising=False)
     spec = importlib.util.find_spec(name)
     catalogue_module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, name, catalogue_module)
     spec.loader.exec_module(catalogue_module)
     monkeypatch.setattr(
-        catalogue_module,
+        catalogue_module.transfers,
         "choose_item",
         lambda parent, title, labels: (
             labels[FakeQInputDialog.source_index] if FakeQInputDialog.accepted else None
@@ -320,18 +330,18 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     monkeypatch.setattr(
         catalogue_module, "tr", lambda text, **kwargs: text.format(**kwargs) if kwargs else text
     )
-    monkeypatch.setattr(catalogue_module, "log_action", fake_log)
-    monkeypatch.setattr(catalogue_module.catalogue_commands, "log_action", fake_log)
+    monkeypatch.setattr(catalogue_module.comparison, "log_action", fake_log)
+    monkeypatch.setattr(catalogue_module.editing.catalogue_commands, "log_action", fake_log)
 
     def confirm_operation(_parent, title, description, action, sections):
         confirmations.append((title, description, action, sections))
         return FakeMessageBox.res
 
     monkeypatch.setattr(catalogue_module, "confirm_operation", confirm_operation)
-    monkeypatch.setattr(catalogue_module.catalogue_transfer, "log_action", fake_log)
-    monkeypatch.setattr(catalogue_module.catalogue_transfer, "tr", catalogue_module.tr)
+    monkeypatch.setattr(catalogue_module.transfers.catalogue_transfer, "log_action", fake_log)
+    monkeypatch.setattr(catalogue_module.transfers.catalogue_transfer, "tr", catalogue_module.tr)
     monkeypatch.setattr(
-        catalogue_module.catalogue_commands, "get_system_username", lambda: "Author"
+        catalogue_module.editing.catalogue_commands, "get_system_username", lambda: "Author"
     )
 
     search_page_calls = []
@@ -350,10 +360,12 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     list_associated_folders = Mock(return_value=folder_paths)
     remove_associated_folders = Mock(return_value=Path("/backups/remove.zip"))
     monkeypatch.setattr(
-        catalogue_module, "get_associated_folders_to_delete", list_associated_folders
+        catalogue_module.associations, "get_associated_folders_to_delete", list_associated_folders
     )
     monkeypatch.setattr(
-        catalogue_module.catalogue_commands, "delete_associated_folders", remove_associated_folders
+        catalogue_module.editing.catalogue_commands,
+        "delete_associated_folders",
+        remove_associated_folders,
     )
 
     ctrl.update_data(SnappySnapshotData([]))
@@ -536,7 +548,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
 
     archive = Path("/backups/manual.zip")
     worker = Mock(return_value=archive)
-    monkeypatch.setattr(catalogue_module.catalogue_commands, "create_manual_backup", worker)
+    monkeypatch.setattr(catalogue_module.editing.catalogue_commands, "create_manual_backup", worker)
     after_backup = Mock()
     from snappy.core.snap import BackupType
 
@@ -570,7 +582,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     catalogue.compare_snapshot_with_local = Mock(return_value=report)
     comparison_dialog = Mock()
     comparison_dialog.return_value.exec.return_value = 0
-    monkeypatch.setattr(catalogue_module, "SnapshotComparisonDialog", comparison_dialog)
+    monkeypatch.setattr(catalogue_module.comparison, "SnapshotComparisonDialog", comparison_dialog)
     ctrl.view.signal_review_local_requested.emit(snap)
     catalogue.compare_snapshot_with_local.assert_called_once_with(
         snap.id, include_text_previews=False
@@ -601,7 +613,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     # __duplicate_snapshot
     ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.CAPTURED)
     assert actions[-1][1] == ActionType.CATALOGUE_SNAPSHOT_DUPLICATED
-    assert events[-1].trigger == catalogue_module.Trigger.SNAPSHOT_DUPLICATED
+    assert events[-1].trigger == catalogue_module.editing.Trigger.SNAPSHOT_DUPLICATED
 
     ctrl.view.signal_duplicate_requested.emit(snap, DuplicateMode.LOCAL)
     captured = catalogue.create_snapshot.call_args.kwargs
@@ -720,12 +732,12 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     locks = tmp_path / "script-history-locks"
     ctrl.retained_tree_locks = locks
     monkeypatch.setattr(
-        catalogue_module,
+        catalogue_module.comparison,
         "retained_tree_exclusion_entries",
         lambda actual_locks: retained_entries if actual_locks == locks else (),
     )
     monkeypatch.setattr(
-        catalogue_module.catalogue_commands,
+        catalogue_module.editing.catalogue_commands,
         "retained_tree_exclusion_entries",
         lambda actual_locks: retained_entries if actual_locks == locks else (),
     )
@@ -759,7 +771,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     assert catalogue.get_sync_plan.call_args_list[-1].kwargs == {
         "additional_excluded_source_entries": retained_entries
     }
-    assert events[-1].trigger == catalogue_module.Trigger.LOCAL_FOLDERS_UPDATED
+    assert events[-1].trigger == catalogue_module.editing.Trigger.LOCAL_FOLDERS_UPDATED
     assert catalogue.get_sync_plan.call_count == 3
     assert actions[-1][1] == ActionType.CATALOGUE_ASSOCIATED_FOLDERS_UPDATED
     automatic_backups = {
@@ -801,7 +813,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         raise Exception("fail")
 
     with monkeypatch.context() as patched:
-        patched.setattr(catalogue_module, "DialogConfig", error_action)
+        patched.setattr(catalogue_module.editing, "DialogConfig", error_action)
         ctrl.view.signal_edit_requested.emit(snap)  # emits show_message
 
     old_exec = FakeDialogConfig.exec
@@ -833,12 +845,12 @@ def test_catalogue_controller(monkeypatch, tmp_path):
         def success(**kwargs):
             integrity_bars.append(kwargs)
 
-    monkeypatch.setattr(catalogue_module, "InfoBar", FakeInfoBar)
+    monkeypatch.setattr(catalogue_module.comparison, "InfoBar", FakeInfoBar)
     ctrl.view.signal_verify_integrity_requested.emit(snap)
     catalogue.verify_snapshot_integrity.assert_called_once_with(snap.id)
     assert integrity_bars[-1]["title"] == "Snapshot integrity verified"
     assert "Snap1" in integrity_bars[-1]["content"]
-    assert integrity_bars[-1]["position"] == catalogue_module.InfoBarPosition.TOP_RIGHT
+    assert integrity_bars[-1]["position"] == catalogue_module.comparison.InfoBarPosition.TOP_RIGHT
     assert ctrl.dash_model.refresh_requests[-1] is False
 
     catalogue.verify_snapshot_integrity.side_effect = RuntimeError("payload hash mismatch")
@@ -903,12 +915,14 @@ def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tm
     controller.dash_model = Dashboard()
     controller.retained_tree_locks = tmp_path / "locks"
     delete_original = Mock()
-    monkeypatch.setattr(catalogue_module, "delete_catalogue_retained_original", delete_original)
-    controller._CatalogueController__open_directory = opened.append
-    monkeypatch.setattr(catalogue_module, "RetainedOriginalsDialog", Dialog)
+    monkeypatch.setattr(
+        catalogue_module.recovery, "delete_catalogue_retained_original", delete_original
+    )
+    controller.open_directory = opened.append
+    monkeypatch.setattr(catalogue_module.recovery, "RetainedOriginalsDialog", Dialog)
     monkeypatch.setattr(catalogue_module, "confirm_operation", lambda *args: True)
 
-    controller._CatalogueController__manage_retained_originals()
+    catalogue_module.recovery.RecoveryController(controller).manage_retained_originals()
 
     [dialog] = dialogs
     assert dialog.records == (record,)
@@ -982,10 +996,10 @@ def test_stale_retained_original_reference_is_forgotten_without_deleting_files(
     controller = catalogue_module.CatalogueController.__new__(catalogue_module.CatalogueController)
     controller.view = object()
     controller.dash_model = Dashboard()
-    monkeypatch.setattr(catalogue_module, "RetainedOriginalsDialog", Dialog)
+    monkeypatch.setattr(catalogue_module.recovery, "RetainedOriginalsDialog", Dialog)
     monkeypatch.setattr(catalogue_module, "confirm_operation", lambda *args: True)
 
-    controller._CatalogueController__manage_retained_originals()
+    catalogue_module.recovery.RecoveryController(controller).manage_retained_originals()
 
     [dialog] = dialogs
     dialog.signal_forget_requested.emit(record)
