@@ -14,8 +14,10 @@ from snappy.core.snap import (
     SnapshotSearchReport,
     SnapshotSearchResult,
 )
-from snappy.model import catalogue_searcher, search_results, search_task
-from snappy.model.search_history import SearchHistoryModel
+from snappy.model.search import model as catalogue_searcher
+from snappy.model.search import results as search_results
+from snappy.model.search import task as search_task
+from snappy.model.search.history import SearchHistoryModel
 
 SNAPSHOT_CREATED = datetime(2025, 1, 1)
 

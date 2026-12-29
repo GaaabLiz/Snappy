@@ -143,9 +143,9 @@ def test_catalogue_searcher_controller(monkeypatch):
     view_mod.SearchResultsWindow = FakeResultsWindow
     monkeypatch.setitem(sys.modules, "snappy.view.catalogue_searcher", view_mod)
 
-    from snappy.model.catalogue_searcher import InvalidRegexError, SearchOutcome
+    from snappy.model.search.model import InvalidRegexError, SearchOutcome
 
-    model_mod = types.ModuleType("snappy.model.catalogue_searcher")
+    model_mod = types.ModuleType("snappy.model.search.model")
     model_mod.InvalidRegexError = InvalidRegexError
     model_mod.SearchOutcome = SearchOutcome
 
@@ -178,7 +178,7 @@ def test_catalogue_searcher_controller(monkeypatch):
             return True
 
     model_mod.CatalogueSearcherModel = FakeModel
-    monkeypatch.setitem(sys.modules, "snappy.model.catalogue_searcher", model_mod)
+    monkeypatch.setitem(sys.modules, "snappy.model.search.model", model_mod)
 
     sys.modules.pop("snappy.controller.catalogue_searcher", None)
     from snappy.controller.catalogue_searcher import CatalogueSearcherController

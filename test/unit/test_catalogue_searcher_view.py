@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from snappy.core.snap import QueryType, SearchTarget, SnapshotSearchResult
-from snappy.model.search_history import SearchSnapshot
-from snappy.model.search_results import SearchResultsTreeModel
+from snappy.model.search.history import SearchSnapshot
+from snappy.model.search.results import SearchResultsTreeModel
 from snappy.view.catalogue_searcher import CatalogueSearcherView, SearchResultsWindow
 
 
