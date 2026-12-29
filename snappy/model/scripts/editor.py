@@ -2,13 +2,16 @@
 
 import getpass
 from collections.abc import Callable, Iterable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
+
+from pylizlib.core.os.shells import Shell as Shell
+from pylizlib.core.os.shells import ShellProfile as ShellProfile
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.dependencies import analyze_dependencies
-from snappy.core.scripts.domain import PreviousValue, Variable, validate_variable
+from snappy.core.scripts.domain import PreviousValue, validate_variable
 from snappy.core.scripts.editing.session import ScriptEditingSession
 from snappy.core.scripts.editing.variables import update_variable
 from snappy.core.scripts.repositories.templates import RepositoryTemplateDraft
@@ -17,7 +20,26 @@ from snappy.core.scripts.validation import (
     validate_structure,
     validate_template,
 )
-from snappy.domain.scripts import Command
+
+
+@dataclass(frozen=True)
+class Variable:
+    key: str
+    value: str
+
+
+@dataclass(frozen=True)
+class Command:
+    id: str
+    name: str
+    shell: Shell
+    executable: str
+    text: str
+    variables: tuple[str, ...] = ()
+    timeout_seconds: int = 60
+    output_encoding: str = ""
+    load_profile: bool = False
+    interactive: bool = False
 
 
 def publish_definitions(
@@ -97,14 +119,14 @@ def variable_definition(
     key: str,
     kind: d.VariableType,
     description: str,
-    original: Variable | None,
+    original: d.Variable | None,
     *,
     shareable: bool,
     value: str | float | int | None,
-) -> Variable:
+) -> d.Variable:
     now = datetime.now(timezone.utc)
     if value is None:
-        result = Variable(
+        result = d.Variable(
             key,
             kind,
             original.author if original else getpass.getuser(),
@@ -131,7 +153,7 @@ def variable_definition(
             result = update_variable(original, value=value, kind=kind, changed_at=now)
             result = replace(result, description=description)
     else:
-        result = Variable(
+        result = d.Variable(
             key,
             kind,
             getpass.getuser(),
