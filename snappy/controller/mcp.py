@@ -10,10 +10,10 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import PATH_MCP, AppSettings, app_settings
 from snappy.application.i18n import tr
+from snappy.core.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.domain.data import SnappyData
 from snappy.model.history import ActionCategory, ActionType, log_action
 from snappy.model.mcp.audit import McpStore
-from snappy.model.mcp.catalogue import CatalogueContext, CatalogueReader
 from snappy.model.mcp.server import HOST, McpHttpServer, create_protocol
 from snappy.view.mcp import McpView
 
