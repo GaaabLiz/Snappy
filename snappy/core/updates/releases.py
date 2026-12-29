@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
@@ -203,3 +204,26 @@ def platform_asset_name(system: str, machine: str) -> str | None:
     if system.startswith("linux"):
         return "snappy-linux-x86_64.AppImage" if machine in {"x86_64", "amd64"} else None
     return None
+
+
+@dataclass(frozen=True)
+class CheckSchedule:
+    """Persist the last check in the existing profile timestamp format."""
+
+    path: Path
+    interval_seconds: int
+
+    def due(self, now: float) -> bool:
+        try:
+            last_check = float(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            last_check = 0
+        return now - last_check >= self.interval_seconds
+
+    def record_check(self, now: float) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(str(now), encoding="utf-8")
+
+    def record_failure(self, now: float) -> None:
+        retry_after = 6 * 60 * 60
+        self.path.write_text(str(now - self.interval_seconds + retry_after), encoding="utf-8")
