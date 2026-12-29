@@ -9,7 +9,7 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
 from snappy.domain.data import SnappyData
-from snappy.model.mcp.model import McpModel
+from snappy.model.mcp import McpModel
 from snappy.view.mcp import McpView
 
 
