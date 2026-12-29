@@ -2,6 +2,8 @@
 
 from asyncio import run
 
+from PySide6.QtCore import QObject, Signal
+
 from snappy.application.app import PATH_MCP, AppSettings, app_settings
 from snappy.core.mcp.audit import McpStore
 from snappy.core.mcp.catalogue import CatalogueContext, CatalogueReader
@@ -11,10 +13,14 @@ from snappy.domain.data import SnappyData
 from snappy.model.history import ActionCategory, ActionType, log_action
 
 
-class McpModel:
+class McpModel(QObject):
     """Bind the active profile to the read-only server and track restarts."""
 
-    def __init__(self):
+    server_changed = Signal(str, str)
+
+    def __init__(self, parent: QObject | None = None):
+        super().__init__(parent)
+        self._last_info: tuple[str, str] | None = None
         self._reader = CatalogueReader()
         self._store = McpStore(PATH_MCP / "requests.sqlite3")
         self._server = McpHttpServer(self._reader, self._store)
@@ -49,7 +55,16 @@ class McpModel:
         self._start_pending = True
         self.stop()
 
-    def poll(self):
+    def poll(self) -> None:
+        try:
+            self._start_if_pending()
+        finally:
+            info = self.server_info()
+            if info != self._last_info:
+                self._last_info = info
+                self.server_changed.emit(*info)
+
+    def _start_if_pending(self) -> None:
         if (
             app_settings.get(AppSettings.mcp_enabled)
             and self._start_pending
