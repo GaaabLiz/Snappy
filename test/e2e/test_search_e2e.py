@@ -9,7 +9,7 @@ from snappy.core.snap import SearchTarget
 
 def test_search_e2e(running_dashboard, qtbot):
     """Search real snapshot files and open the saved, grouped results."""
-    from snappy.view.catalogue_searcher import SearchResultsWindow
+    from snappy.view.search.page import SearchResultsWindow
 
     dashboard = running_dashboard
     dashboard.view.switchTo(dashboard.searcher.view)

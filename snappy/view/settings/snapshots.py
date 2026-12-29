@@ -10,8 +10,8 @@ from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.core.catalogue.custom_fields import CustomField
 from snappy.view.common.setting import ComboSettingCard
-from snappy.view.setting_custom import CustomFieldsTable
 from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
+from snappy.view.settings.custom_fields import CustomFieldsTable
 
 
 class SnapshotsSettingsTab(SettingsTabBase):

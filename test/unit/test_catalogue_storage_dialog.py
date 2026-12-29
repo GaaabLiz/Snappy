@@ -3,7 +3,7 @@ from snappy.view.catalogue.catalogue.associations import paths as client_paths_d
 
 from snappy.core.snap import SnapDirAssociation, Snapshot
 from snappy.view.catalogue.associations.paths import ClientPathsDialog
-from snappy.view.setting_catalogue import CatalogueStorageDialog
+from snappy.view.settings.catalogue import CatalogueStorageDialog
 
 
 def test_catalogue_storage_dialog_switches_between_local_and_remote(qtbot, tmp_path):

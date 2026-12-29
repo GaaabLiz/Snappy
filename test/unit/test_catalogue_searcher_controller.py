@@ -60,7 +60,7 @@ def test_catalogue_searcher_controller(monkeypatch):
     monkeypatch.setattr(qfluentwidgets, "MessageBox", FakeMessageBox)
 
     # Mock View & Model
-    view_mod = types.ModuleType("snappy.view.catalogue_searcher")
+    view_mod = types.ModuleType("snappy.view.search.page")
 
     class FakeSignal:
         def __init__(self):
@@ -141,7 +141,7 @@ def test_catalogue_searcher_controller(monkeypatch):
 
     view_mod.CatalogueSearcherView = FakeView
     view_mod.SearchResultsWindow = FakeResultsWindow
-    monkeypatch.setitem(sys.modules, "snappy.view.catalogue_searcher", view_mod)
+    monkeypatch.setitem(sys.modules, "snappy.view.search.page", view_mod)
 
     from snappy.model.search.model import InvalidRegexError, SearchOutcome
 
