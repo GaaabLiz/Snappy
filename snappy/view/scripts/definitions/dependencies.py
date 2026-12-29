@@ -11,10 +11,8 @@ from snappy.core.scripts import domain as d
 from snappy.core.scripts.definitions.draft import DefinitionDraft
 from snappy.core.scripts.dependencies import (
     DependencyStatus,
-    analyze_dependencies,
-    copy_command_for_script,
-    usages,
 )
+from snappy.model.scripts.exchange import DependencyReviewModel
 from snappy.view.common.dialogs import choose_three, confirm
 from snappy.view.scripts.definitions.command import CommandDefinitionEditor
 from snappy.view.scripts.definitions.variable import VariableDefinitionEditor
@@ -38,13 +36,9 @@ class DependencyReviewDialog(FormDialog):
         variables: tuple[d.Variable, ...] = (),
     ):
         super().__init__(tr("Resolve dependencies"), parent, translate=tr)
-        self.resource = resource
+        self.review = DependencyReviewModel(resource, draft, commands, variables)
         self.draft = draft
-        self._initial_changes = dict(draft.changes)
-        self._initial_removals = dict(draft.removals)
-        self.rejected.connect(self._restore_draft)
-        self.incoming_commands = {item.id: item for item in commands}
-        self.incoming_variables = {item.key: item for item in variables}
+        self.rejected.connect(self.review.restore)
         self.list = ListWidget(self)
         self.resolve_button = PushButton(tr("Resolve selected"), self)
         self.resolve_button.clicked.connect(self._resolve_selected)
@@ -54,31 +48,12 @@ class DependencyReviewDialog(FormDialog):
         form.addRow(self.resolve_button)
         self._refresh()
 
-    def _restore_draft(self):
-        """Discard choices made inside a cancelled dependency review."""
-        self.draft.changes = dict(self._initial_changes)
-        self.draft.removals = dict(self._initial_removals)
-
-    def _local(self):
-        resources = {key: record.definition for key, record in self.draft.base.definitions.items()}
-        resources.update(self.draft.changes)
-        for key in self.draft.removals:
-            resources.pop(key, None)
-        return (
-            tuple(item for item in resources.values() if isinstance(item, d.Command)),
-            tuple(item for item in resources.values() if isinstance(item, d.Variable)),
-            tuple(item for item in resources.values() if isinstance(item, d.Script)),
-        )
+    @property
+    def resource(self):
+        return self.review.resource
 
     def _refresh(self):
-        commands, variables, _ = self._local()
-        self.decisions = analyze_dependencies(
-            self.resource,
-            tuple(self.incoming_commands.values()),
-            tuple(self.incoming_variables.values()),
-            commands,
-            variables,
-        )
+        self.decisions = self.review.decisions()
         self.list.clear()
         for item in self.decisions:
             labels = {
@@ -126,11 +101,8 @@ class DependencyReviewDialog(FormDialog):
         if decision.status == DependencyStatus.REUSE:
             return
         if decision.kind == "variable":
-            commands, _, scripts = self._local()
             if decision.status == DependencyStatus.CONFLICT:
-                affected = usages(
-                    decision.identity, commands=commands, scripts=scripts, kind="variable"
-                )
+                affected = self.review.affected_by_variable(decision.identity)
                 message = tr("Replace this variable? Commands using it: ") + ", ".join(affected)
                 if not confirm(self, tr("Variable conflict"), message):
                     return
@@ -167,11 +139,9 @@ class DependencyReviewDialog(FormDialog):
                 self, tr("Command conflict"), message, tr("Use local"), tr("Create copy")
             )
             if choice == 1:
-                self.incoming_commands[decision.identity] = decision.local
+                self.review.incoming_commands[decision.identity] = decision.local
             elif choice == 2:
-                self.resource, copied = copy_command_for_script(self.resource, decision.incoming)
-                self.draft.put(copied)
-                self.incoming_commands[copied.id] = copied
+                self.review.copy_command(decision.incoming)
             self._refresh()
             return
         if decision.incoming is not None:
@@ -192,7 +162,7 @@ class DependencyReviewDialog(FormDialog):
                 self.draft.put(decision.incoming)
                 self._refresh()
             return
-        _, variables, _ = self._local()
+        _, variables, _ = self.review.local()
         pending_variables = []
         dialog = CommandDefinitionEditor(
             self, variables, add_variable_draft=pending_variables.append
