@@ -4,6 +4,7 @@ from threading import Lock
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 
+from snappy.core.scripts.events.delivery import admit_runs
 from snappy.core.scripts.events.dispatch import select_event_runs
 from snappy.core.scripts.validation import validate_event_context
 
@@ -41,18 +42,7 @@ class _Admission(QRunnable):
         self.signals = _AdmissionSignals()
 
     def run(self):
-        failures = []
-        for prepared in self.runs:
-            run = prepared.execution
-            try:
-                # Keep the definition lock until the owning Qt thread registers
-                # the run. A concurrent disable therefore linearizes before or
-                # after admission, while lock waiting stays off the UI thread.
-                with self.store.automatic_start_allowed(run.script) as allowed:
-                    if allowed:
-                        self.signals.start_requested.emit(prepared)
-            except Exception as error:
-                failures.append((run.script.id, run.trigger_id, error))
+        failures = admit_runs(self.store, self.runs, self.signals.start_requested.emit)
         self.signals.completed.emit(failures)
 
 
@@ -60,9 +50,7 @@ class EventDelivery(QObject):
     """Prepare and admit matching runs without blocking the owning Qt thread.
 
     ``publish`` may be called by the worker that completed the source operation,
-    after it released catalogue access. The dispatcher is not connected to the
-    existing application event bridge: activating it is an explicit phase 7
-    integration step. Selection and definition-lock waits happen in workers;
+    after it released catalogue access. Selection and lock waits happen in workers;
     the Qt thread only registers an admitted run while the worker holds the
     definition lock. ``failed`` reports selection or individual start errors
     independently of the already successful source operation.

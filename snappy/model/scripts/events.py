@@ -1,41 +1,13 @@
 """Connect catalogue operation producers to one local script event dispatcher."""
 
-from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.events.producers import produce_catalogue_event
+from snappy.core.scripts.events.request import CatalogueEventRequest, catalogue_identity
 from snappy.model.history import defer_action_history
-
-
-@dataclass(frozen=True)
-class CatalogueEventRequest:
-    """The information known before a catalogue operation starts.
-
-    Snapshot metadata is captured by the producer under the catalogue lock;
-    installation associations are the confirmed local destinations. For a
-    duplication, ``source_snapshot_id`` identifies the original snapshot.
-    """
-
-    trigger: d.EventType
-    catalogue_path: Path
-    snapshot_id: str | None = None
-    snapshot_name: str | None = None
-    associations: tuple[tuple[str, Path], ...] = ()
-    archive: Path | None = None
-    successful: bool = True
-    tags: tuple[str, ...] = ()
-    source_snapshot_id: str | None = None
-
-
-def catalogue_identity(catalogue) -> str:
-    """Identify a remote catalogue by UUID and a local catalogue by its path."""
-    remote = catalogue.remote_identity
-    return (
-        remote.catalogue_id.hex if remote is not None else str(catalogue.path_catalogue.resolve())
-    )
 
 
 class CatalogueEventBridge(QObject):

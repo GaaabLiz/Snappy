@@ -5,15 +5,14 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from snappy.application.app import AppSettings, app_settings
+from snappy.core.scripts.definitions.environment import definition_environment
 from snappy.core.scripts.definitions.store import (
-    ActionCatalogueOption,
-    ActionSnapshotOption,
     DefinitionStore,
-    LocalEnvironment,
 )
+from snappy.core.scripts.events.request import catalogue_identity
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.model.scripts.delivery import EventDelivery
-from snappy.model.scripts.events import CatalogueEventBridge, catalogue_identity
+from snappy.model.scripts.events import CatalogueEventBridge
 from snappy.model.scripts.execution import ExecutionService
 from snappy.model.scripts.maintenance import ExecutionMaintenance
 
@@ -71,26 +70,7 @@ class ScriptModel(QObject):
     def update_environment(self, catalogue, *, shells, snapshots):
         """Refresh the profile's available shells and currently known snapshot IDs."""
         self.catalogue = catalogue
-        profiles = frozenset((item.family.value, item.executable) for item in shells)
-        snapshots = tuple(snapshots)
-        identity = catalogue_identity(catalogue)
-        identifiers = frozenset(snapshot.id for snapshot in snapshots)
-        options = tuple(
-            ActionSnapshotOption(
-                snapshot.id,
-                snapshot.name,
-                tuple(
-                    (association.folder_id, str(association.original_path))
-                    for association in snapshot.directories
-                ),
-            )
-            for snapshot in snapshots
-        )
-        self.store.environment = LocalEnvironment(
-            profiles,
-            {identity: identifiers},
-            (ActionCatalogueOption(identity, str(catalogue.path_catalogue), options),),
-        )
+        self.store.environment = definition_environment(catalogue, shells, snapshots)
         if hasattr(self, "service"):
             self.service.protected = self._protected_paths()
             self.service.current_catalogue = catalogue
