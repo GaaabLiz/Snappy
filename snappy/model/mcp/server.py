@@ -18,8 +18,8 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
+from snappy.core.mcp.audit import McpStore
 from snappy.core.mcp.catalogue import MAX_SEARCH_OFFSET, CatalogueReader
-from snappy.model.mcp.audit import McpStore
 
 HOST = "127.0.0.1"
 _client = ContextVar("snappy_mcp_client")
