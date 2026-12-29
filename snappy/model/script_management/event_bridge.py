@@ -6,7 +6,8 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 
 from snappy.core.scripts import domain as d
-from snappy.model.script_management.catalogue_event_producers import produce_catalogue_event
+from snappy.core.scripts.events.producers import produce_catalogue_event
+from snappy.model.history import defer_action_history
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class CatalogueEventBridge(QObject):
             operation,
             self.delivery.publish,
             is_cancelled=lambda: False,
+            defer_action_history=defer_action_history,
             backup_id=request.archive.name if request.archive else "",
             associations_from_result=lambda _: request.associations,
             on_delivery_error=lambda error: self.warning.emit(str(error)),

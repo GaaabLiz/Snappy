@@ -4,8 +4,8 @@ from threading import Lock
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 
+from snappy.core.scripts.events.dispatch import select_event_runs
 from snappy.core.scripts.validation import validate_event_context
-from snappy.model.script_management.event_dispatch import select_event_runs
 
 
 class _SelectionSignals(QObject):
