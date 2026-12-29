@@ -258,29 +258,6 @@ def _import_dashboard_module(monkeypatch):
         backup_before_edit = "backup_before_edit"
         backup_before_delete = "backup_before_delete"
 
-    class FakeSnappySnapshotData:
-        def __init__(
-            self,
-            snapshot_list,
-            home_statistics=None,
-            backup_count=None,
-            backups=None,
-            unreadable_snapshots=(),
-            associated_folder_availability=None,
-            installed_copy_paths=None,
-        ):
-            self.snapshot_list = snapshot_list
-            self.home_statistics = home_statistics
-            self.backup_count = backup_count
-            self.backups = backups
-            self.unreadable_snapshots = unreadable_snapshots
-            self.associated_folder_availability = associated_folder_availability or {}
-            self.installed_copy_paths = installed_copy_paths or {}
-
-    class FakeSnappyData:
-        def __init__(self, snapshots=None):
-            self.snapshots = snapshots or []
-
     class FakeBackupController:
         def __init__(self, _model, _create_backup):
             self.view = FakePageView("Backup")
@@ -316,10 +293,6 @@ def _import_dashboard_module(monkeypatch):
     fake_app_module.AppSettings = FakeAppSettingsKeys
     fake_app_module.snap_settings = FakeSnapSettings()
 
-    fake_data_module = types.ModuleType("snappy.domain.data")
-    fake_data_module.SnappyData = FakeSnappyData
-    fake_data_module.SnappySnapshotData = FakeSnappySnapshotData
-
     fake_qfluentwidgets = types.ModuleType("qfluentwidgets")
     fake_qfluentwidgets.InfoBar = types.SimpleNamespace(warning=lambda **kwargs: None)
     fake_qfluentwidgets.InfoBarPosition = types.SimpleNamespace(TOP_RIGHT="TOP_RIGHT")
@@ -346,7 +319,6 @@ def _import_dashboard_module(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "snappy.model.history", fake_action_history_module)
     monkeypatch.setitem(sys.modules, "snappy.application.app", fake_app_module)
-    monkeypatch.setitem(sys.modules, "snappy.domain.data", fake_data_module)
     monkeypatch.setitem(sys.modules, "qfluentwidgets", fake_qfluentwidgets)
     monkeypatch.setitem(sys.modules, "pylizlib.qt.domain.view", fake_ui_module)
     monkeypatch.setitem(sys.modules, "loguru", fake_logger_module)

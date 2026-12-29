@@ -110,27 +110,6 @@ def _import_dashboard_model_module(monkeypatch):
             super().__init__("snapshots", None, None)
             self.catalogue = catalogue
 
-    class FakeSnappyData:
-        def __init__(
-            self,
-            snapshots=None,
-            monitored_software=None,
-            home_statistics=None,
-            backup_count=None,
-            backups=None,
-            unreadable_snapshots=(),
-            associated_folder_availability=None,
-            installed_copy_paths=None,
-        ):
-            self.snapshots = snapshots
-            self.monitored_software = monitored_software
-            self.home_statistics = home_statistics
-            self.backup_count = backup_count
-            self.backups = backups
-            self.unreadable_snapshots = unreadable_snapshots
-            self.associated_folder_availability = associated_folder_availability or {}
-            self.installed_copy_paths = installed_copy_paths or {}
-
     fake_qtcore = types.ModuleType("PySide6.QtCore")
     fake_qtcore.QObject = FakeQObject
     fake_qtcore.Signal = FakeSignal
@@ -157,9 +136,6 @@ def _import_dashboard_model_module(monkeypatch):
     fake_snap_module.SnapshotInstallMetadataError = type(
         "SnapshotInstallMetadataError", (Exception,), {}
     )
-
-    fake_data_module = types.ModuleType("snappy.domain.data")
-    fake_data_module.SnappyData = FakeSnappyData
 
     fake_update_module = types.ModuleType("snappy.model.snappy_update")
     fake_update_module.TaskGetMonitoredSoftware = FakeTaskGetMonitoredSoftware
@@ -223,7 +199,6 @@ def _import_dashboard_model_module(monkeypatch):
         sys.modules, "pylizlib.qt.handler.operation_domain", fake_operation_domain_module
     )
     monkeypatch.setitem(sys.modules, "snappy.core.snap", fake_snap_module)
-    monkeypatch.setitem(sys.modules, "snappy.domain.data", fake_data_module)
     monkeypatch.setitem(sys.modules, "snappy.model.snappy_update", fake_update_module)
     monkeypatch.setitem(sys.modules, "snappy.view.dashboard", fake_view_module)
     monkeypatch.setitem(sys.modules, "snappy.application.app", fake_app_module)
