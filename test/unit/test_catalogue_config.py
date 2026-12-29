@@ -40,7 +40,7 @@ def test_private_client_state_is_profile_local_and_owner_only(monkeypatch, tmp_p
     monkeypatch.setattr(catalogue_config, "PATH_CATALOGUE_CLIENT_STATE", state_directory)
 
     result = catalogue_config._loader().settings_for(
-        catalogue_config.CatalogueConfiguration(tmp_path, _identity()),
+        loading.CatalogueConfiguration(tmp_path, _identity()),
         SnapshotSettings(),
     )
 
@@ -76,7 +76,7 @@ def test_saved_remote_configuration_contains_path_protocol_source_and_uuid(monke
     monkeypatch.setattr(catalogue_config, "app_settings", settings)
     identity = _identity()
     path = tmp_path / "mounted-share" / "catalogue"
-    configuration = catalogue_config.CatalogueConfiguration(path, identity)
+    configuration = loading.CatalogueConfiguration(path, identity)
 
     catalogue_config.save_catalogue_configuration(configuration)
 
@@ -93,11 +93,9 @@ def test_saved_remote_configuration_contains_path_protocol_source_and_uuid(monke
 def test_existing_remote_catalogue_is_verified_before_permission_probe(monkeypatch, tmp_path):
     path = tmp_path / "catalogue"
     identity = _identity()
-    configuration = catalogue_config.CatalogueConfiguration(path, identity)
+    configuration = loading.CatalogueConfiguration(path, identity)
     events = []
-    prepared = catalogue_config.PreparedCatalogueConfiguration(
-        configuration, object(), SnapshotSettings()
-    )
+    prepared = loading.PreparedCatalogueConfiguration(configuration, object(), SnapshotSettings())
     monkeypatch.setattr(
         loading,
         "get_mount_identity",
@@ -141,7 +139,7 @@ def test_new_remote_selection_provisions_only_during_explicit_configuration(monk
     monkeypatch.setattr(
         catalogue_config,
         "_configuration_from_settings",
-        lambda: catalogue_config.CatalogueConfiguration(tmp_path / "other"),
+        lambda: loading.CatalogueConfiguration(tmp_path / "other"),
     )
     monkeypatch.setattr(
         loading.CatalogueLoader,
@@ -154,8 +152,8 @@ def test_new_remote_selection_provisions_only_during_explicit_configuration(monk
         return identity
 
     monkeypatch.setattr(RemoteCatalogueIdentity, "provision", classmethod(provision))
-    prepared = catalogue_config.PreparedCatalogueConfiguration(
-        catalogue_config.CatalogueConfiguration(path, identity), object(), SnapshotSettings()
+    prepared = loading.PreparedCatalogueConfiguration(
+        loading.CatalogueConfiguration(path, identity), object(), SnapshotSettings()
     )
     monkeypatch.setattr(
         loading.CatalogueLoader,
@@ -175,7 +173,7 @@ def test_new_remote_selection_provisions_only_during_explicit_configuration(monk
 
 def test_remote_errors_are_presented_as_distinct_connection_states(tmp_path):
     identity = _identity()
-    configuration = catalogue_config.CatalogueConfiguration(tmp_path, identity)
+    configuration = loading.CatalogueConfiguration(tmp_path, identity)
     try:
         try:
             raise PermissionError("access denied")
@@ -211,10 +209,10 @@ def test_opening_saved_catalogue_does_not_provision_or_change_remote_identity(
     monkeypatch, tmp_path
 ):
     identity = _identity()
-    configuration = catalogue_config.CatalogueConfiguration(tmp_path, identity)
+    configuration = loading.CatalogueConfiguration(tmp_path, identity)
     settings = SimpleNamespace(client_state_directory=tmp_path / "client-state")
     catalogue = SimpleNamespace(settings=settings, remote_identity=identity)
-    prepared = catalogue_config.PreparedCatalogueConfiguration(configuration, catalogue, settings)
+    prepared = loading.PreparedCatalogueConfiguration(configuration, catalogue, settings)
     monkeypatch.setattr(catalogue_config, "_configuration_from_settings", lambda: configuration)
     monkeypatch.setattr(
         loading.CatalogueLoader, "open_catalogue", lambda *_args, **_kwargs: prepared

@@ -299,12 +299,12 @@ def test_catalogue_path_change_keeps_active_catalogue_when_settings_save_fails(
     import pytest
 
     from snappy.application.app import AppSettings, app_settings
-    from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
-    from snappy.model import setting as setting_module
-    from snappy.model.catalogue.configuration import (
+    from snappy.core.catalogue.configuration import (
         CatalogueConfiguration,
         PreparedCatalogueConfiguration,
     )
+    from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
+    from snappy.model import setting as setting_module
     from snappy.model.setting import SettingModel
 
     option = AppSettings.catalogue_path

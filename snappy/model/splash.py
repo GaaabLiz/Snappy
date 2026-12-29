@@ -6,9 +6,11 @@ from snappy.application.app import (
     app_settings,
     snap_settings,
 )
-from snappy.model.catalogue.configuration import (
+from snappy.core.catalogue.configuration import (
     CatalogueConfiguration,
     PreparedCatalogueConfiguration,
+)
+from snappy.model.catalogue.configuration import (
     configured_catalogue_configuration,
     open_configured_catalogue,
     save_catalogue_configuration,
