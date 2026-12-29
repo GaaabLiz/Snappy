@@ -375,7 +375,7 @@ def test_catalogue_controller(monkeypatch, tmp_path):
     snap = Snapshot("s1", "Snap1", "Original", tags=["test"], data={"visible": "old"})
     catalogue.get_by_id.return_value = snap
 
-    from snappy.model.history import ActionType
+    from snappy.core.history import ActionType
 
     # The create form captures local folders.
     ctrl.view.signal_create_requested.emit()

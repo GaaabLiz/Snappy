@@ -4,9 +4,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 from snappy.application.i18n import tr
+from snappy.core.history import ActionCategory, ActionType
 from snappy.core.snap import Snapshot
 from snappy.model.dashboard import DashboardModel
-from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.model.history import log_action
 from snappy.view.catalogue.associations.paths import ClientPathsDialog
 
 

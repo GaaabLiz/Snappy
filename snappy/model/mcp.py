@@ -15,7 +15,8 @@ from snappy.core.mcp.server import McpHttpServer
 
 if TYPE_CHECKING:
     from snappy.model.dashboard import SnappyData
-from snappy.model.history import ActionCategory, ActionType, log_action
+from snappy.core.history import ActionCategory, ActionType
+from snappy.model.history import log_action
 
 
 class McpModel(QObject):
