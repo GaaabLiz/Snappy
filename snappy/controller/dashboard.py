@@ -23,9 +23,9 @@ from snappy.core.snap import (
     SnapshotOperationUpdate,
 )
 from snappy.domain.data import SnappyData, SnappySnapshotData
+from snappy.model.catalogue.tasks import operation_status
 from snappy.model.dashboard import DashboardModel
 from snappy.model.history import ActionCategory, ActionType, log_action
-from snappy.model.operation import operation_status
 from snappy.model.scripts.shells import shell_profiles
 from snappy.model.self_updater import AutoUpdateController
 from snappy.view.dashboard import DashboardView

@@ -32,6 +32,7 @@ def _import_catalogue_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "snappy.application.app", app_module)
     monkeypatch.setitem(sys.modules, "snappy.application.i18n", i18n_module)
 
+    sys.modules.pop("snappy.model.catalogue.table", None)
     sys.modules.pop("snappy.model.catalogue.model", None)
     import snappy.model.catalogue.model as catalogue_module
 

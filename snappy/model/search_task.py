@@ -13,7 +13,7 @@ from snappy.core.snap import (
     SnapshotSearchReport,
     run_snapshot_operation,
 )
-from snappy.model.operation import operation_status
+from snappy.model.catalogue.tasks import operation_status
 
 
 class SnapSearchTask(Task):

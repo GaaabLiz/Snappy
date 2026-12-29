@@ -11,7 +11,7 @@ from qfluentwidgets import FluentIcon
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.core.snap import SnapshotCatalogue
-from snappy.model.operation import CatalogueTask
+from snappy.model.catalogue.tasks import CatalogueTask
 
 
 class TaskGetMonitoredSoftware(Task):

@@ -9,7 +9,7 @@ from pylizlib.qt.handler.operation_core import Operation
 from pylizlib.qt.handler.operation_domain import OperationInfo
 from pylizlib.qt.handler.operation_runner import OperationRunner, RunnerStatistics
 
-from snappy.model.operation import CatalogueTask
+from snappy.model.catalogue.tasks import CatalogueTask
 
 if TYPE_CHECKING:
     from snappy.core.snap import SnapshotOperationUpdate
