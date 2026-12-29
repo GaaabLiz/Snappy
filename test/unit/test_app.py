@@ -112,7 +112,7 @@ def test_everyone_full_control_switch_is_visible_and_updates_settings(qtbot):
     from PySide6.QtCore import Qt
 
     from snappy.application.app import AppSettings, app_settings, snap_settings
-    from snappy.view.setting import WidgetSettings
+    from snappy.view.settings.page import WidgetSettings
 
     option = AppSettings.install_with_everyone_full_control
     assert option.defaultValue is (sys.platform == "win32")
@@ -140,7 +140,7 @@ def test_everyone_full_control_switch_is_visible_and_updates_settings(qtbot):
 
 def test_search_hidden_items_switch_is_visible_and_updates_settings(qtbot):
     from snappy.application.app import AppSettings, app_settings
-    from snappy.view.setting import WidgetSettings
+    from snappy.view.settings.page import WidgetSettings
 
     option = AppSettings.search_include_hidden
     original = app_settings.get(option)
@@ -172,7 +172,7 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         ExtendedMetadataCopyStrategy,
         VerifiedFileCopyStrategy,
     )
-    from snappy.view.setting import WidgetSettings
+    from snappy.view.settings.page import WidgetSettings
 
     items = (
         AppSettings.copy_strategy,

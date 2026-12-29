@@ -183,7 +183,7 @@ def test_setting_controller(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "snappy.model.catalogue.configuration", catalogue_config_mod)
 
     # Mock View & Model
-    view_mod = types.ModuleType("snappy.view.setting")
+    view_mod = types.ModuleType("snappy.view.settings.page")
 
     class FakeCard:
         def setContent(self, c):
@@ -212,7 +212,7 @@ def test_setting_controller(monkeypatch, tmp_path):
             pass
 
     view_mod.WidgetSettings = FakeView
-    monkeypatch.setitem(sys.modules, "snappy.view.setting", view_mod)
+    monkeypatch.setitem(sys.modules, "snappy.view.settings.page", view_mod)
 
     dash_mod = types.ModuleType("snappy.model.dashboard")
 
