@@ -4,8 +4,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from snappy.core.scripts import ExecutionEngine
 from snappy.core.scripts.execution.contracts import ExecutionObserver
-from snappy.core.scripts.execution.engine import ExecutionEngine
 from snappy.core.scripts.execution.preparation import PreparedExecution
 from snappy.core.scripts.history.store import ExecutionHistory
 from snappy.model.scripts.pool import ExecutionPool
