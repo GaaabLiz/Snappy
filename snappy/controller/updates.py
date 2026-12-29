@@ -24,6 +24,7 @@ from snappy.application.app import (
 )
 from snappy.application.i18n import tr
 from snappy.core.updates import (
+    CheckSchedule,
     GitHubReleaseUpdater,
     ReleaseUpdate,
     install_location_is_writable,
@@ -44,6 +45,7 @@ class AutoUpdateController(QObject):
         super().__init__()
         self._worker: UpdateWorker | None = None
         self._pending_update: tuple[ReleaseUpdate, Path] | None = None
+        self._schedule = CheckSchedule(LAST_CHECK_FILE, CHECK_INTERVAL_SECONDS)
         self._daily_timer = QTimer(self)
         self._daily_timer.setInterval(CHECK_INTERVAL_SECONDS * 1000)
         self._daily_timer.timeout.connect(self._check_if_due)
@@ -86,11 +88,7 @@ class AutoUpdateController(QObject):
     def _check_if_due(self) -> None:
         if not app_settings.get(AppSettings.auto_check_updates):
             return
-        try:
-            last_check = float(LAST_CHECK_FILE.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            last_check = 0
-        if time.time() - last_check >= CHECK_INTERVAL_SECONDS:
+        if self._schedule.due(time.time()):
             self._start_check(manual=False)
 
     def _start_check(self, *, manual: bool) -> None:
@@ -110,8 +108,7 @@ class AutoUpdateController(QObject):
             return
 
         try:
-            UPDATE_DIRECTORY.mkdir(parents=True, exist_ok=True)
-            LAST_CHECK_FILE.write_text(str(time.time()), encoding="utf-8")
+            self._schedule.record_check(time.time())
         except OSError as error:
             self.notification.emit(tr("Update check failed"), str(error), True)
             return
@@ -176,11 +173,8 @@ class AutoUpdateController(QObject):
 
     def _check_failed(self, message: str, manual: bool) -> None:
         logger.warning("Automatic update check failed: {}", message)
-        # Retry after six hours rather than waiting a full day after a network failure.
         try:
-            LAST_CHECK_FILE.write_text(
-                str(time.time() - CHECK_INTERVAL_SECONDS + 6 * 60 * 60), encoding="utf-8"
-            )
+            self._schedule.record_failure(time.time())
         except OSError as error:
             logger.warning("Could not schedule the next update retry: {}", error)
         self.status_changed.emit(tr("Could not check for updates."))
