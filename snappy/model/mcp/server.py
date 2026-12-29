@@ -5,7 +5,6 @@ from contextvars import ContextVar
 from os import name as os_name
 from socket import AF_INET, SO_REUSEADDR, SOCK_STREAM, SOL_SOCKET, socket
 from threading import Thread
-from time import monotonic
 from typing import Annotated, Any, Literal
 
 import uvicorn
@@ -18,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
-from snappy.core.mcp.audit import McpStore
+from snappy.core.mcp.audit import McpStore, record_request
 from snappy.core.mcp.catalogue import MAX_SEARCH_OFFSET, CatalogueReader
 
 HOST = "127.0.0.1"
@@ -30,20 +29,13 @@ def create_protocol(reader: CatalogueReader, store: McpStore, port: int):
     mcp = FastMCP("Snappy", host=HOST, port=port, stateless_http=True, json_response=True)
 
     def invoke(tool: str, action: Callable, *args) -> dict[str, Any]:
-        started = monotonic()
-        identifier = store.start(_client.get(), tool)
-        status = "failed"
         try:
-            result = action(*args)
-            status = "partial" if result.get("partial") else "completed"
-            return result
+            return record_request(store, _client.get(), tool, action, *args)
         except ValueError as error:
             raise ToolError(str(error)) from None
         except Exception as error:
             logger.error("MCP tool {} failed ({})", tool, type(error).__name__)
             raise ToolError("The catalogue request failed. Check Snappy and try again.") from None
-        finally:
-            store.finish(identifier, status, round((monotonic() - started) * 1000))
 
     @mcp.tool(structured_output=True, annotations=READ_ONLY)
     async def list_snapshots(
