@@ -1,98 +1,14 @@
 import sqlite3
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
-from enum import Enum
 
 from loguru import logger
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
 
 from snappy.application.app import HISTORY_DATABASE_FILENAME, PATH_HISTORY
 from snappy.application.i18n import tr
-
-
-class ActionCategory(str, Enum):
-    """
-    Enumeration representing different categories of actions in the application.
-    """
-
-    BACKUPS = "Backups"
-    CATALOGUE = "Catalogue"
-    SEARCH = "Search"
-    DASHBOARD = "Dashboard"
-    SETTINGS = "Settings"
-    HELP = "Help"
-    HOME = "Home"
-    SCRIPTS = "Scripts"
-    MCP = "MCP"
-
-
-class ActionType(str, Enum):
-    """
-    Enumeration representing specific types of actions that can be logged.
-    """
-
-    BACKUP_OPENED_IN_FINDER = "backup.opened.in.finder"
-    BACKUP_CREATED = "backup.created"
-    BACKUP_CREATED_MANUALLY = "backup.created.manually"
-    BACKUP_RESTORED = "backup.restored"
-    BACKUP_DELETED = "backup.deleted"
-    CATALOGUE_CONFIG_DIALOG_OPENED = "catalogue.config.dialog.opened"
-    CATALOGUE_SNAPSHOT_UPDATED = "catalogue.snapshot.updated"
-    CATALOGUE_SNAPSHOT_CREATED = "catalogue.snapshot.created"
-    CATALOGUE_SNAPSHOT_INSTALLED = "catalogue.snapshot.installed"
-    CATALOGUE_SNAPSHOT_DELETED = "catalogue.snapshot.deleted"
-    CATALOGUE_SNAPSHOT_DUPLICATED = "catalogue.snapshot.duplicated"
-    CATALOGUE_SNAPSHOT_EXPORTED = "catalogue.snapshot.exported"
-    CATALOGUE_SNAPSHOTS_IMPORTED = "catalogue.snapshots.imported"
-    CATALOGUE_ASSOCIATED_FOLDERS_EXPORTED = "catalogue.associated.folders.exported"
-    CATALOGUE_EXPORTED = "catalogue.exported"
-    CATALOGUE_INTEGRITY_VERIFIED = "catalogue.integrity.verified"
-    CATALOGUE_LOCAL_FOLDER_MAPPING_SAVED = "catalogue.local.folder.mapping.saved"
-    CATALOGUE_INSTALLED_FOLDERS_DELETED = "catalogue.installed.folders.deleted"
-    CATALOGUE_ASSOCIATED_FOLDERS_UPDATED = "catalogue.associated.folders.updated"
-    SEARCH_SNAPSHOT_REMOVED = "search.snapshot.removed"
-    SEARCH_SAVED_RUN_DELETED = "search.saved.run.deleted"
-    SEARCH_HISTORY_CLEARED = "search.history.cleared"
-    SEARCH_STARTED = "search.started"
-    SEARCH_STOPPED = "search.stopped"
-    SEARCH_COMPLETED = "search.completed"
-    SEARCH_FAILED = "search.failed"
-    SEARCH_PARTIAL = "search.partial"
-    SEARCH_COMPLETED_WITH_ERRORS = "search.completed.with.errors"
-    SEARCH_PAGE_OPENED = "search.page.opened"
-    DASHBOARD_DATA_LOADED = "dashboard.data.loaded"
-    DASHBOARD_REFRESH_STARTED = "dashboard.refresh.started"
-    DASHBOARD_REFRESH_COMPLETED = "dashboard.refresh.completed"
-    DASHBOARD_F5_PRESSED = "dashboard.f5.pressed"
-    DASHBOARD_PAGE_CHANGED = "dashboard.page.changed"
-    DASHBOARD_APPLICATION_STARTED = "dashboard.application.started"
-    SETTINGS_RESTART_CONFIRMED = "settings.restart.confirmed"
-    SETTINGS_CATALOGUE_PATH_CHANGED = "settings.catalogue.path.changed"
-    SETTINGS_BACKUP_PATH_CHANGED = "settings.backup.path.changed"
-    SETTINGS_BACKUP_CLEANED = "settings.backup.cleaned"
-    SETTINGS_CUSTOM_FIELDS_UPDATED = "settings.custom.fields.updated"
-    SETTINGS_ACTION_HISTORY_CLEARED = "settings.action.history.cleared"
-    HELP_CARD_OPENED = "help.card.opened"
-    SCRIPT_CREATED = "script.created"
-    SCRIPT_UPDATED = "script.updated"
-    SCRIPT_DELETED = "script.deleted"
-    SCRIPT_ENABLED = "script.enabled"
-    SCRIPT_DISABLED = "script.disabled"
-    SCRIPT_ORDER_UPDATED = "script.order.updated"
-    SCRIPT_VARIABLES_UPDATED = "script.variables.updated"
-    SCRIPT_COMMANDS_UPDATED = "script.commands.updated"
-    SCRIPT_EXECUTION_SUCCEEDED = "script.execution.succeeded"
-    SCRIPT_EXECUTION_FAILED = "script.execution.failed"
-    SCRIPT_EXECUTION_CANCELLED = "script.execution.cancelled"
-    SCRIPT_STOP_REQUESTED = "script.stop.requested"
-    SCRIPT_IMPORTED = "script.imported"
-    SCRIPT_EXPORTED = "script.exported"
-    MCP_CLIENT_TOKEN_ISSUED = "mcp.client.token.issued"
-    MCP_CLIENT_ACCESS_REVOKED = "mcp.client.access.revoked"
-    MCP_REQUEST_HISTORY_CLEARED = "mcp.request.history.cleared"
-    OPEN = "open"
-    REFRESH = "refresh"
-
+from snappy.core.history import ActionCategory as ActionCategory
+from snappy.core.history import ActionType as ActionType
 
 PATH_ACTION_HISTORY_DB = PATH_HISTORY / HISTORY_DATABASE_FILENAME
 _HIDDEN_ACTION_KEYS = (
