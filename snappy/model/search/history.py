@@ -1,5 +1,6 @@
 """Store local search history and retain the result previews for each run."""
 
+from contextlib import contextmanager
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
@@ -23,7 +24,7 @@ class SearchHistoryModel(QAbstractTableModel):
         else:
             self.path = path
             self.searches_path = self.path.parent / "searches"
-        self._history = SearchHistory(self.path, self.searches_path)
+        self._history = SearchHistory(self.path, self.searches_path, removing=self._removing)
 
     @property
     def runs(self) -> list[SearchRun]:
@@ -97,20 +98,18 @@ class SearchHistoryModel(QAbstractTableModel):
     def load_results(self, run: SearchRun):
         return self._history.load_results(run)
 
-    def delete_run(self, run: SearchRun) -> bool:
-        if not run.can_delete or not any(current is run for current in self.runs):
-            return False
-        self.beginResetModel()
+    @contextmanager
+    def _removing(self, first: int, last: int):
+        self.beginRemoveRows(QModelIndex(), first, last)
         try:
-            return self._history.delete_run(run)
+            yield
         finally:
-            self.endResetModel()
+            self.endRemoveRows()
+
+    def delete_run(self, run: SearchRun) -> bool:
+        return self._history.delete_run(run)
 
     def clear_all(self) -> None:
         if self.active is not None:
             raise RuntimeError(tr("Cannot clear search history while a search is running."))
-        self.beginResetModel()
-        try:
-            self._history.clear_all()
-        finally:
-            self.endResetModel()
+        self._history.clear_all()
