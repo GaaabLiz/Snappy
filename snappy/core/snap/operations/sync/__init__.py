@@ -1,6 +1,5 @@
 """Synchronize stored snapshot associations from their live system directories."""
 
-import hashlib
 import shutil
 import stat
 from collections.abc import Collection
@@ -31,6 +30,7 @@ from snappy.core.snap.storage.journal.metadata import publish_staged_metadata
 from snappy.core.snap.storage.journal.models import ReplacementEntry
 from snappy.core.snap.storage.journal.swaps import publish_replacements
 from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
+from snappy.core.snap.storage.snapshot_identity import confirmed_content_revision
 from snappy.core.snap.storage.transactions import (
     SnapshotTransactionJournal,
     prepare_snapshot_metadata,
@@ -244,11 +244,7 @@ class SnapshotSynchronizer:
                 excluded[0] != root and excluded[0].is_relative_to(root) for root in source_roots
             )
         )
-        revision = None
-        if self.storage.settings.client_state_directory is not None:
-            revision = hashlib.sha256(
-                self.storage.metadata.read_bytes(self.storage.path_snapshot_json)
-            ).hexdigest()
+        revision = confirmed_content_revision(self.storage)
         plan = SnapshotSyncPlan(
             self.storage.path_catalogue,
             self.storage.snapshot.id,

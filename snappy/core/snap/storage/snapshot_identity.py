@@ -6,6 +6,8 @@ identity in an existing staged client-mapping directory before publication.
 Other snapshots acquire an identity when explicitly requested under access.
 """
 
+import hashlib
+import json
 import re
 from pathlib import Path
 from uuid import uuid4
@@ -16,6 +18,19 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 from snappy.core.snap.storage.coordination import verify_catalogue_publication
 from snappy.core.snap.storage.metadata import MetadataFile
 from snappy.core.snap.storage.paths import CLIENT_PATHS_DIRECTORY
+
+
+def confirmed_content_revision(storage) -> str:
+    """Bind a confirmed plan to persisted metadata and the snapshot incarnation."""
+    data = json.loads(storage.metadata.read_bytes(storage.path_snapshot_json))
+    data.pop("date_last_used", None)
+    identity = read_snapshot_identity(storage.path_snapshot)
+    if identity is None:
+        root = storage.path_snapshot.stat()
+        identity = [root.st_dev, root.st_ino, getattr(root, "st_birthtime", None)]
+    payload = json.dumps([identity, data], sort_keys=True).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
 
 _IDENTITY_FILE = ".snapshot-instance"
 

@@ -21,7 +21,6 @@ from snappy.core.snap.operations.backup.service import SnapshotArchiveService
 from snappy.core.snap.operations.install.planning import (
     InstallReplacement,
     build_install_journal_payload,
-    build_installation_plan,
     filter_unchanged_install_entries,
     installation_plan_for,
     plan_install_merge_entries,
@@ -170,11 +169,7 @@ class SnapshotInstaller:
         stored_snapshot = load_snapshot(snap_id)
         storage = SnapshotStorage.for_snapshot(stored_snapshot, path_catalogue, settings)
         if expected_plan is not None:
-            current = (
-                installation_plan_for(storage, clear_destination)
-                if settings.client_state_directory is not None
-                else build_installation_plan(stored_snapshot, path_catalogue, clear_destination)
-            )
+            current = installation_plan_for(storage, clear_destination)
             if (
                 current.snapshot_id != expected_plan.snapshot_id
                 or current.associations != expected_plan.associations

@@ -1,6 +1,5 @@
 """Plan installation and prepare the copies before publication."""
 
-import hashlib
 import os
 import shutil
 import stat
@@ -23,6 +22,7 @@ from snappy.core.snap.storage.client_paths import mapped_paths_for
 from snappy.core.snap.storage.context import SnapshotStorage
 from snappy.core.snap.storage.destinations import validate_destructive_destinations
 from snappy.core.snap.storage.journal.models import ReplacementEntry
+from snappy.core.snap.storage.snapshot_identity import confirmed_content_revision
 from snappy.core.snap.storage.tree import assert_no_symlinks, is_link_or_junction
 
 
@@ -63,11 +63,7 @@ def installation_plan_for(
     validate_install_destinations(
         snapshot, storage.path_catalogue, storage.settings.backup_path, paths=paths
     )
-    revision = (
-        hashlib.sha256(storage.metadata.read_bytes(storage.path_snapshot_json)).hexdigest()
-        if paths is not None
-        else None
-    )
+    revision = confirmed_content_revision(storage)
     return build_installation_plan(
         snapshot, storage.path_catalogue, clear_destination, paths=paths, revision=revision
     )

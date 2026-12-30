@@ -257,10 +257,10 @@ def test_confirmed_install_checks_existing_target_again(snapshot_workspace: Path
     assert source.read_text(encoding="utf-8") == "local file"
 
 
-def test_confirmed_install_uses_current_capture_with_an_older_model(
+def test_confirmed_install_requires_new_plan_after_sync(
     snapshot_workspace: Path,
 ) -> None:
-    """Use the current stored manifest when the confirmed destinations still match."""
+    """Invalidate the plan after recapture even when the destinations still match."""
     source = make_source(snapshot_workspace, "install-current")
     file = source / "readme.txt"
     catalogue = SnapshotCatalogue(snapshot_workspace / "catalogue", SnapshotSettings())
@@ -273,6 +273,10 @@ def test_confirmed_install_uses_current_capture_with_an_older_model(
     file.write_text("updated capture", encoding="utf-8")
     catalogue.sync_with_result(older_snapshot.id)
     file.write_text("live version", encoding="utf-8")
+    with pytest.raises(ValueError, match="snapshot changed"):
+        catalogue.install_with_result(older_snapshot, expected_plan=confirmed)
+    assert file.read_text(encoding="utf-8") == "live version"
+    confirmed = catalogue.get_installation_plan(older_snapshot.id, clear_destination=True)
     catalogue.install_with_result(older_snapshot, expected_plan=confirmed)
 
     current = catalogue.get_by_id(older_snapshot.id)
