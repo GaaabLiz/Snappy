@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import mkdtemp
 
-from pylizlib.core.os.archives.zip import ZipExtractionCancelled, extract_zip
+from pylizlib.core.os.archives.zip import ZipExtractionCancelled
 from pylizlib.core.os.archives.zip.validation import validate_zip_archive
 from pylizlib.core.os.filesystem.durability import rename_and_sync
 from pylizlib.core.os.filesystem.locking import FileLock
@@ -19,6 +19,7 @@ from snappy.core.scripts.recovery.tree_publication import (
     capture_destination,
     publish_tree,
 )
+from snappy.core.snap.storage.archives import extract_zip
 
 
 @dataclass(frozen=True)
