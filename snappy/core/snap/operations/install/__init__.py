@@ -319,7 +319,10 @@ class SnapshotInstaller:
                 if clear_destination
                 else plan_install_merge_entries(replacements)
             )
-            entries = filter_unchanged_install_entries(entries)
+            changed = filter_unchanged_install_entries(entries)
+            changed_ids = {id(entry) for entry in changed}
+            unchanged = [entry for entry in entries if id(entry) not in changed_ids]
+            entries = changed
             journal.update_payload(entries=entries)
             if backup_path is not None and any(entry["had_original"] for entry in entries):
                 archive = SnapshotArchiveService(self.storage)
@@ -374,6 +377,11 @@ class SnapshotInstaller:
                     raise ValueError(
                         f"Installation destination changed during publication: {entry['path']}"
                     )
+            if filter_unchanged_install_entries(unchanged):
+                raise ValueError(
+                    "An unchanged installation entry was modified during installation. "
+                    "Review the destination and try again."
+                )
             journal.set_state("commit_decided")
         except Exception as error:
             logger.exception(
