@@ -173,6 +173,7 @@ class SnapshotInstaller:
         snap_id = snap.id if isinstance(snap, Snapshot) else snap
         stored_snapshot = load_snapshot(snap_id)
         storage = SnapshotStorage.for_snapshot(stored_snapshot, path_catalogue, settings)
+        current = None
         if expected_plan is not None:
             current = installation_plan_for(storage, clear_destination)
             if (
@@ -183,6 +184,9 @@ class SnapshotInstaller:
             if current.revision != expected_plan.revision:
                 raise ValueError("The snapshot changed. Review the installation and try again.")
 
+            if current.destination_identities != expected_plan.destination_identities:
+                raise ValueError("The installation destinations changed. Review the confirmation.")
+
         # The caller may hold a model loaded before the snapshot was updated.
         # Installation must use the persisted manifest that matches on-disk data.
         backup = cls(storage).install(
@@ -191,6 +195,7 @@ class SnapshotInstaller:
             progress_callback=progress_callback,
             message_callback=message_callback,
             backup_path=settings.backup_path if settings.bck_before_install_enabled else None,
+            **({"confirmed_plan": current} if current is not None else {}),
         )
         if isinstance(snap, Snapshot):
             snap.date_last_used = stored_snapshot.date_last_used
@@ -205,6 +210,7 @@ class SnapshotInstaller:
         message_callback=None,
         *,
         backup_path: Path | None = None,
+        confirmed_plan: SnapshotInstallationPlan | None = None,
     ) -> Path | None:
         """Installs the snapshot's contents to their original locations on the filesystem.
         Copies are prepared and verified in staging before live destinations are replaced or merged.
@@ -250,7 +256,7 @@ class SnapshotInstaller:
         self.storage.snapshot.validate()
         self.storage.root_path()
         recover_storage_transactions(self.storage)
-        plan = installation_plan_for(self.storage, clear_destination)
+        plan = confirmed_plan or installation_plan_for(self.storage, clear_destination)
 
         win32security, con = self._permission_backend(enable_everyone_full_control)
 
@@ -271,6 +277,8 @@ class SnapshotInstaller:
         replacements = plan_install_replacements(
             self.storage.snapshot, paths=dict(plan.associations)
         )
+        if tuple(item.original_identity for item in replacements) != plan.destination_identities:
+            raise ValueError("The installation destinations changed. Review the confirmation.")
         staging_roots = [replacement.staging_dir for replacement in replacements]
         journal_payload = build_install_journal_payload(
             replacements, staging_roots, clear_destination

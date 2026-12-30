@@ -92,20 +92,22 @@ def build_installation_plan(
     Returns:
         SnapshotInstallationPlan: Ordered paths bound to the selected catalogue, snapshot and mode.
     """
+    associations = tuple(
+        (
+            association.folder_id,
+            paths[association.folder_id]
+            if paths is not None
+            else Path(association.original_path).absolute(),
+        )
+        for association in snapshot.directories
+    )
     return SnapshotInstallationPlan(
         catalogue_path,
         snapshot.id,
-        tuple(
-            (
-                association.folder_id,
-                paths[association.folder_id]
-                if paths is not None
-                else Path(association.original_path).absolute(),
-            )
-            for association in snapshot.directories
-        ),
+        associations,
         clear_destination,
         revision,
+        tuple(observe_install_root(path) for _, path in associations),
     )
 
 

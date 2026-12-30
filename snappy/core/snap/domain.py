@@ -595,6 +595,7 @@ class SnapshotInstallationPlan:
     associations: tuple[tuple[str, Path], ...]
     clear_destination: bool
     revision: str | None = None
+    destination_identities: tuple[tuple[int, int, int | None] | None, ...] = ()
 
     @property
     def paths(self) -> list[Path]:
