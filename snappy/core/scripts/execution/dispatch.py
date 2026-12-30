@@ -238,6 +238,10 @@ class ActionDispatcher:
             protected=self.protected(),
             locks=self.history.locks,
         )
+        if value.recovery_path is not None:
+            ExecutionPublications(self.history).retained_source_entries(
+                value.recovery_path, reconcile=True
+            )
         return value
 
     def _local_copy(self, action, task):

@@ -336,13 +336,15 @@ def run_local_replacement(
             )
             if retained is not None and previous.exists():
                 recovery_path = previous
+                if publications is not None:
+                    publications.retained_source_entries(previous, reconcile=True)
         finally:
             if not publishing:
                 shutil.rmtree(stage, ignore_errors=True)
     return LocalReplacementResult(target, recovery_path)
 
 
-def restore_retained_tree_version(version_id, task, *, protected, locks):
+def restore_retained_tree_version(version_id, task, *, protected, locks, publications=None):
     """Publish one selected retained entry while retaining the current destination."""
     version = retained_tree_version(locks, version_id)
     if (
@@ -366,6 +368,7 @@ def restore_retained_tree_version(version_id, task, *, protected, locks):
         locks=locks,
         allow_kind_change=True,
         restore_recovery=True,
+        publications=publications,
     )
 
 

@@ -17,6 +17,7 @@ from snappy.core.scripts.recovery.tree_publication import (
     recover_tree_publications,
     tree_publication_affects_path,
 )
+from snappy.core.scripts.recovery.tree_versions import retained_tree_versions
 
 
 def run_maintenance(
@@ -50,6 +51,13 @@ def run_maintenance(
         )
     )
     publications = ExecutionPublications(history)
+    if not tree_recovery_globally_unsafe:
+        try:
+            for version in retained_tree_versions(history.locks):
+                if version.status == "valid" and version.recovery_path is not None:
+                    publications.retained_source_entries(version.recovery_path, reconcile=True)
+        except (OSError, ValueError, FileLockBusyError):
+            tree_recovery_globally_unsafe = True
 
     def safe_to_cleanup(run_id, path):
         return (

@@ -311,6 +311,7 @@ class RecoveryController:
                                 *getattr(self.service, "storage_paths", ()),
                             ),
                             locks=self.history.locks,
+                            publications=ExecutionPublications(self.history),
                         )
 
                     self.submit(
