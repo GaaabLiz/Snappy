@@ -167,11 +167,11 @@ class CatalogueReader:
         context = self._active()
         return self._snapshot_page(context, context.snapshots, offset, limit)
 
-    def get_summary(self, tag_limit: int, backup_limit: int) -> dict:
-        context = self._active()
+    @staticmethod
+    def _ranked_tags(snapshots: Iterable[Snapshot]) -> list[dict]:
         counts: Counter[str] = Counter()
         labels: dict[str, str] = {}
-        for snapshot in context.snapshots:
+        for snapshot in snapshots:
             snapshot_tags = set()
             for value in snapshot.tags:
                 label = value.strip()
@@ -182,13 +182,26 @@ class CatalogueReader:
             counts.update(snapshot_tags)
 
         ranked = sorted(counts, key=lambda key: (-counts[key], key))
+        return [{"tag": labels[key], "snapshot_count": counts[key]} for key in ranked]
+
+    def list_tags(self, offset: int, limit: int) -> dict:
+        context = self._active()
+        tags = self._ranked_tags(context.snapshots)
+        return {
+            "tags": tags[offset : offset + limit],
+            "total": len(tags),
+            "next_offset": offset + limit if offset + limit < len(tags) else None,
+            "partial": bool(context.unreadable_ids),
+            "unreadable_snapshot_ids": list(context.unreadable_ids),
+        }
+
+    def get_summary(self, tag_limit: int, backup_limit: int) -> dict:
+        context = self._active()
         backups = [backup for backup in context.backups or () if backup.is_identified_backup]
         return {
             "snapshot_count": len(context.snapshots),
             "unreadable_snapshot_ids": list(context.unreadable_ids),
-            "top_tags": [
-                {"tag": labels[key], "snapshot_count": counts[key]} for key in ranked[:tag_limit]
-            ],
+            "top_tags": self._ranked_tags(context.snapshots)[:tag_limit],
             "backup_count": len(backups) if context.backups is not None else None,
             "recent_backups": [_backup_metadata(backup) for backup in backups[:backup_limit]],
             "partial": bool(context.unreadable_ids) or context.backups is None,

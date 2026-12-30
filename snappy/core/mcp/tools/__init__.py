@@ -10,12 +10,14 @@ from snappy.core.mcp.tools.install_snapshot import InstallSnapshotTool
 from snappy.core.mcp.tools.list_snapshot_backups import ListSnapshotBackupsTool
 from snappy.core.mcp.tools.list_snapshot_files import ListSnapshotFilesTool
 from snappy.core.mcp.tools.list_snapshots import ListSnapshotsTool
+from snappy.core.mcp.tools.list_tags import ListTagsTool
 from snappy.core.mcp.tools.search_snapshot_content import SearchSnapshotContentTool
 from snappy.core.mcp.tools.search_snapshot_metadata import SearchSnapshotMetadataTool
 from snappy.core.mcp.tools.verify_snapshot_integrity import VerifySnapshotIntegrityTool
 
 TOOL_TYPES: tuple[type[McpTool], ...] = (
     ListSnapshotsTool,
+    ListTagsTool,
     GetCatalogueSummaryTool,
     GetCatalogueHealthTool,
     GetMcpActivityTool,

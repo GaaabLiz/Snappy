@@ -296,6 +296,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             exposed = {tool.name: tool for tool in tools.tools}
                             assert set(exposed) == {
                                 "list_snapshots",
+                                "list_tags",
                                 "get_snapshot",
                                 "get_catalogue_summary",
                                 "get_catalogue_health",
@@ -519,11 +520,25 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             )
                             assert response.isError
                             assert "requires the Snappy dashboard" in response.content[0].text
+                            tags = await session.call_tool("list_tags", {"limit": 1})
+                            assert not tags.isError, tags.content
+                            first_tags = tags.structuredContent
+                            assert first_tags["tags"] == [{"tag": "Lavoro", "snapshot_count": 2}]
+                            assert first_tags["total"] == 2
+                            assert first_tags["partial"] is True
+                            tags = await session.call_tool(
+                                "list_tags", {"offset": first_tags["next_offset"], "limit": 1}
+                            )
+                            assert tags.structuredContent["tags"] == [
+                                {"tag": "Urgente", "snapshot_count": 1}
+                            ]
+                            assert tags.structuredContent["next_offset"] is None
+
                             activity = await session.call_tool("get_mcp_activity", {"limit": 1})
                             assert not activity.isError, activity.content
                             report = activity.structuredContent
-                            assert report["recent_requests"][0]["tool"] == "install_snapshot"
-                            assert report["recent_requests"][0]["status"] == "failed"
+                            assert report["recent_requests"][0]["tool"] == "list_tags"
+                            assert report["recent_requests"][0]["status"] == "partial"
                             assert "client" not in report["recent_requests"][0]
                             assert report["requests_by_tool"]["list_snapshots"] == 2
                             assert "get_mcp_activity" not in report["requests_by_tool"]
@@ -535,6 +550,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
         history = {(row[2], row[3]) for row in rows}
         assert {tool for tool, _ in history} == {
             "list_snapshots",
+            "list_tags",
             "get_snapshot",
             "get_catalogue_summary",
             "list_snapshot_files",
@@ -609,7 +625,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 12
+    assert len(cards) == 13
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -703,7 +719,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 12
+        assert len(controller.view.findChildren(McpToolCard)) == 13
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)

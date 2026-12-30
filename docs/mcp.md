@@ -13,6 +13,7 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | --- | --- |
 | `list_snapshots` | Read the catalogue shown in Snappy, using `limit` and `offset` to page through it. |
 | `get_mcp_activity` | Summarize tool usage from the newest 500 audit records within 90 days. Set `limit` to control how many recent requests are shown. |
+| `list_tags` | List tags by snapshot count, with `limit`, `offset` and `next_offset` for pagination. Counts use the last dashboard refresh. |
 | `get_catalogue_health` | Check catalogue access and unreadable snapshot metadata now, alongside the last dashboard refresh. |
 | `get_catalogue_summary` | Read the snapshot count, most-used tags, and newest backups from the same dashboard refresh. |
 | `get_snapshot` | Read the details of a snapshot by ID, including its associated folders and custom fields. |
