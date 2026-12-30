@@ -4,7 +4,8 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from copy import copy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -36,6 +37,7 @@ class CatalogueContext:
     regex_timeout: float
     max_results: int
     backups: tuple[SnapshotBackupInfo, ...] | None = None
+    refreshed_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     @classmethod
     def capture(
@@ -128,6 +130,37 @@ class CatalogueReader:
                 return self._context is context
 
         return self._install(snapshot_id, is_current)
+
+    def get_health(self) -> dict:
+        context = self._active()
+        last_refresh = {
+            "refreshed_at": context.refreshed_at.isoformat(),
+            "readable_snapshot_count": len(context.snapshots),
+            "unreadable_snapshot_ids": list(context.unreadable_ids),
+            "backup_inventory_available": context.backups is not None,
+        }
+        live: dict
+        try:
+            if not context.path.is_dir():
+                raise FileNotFoundError
+            catalogue = SnapshotCatalogue(
+                context.path, context.settings, remote_identity=context.remote_identity
+            )
+            count, unreadable = catalogue.inspect_snapshot_metadata()
+        except SnapshotBusyError:
+            live = {"status": "busy"}
+        except (OSError, ValueError, RuntimeError) as error:
+            live = {"status": "unavailable", "error_type": type(error).__name__}
+        else:
+            live = {
+                "status": "degraded" if unreadable else "ok",
+                "readable_snapshot_count": count,
+                "unreadable_snapshot_ids": list(unreadable),
+            }
+        if self._active() is not context:
+            raise ValueError("The catalogue changed during the health check. Try again.")
+        live["checked_at"] = datetime.now(timezone.utc).isoformat()
+        return {"live": live, "last_refresh": last_refresh, "partial": live["status"] != "ok"}
 
     def list_snapshots(self, offset: int, limit: int) -> dict:
         context = self._active()

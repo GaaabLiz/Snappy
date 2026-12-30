@@ -511,6 +511,13 @@ class SnapshotCatalogue:
                 strict=strict, require_complete=require_complete
             )
 
+    def inspect_snapshot_metadata(self) -> tuple[int, tuple[str, ...]]:
+        """Read published metadata under the catalogue lock without scanning backups."""
+        with self._access(write=False):
+            unreadable: list[tuple[Path, str]] = []
+            snapshots = self._reader().load_catalogue_snapshots(unreadable_snapshots=unreadable)
+            return len(snapshots), tuple(sorted({path.name for path, _ in unreadable}))
+
     def get_overview(self) -> SnapshotCatalogueView:
         """Read dashboard data with a single exclusive view of the catalogue.
 

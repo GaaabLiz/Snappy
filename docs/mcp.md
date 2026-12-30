@@ -12,6 +12,7 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | Tool | Purpose |
 | --- | --- |
 | `list_snapshots` | Read the catalogue shown in Snappy, using `limit` and `offset` to page through it. |
+| `get_catalogue_health` | Check catalogue access and unreadable snapshot metadata now, alongside the last dashboard refresh. |
 | `get_catalogue_summary` | Read the snapshot count, most-used tags, and newest backups from the same dashboard refresh. |
 | `get_snapshot` | Read the details of a snapshot by ID, including its associated folders and custom fields. |
 | `list_snapshot_files` | List a snapshot’s stored folders and files by `snapshot_id`, using `limit` and `offset` to page through them. |
@@ -32,6 +33,10 @@ Tag usage counts each tag once per snapshot and groups case variants. Backups ar
 by their creation date and follow the dashboard's backup count, which counts identified
 backups and excludes exports. Use `tag_limit` and `backup_limit` to control the lists.
 An unavailable backup inventory yields a null backup count and a partial summary.
+
+The health check separates a live metadata scan from the last successful dashboard refresh.
+The live check can report `ok`, `degraded`, `busy` or `unavailable`. It checks catalogue
+access and snapshot metadata. The backup inventory status comes from the dashboard refresh.
 
 Metadata search uses the last successful dashboard refresh and combines the supplied filters.
 Text matching ignores case, and each requested tag must match a complete stored tag.

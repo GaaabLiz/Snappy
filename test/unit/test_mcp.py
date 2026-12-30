@@ -227,6 +227,28 @@ def test_snapshot_backup_listing_marks_unavailable_inventory(tmp_path):
     }
 
 
+def test_catalogue_health_distinguishes_live_from_cached_results(tmp_path):
+    reader = _reader(tmp_path)
+    assert reader.get_health()["live"]["status"] == "ok"
+    (tmp_path / "catalogue" / "new-broken").mkdir()
+
+    result = reader.get_health()
+    assert result["live"]["status"] == "degraded"
+    assert result["live"]["unreadable_snapshot_ids"] == ["new-broken"]
+    assert result["last_refresh"]["unreadable_snapshot_ids"] == ["broken"]
+
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    with ThreadPoolExecutor() as worker, catalogue._access(write=True):
+        result = worker.submit(reader.get_health).result(timeout=5)
+        assert result["live"]["status"] == "busy"
+        assert result["partial"] is True
+
+    catalogue.path_catalogue.rename(tmp_path / "moved")
+    result = reader.get_health()
+    assert result["live"]["status"] == "unavailable"
+    assert result["last_refresh"]["readable_snapshot_count"] == 1
+
+
 def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
     reader = _reader(tmp_path, include_second=True)
     store = McpStore(tmp_path / "audit.db")
@@ -266,6 +288,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 "list_snapshots",
                                 "get_snapshot",
                                 "get_catalogue_summary",
+                                "get_catalogue_health",
                                 "list_snapshot_files",
                                 "list_snapshot_backups",
                                 "search_snapshot_content",
@@ -565,7 +588,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 9
+    assert len(cards) == 10
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -659,7 +682,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 9
+        assert len(controller.view.findChildren(McpToolCard)) == 10
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)
