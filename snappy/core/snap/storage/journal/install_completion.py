@@ -2,11 +2,19 @@
 
 import hashlib
 import json
+import os
+import stat
 from datetime import datetime
 from pathlib import Path
 
+from pylizlib.core.os.paths.safety import assert_no_link_components
+
 from snappy.core.snap.storage.context import SnapshotStorage
-from snappy.core.snap.storage.install_registry import InstalledCopy, InstalledCopyRegistry
+from snappy.core.snap.storage.install_registry import (
+    InstalledCopy,
+    InstalledCopyRegistry,
+    installed_root_identity,
+)
 from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
 
 
@@ -78,3 +86,30 @@ def complete_local_install(
         )
         current = proposed
     storage.snapshot.date_last_used = current
+
+
+def finalize_installed_root_modes(data: dict) -> None:
+    """Apply the captured ordinary modes only after new merge roots are committed."""
+    if os.name != "posix":
+        return
+    for entry in data.get("installed_destinations", ()):
+        if "root_mode" not in entry:
+            continue
+        mode = entry["root_mode"]
+        if type(mode) is not int or not 0 <= mode <= 0o777:
+            raise ValueError("Invalid mode for a newly installed directory.")
+        path = Path(entry["path"])
+        assert_no_link_components(path)
+        expected = tuple(entry["root_identity"])
+        if installed_root_identity(path) != expected:
+            raise ValueError(f"Installation destination changed: {path}")
+        if stat.S_IMODE(path.lstat().st_mode) == mode:
+            continue
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            metadata = os.fstat(fd)
+            if (metadata.st_dev, metadata.st_ino) != expected[:2]:
+                raise ValueError(f"Installation destination changed: {path}")
+            os.fchmod(fd, mode)
+        finally:
+            os.close(fd)

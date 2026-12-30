@@ -3463,6 +3463,12 @@ _translations: dict[str, dict[str, str]] = {
     "This snapshot entry could not be read: {reason}": {
         "it": "Impossibile leggere questa voce dello snapshot: {reason}"
     },
+    "Installed locally": {"it": "Installato localmente"},
+    "The folders were installed. Snappy will retry applying the directory "
+    "permissions when the catalogue is opened again.": {
+        "it": "Le cartelle sono state installate. Snappy riproverà ad applicare i permessi "
+        "delle cartelle alla prossima apertura del catalogo."
+    },
     "Installed locally; shared update pending": {
         "it": "Installato localmente; aggiornamento condiviso in attesa"
     },

@@ -1,5 +1,7 @@
 """Staged snapshot installation and top-level merge."""
 
+import os
+import stat
 from collections.abc import Callable, Collection
 from datetime import datetime
 from pathlib import Path
@@ -42,6 +44,7 @@ from snappy.core.snap.storage.install_registry import (
 )
 from snappy.core.snap.storage.journal.install_completion import (
     complete_local_install,
+    finalize_installed_root_modes,
     installation_revision,
 )
 from snappy.core.snap.storage.journal.metadata import publish_staged_metadata
@@ -401,6 +404,12 @@ class SnapshotInstaller:
             raise
 
         report_phase(SnapshotOperationPhase.FINALIZING)
+        try:
+            finalize_installed_root_modes(journal.payload["payload"])
+        except (OSError, ValueError) as error:
+            failure = SnapshotInstallMetadataError(None, None)
+            failure.metadata_field = "root_mode"
+            raise failure from error
         if local_scope is None:
             self._complete_install_metadata(journal, metadata_info, last_used, previous_date)
         else:
@@ -492,13 +501,15 @@ class SnapshotInstaller:
             for entry in entries
             if clear_destination
         }
-        identities = {}
+        observations = {}
         for replacement in replacements:
             path = replacement.install_loc
             if clear_destination:
                 path.parent.mkdir(parents=True, exist_ok=True)
             elif not replacement.had_original:
-                path.mkdir(parents=True, exist_ok=False)
+                path.mkdir(
+                    parents=True, mode=0o700 if os.name == "posix" else 0o777, exist_ok=False
+                )
             staged = published_roots.get(path)
             if staged is not None:
                 identity = installed_root_identity(staged)
@@ -506,12 +517,17 @@ class SnapshotInstaller:
                 identity = replacement.original_identity
             else:
                 identity = installed_root_identity(path)
-            identities[path] = list(identity)
+            observation = {"root_identity": list(identity)}
+            if os.name == "posix" and not clear_destination and not replacement.had_original:
+                observation["root_mode"] = (
+                    stat.S_IMODE(replacement.staging_dir.stat().st_mode) & 0o777
+                )
+            observations[path] = observation
         journal.update_payload(
             installed_destinations=[
                 {
                     **entry,
-                    "root_identity": identities[Path(entry["path"])],
+                    **observations[Path(entry["path"])],
                 }
                 for entry in journal.payload["payload"]["installed_destinations"]
             ]
@@ -522,7 +538,11 @@ class SnapshotInstaller:
             """Check the root of this replacement immediately before its swap."""
             destination = Path(entry["destination"])
             root = destination if clear_destination else destination.parent
-            expected = original_roots[root] if clear_destination else tuple(identities[root])
+            expected = (
+                original_roots[root]
+                if clear_destination
+                else tuple(observations[root]["root_identity"])
+            )
             if observe_install_root(root) != expected:
                 raise ValueError(f"Installation destination changed: {root}")
 

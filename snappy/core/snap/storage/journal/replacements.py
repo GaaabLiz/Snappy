@@ -11,7 +11,10 @@ from pylizlib.core.os.paths.safety import assert_no_link_components
 
 from snappy.core.snap.domain import validate_directory_component
 from snappy.core.snap.storage.install_registry import InstalledCopy, InstalledCopyRegistry
-from snappy.core.snap.storage.journal.install_completion import complete_local_install
+from snappy.core.snap.storage.journal.install_completion import (
+    complete_local_install,
+    finalize_installed_root_modes,
+)
 from snappy.core.snap.storage.journal.metadata import (
     _publish_new_metadata,
     _restore_old_metadata,
@@ -725,6 +728,8 @@ def recover_replacements(
                 data.get("entries", []),
             )
         if state == "commit_decided":
+            if operation == "install":
+                finalize_installed_root_modes(data)
             if operation == "install" and data.get("local_install") is True:
                 complete_local_install(
                     storage,

@@ -143,7 +143,18 @@ class DashboardModel(QObject):
             if failed:
                 error = stats.get_first_error()
                 logger.error(f"Error during {op_name}: {error}")
-                if isinstance(error, SnapshotInstallMetadataError):
+                if (
+                    isinstance(error, SnapshotInstallMetadataError)
+                    and error.metadata_field == "root_mode"
+                ):
+                    self.signal_on_heavy_operation_warning.emit(
+                        tr("Installed locally"),
+                        tr(
+                            "The folders were installed. Snappy will retry applying the directory "
+                            "permissions when the catalogue is opened again."
+                        ),
+                    )
+                elif isinstance(error, SnapshotInstallMetadataError):
                     self.signal_on_heavy_operation_warning.emit(
                         tr("Installed locally; shared update pending"),
                         tr(
