@@ -23,6 +23,7 @@ from snappy.controller.setting import SettingController
 from snappy.controller.updates import AutoUpdateController
 from snappy.core.snap import (
     SnapshotCatalogue,
+    SnapshotInstallMetadataError,
     SnapshotOperationPhase,
     SnapshotOperationUpdate,
 )
@@ -101,7 +102,7 @@ class DashboardController:
             self.searcher.clear_search_history
         )
         self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)
-        self.mcp = McpController(self.view)
+        self.mcp = McpController(self.view, install=self._install_mcp_snapshot)
         self.settings.view.mcp_controller = self.mcp
         self._operation_views = (
             self.home.view,
@@ -111,6 +112,7 @@ class DashboardController:
             self.backup.view,
             self.help.view,
             self.settings.view,
+            self.mcp.view,
         )
 
         self.view.addSubInterface(
@@ -189,7 +191,11 @@ class DashboardController:
         if not waiting:
             self._script_install_timer.stop()
             return
-        if self._script_install_active or self.model.operation_active:
+        if (
+            self._script_install_active
+            or self.model.operation_active
+            or self.catalogue.installation.active
+        ):
             return
 
         node, on_done, is_active, script_chain = self._script_install_queue.popleft()
@@ -212,14 +218,43 @@ class DashboardController:
             on_done(ValueError(tr("The selected catalogue is unavailable")))
             return
 
+        self._begin_catalogue_install(catalogue, node.snapshot_id, on_done, is_active, script_chain)
+
+    def _install_mcp_snapshot(self, snapshot_id, on_done, is_active):
+        if self._script_install_active or self.catalogue.installation.active:
+            on_done(ValueError(tr("Another snapshot installation is already in progress.")))
+            return
+
+        def complete(error=None, *, cancelled=False):
+            def report():
+                on_done(error, cancelled=cancelled)
+
+            installed = not cancelled and (
+                error is None or isinstance(error, SnapshotInstallMetadataError)
+            )
+            if installed and self.model.operation_active:
+                # The shared install workflow starts its refresh before calling back.
+                self.model.signal_on_update_complete.connect(
+                    report, Qt.ConnectionType.SingleShotConnection
+                )
+            else:
+                report()
+
+        self._begin_catalogue_install(self.model.snap_catalogue, snapshot_id, complete, is_active)
+
+    def _begin_catalogue_install(self, catalogue, snapshot_id, on_done, is_active, script_chain=()):
+        """Resolve the current snapshot before entering the catalogue menu's install workflow."""
+
         def lookup():
-            snapshot = catalogue.get_by_id(node.snapshot_id)
+            snapshot = catalogue.get_by_id(snapshot_id)
             if snapshot is None:
                 raise ValueError(tr("The selected snapshot is unavailable"))
             return snapshot
 
         def install(snapshot):
-            if self.model.snap_catalogue is not catalogue:
+            if not is_active():
+                on_done(None, cancelled=True)
+            elif self.model.snap_catalogue is not catalogue:
                 on_done(ValueError(tr("The selected catalogue changed while waiting")))
             else:
                 try:

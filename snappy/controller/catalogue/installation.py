@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -28,46 +28,93 @@ if TYPE_CHECKING:
 @dataclass
 class InstallationController:
     catalogue: "CatalogueController"
+    active: bool = field(default=False, init=False)
 
     def install_snapshot(
         self, snap: Snapshot, *, on_done=None, is_active=lambda: True, script_chain=()
     ):
         """Map this profile's folders, then prepare the installation confirmation."""
-        catalogue = self.catalogue.dash_model.snap_catalogue
-        if on_done and not is_active():
-            on_done(None, cancelled=True)
+        if not is_active():
+            if on_done:
+                on_done(None, cancelled=True)
             return
-        incomplete = (lambda error: on_done(error, cancelled=error is None)) if on_done else None
-        ensure_client_paths(
+        if self.active:
+            error = ValueError(tr("Another snapshot installation is already in progress."))
+            if on_done:
+                on_done(error)
+            else:
+                UiUtils.show_message(tr("Installation error"), str(error))
+            return
+
+        catalogue = self.catalogue.dash_model.snap_catalogue
+        self.active = True
+        finished = False
+
+        def complete(error=None, *, cancelled=False):
+            nonlocal finished
+            if finished:
+                return
+            finished = True
+            self.active = False
+            if on_done:
+                if cancelled:
+                    on_done(None, cancelled=True)
+                else:
+                    on_done(error)
+
+        def incomplete(error):
+            complete(error, cancelled=error is None)
+
+        def run_step(func, *args, **kwargs):
+            try:
+                func(*args, **kwargs)
+            except Exception as error:
+                if finished:
+                    raise
+                complete(error)
+                UiUtils.show_message(tr("Installation error"), str(error))
+
+        def prepare(_paths):
+            if is_active():
+                run_step(
+                    self._prepare_snapshot_install,
+                    snap,
+                    catalogue,
+                    complete,
+                    is_active,
+                    script_chain,
+                    run_step,
+                )
+            else:
+                incomplete(None)
+
+        run_step(
+            ensure_client_paths,
             self.catalogue.dash_model,
             self.catalogue.view,
             snap,
-            lambda _paths: self._prepare_snapshot_install(
-                snap, catalogue, on_done, is_active, script_chain
-            ),
+            prepare,
             on_incomplete=incomplete,
             is_active=is_active,
         )
 
     def _prepare_snapshot_install(
-        self, snap: Snapshot, catalogue, on_done, is_active, script_chain
+        self, snap: Snapshot, catalogue, complete, is_active, script_chain, run_step
     ):
         """Read and validate the mapped destinations before confirming installation."""
         logger.debug(f"Installation requested for {snap.name}")
 
-        incomplete = (lambda error: on_done(error, cancelled=error is None)) if on_done else None
+        def incomplete(error):
+            complete(error, cancelled=error is None)
 
         def confirm(confirmed: SnapshotInstallationPlan):
             if not is_active():
-                if incomplete:
-                    incomplete(None)
+                incomplete(None)
                 return
             if self.catalogue.dash_model.snap_catalogue is not catalogue:
                 error = ValueError(tr("The selected catalogue changed while waiting"))
-                if incomplete:
-                    incomplete(error)
-                else:
-                    UiUtils.show_message(tr("Installation error"), str(error))
+                incomplete(error)
+                UiUtils.show_message(tr("Installation error"), str(error))
                 return
             if confirmed.clear_destination:
                 heading = tr("Replace folders")
@@ -96,8 +143,7 @@ class InstallationController:
                 )
                 or not is_active()
             ):
-                if incomplete:
-                    incomplete(None)
+                incomplete(None)
                 return
 
             self.catalogue.dash_model.run_heavy_operation(
@@ -119,18 +165,18 @@ class InstallationController:
                 success_msg_title=tr("Configuration installed"),
                 success_msg=tr("The configuration has been installed successfully."),
                 error_msg_title=tr("Installation error"),
-                on_result=(lambda _: on_done(None)) if on_done else None,
+                on_result=lambda _: complete(),
                 on_incomplete=incomplete,
-                is_cancelled=(lambda: not is_active()) if on_done else None,
+                is_cancelled=lambda: not is_active(),
             )
 
         self.catalogue.dash_model.run_heavy_operation(
             tr("Install configuration"),
             tr("Checking associated folders..."),
             lambda: get_installation_plan(catalogue, snap.id),
-            on_result=confirm,
+            on_result=lambda plan: run_step(confirm, plan),
             on_incomplete=incomplete,
-            is_cancelled=(lambda: not is_active()) if on_done else None,
+            is_cancelled=lambda: not is_active(),
             update_dashboard=False,
             error_msg_title=tr("Installation error"),
             error_msg_template=tr("Check the installation destinations and try again.\n\n{error}"),

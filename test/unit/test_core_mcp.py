@@ -21,6 +21,10 @@ def test_record_request_tracks_completed_partial_and_failed_actions(tmp_path):
     assert record_request(store, "client", "partial", lambda: partial) is partial
     assert store.requests()[0][1:4] == ("client", "partial", "partial")
 
+    cancelled = {"status": "cancelled"}
+    assert record_request(store, "client", "cancel", lambda: cancelled) is cancelled
+    assert store.requests()[0][1:4] == ("client", "cancel", "cancelled")
+
     def fail():
         raise ValueError("action failed")
 

@@ -1,7 +1,7 @@
 """Read the active catalogue independently of the search screen."""
 
 from collections import Counter
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, replace
@@ -61,6 +61,9 @@ class CatalogueContext:
         )
 
 
+InstallRequest = Callable[[str, Callable[[], bool]], dict]
+
+
 def _metadata(snapshot: Snapshot) -> dict:
     return {
         "id": snapshot.id,
@@ -82,7 +85,8 @@ def _metadata(snapshot: Snapshot) -> dict:
 
 
 class CatalogueReader:
-    def __init__(self):
+    def __init__(self, install: InstallRequest | None = None):
+        self._install = install
         self._context: CatalogueContext | None = None
         self._lock = Lock()
         self._search_limit = 1
@@ -103,6 +107,18 @@ class CatalogueReader:
             if self._context is None:
                 raise ValueError("The catalogue is not ready. Refresh Snappy and try again.")
             return self._context
+
+    def install_snapshot(self, snapshot_id: str) -> dict:
+        if self._install is None:
+            raise ValueError("Snapshot installation requires the Snappy dashboard.")
+        context = self._active()
+        self._snapshot(context, snapshot_id)
+
+        def is_current() -> bool:
+            with self._lock:
+                return self._context is context
+
+        return self._install(snapshot_id, is_current)
 
     def list_snapshots(self, offset: int, limit: int) -> dict:
         context = self._active()

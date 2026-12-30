@@ -1,4 +1,4 @@
-"""Register read-only tools for the authenticated MCP client."""
+"""Register catalogue tools for the authenticated MCP client."""
 
 from collections.abc import Callable
 from contextlib import contextmanager

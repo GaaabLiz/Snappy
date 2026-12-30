@@ -15,6 +15,7 @@ def test_script_install_queue_waits_for_refresh_between_nodes(qtbot):
     model._operations = CatalogueOperationCoordinator(lambda _: None)
     model._catalogue_reload_pending = False
     controller.model = model
+    controller.catalogue = SimpleNamespace(installation=SimpleNamespace(active=False))
     controller._setup_script_install_queue()
     opened, outcomes = [], []
 
@@ -59,6 +60,7 @@ def test_stop_while_queued_does_not_start_install(qtbot):
     model = QObject()
     model.operation_active = True
     controller.model = model
+    controller.catalogue = SimpleNamespace(installation=SimpleNamespace(active=False))
     controller._setup_script_install_queue()
     started, completed = [], []
     controller._begin_script_install = lambda *args: started.append(args)

@@ -18,6 +18,7 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | `search_snapshot_content` | Search stored file contents or names. Use `mode` for text or regex, `target` for content or name, and `snapshot_ids` to narrow the scope. |
 | `search_snapshot_metadata` | Find snapshots by ID or descriptive text, originating platform, tags, author, and creation or edit date. |
 | `compare_snapshot` | Compare files in two Snappy ZIP backups, identified by `before_backup` and `after_backup` in the configured backup folder. |
+| `install_snapshot` | Install a snapshot by `snapshot_id` after confirming the installation in the Snappy window. |
 
 The snapshot list and metadata come from the last successful dashboard refresh. Press **F5**
 to pick up changes made by another Snappy instance. Search reads the stored contents through
@@ -48,6 +49,16 @@ It returns counts and a page of added, removed and modified files, ordered by as
 and path. Set `include_diff` to get unified text diffs for modified files on the page.
 Binary and oversized versions carry a diff status. Text previews can be truncated.
 Use unchanged archives for subsequent pages and retry if the catalogue is busy.
+
+Installation follows the catalogue menu's local folder mapping, confirmation, merge or
+replace settings, automatic backups and progress bar. The call waits for the dashboard
+workflow and its refresh. A competing installation request is rejected while a confirmation
+or installation is active. Once submitted to the dashboard, the request follows the local
+confirmation and cancellation controls even if the client disconnects.
+
+The installation returns `installed`, `cancelled`, or `installed_with_warning` when the
+files were installed but the catalogue reports a completion warning. A request that fails
+before installation returns an MCP tool error.
 
 For a client on another computer, use an HTTPS reverse proxy on the same host as Snappy.
 Route only `/mcp` to the loopback address, restrict access to the intended LAN or VPN,

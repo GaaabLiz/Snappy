@@ -258,11 +258,12 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 "search_snapshot_content",
                                 "search_snapshot_metadata",
                                 "compare_snapshot",
+                                "install_snapshot",
                             }
-                            assert all(tool.annotations.readOnlyHint for tool in exposed.values())
-                            assert all(
-                                not tool.annotations.destructiveHint for tool in exposed.values()
-                            )
+                            for name, tool in exposed.items():
+                                is_install = name == "install_snapshot"
+                                assert tool.annotations.readOnlyHint is not is_install
+                                assert tool.annotations.destructiveHint is is_install
 
                             response = await session.call_tool(
                                 "list_snapshots", {"offset": 0, "limit": 1}
@@ -440,6 +441,12 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             )
                             assert response.isError
                             assert "Configure a backup directory" in response.content[0].text
+
+                            response = await session.call_tool(
+                                "install_snapshot", {"snapshot_id": "demo"}
+                            )
+                            assert response.isError
+                            assert "requires the Snappy dashboard" in response.content[0].text
                 store.revoke("test-client")
                 assert (await client.post(url, headers=headers)).status_code == 401
 
@@ -454,7 +461,9 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
             "search_snapshot_content",
             "search_snapshot_metadata",
             "compare_snapshot",
+            "install_snapshot",
         }
+        assert ("install_snapshot", "failed") in history
         assert ("list_snapshots", "partial") in history
         assert ("list_snapshot_files", "completed") in history
         assert ("get_catalogue_summary", "partial") in history
@@ -517,7 +526,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 7
+    assert len(cards) == 8
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -611,7 +620,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 7
+        assert len(controller.view.findChildren(McpToolCard)) == 8
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)

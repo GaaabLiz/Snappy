@@ -11,6 +11,7 @@ from qfluentwidgets import InfoBar, InfoBarPosition, MessageBox
 
 from snappy.application.app import AppSettings
 from snappy.application.i18n import tr
+from snappy.controller.mcp_installation import InstallHandler, McpInstallation
 
 if TYPE_CHECKING:
     from snappy.model.dashboard import SnappyData
@@ -19,9 +20,12 @@ from snappy.view.mcp import McpView
 
 
 class McpController(QObject):
-    def __init__(self, dashboard):
+    def __init__(self, dashboard, *, install: InstallHandler | None = None):
         super().__init__(dashboard)
-        self.model = McpModel(self)
+        self._installation = McpInstallation(install, self) if install is not None else None
+        self.model = McpModel(
+            self, install=self._installation.submit if self._installation is not None else None
+        )
         self.view = McpView()
         self.model.server_changed.connect(self.view.show_server)
         self._timer = QTimer(self, interval=1000)
@@ -31,6 +35,8 @@ class McpController(QObject):
         application = QApplication.instance()
         if application is not None:
             application.aboutToQuit.connect(self.model.stop)
+            if self._installation is not None:
+                application.aboutToQuit.connect(self._installation.close)
 
     def start(self):
         self._timer.start()

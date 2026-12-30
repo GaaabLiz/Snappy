@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, Signal
 from snappy.application.app import PATH_MCP, AppSettings, app_settings
 from snappy.core.mcp import HOST, CatalogueContext, CatalogueReader
 from snappy.core.mcp.audit import McpStore
+from snappy.core.mcp.catalogue import InstallRequest
 from snappy.core.mcp.server import McpHttpServer
 
 if TYPE_CHECKING:
@@ -18,14 +19,14 @@ from snappy.model.history import log_action
 
 
 class McpModel(QObject):
-    """Bind the active profile to the read-only server and track restarts."""
+    """Bind the active profile to the MCP server and track restarts."""
 
     server_changed = Signal(str, str)
 
-    def __init__(self, parent: QObject | None = None):
+    def __init__(self, parent: QObject | None = None, *, install: InstallRequest | None = None):
         super().__init__(parent)
         self._last_info: tuple[str, str] | None = None
-        self._reader = CatalogueReader()
+        self._reader = CatalogueReader(install)
         self._update_search_limit()
         AppSettings.mcp_search_workers.valueChanged.connect(self._update_search_limit)
         self._store = McpStore(PATH_MCP / "requests.sqlite3")

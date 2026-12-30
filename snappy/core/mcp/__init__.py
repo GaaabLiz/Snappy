@@ -1,4 +1,4 @@
-"""Read-only catalogue access and MCP request accounting."""
+"""Catalogue access and MCP request accounting."""
 
 from .audit import McpStore as McpStore
 from .catalogue import CatalogueContext as CatalogueContext

@@ -180,7 +180,8 @@ def _import_dashboard_module(monkeypatch):
             pass
 
     class FakeMcpController:
-        def __init__(self, _view):
+        def __init__(self, _view, *, install):
+            self.install = install
             self.view = FakePageView("MCP")
             self.started = False
             self.catalogue_data = None
@@ -366,6 +367,7 @@ def test_start_connects_signals_and_runs_initial_refresh(monkeypatch):
 
     assert controller.view.shown is True
     assert controller.mcp.started is True
+    assert controller.mcp.install == controller._install_mcp_snapshot
     assert controller.history.reload_count == 0
     assert controller.model.update_count == 1
     assert controller.catalogue.init_count == 1
@@ -411,6 +413,7 @@ def test_update_started_and_complete_toggle_all_states(monkeypatch):
     assert controller.backup.view.states[-1] == "UPDATING"
     assert controller.help.view.states[-1] == "UPDATING"
     assert controller.settings.view.states[-1] == "UPDATING"
+    assert controller.mcp.view.states[-1] == "UPDATING"
     assert not any(action[1] == "dashboard.refresh.started" for action in actions)
 
     controller._DashboardController__handle_update_complete()
@@ -421,6 +424,7 @@ def test_update_started_and_complete_toggle_all_states(monkeypatch):
     assert controller.backup.view.states[-1] == "DISPLAYING"
     assert controller.help.view.states[-1] == "DISPLAYING"
     assert controller.settings.view.states[-1] == "DISPLAYING"
+    assert controller.mcp.view.states[-1] == "DISPLAYING"
     assert not any(action[1] == "dashboard.refresh.completed" for action in actions)
 
 

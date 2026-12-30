@@ -10,6 +10,8 @@ from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
+from loguru import logger
+
 
 class McpStore:
     def __init__(self, path: Path):
@@ -101,7 +103,13 @@ def record_request(
     status = "failed"
     try:
         result = action(*args)
-        status = "partial" if result.get("partial") else "completed"
+        if result.get("status") == "cancelled":
+            status = "cancelled"
+        else:
+            status = "partial" if result.get("partial") else "completed"
         return result
     finally:
-        store.finish(identifier, status, round((monotonic() - started) * 1000))
+        try:
+            store.finish(identifier, status, round((monotonic() - started) * 1000))
+        except (OSError, sqlite3.Error) as error:
+            logger.warning("Could not finalize MCP request history ({})", type(error).__name__)

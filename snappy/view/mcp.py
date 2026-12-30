@@ -51,6 +51,7 @@ REQUEST_STATES = {
     "completed": ("✓", "OK", AppColor.SUCCESS),
     "failed": ("×", "Error", AppColor.ERROR),
     "partial": ("!", "Partial", AppColor.SCRIPT_AMBER),
+    "cancelled": ("–", "Cancelled", AppColor.MUTED_LABEL),
 }
 
 class McpToolCard(SimpleCardWidget):
