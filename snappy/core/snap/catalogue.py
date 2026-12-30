@@ -18,6 +18,7 @@ from snappy.core.snap.callbacks import (
 from snappy.core.snap.domain import (
     BackupType,
     SnapEditAction,
+    SnapEditType,
     Snapshot,
     SnapshotBackupCleanupPlan,
     SnapshotBackupInfo,
@@ -887,9 +888,15 @@ class SnapshotCatalogue:
         """
         with self._access():
             storage = self._storage(snap)
-            backup_path = (
-                self.settings.backup_path if self.settings.bck_before_modify_enabled else None
-            )
+            removes_data = any(edit.action_type == SnapEditType.REMOVE_DIR for edit in edits)
+            if removes_data:
+                backup_path = self.settings.backup_path or (
+                    self.path_catalogue / ".snappy-edit-backups"
+                )
+            else:
+                backup_path = (
+                    self.settings.backup_path if self.settings.bck_before_modify_enabled else None
+                )
             return SnapshotEditor(storage).apply_catalogue_edit(
                 edits, message_callback, backup_path=backup_path
             )

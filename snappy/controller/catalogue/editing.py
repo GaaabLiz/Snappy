@@ -76,12 +76,8 @@ class EditingController:
                     return
                 op_name = tr("Modify configuration")
                 op_desc = tr("Modifying configuration")
-                sections.append(
-                    self.catalogue.automatic_backup_section(
-                        catalogue.settings.bck_before_modify_enabled
-                    )
-                )
                 sections.append(ConfirmationSection(tr("Stored snapshot"), [destination]))
+                removed = []
                 if form["directories_changed"]:
                     original_paths = (
                         [str(client_paths[item.folder_id]) for item in snap.directories]
@@ -107,6 +103,17 @@ class EditingController:
                         sections.append(ConfirmationSection(tr("Stored copies to remove"), removed))
                     if added:
                         sections.append(ConfirmationSection(tr("Folders to capture"), added))
+                if removed:
+                    backup_path = (
+                        catalogue.settings.backup_path
+                        or catalogue.path_catalogue / ".snappy-edit-backups"
+                    )
+                    backup_section = ConfirmationSection(tr("Backup"), [backup_path])
+                else:
+                    backup_section = self.catalogue.automatic_backup_section(
+                        catalogue.settings.bck_before_modify_enabled
+                    )
+                sections.insert(0, backup_section)
                 description = tr("You are about to save changes to “{name}”.", name=snap.name)
                 button = tr("Save")
 
