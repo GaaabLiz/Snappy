@@ -17,7 +17,6 @@ from snappy.core.snap.callbacks import MessageCallback, SnapshotPercentCallback
 class FolderAssociations:
     tr: Callable[..., str]
     clear_destination: Callable[[], bool]
-    verify_backup: Callable[[], bool]
 
     def get_installation_plan(
         self, catalogue: SnapshotCatalogue, snapshot_id: str
@@ -67,7 +66,6 @@ class FolderAssociations:
         message_callback: MessageCallback | None = None,
     ) -> Path | None:
         """Recheck the confirmed paths, back them up and remove their live contents."""
-        verify_backup = self.verify_backup()
         if catalogue.settings.client_state_directory is not None:
             if catalogue.path_catalogue != expected_catalogue_path:
                 raise ValueError(
@@ -77,7 +75,6 @@ class FolderAssociations:
                 return catalogue.remove_installed_copies_with_result(
                     snapshot_id,
                     expected_paths=expected_paths,
-                    verify_backup=verify_backup,
                 ).backup_path
             except SourceChangedError as error:
                 raise SourceChangedError(
@@ -92,7 +89,6 @@ class FolderAssociations:
                 snapshot_id,
                 expected_catalogue_path=expected_catalogue_path,
                 expected_paths=expected_paths,
-                verify_backup=verify_backup,
                 message_callback=message_callback,
             )
         except SourceChangedError as error:

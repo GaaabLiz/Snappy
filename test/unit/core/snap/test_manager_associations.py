@@ -1,6 +1,5 @@
 """Tests for managing association identities and applying directory edits."""
 
-import os
 import shutil
 from pathlib import Path
 from unittest.mock import patch
@@ -167,28 +166,28 @@ class TestSnapshotManagerDirectoryManagement(SnapshotManagerTestHelper):
         self.assertEqual(mgr.path_snapshot_json.read_bytes(), before)
         self.assertTrue((mgr.path_snapshot / assoc.directory_name / "dm1_file.txt").is_file())
 
-    def test_remove_installed_copies_reports_failures_after_attempting_other_targets(self):
+    def test_remove_installed_copies_restores_all_targets_if_move_fails(self):
         snap = make_snapshot("BulkRemovalFailure", self._src, n=2)
         mgr = self._mgr(snap)
         mgr.settings.backup_path = CATALOGUE_PATH / "backups"
         mgr.create()
         mgr.install()
         before = mgr.path_snapshot_json.read_bytes()
-        real_unlink = os.unlink
+        from snappy.core.snap.operations.removal import service as removal
 
-        def fail_first_target(path, *args, **kwargs):
-            if Path(path).name == "dm1_file.txt":
-                raise PermissionError("first target is locked")
-            return real_unlink(path, *args, **kwargs)
+        real_rename = removal.rename_and_sync
 
-        with patch("os.unlink", side_effect=fail_first_target):
-            with self.assertRaises(ExceptionGroup) as ctx:
+        def fail_second_target(source, destination, **options):
+            if source == self._src[1]:
+                raise PermissionError("second target is locked")
+            real_rename(source, destination, **options)
+
+        with patch.object(removal, "rename_and_sync", side_effect=fail_second_target):
+            with self.assertRaises(PermissionError):
                 mgr.remove_installed_copies()
 
-        self.assertEqual(len(ctx.exception.exceptions), 1)
-        self.assertIsInstance(ctx.exception.exceptions[0], PermissionError)
         self.assertTrue((self._src[0] / "dm1_file.txt").is_file())
-        self.assertFalse(self._src[1].exists())
+        self.assertTrue(self._src[1].exists())
         self.assertEqual(mgr.path_snapshot_json.read_bytes(), before)
 
 

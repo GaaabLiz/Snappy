@@ -396,13 +396,13 @@ class TestSnapshotManagerInstallFailurePaths(SnapshotManagerTestHelper):
         # A later install registers the destination again for the failure case.
         install_path.mkdir(parents=True, exist_ok=True)
         mgr.install()
-        with patch("shutil.rmtree", side_effect=Exception("mocked error")):
-            with self.assertLogs("PylizLib", level="ERROR") as cm2:
-                with self.assertRaises(ExceptionGroup):
-                    mgr.remove_installed_copies()
-            self.assertTrue(
-                any("Failed to remove installed directory" in out for out in cm2.output)
-            )
+        with patch(
+            "snappy.core.snap.operations.removal.service.rename_and_sync",
+            side_effect=PermissionError("locked directory"),
+        ):
+            with self.assertRaises(PermissionError):
+                mgr.remove_installed_copies()
+        self.assertTrue(install_path.is_dir())
 
     @patch("sys.platform", "win32")
     def test_install_win32_no_pywin32(self):

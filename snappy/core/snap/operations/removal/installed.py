@@ -6,13 +6,9 @@ from collections.abc import Collection
 from pathlib import Path
 
 from pylizlib.core.log.pylizLogger import logger
-from pylizlib.core.os.filesystem.directories import remove_directory_or_move_to_temp
 from pylizlib.core.os.filesystem.tree import is_link_or_junction
 
-from snappy.core.snap.callbacks import MessageCallback
 from snappy.core.snap.domain import SnapDirAssociation
-from snappy.core.snap.operations.backup.service import SnapshotArchiveService
-from snappy.core.snap.storage.archives.contents import verify_displaced_sources
 from snappy.core.snap.storage.client_state import client_state_root
 from snappy.core.snap.storage.context import SnapshotStorage
 from snappy.core.snap.storage.coordination import coordinated
@@ -92,8 +88,7 @@ class InstalledCopyRemover:
                 exceptions propagate according to the calling operation.
             expected_paths (Collection[Path] | None): Exact confirmed destinations to check under
                 the removal lock.
-            verify_backup (bool): Compare the published archive with each live destination before
-                removal.
+            verify_backup (bool): Legacy option. All removals verify the backup.
 
         Returns:
             Path | None: Published backup path, or None when there are no registered local copies to
@@ -145,171 +140,14 @@ class InstalledCopyRemover:
             return None
 
         self._validate_targets(targets)
-        backup_path = self.storage.settings.backup_path
-        if backup_path is None:
-            raise ValueError("Cannot remove installed copies without a configured backup_path.")
+        from snappy.core.snap.operations.removal.service import SnapshotRemovalService
 
-        backup_associations = self._backup_associations(targets)
-        backup = SnapshotArchiveService(self.storage).create_backup_for_associations(
-            backup_path, "beforeRemove", backup_associations, message_callback
+        associations = self._backup_associations(targets)
+        return SnapshotRemovalService(self.storage).archive_and_displace(
+            list(zip(associations, (record.path for record in targets), strict=True)),
+            message_callback=message_callback,
+            registered=True,
         )
-        logger.info(
-            "Published installed-copy removal backup snapshot=%s archive=%s targets=%s",
-            self.storage.snapshot.id,
-            backup,
-            len(targets),
-        )
-        if verify_backup:
-            verify_displaced_sources(
-                backup,
-                {
-                    association.directory_name: Path(association.original_path)
-                    for association in backup_associations
-                },
-                subject="Installed folder",
-            )
-        self._remove_targets(registry, targets, message_callback)
-        logger.info(
-            "Removed registered installed copies snapshot=%s targets=%s",
-            self.storage.snapshot.id,
-            len(targets),
-        )
-        return backup
-
-    def _remove_targets(
-        self,
-        registry: InstalledCopyRegistry,
-        targets: list[InstalledCopy],
-        message_callback: MessageCallback | None,
-    ) -> None:
-        """Remove backed-up copies and persist the outcome of each attempt.
-
-        Args:
-            registry (InstalledCopyRegistry): Registry tracking the surviving and pending copies.
-            targets (list[InstalledCopy]): Present copies included in the published backup.
-            message_callback (MessageCallback | None): Status observer for directory removal.
-
-        Returns:
-            None: All selected copies were removed and unregistered.
-
-        Raises:
-            ExceptionGroup: One or more removals or their registry updates failed.
-        """
-
-        # Prune destinations that were already absent only after the full backup succeeds.
-        remaining = list(targets)
-        registry.set(self.storage.snapshot.id, remaining)
-        failures: list[Exception] = []
-        for record in targets:
-            path = record.path
-            pending = _records_with_state(remaining, record, "removing")
-            try:
-                registry.set(self.storage.snapshot.id, pending)
-            except Exception as error:
-                logger.exception(
-                    "Could not mark installed copy pending removal snapshot=%s path=%s",
-                    self.storage.snapshot.id,
-                    path,
-                )
-                error.add_note(
-                    f"Could not mark '{path}' as pending removal; no directory was removed."
-                )
-                failures.append(error)
-                break
-            remaining = pending
-
-            try:
-                logger.info("Removing registered installed copy at '%s'", path)
-                remove_directory_or_move_to_temp(path, message_callback=message_callback)
-            except Exception as error:
-                reconciled = self._reconcile_failed_removal(registry, remaining, record, error)
-                failures.append(error)
-                if reconciled is None:
-                    break
-                remaining = reconciled
-                continue
-
-            remaining = _records_without_copy(remaining, record)
-            try:
-                registry.set(self.storage.snapshot.id, remaining)
-            except Exception as error:
-                logger.exception(
-                    "Removed directory but could not update "
-                    "installation registry snapshot=%s path=%s",
-                    self.storage.snapshot.id,
-                    path,
-                )
-                error.add_note(
-                    "The directory was removed, but its "
-                    f"installation record could not be updated: {path}"
-                )
-                failures.append(error)
-                break
-
-        if failures:
-            logger.error(
-                "Installed-copy removal incomplete snapshot=%s failures=%s pending_paths=%s",
-                self.storage.snapshot.id,
-                [str(error) for error in failures],
-                [str(record.path) for record in remaining],
-            )
-            raise ExceptionGroup("Failed to remove one or more installed copies.", failures)
-
-    def _reconcile_failed_removal(
-        self,
-        registry: InstalledCopyRegistry,
-        remaining: list[InstalledCopy],
-        record: InstalledCopy,
-        error: Exception,
-    ) -> list[InstalledCopy] | None:
-        """Reconcile a pending record with the copy's state after a removal error.
-
-        Args:
-            registry (InstalledCopyRegistry): Registry owning the pending record.
-            remaining (list[InstalledCopy]): Records including the pending copy.
-            record (InstalledCopy): Copy whose removal raised an error.
-            error (Exception): Removal failure to annotate with the resulting state.
-
-        Returns:
-            list[InstalledCopy] | None: Updated records after reconciliation, or None when review is
-            needed before
-                removing further copies.
-        """
-        path = record.path
-        try:
-            path.lstat()
-            path_was_removed = False
-        except FileNotFoundError:
-            path_was_removed = True
-        except OSError as inspect_error:
-            error.add_note(
-                f"Could not inspect '{path}' after the removal "
-                f"error; its record remains pending: {inspect_error}"
-            )
-            return None
-
-        if path_was_removed:
-            updated = _records_without_copy(remaining, record)
-            try:
-                registry.set(self.storage.snapshot.id, updated)
-            except Exception as registry_error:
-                error.add_note(
-                    "The directory is absent, but its installation "
-                    f"record could not be updated: {registry_error}"
-                )
-                return None
-            error.add_note(f"The directory is absent and was unregistered: {path}")
-            return updated
-
-        restored = _records_with_state(remaining, record, "installed")
-        try:
-            registry.set(self.storage.snapshot.id, restored)
-        except Exception as restore_error:
-            error.add_note(f"Removal state remains pending for '{path}': {restore_error}")
-            return None
-        logger.exception("Failed to remove installed directory '%s': %s", path, error)
-        error.add_note(f"Installed copy: {path}")
-        return restored
 
     def _registered_targets(self, registry: InstalledCopyRegistry) -> list[InstalledCopy] | None:
         """Read uniquely owned, present directories from the installation registry.
@@ -402,41 +240,3 @@ class InstalledCopyRemover:
                 SnapDirAssociation(index=index, original_path=path.as_posix(), folder_id=folder_id)
             )
         return associations
-
-
-def _records_with_state(
-    records: list[InstalledCopy], target: InstalledCopy, state: str
-) -> list[InstalledCopy]:
-    """Copy the records with the selected destination in a new state.
-
-    Args:
-        records (list[InstalledCopy]): Current list of records in registry order.
-        target (InstalledCopy): Destination matched by association ID and path.
-        state (str): Registry state to assign to the selected destination.
-
-    Returns:
-        list[InstalledCopy]: Updated records in their original order.
-    """
-    identity = (target.folder_id, target.path)
-    return [
-        InstalledCopy(record.folder_id, record.path, state, record.installation_id)
-        if (record.folder_id, record.path) == identity
-        else record
-        for record in records
-    ]
-
-
-def _records_without_copy(
-    records: list[InstalledCopy], target: InstalledCopy
-) -> list[InstalledCopy]:
-    """Drop one destination identified by its association ID and path.
-
-    Args:
-        records (list[InstalledCopy]): Current list of records in registry order.
-        target (InstalledCopy): Copy to exclude from the returned list.
-
-    Returns:
-        list[InstalledCopy]: Remaining records in their original order.
-    """
-    identity = (target.folder_id, target.path)
-    return [record for record in records if (record.folder_id, record.path) != identity]

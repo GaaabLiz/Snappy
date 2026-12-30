@@ -145,18 +145,6 @@ class SnapshotsSettingsTab(SettingsTabBase):
             )
             self.add_card(None, self.card_copy_metadata)
 
-            setting_verification = AppSettings.verify_backup_before_removal
-            self.card_verify_backup_before_removal = SwitchSettingCard(
-                icon=FluentIcon.SAVE,
-                title=tr("Verify backup before deletion"),
-                content=tr(
-                    "Verify the backup and keep the original folders in hidden recovery folders "
-                    "nearby."
-                ),
-                configItem=setting_verification,
-            )
-            self.add_card(setting_verification, self.card_verify_backup_before_removal)
-
     def __init__(self, settings):
         super().__init__(settings)
         self.build()

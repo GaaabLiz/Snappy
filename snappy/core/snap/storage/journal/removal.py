@@ -13,11 +13,13 @@ from snappy.core.snap.storage.destinations import (
     validate_backup_separation,
     validate_destructive_destinations,
 )
+from snappy.core.snap.storage.install_registry import InstalledCopyRegistry
 from snappy.core.snap.storage.journal.record import (
     SnapshotTransactionJournal,
     TransactionRecoveryError,
 )
 from snappy.core.snap.storage.layout import REMOVAL_RECOVERY_PREFIX, REMOVING_PREFIX
+from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
 
 
 def removal_displacement(
@@ -67,6 +69,7 @@ def recover_association_removal(
     retain = journal.payload["payload"].get("retain_displaced", False)
     if type(retain) is not bool:
         raise TransactionRecoveryError("Removal journal has an invalid recovery retention flag.")
+    registered = journal.payload["payload"].get("registered_removal") is True
     entries = journal.payload["payload"].get("entries")
     if not isinstance(entries, list) or not entries:
         raise TransactionRecoveryError("Removal journal is missing its directory entries.")
@@ -74,7 +77,7 @@ def recover_association_removal(
     targets = []
     for entry in entries:
         folder_id = entry.get("folder_id") if isinstance(entry, dict) else None
-        if local:
+        if local or registered:
             raw_path = entry.get("destination") if isinstance(entry, dict) else None
             if (
                 not isinstance(folder_id, str)
@@ -94,6 +97,18 @@ def recover_association_removal(
                 )
             targets.append((folder_id, associations[folder_id]))
 
+    registry = None
+    if registered:
+        registry = InstalledCopyRegistry.for_catalogue(storage.path_catalogue, storage.settings)
+        registered_paths = registry.get(storage.snapshot.id)
+        if registered_paths is None or (
+            journal.payload["state"] not in {"commit_decided", "committed"}
+            and not {path for _, path in targets} <= {record.path for record in registered_paths}
+        ):
+            raise TransactionRecoveryError(
+                "Removal targets do not match the installation registry."
+            )
+
     if local:
         validate_backup_separation(
             (path for _, path in targets),
@@ -112,19 +127,35 @@ def recover_association_removal(
         holding_path = removal_displacement(journal, path, index)
         assert_no_link_components(holding_path)
         try:
-            mode = holding_path.lstat().st_mode
+            metadata = holding_path.lstat()
         except FileNotFoundError:
             continue
-        if not stat.S_ISDIR(mode):
+        identity = entries[index].get("identity")
+        if not stat.S_ISDIR(metadata.st_mode) or (
+            identity is not None and identity != [metadata.st_dev, metadata.st_ino]
+        ):
             raise TransactionRecoveryError(
-                f"Removal holding path '{holding_path}' is not a directory."
+                f"Removal holding path '{holding_path}' has an unexpected identity."
             )
         displaced.append((path, holding_path))
 
     if journal.payload["state"] in {"commit_decided", "committed"}:
         if journal.payload["state"] == "commit_decided":
             journal.set_state("committed")
+        if registry is not None:
+            registry.set(storage.snapshot.id, [])
         if retain:
+            RetainedOriginalRegistry.for_catalogue(
+                storage.path_catalogue, storage.settings
+            ).register_transaction(
+                storage.snapshot.id,
+                journal.workspace.name,
+                "remove_associations",
+                (
+                    {"destination": str(path), "backup": str(holding_path), "had_original": True}
+                    for path, holding_path in displaced
+                ),
+            )
             for path, holding_path in displaced:
                 logger.warning(
                     "Retained removed directory '%s' for recovery at '%s'.", path, holding_path
@@ -139,5 +170,5 @@ def recover_association_removal(
                 f"Cannot restore '{path}' because it already exists. "
                 f"Its original contents are at '{holding_path}'."
             )
-        rename_and_sync(holding_path, path)
+        rename_and_sync(holding_path, path, exclusive=True)
     journal.cleanup()

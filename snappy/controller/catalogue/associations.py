@@ -65,7 +65,14 @@ class AssociationsController:
                         [backup_path],
                         tr("The folders will be backed up here before deletion."),
                     ),
-                    ConfirmationSection(tr("Local folders to delete"), paths),
+                    ConfirmationSection(
+                        tr("Local folders to delete"),
+                        paths,
+                        tr(
+                            "Verify the backup and keep the original folders in hidden "
+                            "recovery folders nearby."
+                        ),
+                    ),
                 ],
             ):
                 return

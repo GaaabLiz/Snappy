@@ -1,5 +1,6 @@
 """Exercise backup verification and recovery for confirmed associated-folder removal."""
 
+import os
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -39,12 +40,13 @@ def test_verification_rolls_back_all_folders_after_post_backup_change(
 
     def change_after_backup(*args, **kwargs):
         archive = create_backup(*args, **kwargs)
+        displaced = list(kwargs["displaced"].values())[1]
         if change == "same_size_edit":
-            changed.write_text("latest", encoding="utf-8")
+            (displaced / "data.txt").write_text("latest", encoding="utf-8")
         elif change == "empty_directory":
-            added.mkdir()
+            (displaced / added.name).mkdir()
         else:
-            changed.unlink()
+            (displaced / "data.txt").unlink()
         return archive
 
     monkeypatch.setattr(
@@ -77,16 +79,25 @@ def test_verified_removal_produces_a_restorable_backup(confirmed_removal):
         assert (path / "data.txt").read_text(encoding="utf-8") == "before"
 
 
-def test_removal_skips_the_optional_comparison_by_default(confirmed_removal, monkeypatch):
+@pytest.mark.skipif(os.name == "nt", reason="Requires renaming an open directory")
+def test_default_removal_keeps_data_written_through_open_file(confirmed_removal, monkeypatch):
     catalogue, snap_id, confirmed = confirmed_removal
+    verify = removal.verify_displaced_sources
 
-    def unexpected_verification(*args, **kwargs):
-        pytest.fail("Removal verified the backup without opting in")
+    with (confirmed[0] / "data.txt").open("r+", encoding="utf-8") as handle:
 
-    monkeypatch.setattr(removal, "verify_displaced_sources", unexpected_verification)
-    archive = catalogue.remove_associated_paths(snap_id, expected_paths=confirmed)
+        def write_after_verification(*args, **kwargs):
+            verify(*args, **kwargs)
+            handle.write("latest")
+            handle.flush()
+
+        monkeypatch.setattr(removal, "verify_displaced_sources", write_after_verification)
+        archive = catalogue.remove_associated_paths(snap_id, expected_paths=confirmed)
+
     assert archive is not None
     assert not any(path.exists() for path in confirmed)
+    recovered = confirmed[0].parent.glob(".snappy-removal-recovery-*/data.txt")
+    assert "latest" in [path.read_text(encoding="utf-8") for path in recovered]
     with ZipFile(archive) as backup:
         files = [name for name in backup.namelist() if name.endswith("/data.txt")]
         assert len(files) == 2
@@ -100,8 +111,8 @@ def test_next_catalogue_lookup_rolls_back_interrupted_removal(confirmed_removal,
     class SimulatedInterruption(BaseException):
         pass
 
-    def interrupt_after_rename(source: Path, destination: Path) -> None:
-        rename(source, destination)
+    def interrupt_after_rename(source: Path, destination: Path, **options) -> None:
+        rename(source, destination, **options)
         raise SimulatedInterruption
 
     monkeypatch.setattr(removal, "rename_and_sync", interrupt_after_rename)

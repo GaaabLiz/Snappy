@@ -183,14 +183,12 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         AppSettings.archive_temp_directory,
         AppSettings.search_max_results,
         AppSettings.search_regex_timeout,
-        AppSettings.verify_backup_before_removal,
     )
     previous = [app_settings.get(item) for item in items]
     try:
         assert AppSettings.copy_strategy.defaultValue == "standard"
         assert AppSettings.copy_metadata_mode.defaultValue == "basic"
         assert AppSettings.backup_compression_level.defaultValue == 6
-        assert AppSettings.verify_backup_before_removal.defaultValue is False
 
         view = WidgetSettings()
         qtbot.addWidget(view)
@@ -214,11 +212,6 @@ def test_snapshot_preferences_update_the_library_settings(qtbot, monkeypatch, tm
         assert snap_settings.backup_compression_level == 1
         assert app_settings.get(AppSettings.search_max_results) == 2500
         assert app_settings.get(AppSettings.search_regex_timeout) == 0.5
-
-        view.card_verify_backup_before_removal.setChecked(True)
-        assert app_settings.get(AppSettings.verify_backup_before_removal) is True
-        view.card_verify_backup_before_removal.setChecked(False)
-        assert app_settings.get(AppSettings.verify_backup_before_removal) is False
 
         monkeypatch.setattr(
             "snappy.view.settings.backups.QFileDialog.getExistingDirectory",

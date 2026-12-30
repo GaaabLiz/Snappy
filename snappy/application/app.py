@@ -384,9 +384,6 @@ class AppSettings(QConfig):
         sys.platform == "win32",
         BoolValidator(),
     )
-    verify_backup_before_removal = QtFwQConfigItem(
-        True, SETTING_GROUP_SNAPSHOTS, "verify_backup_before_removal", False, BoolValidator()
-    )
     copy_strategy = OptionsConfigItem(
         SETTING_GROUP_SNAPSHOTS,
         "copy_strategy",

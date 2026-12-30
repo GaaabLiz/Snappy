@@ -96,7 +96,7 @@ class SnapshotRemovalService:
 
         Args:
             expected_paths (Collection[Path]): Exact local paths shown for confirmation.
-            verify_backup (bool): Compare the displaced trees with the ZIP before committing.
+            verify_backup (bool): Legacy option. All removals verify the backup.
             message_callback (MessageCallback | None): Optional callback for backup progress
                 messages.
 
@@ -132,33 +132,20 @@ class SnapshotRemovalService:
             logger.info("No associated directories to remove snapshot=%s", storage.snapshot.id)
             return None
 
+        return self.archive_and_displace(targets, message_callback=message_callback)
+
+    def archive_and_displace(self, targets, *, message_callback=None, registered=False):
+        """Keep displaced originals available after verifying the removal archive."""
+        storage = self.storage
         backup_path = storage.settings.backup_path
         if backup_path is None:
             raise ValueError("Set a backup folder before deleting associated folders.")
-        archive = SnapshotArchiveService(storage).create_backup_for_associations(
-            backup_path,
-            "beforeRemove",
-            [
-                association
-                if Path(association.original_path) == path
-                else SnapDirAssociation(
-                    index=association.index,
-                    folder_id=association.folder_id,
-                    original_path=path.as_posix(),
-                )
-                for association, path in targets
-            ],
-            message_callback,
-        )
-        logger.info(
-            "Published association-removal backup snapshot=%s archive=%s paths=%s",
-            storage.snapshot.id,
-            archive,
-            len(targets),
-        )
-
         entries = [
-            {"folder_id": association.folder_id, "destination": str(path)}
+            {
+                "folder_id": association.folder_id,
+                "destination": str(path),
+                "identity": _directory_identity(path),
+            }
             for association, path in targets
         ]
         local_scope = local_transaction_scope(
@@ -171,7 +158,8 @@ class SnapshotRemovalService:
             "remove_associations",
             {
                 "entries": entries,
-                "retain_displaced": verify_backup,
+                "retain_displaced": True,
+                "registered_removal": registered,
                 "local_removal": local_scope is not None,
             },
             client_id=client_identity(storage.path_catalogue, storage.settings),
@@ -181,9 +169,31 @@ class SnapshotRemovalService:
             report_phase(SnapshotOperationPhase.PUBLISHING)
             displaced = self._move_associations_to_holding_paths(journal, targets)
 
-            if verify_backup:
-                report_phase(SnapshotOperationPhase.VERIFYING)
-                verify_displaced_sources(archive, displaced, subject="Associated folder")
+            archive = SnapshotArchiveService(storage).create_backup_for_associations(
+                backup_path,
+                "beforeRemove",
+                [
+                    association
+                    if Path(association.original_path) == path
+                    else SnapDirAssociation(
+                        index=association.index,
+                        folder_id=association.folder_id,
+                        original_path=path.as_posix(),
+                    )
+                    for association, path in targets
+                ],
+                message_callback,
+                displaced=displaced,
+            )
+            logger.info(
+                "Published association-removal backup snapshot=%s archive=%s paths=%s",
+                storage.snapshot.id,
+                archive,
+                len(targets),
+            )
+
+            report_phase(SnapshotOperationPhase.VERIFYING)
+            verify_displaced_sources(archive, displaced, subject="Associated folder")
         except Exception:
             logger.exception(
                 "Association removal failed snapshot=%s journal=%s; rolling back",
@@ -227,11 +237,23 @@ class SnapshotRemovalService:
         for index, (association, path) in enumerate(targets):
             holding_path = removal_displacement(journal, path, index)
             assert_no_link_components(path)
-            if not stat.S_ISDIR(path.lstat().st_mode):
-                raise NotADirectoryError(path)
+            if (
+                _directory_identity(path)
+                != journal.payload["payload"]["entries"][index]["identity"]
+            ):
+                raise ValueError(f"Removal destination changed: {path}")
             if holding_path.exists(follow_symlinks=False):
                 raise FileExistsError(holding_path)
-            rename_and_sync(path, holding_path)
+            rename_and_sync(path, holding_path, exclusive=True)
             displaced[association.directory_name] = holding_path
             report_progress(100 * (index + 1) // len(targets))
         return displaced
+
+
+def _directory_identity(path: Path) -> list[int]:
+    """Read the identity of a real removal directory without following links."""
+    assert_no_link_components(path)
+    metadata = path.lstat()
+    if not stat.S_ISDIR(metadata.st_mode):
+        raise NotADirectoryError(path)
+    return [metadata.st_dev, metadata.st_ino]

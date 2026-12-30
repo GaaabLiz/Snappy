@@ -9,7 +9,6 @@ _service = FolderAssociations(
     clear_destination=lambda: app_settings.get(
         AppSettings.clear_snap_attached_folders_before_install
     ),
-    verify_backup=lambda: app_settings.get(AppSettings.verify_backup_before_removal),
 )
 get_installation_plan = _service.get_installation_plan
 install_confirmed_snapshot = _service.install_confirmed_snapshot

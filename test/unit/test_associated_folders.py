@@ -95,7 +95,7 @@ def test_delete_rechecks_associations_after_confirmation(workspace):
             expected_paths=confirmed,
         )
     assert previous.is_dir() and replacement.is_dir()
-    assert not backups.exists()
+    assert not list(backups.glob("*beforeRemove*.zip"))
 
 
 def test_delete_requires_backup_for_a_folder_created_outside_snappy(workspace):
@@ -120,16 +120,12 @@ def test_delete_requires_backup_for_a_folder_created_outside_snappy(workspace):
     assert data.read_text(encoding="utf-8") == "local data"
 
 
-@pytest.mark.parametrize("verify_backup", [False, True])
-def test_delete_passes_backup_verification_preference_to_pyliz(
-    workspace, monkeypatch, verify_backup
-):
+def test_local_delete_delegates_to_transactional_removal(workspace, monkeypatch):
     directory = workspace / "local-data"
     archive = workspace / "archive.zip"
     catalogue = SnapshotCatalogue(workspace / "catalogue")
     remove_paths = Mock(return_value=archive)
     monkeypatch.setattr(catalogue, "remove_associated_paths", remove_paths, raising=False)
-    monkeypatch.setattr(associated_folders.app_settings, "get", lambda _: verify_backup)
     message_callback = Mock()
 
     assert (
@@ -146,18 +142,16 @@ def test_delete_passes_backup_verification_preference_to_pyliz(
         "sample",
         expected_catalogue_path=catalogue.path_catalogue,
         expected_paths=[directory],
-        verify_backup=verify_backup,
         message_callback=message_callback,
     )
 
 
-def test_shared_delete_passes_backup_verification_to_registered_removal(workspace, monkeypatch):
+def test_shared_delete_delegates_to_registered_removal(workspace):
     archive = workspace / "archive.zip"
     catalogue = Mock()
     catalogue.path_catalogue = workspace / "catalogue"
     catalogue.settings.client_state_directory = workspace / "client-state"
     catalogue.remove_installed_copies_with_result.return_value.backup_path = archive
-    monkeypatch.setattr(associated_folders.app_settings, "get", lambda _: True)
 
     result = delete_associated_folders(
         catalogue,
@@ -170,7 +164,6 @@ def test_shared_delete_passes_backup_verification_to_registered_removal(workspac
     catalogue.remove_installed_copies_with_result.assert_called_once_with(
         "sample",
         expected_paths=[workspace / "installed"],
-        verify_backup=True,
     )
 
 
@@ -205,7 +198,7 @@ def test_install_rejects_changes_after_confirmation(workspace, monkeypatch, chan
         install_confirmed_snapshot(catalogue, confirmed)
     assert (first / "config.ini").read_text(encoding="utf-8") == "keep A"
     assert (second / "config.ini").read_text(encoding="utf-8") == "keep B"
-    assert not backup_path.exists()
+    assert not list(backup_path.glob("*beforeInstall*.zip"))
 
 
 @pytest.mark.parametrize("mode", [False, True])

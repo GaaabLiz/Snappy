@@ -139,6 +139,8 @@ class SnapshotArchiveService:
         prefix: str,
         associations: list[SnapDirAssociation],
         message_callback=None,
+        *,
+        displaced: dict[str, Path] | None = None,
     ) -> Path:
         """Back up a caller-selected set of local roots without weakening complete AD backups.
 
@@ -165,6 +167,7 @@ class SnapshotArchiveService:
             False,
             message_callback,
             association_subset=associations,
+            displaced=displaced,
         )
         assert result is not None
         return result
@@ -202,6 +205,7 @@ class SnapshotArchiveService:
         only_existing: bool = False,
         association_subset: list[SnapDirAssociation] | None = None,
         captured: bool = False,
+        displaced: dict[str, Path] | None = None,
     ) -> Path | None:
         """Create and publish an archive, optionally selecting a subset of AD roots.
 
@@ -292,7 +296,9 @@ class SnapshotArchiveService:
             )
             if backup_type == BackupType.ASSOCIATED_DIRECTORIES:
                 archived_roots = [
-                    association_source(self.storage, association, captured=captured)
+                    displaced[association.directory_name]
+                    if displaced is not None
+                    else association_source(self.storage, association, captured=captured)
                     for association in (associations or [])
                 ]
             else:
@@ -303,7 +309,9 @@ class SnapshotArchiveService:
             backup_path.mkdir(parents=True, exist_ok=True)
 
             entries = list(
-                self._files_to_archive(backup_type, associations=associations, captured=captured)
+                self._files_to_archive(
+                    backup_type, associations=associations, captured=captured, displaced=displaced
+                )
             )
             if any(archive_name == Path(BACKUP_MANIFEST_NAME) for _, archive_name in entries):
                 raise ValueError(
@@ -413,6 +421,7 @@ class SnapshotArchiveService:
         *,
         associations: list[SnapDirAssociation] | None = None,
         captured: bool = False,
+        displaced: dict[str, Path] | None = None,
     ) -> Iterator[tuple[Path, Path]]:
         """Enumerate the members supplied by the source rules for this archive type.
 
@@ -430,7 +439,7 @@ class SnapshotArchiveService:
                 self.storage.snapshot.directories if associations is None else associations
             )
             yield from iter_associated_archive_members(
-                self.storage, source_associations, captured=captured
+                self.storage, source_associations, captured=captured, displaced=displaced
             )
         else:
             yield from iter_snapshot_archive_members(self.storage)
@@ -573,7 +582,11 @@ def validate_archive_destination(destination: Path, archived_roots: list[Path]) 
 
 
 def iter_associated_archive_members(
-    storage: SnapshotStorage, associations: list[SnapDirAssociation], *, captured: bool
+    storage: SnapshotStorage,
+    associations: list[SnapDirAssociation],
+    *,
+    captured: bool,
+    displaced: dict[str, Path] | None = None,
 ) -> Iterator[tuple[Path, Path]]:
     """Enumerate every associated tree before yielding the first archive member.
 
@@ -591,7 +604,11 @@ def iter_associated_archive_members(
     sources = []
     missing_folders = []
     for association in associations:
-        folder = association_source(storage, association, captured=captured)
+        folder = (
+            displaced[association.directory_name]
+            if displaced is not None
+            else association_source(storage, association, captured=captured)
+        )
         try:
             mode = folder.stat().st_mode
         except (FileNotFoundError, NotADirectoryError):
