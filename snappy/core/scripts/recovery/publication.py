@@ -94,6 +94,42 @@ class ExecutionPublications:
                 (state, run_id, node_id),
             )
 
+    def retained_source_entries(self, root: Path) -> tuple[tuple[Path, int, int], ...]:
+        """Return text originals with their recorded filesystem identities."""
+        with self.history._connect() as connection:
+            rows = connection.execute("SELECT intent FROM script_publications").fetchall()
+        entries = []
+        for (encoded,) in rows:
+            intent = json.loads(encoded)
+            if "recovery" not in intent or "original" not in intent:
+                continue
+            recovery = Path(intent["recovery"])
+            if recovery != root and recovery.is_relative_to(root):
+                device, inode = intent["original"]
+                entries.append((recovery, device, inode))
+        return tuple(entries)
+
+    def prune_resolved_records(self, connection: Connection, run_id: str) -> None:
+        """Keep identities of live retained originals after their run is pruned."""
+        rows = connection.execute(
+            "SELECT node_id, intent FROM script_publications "
+            "WHERE run_id = ? AND state = 'resolved'",
+            (run_id,),
+        ).fetchall()
+        for node_id, encoded in rows:
+            intent = json.loads(encoded)
+            try:
+                if "recovery" in intent and _identity(Path(intent["recovery"])) == intent.get(
+                    "original"
+                ):
+                    continue
+            except FileNotFoundError:
+                pass
+            connection.execute(
+                "DELETE FROM script_publications WHERE run_id = ? AND node_id = ?",
+                (run_id, node_id),
+            )
+
     def has_unresolved(self, run_id: str) -> bool:
         """Keep managed directories until the user resolves retained file copies."""
         directory = self.history.path.parent / "publication_intents" / run_id

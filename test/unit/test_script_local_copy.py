@@ -1,6 +1,7 @@
 import shutil
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from uuid import uuid4
 from zipfile import ZipFile
 
 import pytest
@@ -759,3 +760,67 @@ def test_create_backup_setting_round_trips_and_old_json_defaults_to_excluded(tmp
     decoded = deserialize_resource(json.dumps(document).encode("utf-8"))
     decoded_backup = next(node for node in decoded.nodes if isinstance(node, d.CreateBackup))
     assert decoded_backup.include_previous_versions is False
+
+
+@pytest.mark.parametrize("include_previous", [False, True])
+@pytest.mark.parametrize(
+    ("action_type", "content", "options"),
+    [
+        (d.ReplaceText, "obsolete", {"find": "obsolete", "replacement": "current"}),
+        (d.ReplaceRegex, "obsolete", {"pattern": "obso.*", "replacement": "current"}),
+        (d.SetIni, "[main]\nkey=obsolete\n", {"section": "main", "key": "key", "value": "current"}),
+        (d.SetJson, '{"key":"obsolete"}', {"key": "key", "value": "current"}),
+    ],
+)
+def test_text_originals_obey_backup_setting_in_same_run(
+    tmp_path, include_previous, action_type, content, options
+):
+    from snappy.core.scripts.actions.files import FileActionHandler
+    from snappy.core.scripts.recovery.publication import ExecutionPublications
+
+    history = ExecutionHistory(tmp_path / "history.db")
+    publications = ExecutionPublications(history)
+    source = tmp_path / "source"
+    source.mkdir()
+    filename = {d.SetIni: "config.ini", d.SetJson: "config.json"}.get(action_type, "config")
+    (source / filename).write_text(content)
+    similar_folder = source / ".snappy-replacement-user"
+    similar_folder.mkdir()
+    (similar_folder / "keep").write_text("user file")
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    now = datetime.now(UTC)
+    script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("go", "Go"),))
+    run = d.Execution(uuid4().hex, script, "go", now)
+    lease = history.begin(run)
+    task = SimpleNamespace(is_cancelled=False)
+    try:
+        edit = action_type(
+            "edit",
+            "Edit",
+            target=d.FileTarget(d.FileLocation.WORKING_DIRECTORY, filename),
+            **options,
+        )
+        FileActionHandler(publications, run.id, source)(edit, task)
+        backup = d.CreateBackup(
+            "backup",
+            "Backup",
+            source=d.TargetSource.LOCAL_FOLDER,
+            local_folder=str(source),
+            backup_directory=str(backups),
+            include_previous_versions=include_previous,
+        )
+        result = execution_local_copy.run_local_backup(
+            backup,
+            task,
+            protected=(),
+            locks=history.locks,
+            publications=publications,
+        )
+        with ZipFile(result.archive) as archive:
+            members = [archive.read(name) for name in archive.namelist()]
+    finally:
+        lease.close()
+    assert any(b"current" in value for value in members)
+    assert any(b"obsolete" in value for value in members) is include_previous
+    assert b"user file" in members

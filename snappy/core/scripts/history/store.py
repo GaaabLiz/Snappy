@@ -685,11 +685,7 @@ class ExecutionHistory:
                                 log_store = RunLogStore(logs_root)
                             if not log_store.remove(row[4]):
                                 continue
-                        connection.execute(
-                            "DELETE FROM script_publications "
-                            "WHERE run_id = ? AND state = 'resolved'",
-                            (entry.id,),
-                        )
+                        publications.prune_resolved_records(connection, entry.id)
                         connection.execute("DELETE FROM script_runs WHERE id = ?", (entry.id,))
                 removed.append(entry.id)
             except (FileLockBusyError, OSError, TypeError, ValueError):

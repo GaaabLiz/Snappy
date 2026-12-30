@@ -271,6 +271,7 @@ class ActionDispatcher:
                 task,
                 **operation_arguments,
                 retained_original_entries=retained_original_entries,
+                publications=ExecutionPublications(self.history),
             )
         return value
 

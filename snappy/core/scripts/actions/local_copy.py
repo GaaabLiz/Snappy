@@ -26,7 +26,6 @@ from snappy.core.scripts.recovery.tree_publication import (
 from snappy.core.scripts.recovery.tree_versions import (
     registered_tree_stage_identities,
     retained_tree_exclusion_entries,
-    retained_tree_exclusion_paths,
     retained_tree_version,
 )
 from snappy.core.scripts.storage.paths import relative_entry_parts
@@ -368,6 +367,7 @@ def run_local_backup(
     protected,
     locks,
     retained_original_entries: tuple[tuple[Path, int, int], ...] = (),
+    publications=None,
 ):
     """Store a verified ZIP with its original folder name as the root entry."""
     source = _absolute_path(action.local_folder)
@@ -393,13 +393,12 @@ def run_local_backup(
             excluded = ()
             verified_retained_originals = ()
         else:
+            if publications is not None:
+                retained_original_entries += publications.retained_source_entries(source)
             verified_retained_originals = _verified_retained_original_entries(
-                source, retained_original_entries
+                source, (*retained_tree_exclusion_entries(locks), *retained_original_entries)
             )
-            excluded = (
-                *retained_tree_exclusion_paths(locks),
-                *(path for path, _device, _inode in verified_retained_originals),
-            )
+            excluded = tuple(path for path, _, _ in verified_retained_originals)
         excluded = tuple(
             path.absolute() for path in excluded if path != source and path.is_relative_to(source)
         )
