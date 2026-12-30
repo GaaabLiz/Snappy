@@ -3,12 +3,14 @@
 This facade owns backup triggers and caller-visible orchestration. Storage
 scans and archive algorithms live in dedicated internal modules."""
 
+import stat
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
 from pylizlib.core.log.pylizLogger import logger
+from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 
 from snappy.core.snap.callbacks import (
     MessageCallback,
@@ -1526,6 +1528,31 @@ class SnapshotCatalogue:
                 relative_path,
                 paths=mapped_paths_for(storage),
             )
+
+    def list_snapshot_files(
+        self, snap_id: str, offset: int, limit: int
+    ) -> tuple[list[tuple[str, str]], int]:
+        """Page over stored association roots and their descendants under the catalogue lock."""
+        with self._access(write=False):
+            report_phase(SnapshotOperationPhase.READING)
+            snapshot = self._require_snapshot(snap_id)
+            root = self.get_snap_directory_path(snapshot)
+            if root is None:
+                raise ValueError("The stored snapshot is unavailable.")
+            entries = []
+            try:
+                for folder in snapshot.directories:
+                    stored = root / folder.directory_name
+                    entries.append((stored.relative_to(root).as_posix(), "directory"))
+                    for path, info in iter_tree_entry_stats_strict(stored):
+                        kind = "directory" if stat.S_ISDIR(info.st_mode) else "file"
+                        entries.append((path.relative_to(root).as_posix(), kind))
+            except (OSError, ValueError):
+                raise ValueError(
+                    "The stored snapshot contains an unreadable or unsafe path."
+                ) from None
+            entries.sort()
+            return entries[offset : offset + limit], len(entries)
 
     def search_snapshot(
         self,

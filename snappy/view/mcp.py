@@ -62,6 +62,11 @@ TOOLS = {
         "Returns metadata, custom fields and associated folders.",
         {"snapshot_id": "replace-with-snapshot-id"},
     ),
+    "list_snapshot_files": (
+        "List stored folders and files for a snapshot by ID.",
+        "Returns relative paths, types, the total count and the next offset.",
+        {"snapshot_id": "replace-with-snapshot-id", "limit": 50},
+    ),
     "search_snapshots": (
         "Search file contents or names in stored snapshots.",
         "Returns matches with paths, line numbers and previews, plus pagination and scan issues.",

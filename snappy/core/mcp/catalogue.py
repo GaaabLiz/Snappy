@@ -17,6 +17,7 @@ from snappy.core.snap import (
     SnapshotSettings,
 )
 from snappy.core.snap.searcher import QueryType, SearchTarget
+from snappy.core.snap.storage.coordination import SnapshotBusyError
 
 MAX_SEARCH_OFFSET = 10_000
 
@@ -107,13 +108,21 @@ class CatalogueReader:
             "unreadable_snapshot_ids": list(context.unreadable_ids),
         }
 
-    def get_snapshot(self, snapshot_id: str) -> dict:
-        context = self._active()
+    @staticmethod
+    def _snapshot(context: CatalogueContext, snapshot_id: str) -> Snapshot:
         if snapshot_id in context.unreadable_ids:
-            raise ValueError("The snapshot exists but its metadata could not be loaded.")
-        snapshot = next((item for item in context.snapshots if item.id == snapshot_id), None)
+            raise ValueError(
+                "The snapshot exists but its metadata could not be loaded."
+            )
+        snapshot = next(
+            (item for item in context.snapshots if item.id == snapshot_id), None
+        )
         if snapshot is None:
             raise ValueError("Snapshot ID not found in the active catalogue.")
+        return snapshot
+
+    def get_snapshot(self, snapshot_id: str) -> dict:
+        snapshot = self._snapshot(self._active(), snapshot_id)
         return {
             **_metadata(snapshot),
             "custom_fields": dict(snapshot.data),
@@ -125,6 +134,29 @@ class CatalogueReader:
                 }
                 for folder in snapshot.directories
             ],
+        }
+
+    def list_snapshot_files(self, snapshot_id: str, offset: int, limit: int) -> dict:
+        context = self._active()
+        self._snapshot(context, snapshot_id)
+        if not context.path.is_dir():
+            raise ValueError("The active catalogue is unavailable.")
+        catalogue = SnapshotCatalogue(
+            context.path, context.settings, remote_identity=context.remote_identity
+        )
+        try:
+            entries, total = catalogue.list_snapshot_files(snapshot_id, offset, limit)
+        except SnapshotBusyError:
+            raise ValueError("The catalogue is busy. Try again shortly.") from None
+        if self._active() is not context:
+            raise ValueError("The catalogue changed during the listing. Try again.")
+        return {
+            "snapshot_id": snapshot_id,
+            "entries": [
+                {"relative_path": path, "type": kind} for path, kind in entries
+            ],
+            "total": total,
+            "next_offset": offset + limit if offset + limit < total else None,
         }
 
     def search(

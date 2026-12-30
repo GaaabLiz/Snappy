@@ -30,6 +30,27 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         "title": "get_snapshotArguments",
         "type": "object",
     },
+    "list_snapshot_files": {
+        "properties": {
+            "snapshot_id": {
+                "maxLength": 255,
+                "minLength": 1,
+                "title": "Snapshot Id",
+                "type": "string",
+            },
+            "offset": {"default": 0, "minimum": 0, "title": "Offset", "type": "integer"},
+            "limit": {
+                "default": 50,
+                "maximum": 200,
+                "minimum": 1,
+                "title": "Limit",
+                "type": "integer",
+            },
+        },
+        "required": ["snapshot_id"],
+        "title": "list_snapshot_filesArguments",
+        "type": "object",
+    },
     "search_snapshots": {
         "properties": {
             "query": {"maxLength": 2048, "minLength": 1, "title": "Query", "type": "string"},

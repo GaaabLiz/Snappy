@@ -62,6 +62,20 @@ def create_protocol(reader: CatalogueReader, store: McpStore, port: int):
         return await run_in_threadpool(invoke, "get_snapshot", reader.get_snapshot, snapshot_id)
 
     @mcp.tool(structured_output=True, annotations=READ_ONLY)
+    async def list_snapshot_files(
+        snapshot_id: Annotated[str, Field(min_length=1, max_length=255)],
+        offset: Annotated[int, Field(ge=0)] = 0,
+        limit: Annotated[int, Field(ge=1, le=200)] = 50,
+    ) -> dict[str, Any]:
+        """List stored folders and files by snapshot ID, using snapshot-relative paths.
+
+        Continue with next_offset. Start again if the stored snapshot changes between pages.
+        """
+        return await run_in_threadpool(
+            invoke, "list_snapshot_files", reader.list_snapshot_files, snapshot_id, offset, limit
+        )
+
+    @mcp.tool(structured_output=True, annotations=READ_ONLY)
     async def search_snapshots(
         query: Annotated[str, Field(min_length=1, max_length=2048)],
         mode: Literal["text", "regex"] = "text",

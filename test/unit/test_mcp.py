@@ -1,4 +1,5 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from socket import AF_INET, SOCK_STREAM, socket
 from time import monotonic, sleep
 
@@ -82,6 +83,41 @@ def test_catalogue_reader_rejects_calls_before_it_has_an_active_catalogue():
         reader.search("query", "text", "content", [], 0, 10)
 
 
+def test_snapshot_file_listing_is_paginated_and_uses_the_catalogue_gate(tmp_path):
+    reader = _reader(tmp_path)
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    stored_name = reader.get_snapshot("demo")["folders"][0]["stored_name"]
+    stored = catalogue.path_catalogue / "demo" / stored_name
+    (stored / "empty").mkdir()
+
+    first = reader.list_snapshot_files("demo", 0, 2)
+    assert first == {
+        "snapshot_id": "demo",
+        "entries": [
+            {"relative_path": stored_name, "type": "directory"},
+            {"relative_path": f"{stored_name}/empty", "type": "directory"},
+        ],
+        "total": 3,
+        "next_offset": 2,
+    }
+    second = reader.list_snapshot_files("demo", first["next_offset"], 2)
+    assert second["entries"] == [
+        {"relative_path": f"{stored_name}/notes.txt", "type": "file"}
+    ]
+    assert second["next_offset"] is None
+    assert reader.list_snapshot_files("demo", 3, 2)["entries"] == []
+
+    with ThreadPoolExecutor() as worker, catalogue._access(write=True):
+        blocked = worker.submit(reader.list_snapshot_files, "demo", 0, 2)
+        with pytest.raises(ValueError, match="catalogue is busy"):
+            blocked.result(timeout=5)
+    assert reader.list_snapshot_files("demo", 0, 2) == first
+
+    (stored / "outside").symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(ValueError, match="unsafe path"):
+        reader.list_snapshot_files("demo", 0, 2)
+
+
 def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
     reader = _reader(tmp_path, include_second=True)
     store = McpStore(tmp_path / "audit.db")
@@ -120,6 +156,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             assert set(exposed) == {
                                 "list_snapshots",
                                 "get_snapshot",
+                                "list_snapshot_files",
                                 "search_snapshots",
                             }
                             assert all(tool.annotations.readOnlyHint for tool in exposed.values())
@@ -144,6 +181,17 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             assert response.structuredContent["snapshots"][0]["id"] == "demo-two"
                             assert response.structuredContent["next_offset"] is None
                             assert (await session.call_tool("list_snapshots", {"limit": 0})).isError
+
+                            response = await session.call_tool(
+                                "list_snapshot_files",
+                                {"snapshot_id": "demo", "limit": 1},
+                            )
+                            assert not response.isError, response.content
+                            assert (
+                                response.structuredContent["entries"][0]["type"]
+                                == "directory"
+                            )
+                            assert response.structuredContent["next_offset"] == 1
 
                             response = await session.call_tool(
                                 "get_snapshot", {"snapshot_id": "demo"}
@@ -233,9 +281,11 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
         assert {tool for tool, _ in history} == {
             "list_snapshots",
             "get_snapshot",
+            "list_snapshot_files",
             "search_snapshots",
         }
         assert ("list_snapshots", "partial") in history
+        assert ("list_snapshot_files", "completed") in history
         assert ("get_snapshot", "completed") in history
         assert ("get_snapshot", "failed") in history
         assert ("search_snapshots", "completed") in history
@@ -293,7 +343,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 3
+    assert len(cards) == 4
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -387,7 +437,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 3
+        assert len(controller.view.findChildren(McpToolCard)) == 4
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)
