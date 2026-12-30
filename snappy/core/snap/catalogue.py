@@ -706,6 +706,14 @@ class SnapshotCatalogue:
             snapshot = self._require_snapshot(snap_id)
             SnapshotIntegrityVerifier(self._storage(snapshot)).verify()
 
+    def check_snapshot_integrity(self, snap_id: str) -> int:
+        """Verify available manifests and read legacy trees under the same catalogue lock."""
+        with self._access(write=False):
+            snapshot = self._require_snapshot(snap_id)
+            return SnapshotIntegrityVerifier(self._storage(snapshot)).verify(
+                allow_missing_manifests=True
+            )
+
     def update_snapshot(
         self,
         snap_id: str,

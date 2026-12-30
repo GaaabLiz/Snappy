@@ -33,11 +33,11 @@ class SnapshotIntegrityVerifier:
         """
         self.storage = storage
 
-    def verify(self) -> None:
+    def verify(self, *, allow_missing_manifests: bool = False) -> int:
         """Hash every stored association and raise when any tree cannot be verified.
 
         Returns:
-            None: All stored association trees match their persisted manifests.
+            int: Number of readable associations without a manifest.
 
         Raises:
             SnapshotIntegrityError: A legacy association has no manifest, or a stored tree differs
@@ -47,19 +47,26 @@ class SnapshotIntegrityVerifier:
         """
         self.storage.snapshot.validate()
         self.storage.root_path()
-        work: list[tuple[SnapDirAssociation, IntegrityManifest, int]] = []
+        work: list[tuple[SnapDirAssociation, IntegrityManifest | None, int]] = []
         total_work = 0
+        missing_manifests = 0
         for association in self.storage.snapshot.directories:
             manifest = association.integrity_manifest
-            if manifest is None:
+            if manifest is None and not allow_missing_manifests:
                 raise SnapshotIntegrityError(
                     f"Snapshot association '{association.folder_id}' "
                     "has no integrity manifest and cannot be verified."
                 )
-            validate_integrity_manifest(manifest)
-            file_bytes = sum(
-                cast(int, entry["size"]) for entry in manifest.values() if entry["type"] == "file"
-            )
+            file_bytes = 0
+            if manifest is None:
+                missing_manifests += 1
+            else:
+                validate_integrity_manifest(manifest)
+                file_bytes = sum(
+                    cast(int, entry["size"])
+                    for entry in manifest.values()
+                    if entry["type"] == "file"
+                )
             work.append((association, manifest, file_bytes))
 
             # One extra work unit ensures even empty associations advance the progress bar.
@@ -68,7 +75,7 @@ class SnapshotIntegrityVerifier:
         report_phase(SnapshotOperationPhase.VERIFYING, progress=0)
         if not work:
             report_progress(100)
-            return
+            return 0
 
         completed_work = 0
         failures: list[str] = []
@@ -93,7 +100,8 @@ class SnapshotIntegrityVerifier:
                     self.storage.child_path(association.directory_name),
                     progress_callback=report_bytes_hashed,
                 )
-                assert_manifest_matches(expected, observed)
+                if expected is not None:
+                    assert_manifest_matches(expected, observed)
             except (OSError, ValueError, SnapshotIntegrityError) as error:
                 failures.append(f"{association.folder_id} ({association.directory_name}): {error}")
 
@@ -107,3 +115,4 @@ class SnapshotIntegrityVerifier:
             raise SnapshotIntegrityError(
                 f"Snapshot '{self.storage.snapshot.id}' failed integrity verification: {details}"
             )
+        return missing_manifests

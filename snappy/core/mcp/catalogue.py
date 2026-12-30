@@ -18,6 +18,7 @@ from snappy.core.snap import (
     Snapshot,
     SnapshotBackupInfo,
     SnapshotCatalogue,
+    SnapshotIntegrityError,
     SnapshotSearchParams,
     SnapshotSettings,
 )
@@ -267,6 +268,21 @@ class CatalogueReader:
             raise ValueError("The catalogue is busy. Try again shortly.") from None
         if self._active() is not context:
             raise ValueError("The catalogue changed during the request. Try again.")
+
+    def verify_snapshot_integrity(self, snapshot_id: str) -> dict:
+        context = self._active()
+        self._snapshot(context, snapshot_id)
+        with self._catalogue_read(context) as catalogue:
+            try:
+                missing = catalogue.check_snapshot_integrity(snapshot_id)
+            except SnapshotIntegrityError as error:
+                raise ValueError(str(error)[:2000]) from None
+        return {
+            "snapshot_id": snapshot_id,
+            "status": "readable_without_complete_manifests" if missing else "verified",
+            "associations_without_manifest": missing,
+            "partial": bool(missing),
+        }
 
     def list_snapshot_files(self, snapshot_id: str, offset: int, limit: int) -> dict:
         context = self._active()
