@@ -317,6 +317,11 @@ class SnapshotInstaller:
                 self.storage, replacements, total_dirs, progress_callback, message_callback
             )
 
+            if clear_destination and os.name == "posix":
+                for replacement in replacements:
+                    if replacement.had_original:
+                        self._restrict_staged_root(replacement)
+
             entries = (
                 journal.payload["payload"]["entries"]
                 if clear_destination
@@ -512,6 +517,8 @@ class SnapshotInstaller:
                 )
             staged = published_roots.get(path)
             if staged is not None:
+                if os.name == "posix" and replacement.had_original:
+                    self._restrict_staged_root(replacement)
                 identity = installed_root_identity(staged)
             elif replacement.had_original:
                 identity = replacement.original_identity
@@ -547,6 +554,19 @@ class SnapshotInstaller:
                 raise ValueError(f"Installation destination changed: {root}")
 
         publish_replacements(journal, validate_target=verify_target)
+
+    @staticmethod
+    def _restrict_staged_root(replacement: InstallReplacement) -> None:
+        """Intersect the staged and local ordinary root modes before publication."""
+        path = replacement.install_loc
+        if observe_install_root(path) != replacement.original_identity:
+            raise ValueError(f"Installation destination changed: {path}")
+        local_mode = stat.S_IMODE(path.stat(follow_symlinks=False).st_mode)
+        staged = replacement.staging_dir
+        staged_mode = stat.S_IMODE(staged.stat(follow_symlinks=False).st_mode)
+        restricted = staged_mode & (local_mode | 0o7000)
+        if restricted != staged_mode:
+            staged.chmod(restricted, follow_symlinks=False)
 
     def _verify_preinstall_backup(
         self, backup: Path | None, entries: list[ReplacementEntry], *, merge: bool

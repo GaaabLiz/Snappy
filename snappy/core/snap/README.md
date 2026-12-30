@@ -68,6 +68,11 @@ top-level entry replacements and their rollback copies; it does not create a
 recursive backup of the entire destination. An alternate adapter should expose
 `published` and `durability_confirmed` on post-publication write exceptions.
 
+On POSIX, whole-directory installation uses the intersection of the captured and
+existing destination's ordinary root permission bits. An existing merge root
+keeps its mode. A newly created merge root stays private during publication and
+receives the captured ordinary mode after the commit decision.
+
 After a committed install or associated-directory restore, each displaced local
 directory remains beside its destination with a generated name ending in
 `_bck_<id>`. An application can still save through a file handle opened before
