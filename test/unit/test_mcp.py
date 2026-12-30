@@ -297,6 +297,25 @@ def test_compare_snapshot_to_source_reports_live_changes(tmp_path):
     assert result["changes"] == []
 
 
+def test_detect_empty_and_unavailable_stored_snapshots(tmp_path):
+    reader = _reader(tmp_path, include_second=True)
+    root = tmp_path / "catalogue"
+    first = reader.get_snapshot("demo")["folders"][0]["stored_name"]
+    second = reader.get_snapshot("demo-two")["folders"][0]["stored_name"]
+    (root / "demo" / first / "notes.txt").unlink()
+    (root / "demo-two" / second).rename(tmp_path / "moved")
+
+    page = reader.find_empty_or_unavailable_snapshots(0, 1)
+    assert page["snapshots"] == [{"snapshot_id": "demo", "status": "empty"}]
+    assert page["counts"] == {"empty": 1, "unavailable": 1}
+    page = reader.find_empty_or_unavailable_snapshots(page["next_offset"], 1)
+    item, = page["snapshots"]
+    assert item["snapshot_id"] == "demo-two"
+    assert item["status"] == "unavailable"
+    assert item["reason"] == "missing_content"
+    assert page["next_offset"] is None
+
+
 def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
     reader = _reader(tmp_path, include_second=True)
     store = McpStore(tmp_path / "audit.db")
@@ -348,6 +367,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 "install_snapshot",
                                 "verify_snapshot_integrity",
                                 "find_missing_sources",
+                                "find_empty_or_unavailable_snapshots",
                             }
                             for name, tool in exposed.items():
                                 is_install = name == "install_snapshot"
@@ -665,7 +685,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 15
+    assert len(cards) == 16
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -759,7 +779,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 15
+        assert len(controller.view.findChildren(McpToolCard)) == 16
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)

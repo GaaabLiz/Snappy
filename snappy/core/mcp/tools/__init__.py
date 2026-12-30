@@ -3,6 +3,9 @@
 from snappy.core.mcp.tools.base import McpTool
 from snappy.core.mcp.tools.compare_snapshot import CompareSnapshotTool
 from snappy.core.mcp.tools.compare_snapshot_to_source import CompareSnapshotToSourceTool
+from snappy.core.mcp.tools.find_empty_or_unavailable_snapshots import (
+    FindEmptyOrUnavailableSnapshotsTool,
+)
 from snappy.core.mcp.tools.find_missing_sources import FindMissingSourcesTool
 from snappy.core.mcp.tools.get_catalogue_health import GetCatalogueHealthTool
 from snappy.core.mcp.tools.get_catalogue_summary import GetCatalogueSummaryTool
@@ -33,4 +36,5 @@ TOOL_TYPES: tuple[type[McpTool], ...] = (
     InstallSnapshotTool,
     VerifySnapshotIntegrityTool,
     FindMissingSourcesTool,
+    FindEmptyOrUnavailableSnapshotsTool,
 )

@@ -23,6 +23,7 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | `search_snapshot_metadata` | Find snapshots by ID or descriptive text, originating platform, tags, author, and creation or edit date. |
 | `compare_snapshot_to_source` | Compare stored files with the current original or mapped folders. Returns paginated additions, removals and byte-level changes, with scan issues by folder. |
 | `compare_snapshot` | Compare files in two Snappy ZIP backups, identified by `before_backup` and `after_backup` in the configured backup folder. |
+| `find_empty_or_unavailable_snapshots` | Check stored snapshot contents. Separately report snapshots with no files and snapshots whose metadata or files cannot be accessed. |
 | `find_missing_sources` | Check local source folders now. Optionally select a snapshot by ID. Returns missing, inaccessible, unmapped or incompatible sources with pagination. |
 | `verify_snapshot_integrity` | Read the stored files and verify them against available integrity manifests by snapshot ID. A readable snapshot with missing manifests is marked partial. |
 | `install_snapshot` | Install a snapshot by `snapshot_id` after confirming the installation in the Snappy window. |

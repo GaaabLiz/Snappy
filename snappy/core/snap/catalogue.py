@@ -511,6 +511,24 @@ class SnapshotCatalogue:
                 strict=strict, require_complete=require_complete
             )
 
+    def inspect_stored_snapshot_contents(self) -> list[dict]:
+        """Classify empty or unavailable captured snapshots under the catalogue lock."""
+        from snappy.core.snap.operations.content_availability import stored_content_issue
+
+        with self._access(write=False):
+            report_phase(SnapshotOperationPhase.READING)
+            unreadable: list[tuple[Path, str]] = []
+            snapshots = self._reader().load_catalogue_snapshots(unreadable_snapshots=unreadable)
+            issues = [
+                {"snapshot_id": path.name, "status": "unavailable", "reason": "unreadable_metadata"}
+                for path, _ in unreadable
+            ]
+            for snapshot in snapshots:
+                issue = stored_content_issue(self._storage(snapshot))
+                if issue is not None:
+                    issues.append(issue)
+            return sorted(issues, key=lambda issue: issue["snapshot_id"])
+
     def inspect_source_folders(self, snap_id: str | None) -> tuple[list[dict], int, list[str]]:
         """Check local sources and their profile mappings under the catalogue lock."""
         from snappy.core.snap.operations.source_availability import inspect_source_folders

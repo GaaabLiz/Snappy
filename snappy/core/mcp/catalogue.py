@@ -282,6 +282,17 @@ class CatalogueReader:
         if self._active() is not context:
             raise ValueError("The catalogue changed during the request. Try again.")
 
+    def find_empty_or_unavailable_snapshots(self, offset: int, limit: int) -> dict:
+        with self._catalogue_read(self._active()) as catalogue:
+            issues = catalogue.inspect_stored_snapshot_contents()
+        counts = Counter(issue["status"] for issue in issues)
+        return {
+            "snapshots": issues[offset : offset + limit],
+            "counts": {"empty": counts["empty"], "unavailable": counts["unavailable"]},
+            "total": len(issues),
+            "next_offset": offset + limit if offset + limit < len(issues) else None,
+        }
+
     def find_missing_sources(self, snapshot_id: str | None, offset: int, limit: int) -> dict:
         context = self._active()
         with self._catalogue_read(context) as catalogue:
