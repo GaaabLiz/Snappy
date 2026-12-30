@@ -15,6 +15,7 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | `get_catalogue_summary` | Read the snapshot count, most-used tags, and newest backups from the same dashboard refresh. |
 | `get_snapshot` | Read the details of a snapshot by ID, including its associated folders and custom fields. |
 | `list_snapshot_files` | List a snapshot’s stored folders and files by `snapshot_id`, using `limit` and `offset` to page through them. |
+| `list_snapshot_backups` | List backups and exports for a `snapshot_id`, using `limit` and `offset` to page through them. |
 | `search_snapshot_content` | Search stored file contents or names. Use `mode` for text or regex, `target` for content or name, and `snapshot_ids` to narrow the scope. |
 | `search_snapshot_metadata` | Find snapshots by ID or descriptive text, originating platform, tags, author, and creation or edit date. |
 | `compare_snapshot` | Compare files in two Snappy ZIP backups, identified by `before_backup` and `after_backup` in the configured backup folder. |
@@ -43,6 +44,11 @@ Each file-listing entry includes a `relative_path` from the snapshot root and a 
 of `directory` or `file`. Paths include the stored association folder name. The catalogue
 lock protects each page read. Retry if the catalogue is busy, and start again at offset 0
 if the snapshot changes between pages.
+
+The backup listing filters the last dashboard inventory by archive snapshot ID, including
+archives retained after a snapshot was removed from the catalogue. It includes exports
+and returns the newest archives first. Use the returned `filename` with `compare_snapshot`.
+If the backup inventory is unavailable, the response has a null total and is marked partial.
 
 Backup comparison matches files by association ID and relative path within that folder.
 It returns counts and a page of added, removed and modified files, ordered by association ID

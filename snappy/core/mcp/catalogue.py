@@ -84,6 +84,15 @@ def _metadata(snapshot: Snapshot) -> dict:
     }
 
 
+def _backup_metadata(backup: SnapshotBackupInfo) -> dict:
+    return {
+        "filename": backup.file_name,
+        "snapshot_id": backup.snapshot_id,
+        "backup_type": backup.backup_type.name.lower() if backup.backup_type else None,
+        "created_at": backup.created_at.isoformat() if backup.created_at else None,
+    }
+
+
 class CatalogueReader:
     def __init__(self, install: InstallRequest | None = None):
         self._install = install
@@ -147,16 +156,24 @@ class CatalogueReader:
                 {"tag": labels[key], "snapshot_count": counts[key]} for key in ranked[:tag_limit]
             ],
             "backup_count": len(backups) if context.backups is not None else None,
-            "recent_backups": [
-                {
-                    "filename": backup.file_name,
-                    "snapshot_id": backup.snapshot_id,
-                    "backup_type": backup.backup_type.name.lower() if backup.backup_type else None,
-                    "created_at": backup.created_at.isoformat() if backup.created_at else None,
-                }
-                for backup in backups[:backup_limit]
-            ],
+            "recent_backups": [_backup_metadata(backup) for backup in backups[:backup_limit]],
             "partial": bool(context.unreadable_ids) or context.backups is None,
+        }
+
+    def list_snapshot_backups(self, snapshot_id: str, offset: int, limit: int) -> dict:
+        context = self._active()
+        matches = [
+            backup for backup in context.backups or () if backup.snapshot_id == snapshot_id
+        ]
+        return {
+            "snapshot_id": snapshot_id,
+            "backups": [
+                {**_backup_metadata(backup), "is_export": backup.is_export}
+                for backup in matches[offset : offset + limit]
+            ],
+            "total": len(matches) if context.backups is not None else None,
+            "next_offset": offset + limit if offset + limit < len(matches) else None,
+            "partial": context.backups is None,
         }
 
     def search_metadata(self, filters: SnapshotMetadataFilters, offset: int, limit: int) -> dict:

@@ -73,7 +73,7 @@ def _reader(tmp_path, *, include_second=False):
             SnapshotBackupInfo(
                 tmp_path / "older.zip",
                 "older.zip",
-                "demo-two",
+                "archived-snapshot",
                 BackupType.ASSOCIATED_DIRECTORIES,
                 "",
                 datetime(2026, 12, 1),
@@ -215,6 +215,18 @@ def test_compare_snapshot_reads_backups_with_catalogue_lock(tmp_path):
             blocked.result(timeout=5)
 
 
+def test_snapshot_backup_listing_marks_unavailable_inventory(tmp_path):
+    reader = CatalogueReader()
+    reader.update(CatalogueContext(tmp_path, SnapshotSettings(), None, (), (), 0.1, 200))
+    assert reader.list_snapshot_backups("demo", 0, 50) == {
+        "snapshot_id": "demo",
+        "backups": [],
+        "total": None,
+        "next_offset": None,
+        "partial": True,
+    }
+
+
 def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
     reader = _reader(tmp_path, include_second=True)
     store = McpStore(tmp_path / "audit.db")
@@ -255,6 +267,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 "get_snapshot",
                                 "get_catalogue_summary",
                                 "list_snapshot_files",
+                                "list_snapshot_backups",
                                 "search_snapshot_content",
                                 "search_snapshot_metadata",
                                 "compare_snapshot",
@@ -374,6 +387,30 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 )
                             ).isError
 
+                            backups = await session.call_tool(
+                                "list_snapshot_backups", {"snapshot_id": "demo", "limit": 1}
+                            )
+                            assert not backups.isError, backups.content
+                            first = backups.structuredContent
+                            assert first["total"] == 2
+                            assert first["backups"][0]["filename"] == "latest.zip"
+                            assert first["backups"][0]["is_export"] is False
+                            assert first["next_offset"] == 1
+                            backups = await session.call_tool(
+                                "list_snapshot_backups",
+                                {"snapshot_id": "demo", "offset": first["next_offset"], "limit": 1},
+                            )
+                            assert not backups.isError, backups.content
+                            second = backups.structuredContent
+                            assert second["backups"][0]["filename"] == "export.zip"
+                            assert second["backups"][0]["is_export"] is True
+                            assert second["next_offset"] is None
+                            backups = await session.call_tool(
+                                "list_snapshot_backups", {"snapshot_id": "archived-snapshot"}
+                            )
+                            archived = backups.structuredContent["backups"][0]
+                            assert archived["filename"] == "older.zip"
+
                             summary = await session.call_tool(
                                 "get_catalogue_summary", {"tag_limit": 1, "backup_limit": 1}
                             )
@@ -458,6 +495,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
             "get_snapshot",
             "get_catalogue_summary",
             "list_snapshot_files",
+            "list_snapshot_backups",
             "search_snapshot_content",
             "search_snapshot_metadata",
             "compare_snapshot",
@@ -466,6 +504,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
         assert ("install_snapshot", "failed") in history
         assert ("list_snapshots", "partial") in history
         assert ("list_snapshot_files", "completed") in history
+        assert ("list_snapshot_backups", "completed") in history
         assert ("get_catalogue_summary", "partial") in history
         assert ("get_snapshot", "completed") in history
         assert ("get_snapshot", "failed") in history
@@ -526,7 +565,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 8
+    assert len(cards) == 9
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -620,7 +659,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 8
+        assert len(controller.view.findChildren(McpToolCard)) == 9
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)
