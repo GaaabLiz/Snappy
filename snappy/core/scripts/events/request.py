@@ -24,6 +24,7 @@ class CatalogueEventRequest:
     successful: bool = True
     tags: tuple[str, ...] = ()
     source_snapshot_id: str | None = None
+    script_chain: tuple[str, ...] = ()
 
 
 def catalogue_identity(catalogue) -> str:

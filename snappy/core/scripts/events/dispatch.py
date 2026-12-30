@@ -80,6 +80,8 @@ def select_event_runs(store: DefinitionStore, context: d.EventContext) -> Dispat
         script = record.definition
         if not isinstance(script, d.Script) or not script.automatic_enabled:
             continue
+        if script.id in context.script_chain:
+            continue
         for trigger in script.nodes:
             if not isinstance(trigger, d.AutomaticTrigger) or not matches_event(trigger, context):
                 continue

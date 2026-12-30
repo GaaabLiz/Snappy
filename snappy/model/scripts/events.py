@@ -44,6 +44,7 @@ class CatalogueEventBridge(QObject):
             is_cancelled=lambda: False,
             defer_action_history=defer_action_history,
             backup_id=request.archive.name if request.archive else "",
+            script_chain=request.script_chain,
             associations_from_result=lambda _: request.associations,
             on_delivery_error=lambda error: self.warning.emit(str(error)),
         )

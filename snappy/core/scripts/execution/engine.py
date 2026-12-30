@@ -335,7 +335,14 @@ class ExecutionEngine:
             finished(ValueError("Snapshot installation is unavailable"))
         else:
             try:
-                self.install_snapshot(node, finished, lambda: not state["stop"].is_set())
+                execution = state["prepared"].execution
+                chain = execution.context.script_chain if execution.context is not None else ()
+                self.install_snapshot(
+                    node,
+                    finished,
+                    lambda: not state["stop"].is_set(),
+                    (*chain, execution.script.id),
+                )
             except Exception as error:
                 finished(error)
 

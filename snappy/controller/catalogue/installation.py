@@ -29,7 +29,9 @@ if TYPE_CHECKING:
 class InstallationController:
     catalogue: "CatalogueController"
 
-    def install_snapshot(self, snap: Snapshot, *, on_done=None, is_active=lambda: True):
+    def install_snapshot(
+        self, snap: Snapshot, *, on_done=None, is_active=lambda: True, script_chain=()
+    ):
         """Map this profile's folders, then prepare the installation confirmation."""
         catalogue = self.catalogue.dash_model.snap_catalogue
         if on_done and not is_active():
@@ -40,12 +42,16 @@ class InstallationController:
             self.catalogue.dash_model,
             self.catalogue.view,
             snap,
-            lambda _paths: self._prepare_snapshot_install(snap, catalogue, on_done, is_active),
+            lambda _paths: self._prepare_snapshot_install(
+                snap, catalogue, on_done, is_active, script_chain
+            ),
             on_incomplete=incomplete,
             is_active=is_active,
         )
 
-    def _prepare_snapshot_install(self, snap: Snapshot, catalogue, on_done, is_active):
+    def _prepare_snapshot_install(
+        self, snap: Snapshot, catalogue, on_done, is_active, script_chain
+    ):
         """Read and validate the mapped destinations before confirming installation."""
         logger.debug(f"Installation requested for {snap.name}")
 
@@ -106,6 +112,7 @@ class InstallationController:
                         snap.id,
                         snap.name,
                         confirmed.associations,
+                        script_chain=script_chain,
                     ),
                     partial(catalogue_commands.install_snapshot, catalogue, snap, confirmed),
                 ),

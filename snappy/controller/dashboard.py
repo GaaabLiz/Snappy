@@ -170,8 +170,8 @@ class DashboardController:
         self._script_install_timer.setInterval(100)
         self._script_install_timer.timeout.connect(self._drain_script_installs)
 
-    def _install_script_snapshot(self, node, on_done, is_active):
-        self._script_install_queue.append((node, on_done, is_active))
+    def _install_script_snapshot(self, node, on_done, is_active, script_chain=()):
+        self._script_install_queue.append((node, on_done, is_active, script_chain))
         if not self._script_install_timer.isActive():
             self._script_install_timer.start()
 
@@ -191,7 +191,7 @@ class DashboardController:
         if self._script_install_active or self.model.operation_active:
             return
 
-        node, on_done, is_active = self._script_install_queue.popleft()
+        node, on_done, is_active, script_chain = self._script_install_queue.popleft()
         if not self._script_install_queue:
             self._script_install_timer.stop()
         self._script_install_active = True
@@ -201,11 +201,11 @@ class DashboardController:
             on_done(error, cancelled=cancelled)
 
         try:
-            self._begin_script_install(node, complete, is_active)
+            self._begin_script_install(node, complete, is_active, script_chain)
         except Exception as error:
             complete(error)
 
-    def _begin_script_install(self, node, on_done, is_active):
+    def _begin_script_install(self, node, on_done, is_active, script_chain):
         catalogue = self.script_controller.model.resolve_catalogue(node.catalogue_id)
         if catalogue is None:
             on_done(ValueError(tr("The selected catalogue is unavailable")))
@@ -222,7 +222,9 @@ class DashboardController:
                 on_done(ValueError(tr("The selected catalogue changed while waiting")))
             else:
                 try:
-                    self.catalogue.install_snapshot(snapshot, on_done=on_done, is_active=is_active)
+                    self.catalogue.install_snapshot(
+                        snapshot, on_done=on_done, is_active=is_active, script_chain=script_chain
+                    )
                 except Exception as error:
                     on_done(error)
 

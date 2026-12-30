@@ -65,8 +65,12 @@ class CatalogueController:
     def confirm(*args, **kwargs):
         return confirm_operation(*args, **kwargs)
 
-    def install_snapshot(self, snap: Snapshot, *, on_done=None, is_active=lambda: True):
-        self.installation.install_snapshot(snap, on_done=on_done, is_active=is_active)
+    def install_snapshot(
+        self, snap: Snapshot, *, on_done=None, is_active=lambda: True, script_chain=()
+    ):
+        self.installation.install_snapshot(
+            snap, on_done=on_done, is_active=is_active, script_chain=script_chain
+        )
 
     def create_manual_backup(
         self,

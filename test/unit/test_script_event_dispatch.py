@@ -488,3 +488,26 @@ def test_delivery_discards_selection_after_another_store_disables_automation(
     assert delivery.pool.waitForDone(5000)
     assert not started
     assert not failures
+
+
+def test_install_event_chain_blocks_reentry_and_allows_independent_runs(tmp_path):
+    from snappy.core.scripts.definitions.store import LocalEnvironment
+
+    trigger = d.AutomaticTrigger("auto", "Auto", event=d.EventType.SNAPSHOT_INSTALLED)
+    install = d.InstallSnapshot("install", "Install", catalogue_id="cat", snapshot_id="result")
+    first = d.Script("a", "A", "Ada", NOW, NOW, (trigger, install), automatic_enabled=True)
+    second = replace(first, id="b", name="B")
+    store = DefinitionStore(
+        tmp_path, environment=LocalEnvironment(frozenset(), {"cat": frozenset({"result"})})
+    )
+    store.save_many(tuple(DefinitionChange(script, None) for script in (first, second)))
+    context = event(d.EventType.SNAPSHOT_INSTALLED)
+
+    def scripts_for(chain):
+        result = select_event_runs(store, replace(context, script_chain=chain))
+        return {run.execution.script.id for run in result.runs}
+
+    assert scripts_for(()) == {"a", "b"}
+    assert scripts_for(("a",)) == {"b"}
+    assert scripts_for(("a", "b")) == set()
+    assert scripts_for(()) == {"a", "b"}

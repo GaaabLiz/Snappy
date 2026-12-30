@@ -493,6 +493,7 @@ class EventContext:
     backup_id: str = ""
     associated_snapshot_id: str = ""
     archive_path: str = ""
+    script_chain: tuple[str, ...] = ()
 
 
 class ExecutionStatus(StrEnum):

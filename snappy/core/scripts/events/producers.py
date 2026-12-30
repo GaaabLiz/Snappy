@@ -20,6 +20,7 @@ def produce_catalogue_event(
     backup_id: str = "",
     associations_from_result=None,
     on_update=None,
+    script_chain: tuple[str, ...] = (),
     on_delivery_error=None,
     defer_action_history=nullcontext,
 ):
@@ -103,6 +104,7 @@ def produce_catalogue_event(
             source=source,
             associations=associations,
             archive_path=archive,
+            script_chain=script_chain,
         )
 
     return execute_catalogue_event(

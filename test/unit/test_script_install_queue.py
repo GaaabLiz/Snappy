@@ -24,7 +24,7 @@ def test_script_install_queue_waits_for_refresh_between_nodes(qtbot):
 
     model.update = refresh
 
-    def begin(node, done, is_active):
+    def begin(node, done, is_active, script_chain):
         def install():
             return node
 

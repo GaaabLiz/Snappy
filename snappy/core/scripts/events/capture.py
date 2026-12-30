@@ -43,6 +43,7 @@ def build_event(
     backup_id: str = "",
     associated_snapshot_id: str = "",
     archive_path: Path | None = None,
+    script_chain: tuple[str, ...] = (),
 ) -> d.EventContext:
     """Build and validate the event data supplied by a successful producer.
 
@@ -63,6 +64,7 @@ def build_event(
         backup_id,
         associated_snapshot_id,
         str(archive_path) if archive_path is not None else "",
+        script_chain,
     )
     validate_event_context(context)
     return context

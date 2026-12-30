@@ -439,7 +439,9 @@ def test_install_action_waits_for_catalogue_completion(qtbot, tmp_path, stop_aft
         script(), nodes=(d.ManualTrigger("go", "Go"), node), data_links=(), field_bindings=()
     )
     requests, results = [], []
-    service.install_snapshot = lambda action, done, active: requests.append((action, done, active))
+    service.install_snapshot = lambda action, done, active, chain: requests.append(
+        (action, done, active)
+    )
     service.finished.connect(lambda _, execution: results.append(execution))
     run_id = "a" * 32
     execution = d.Execution(
