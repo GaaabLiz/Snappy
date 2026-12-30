@@ -8,6 +8,7 @@ from pylizlib.qtfw.util.ui import UiUtils
 
 from snappy.application.i18n import tr
 from snappy.core.snap import Snapshot
+from snappy.core.snap.operations.removal.plan import RemovalPaths
 from snappy.model.catalogue import commands as catalogue_commands
 from snappy.model.catalogue.associations import (
     get_associated_folders_to_delete,
@@ -76,7 +77,7 @@ class AssociationsController:
                 ],
             ):
                 return
-            confirmed_paths = frozenset(paths)
+            confirmed_paths = paths if isinstance(paths, RemovalPaths) else frozenset(paths)
 
             self.catalogue.dash_model.run_heavy_operation(
                 tr("Delete installed folders"),

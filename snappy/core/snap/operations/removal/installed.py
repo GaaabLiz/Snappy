@@ -9,6 +9,7 @@ from pylizlib.core.log.pylizLogger import logger
 from pylizlib.core.os.filesystem.tree import is_link_or_junction
 
 from snappy.core.snap.domain import SnapDirAssociation
+from snappy.core.snap.operations.removal.plan import RemovalPaths
 from snappy.core.snap.storage.client_state import client_state_root
 from snappy.core.snap.storage.context import SnapshotStorage
 from snappy.core.snap.storage.coordination import coordinated
@@ -64,7 +65,7 @@ class InstalledCopyRemover:
             return None
         if targets:
             self._validate_targets(targets)
-        paths = [record.path for record in targets]
+        paths = RemovalPaths((record.path, record.installation_id) for record in targets)
         logger.debug(
             "Planned installed-copy removal snapshot=%s paths=%s",
             self.storage.snapshot.id,
@@ -132,6 +133,8 @@ class InstalledCopyRemover:
                 len(targets),
             )
             raise ValueError("The installed folders changed. Review the list and try again.")
+        if isinstance(expected_paths, RemovalPaths):
+            expected_paths.verify(RemovalPaths((r.path, r.installation_id) for r in targets))
         if not targets:
             registry.set(self.storage.snapshot.id, [])
             logger.info(
@@ -147,6 +150,7 @@ class InstalledCopyRemover:
             list(zip(associations, (record.path for record in targets), strict=True)),
             message_callback=message_callback,
             registered=True,
+            confirmed=expected_paths,
         )
 
     def _registered_targets(self, registry: InstalledCopyRegistry) -> list[InstalledCopy] | None:

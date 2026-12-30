@@ -54,6 +54,7 @@ from snappy.core.snap.operations.edits.service import SnapshotEditor
 from snappy.core.snap.operations.install import SnapshotInstaller
 from snappy.core.snap.operations.install.planning import installation_plan_for
 from snappy.core.snap.operations.lifecycle import SnapshotLifecycle
+from snappy.core.snap.operations.removal.plan import RemovalPaths
 from snappy.core.snap.operations.removal.service import SnapshotRemovalService
 from snappy.core.snap.operations.sync import SnapshotSynchronizer, SnapshotSyncPlan
 from snappy.core.snap.operations.transfers.service import CatalogueTransferService
@@ -1167,7 +1168,10 @@ class SnapshotCatalogue:
         with self._access(write=False):
             snapshot = self._require_snapshot(snap_id)
             storage = self._storage(snapshot)
-            return [path for _, path in SnapshotRemovalService(storage).existing_associations()]
+            return RemovalPaths(
+                (path, association.folder_id)
+                for association, path in SnapshotRemovalService(storage).existing_associations()
+            )
 
     def remove_associated_paths(
         self,

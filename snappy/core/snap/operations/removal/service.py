@@ -12,6 +12,7 @@ from snappy.core.snap.domain import SnapDirAssociation
 from snappy.core.snap.operation import SnapshotOperationPhase, report_phase, report_progress
 from snappy.core.snap.operations.backup.service import SnapshotArchiveService
 from snappy.core.snap.operations.removal.installed import InstalledCopyRemover
+from snappy.core.snap.operations.removal.plan import RemovalPaths
 from snappy.core.snap.storage.archives.contents import verify_displaced_sources
 from snappy.core.snap.storage.client_paths import mapped_paths_for
 from snappy.core.snap.storage.client_state import client_identity, local_transaction_scope
@@ -129,13 +130,15 @@ class SnapshotRemovalService:
                 len(targets),
             )
             raise ValueError("The associated folders changed. Review the list and try again.")
+        if isinstance(expected_paths, RemovalPaths):
+            expected_paths.verify(RemovalPaths((path, item.folder_id) for item, path in targets))
         if not targets:
             logger.info("No associated directories to remove snapshot=%s", storage.snapshot.id)
             return None
 
-        return self.archive_and_displace(targets, message_callback=message_callback)
+        return self.archive_and_displace(targets, message_callback=message_callback, confirmed=expected_paths)
 
-    def archive_and_displace(self, targets, *, message_callback=None, registered=False):
+    def archive_and_displace(self, targets, *, message_callback=None, registered=False, confirmed=None):
         """Keep displaced originals available after verifying the removal archive."""
         storage = self.storage
         backup_path = storage.settings.backup_path
@@ -147,11 +150,15 @@ class SnapshotRemovalService:
             raise ValueError(
                 "Move or restore the previous versions inside these folders before removing them."
             )
+        confirmed_ids = (
+            {path: list(identity[:2]) for path, identity, _ in confirmed.entries}
+            if isinstance(confirmed, RemovalPaths) else {}
+        )
         entries = [
             {
                 "folder_id": association.folder_id,
                 "destination": str(path),
-                "identity": _directory_identity(path),
+                "identity": confirmed_ids[path] if path in confirmed_ids else _directory_identity(path),
             }
             for association, path in targets
         ]
