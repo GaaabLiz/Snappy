@@ -9,6 +9,7 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile, mkdtemp
 
 
 def launch_update(
@@ -44,11 +45,15 @@ def launch_update(
             close_fds=True,
         )
 
-    helper = cache_directory / "install-update.sh"
     if platform_name == "darwin":
         if sha256 is None or re.fullmatch(r"[a-fA-F0-9]{64}", sha256) is None:
             raise ValueError("A valid SHA-256 digest is required for macOS updates.")
         protected_target = not os.access(target.parent, os.W_OK)
+        receipt = (
+            Path(mkdtemp(prefix=".snappy-update.", dir=cache_directory)) / "started"
+            if protected_target
+            else None
+        )
         script = _macos_install_script(
             target,
             installer,
@@ -56,15 +61,19 @@ def launch_update(
             sha256=sha256,
             launch_app=not protected_target,
             remove_helper=not protected_target,
+            receipt=receipt,
         )
         if protected_target:
             encoded_script = base64.b64encode(script.encode("utf-8")).decode("ascii")
             shell_command = f"/bin/echo {encoded_script} | /usr/bin/base64 -D | /bin/sh"
+            assert receipt is not None
+            launch_command = shlex.join(
+                ["/usr/bin/open", str(target), "--args", "--snappy-update-ack", str(receipt)]
+            )
             apple_command = (
                 f"do shell script {_applescript_literal(shell_command)} "
                 "with administrator privileges\n"
-                'tell application "Finder" to open POSIX file '
-                f"{_applescript_literal(str(target))}"
+                f"do shell script {_applescript_literal(launch_command)}"
             )
             return subprocess.Popen(
                 ["/usr/bin/osascript", "-e", apple_command],
@@ -72,13 +81,21 @@ def launch_update(
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-        helper.write_text(script, encoding="utf-8")
-        helper.chmod(0o700)
     elif platform_name.startswith("linux"):
-        helper.write_text(_linux_install_script(target, installer, wait_for_pid), encoding="utf-8")
-        helper.chmod(0o700)
+        script = _linux_install_script(target, installer, wait_for_pid)
     else:
         raise ValueError(f"Automatic installation is not supported on {platform_name}.")
+
+    with NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        prefix="install-update-",
+        suffix=".sh",
+        dir=cache_directory,
+        delete=False,
+    ) as stream:
+        stream.write(script)
+        helper = Path(stream.name)
 
     return subprocess.Popen(
         ["/bin/sh", str(helper)],
@@ -118,40 +135,38 @@ def _macos_install_script(
     sha256: str,
     launch_app: bool,
     remove_helper: bool,
+    receipt: Path | None = None,
 ) -> str:
     if re.fullmatch(r"[a-fA-F0-9]{64}", sha256) is None:
         raise ValueError("A valid SHA-256 digest is required for macOS updates.")
     target_arg = shlex.quote(str(target))
     archive_arg = shlex.quote(str(archive))
+    after_swap = "  :\n"
+    if launch_app:
+        after_swap = (
+            '  /usr/bin/open "$target" --args --snappy-update-ack "$work/started"\n'
+            + _wait_for_start()
+        )
+    elif receipt is not None:
+        after_swap = _wait_for_start(shlex.quote(str(receipt)), background=True)
     return (
         "#!/bin/sh\n"
         "set -eu\n"
-        "TMPDIR=/private/tmp\n"
-        "export TMPDIR\n"
         f"pid={wait_for_pid}\n"
         'while kill -0 "$pid" 2>/dev/null; do sleep 0.5; done\n'
-        'work="$(mktemp -d)"\n'
-        "trap 'rm -rf \"$work\"' EXIT\n"
-        'archive_copy="$work/update.zip"\n'
+        f"target={target_arg}\n" + _reserve_update_directory() + 'archive_copy="$work/update.zip"\n'
         f'cp {archive_arg} "$archive_copy"\n'
         'actual_sha256="$(/usr/bin/shasum -a 256 "$archive_copy" | /usr/bin/awk \'{print $1}\')"\n'
         f"expected_sha256={shlex.quote(sha256.lower())}\n"
         '[ "$actual_sha256" = "$expected_sha256" ]\n'
-        f'/usr/bin/ditto -x -k --sequesterRsrc --keepParent "$archive_copy" "$work"\n'
-        'replacement="$(find "$work" -type d -name "*.app" -print -quit)"\n'
+        'mkdir "$work/extracted"\n'
+        '/usr/bin/ditto -x -k "$archive_copy" "$work/extracted"\n'
+        'replacement="$(find "$work/extracted" -type d -name "*.app" -print -quit)"\n'
         '[ -n "$replacement" ]\n'
-        f"target={target_arg}\n"
-        'backup="$' + '{target}.old"\n'
-        'rm -rf "$backup"\n'
-        'mv "$target" "$backup"\n'
-        'if mv "$replacement" "$target"; then\n'
-        '  rm -rf "$backup"\n'
-        f"  rm -f {archive_arg}\n"
-        + (f"  /usr/bin/open {target_arg}\n" if launch_app else "")
-        + "else\n"
-        '  mv "$backup" "$target"\n'
-        "  exit 1\n"
-        "fi\n" + ('rm -f "$0"\n' if remove_helper else "")
+        + _swap_update()
+        + after_swap
+        + "else\n  exit 1\nfi\n"
+        + ('rm -f "$0"\n' if remove_helper else "")
     )
 
 
@@ -165,21 +180,70 @@ def _linux_install_script(target: Path, appimage: Path, wait_for_pid: int) -> st
         'while kill -0 "$pid" 2>/dev/null; do sleep 0.5; done\n'
         f"target={target_arg}\n"
         f"download={appimage_arg}\n"
-        'replacement="$' + '{target}.new"\n'
-        'backup="$' + '{target}.old"\n'
+        + _reserve_update_directory()
+        + 'replacement="$work/replacement"\n'
         'cp "$download" "$replacement"\n'
         'chmod 755 "$replacement"\n'
-        'rm -f "$backup"\n'
-        'mv "$target" "$backup"\n'
-        'if mv "$replacement" "$target"; then\n'
-        '  rm -f "$backup" "$download"\n'
-        '  nohup "$target" >/dev/null 2>&1 &\n'
-        "else\n"
-        '  mv "$backup" "$target"\n'
-        "  exit 1\n"
-        "fi\n"
+        + _swap_update()
+        + '  nohup "$target" --snappy-update-ack "$work/started" >/dev/null 2>&1 &\n'
+        + _wait_for_start()
+        + "else\n  exit 1\nfi\n"
         'rm -f "$0"\n'
     )
+
+
+def _reserve_update_directory() -> str:
+    return (
+        'work="$(mktemp -d "$(dirname "$target")/.snappy-update.XXXXXXXX")"\n'
+        'backup="$work/previous"\n'
+        "restore() {\n"
+        '  if [ -e "$backup" ]; then\n'
+        '    if [ ! -e "$target" ] && [ ! -L "$target" ]; then\n'
+        '      mv "$backup" "$target"\n'
+        "    else\n"
+        "      return 0\n"
+        "    fi\n"
+        "  fi\n"
+        '  rm -rf "$work"\n'
+        "}\n"
+        "trap restore EXIT\n"
+        "trap 'exit 1' HUP INT TERM\n"
+    )
+
+
+def _swap_update() -> str:
+    return (
+        'mv "$target" "$backup"\n'
+        'if [ ! -e "$target" ] && [ ! -L "$target" ] && mv "$replacement" "$target"; then\n'
+    )
+
+
+def _wait_for_start(marker: str = '"$work/started"', *, background: bool = False) -> str:
+    wait = (
+        "  attempts=0\n"
+        f'  while [ ! -f {marker} ] && [ "$attempts" -lt 60 ]; do\n'
+        "    sleep 1\n"
+        "    attempts=$((attempts + 1))\n"
+        "  done\n"
+        f'  if [ -f {marker} ]; then rm -rf "$work"; fi\n'
+    )
+    if background:
+        # The privileged helper can return immediately so the app launches as the user.
+        return "(\n" + wait + ") </dev/null >/dev/null 2>&1 &\n"
+    return wait
+
+
+def acknowledge_update_start(arguments: list[str]) -> None:
+    """Acknowledge startup once the dashboard is ready."""
+    if len(arguments) < 3 or arguments[-2] != "--snappy-update-ack":
+        return
+    marker = Path(arguments[-1])
+    if marker.name != "started" or not marker.parent.name.startswith(".snappy-update."):
+        return
+    try:
+        marker.touch(mode=0o600, exist_ok=False)
+    except OSError:
+        pass
 
 
 def _applescript_literal(value: str) -> str:

@@ -1,7 +1,7 @@
 import os
 import sys
 
-from PySide6.QtCore import QLocale, QLockFile
+from PySide6.QtCore import QLocale, QLockFile, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox
 from qfluentwidgets import FluentTranslator
 
@@ -67,6 +67,9 @@ def main():
 
         dashboard = DashboardController(catalogue)
         dashboard.start()
+        from snappy.core.updates.installer import acknowledge_update_start
+
+        QTimer.singleShot(0, lambda: acknowledge_update_start(sys.argv))
         return qt_app.exec()
     finally:
         instance_lock.unlock()

@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from snappy.core.updates import CheckSchedule, GitHubReleaseUpdater, platform_asset_name
 
 
@@ -137,3 +139,85 @@ def test_daily_checks_and_six_hour_retry(tmp_path):
     schedule.record_failure(200_000)
     assert not schedule.due(200_000 + 6 * 60 * 60 - 1)
     assert schedule.due(200_000 + 6 * 60 * 60)
+
+
+def test_linux_updates_leave_user_siblings_and_restore_on_interrupt(tmp_path, monkeypatch):
+    import os
+    import subprocess
+
+    from snappy.core.updates.installer import _linux_install_script
+
+    if os.name != "posix":
+        pytest.skip("Uses POSIX shell and signals")
+
+    target = tmp_path / "Snappy"
+    download = tmp_path / "download"
+    download.write_text('#!/bin/sh\n[ "$1" = --snappy-update-ack ] && touch "$2"\n')
+    target.write_text("previous version")
+    siblings = [tmp_path / "Snappy.old", tmp_path / "Snappy.new"]
+    for sibling in siblings:
+        sibling.write_text("user data")
+
+    commands = tmp_path / "commands"
+    commands.mkdir()
+    move = commands / "mv"
+    move.write_text(
+        '#!/bin/sh\n/bin/mv "$@" || exit $?\ncase "$2" in */previous) kill -TERM "$PPID";; esac\n'
+    )
+    move.chmod(0o700)
+    monkeypatch.setenv("PATH", str(commands) + os.pathsep + os.environ["PATH"])
+    helper = tmp_path / "helper.sh"
+    script = _linux_install_script(target, download, 2147483647)
+    helper.write_text(script)
+    failed = subprocess.run(["/bin/sh", str(helper)], timeout=5)
+    assert failed.returncode != 0
+    assert target.read_text() == "previous version"
+    assert not list(tmp_path.glob(".snappy-update.*"))
+
+    move.unlink()
+    helper.write_text(script)
+    subprocess.run(["/bin/sh", str(helper)], timeout=10, check=True)
+    assert target.read_bytes() == download.read_bytes()
+    assert [item.read_text() for item in siblings] == ["user data", "user data"]
+    assert not list(tmp_path.glob(".snappy-update.*"))
+
+
+def test_macos_update_extracts_bundle_and_preserves_backup(tmp_path):
+    import subprocess
+    import sys
+    from hashlib import sha256
+
+    if sys.platform != "darwin":
+        pytest.skip("Uses the native macOS archive tool")
+
+    from snappy.core.updates.installer import _macos_install_script
+
+    target = tmp_path / "Snappy.app"
+    target.mkdir()
+    (target / "contents").write_text("installed")
+    siblings = [tmp_path / "Snappy.app.old", tmp_path / "Snappy.app.new"]
+    for sibling in siblings:
+        sibling.write_text("user file")
+    incoming = tmp_path / "incoming" / "Snappy.app"
+    incoming.mkdir(parents=True)
+    (incoming / "contents").write_text("updated")
+    archive = tmp_path / "update.zip"
+    subprocess.run(
+        ["/usr/bin/ditto", "-c", "-k", "--keepParent", str(incoming), str(archive)], check=True
+    )
+    helper = tmp_path / "update.sh"
+    helper.write_text(
+        _macos_install_script(
+            target,
+            archive,
+            2147483647,
+            sha256=sha256(archive.read_bytes()).hexdigest(),
+            launch_app=False,
+            remove_helper=False,
+        )
+    )
+    subprocess.run(["/bin/sh", str(helper)], check=True, timeout=10)
+    assert (target / "contents").read_text() == "updated"
+    assert [item.read_text() for item in siblings] == ["user file", "user file"]
+    (previous,) = tmp_path.glob(".snappy-update.*/previous/contents")
+    assert previous.read_text() == "installed"
