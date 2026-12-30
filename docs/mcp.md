@@ -12,6 +12,7 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | Tool | Purpose |
 | --- | --- |
 | `list_snapshots` | Read the catalogue shown in Snappy, using `limit` and `offset` to page through it. |
+| `get_catalogue_summary` | Read the snapshot count, most-used tags, and newest backups from the same dashboard refresh. |
 | `get_snapshot` | Read the details of a snapshot by ID, including its associated folders and custom fields. |
 | `list_snapshot_files` | List a snapshot’s stored folders and files by `snapshot_id`, using `limit` and `offset` to page through them. |
 | `search_snapshot_content` | Search stored file contents or names. Use `mode` for text or regex, `target` for content or name, and `snapshot_ids` to narrow the scope. |
@@ -23,6 +24,12 @@ to pick up changes made by another Snappy instance. Search reads the stored cont
 pylizlib, then returns matches with their snapshot ID, relative path, line and preview where available.
 A response marked `partial` includes the scan limits or snapshots that could not be read. Use
 `next_offset` when present. The MCP page shows up to 500 recent tool requests from the last 90 days.
+
+The catalogue summary counts readable snapshots and lists unreadable snapshot IDs separately.
+Tag usage counts each tag once per snapshot and groups case variants. Backups are ordered
+by their creation date and follow the dashboard's backup count, which counts identified
+backups and excludes exports. Use `tag_limit` and `backup_limit` to control the lists.
+An unavailable backup inventory yields a null backup count and a partial summary.
 
 Metadata search uses the last successful dashboard refresh and combines the supplied filters.
 Text matching ignores case, and each requested tag must match a complete stored tag.

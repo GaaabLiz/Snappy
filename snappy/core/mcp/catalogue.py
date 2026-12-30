@@ -1,5 +1,6 @@
 """Read the active catalogue independently of the search screen."""
 
+from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from copy import copy
@@ -14,6 +15,7 @@ from snappy.core.mcp.metadata import SnapshotMetadataFilters
 from snappy.core.snap import (
     RemoteCatalogueIdentity,
     Snapshot,
+    SnapshotBackupInfo,
     SnapshotCatalogue,
     SnapshotSearchParams,
     SnapshotSettings,
@@ -33,6 +35,7 @@ class CatalogueContext:
     unreadable_ids: tuple[str, ...]
     regex_timeout: float
     max_results: int
+    backups: tuple[SnapshotBackupInfo, ...] | None = None
 
     @classmethod
     def capture(
@@ -43,6 +46,7 @@ class CatalogueContext:
         *,
         regex_timeout: float,
         max_results: int,
+        backups: Iterable[SnapshotBackupInfo] | None = None,
     ) -> "CatalogueContext":
         """Keep pagination stable and isolate settings from later profile changes."""
         return cls(
@@ -53,6 +57,7 @@ class CatalogueContext:
             tuple(sorted({path.name for path in unreadable_paths})),
             regex_timeout,
             max_results,
+            tuple(copy(backup) for backup in backups) if backups is not None else None,
         )
 
 
@@ -102,6 +107,41 @@ class CatalogueReader:
     def list_snapshots(self, offset: int, limit: int) -> dict:
         context = self._active()
         return self._snapshot_page(context, context.snapshots, offset, limit)
+
+    def get_summary(self, tag_limit: int, backup_limit: int) -> dict:
+        context = self._active()
+        counts: Counter[str] = Counter()
+        labels: dict[str, str] = {}
+        for snapshot in context.snapshots:
+            snapshot_tags = set()
+            for value in snapshot.tags:
+                label = value.strip()
+                if label:
+                    key = label.casefold()
+                    labels.setdefault(key, label)
+                    snapshot_tags.add(key)
+            counts.update(snapshot_tags)
+
+        ranked = sorted(counts, key=lambda key: (-counts[key], key))
+        backups = [backup for backup in context.backups or () if backup.is_identified_backup]
+        return {
+            "snapshot_count": len(context.snapshots),
+            "unreadable_snapshot_ids": list(context.unreadable_ids),
+            "top_tags": [
+                {"tag": labels[key], "snapshot_count": counts[key]} for key in ranked[:tag_limit]
+            ],
+            "backup_count": len(backups) if context.backups is not None else None,
+            "recent_backups": [
+                {
+                    "filename": backup.file_name,
+                    "snapshot_id": backup.snapshot_id,
+                    "backup_type": backup.backup_type.name.lower() if backup.backup_type else None,
+                    "created_at": backup.created_at.isoformat() if backup.created_at else None,
+                }
+                for backup in backups[:backup_limit]
+            ],
+            "partial": bool(context.unreadable_ids) or context.backups is None,
+        }
 
     def search_metadata(self, filters: SnapshotMetadataFilters, offset: int, limit: int) -> dict:
         context = self._active()

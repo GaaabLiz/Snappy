@@ -340,6 +340,17 @@ class SnapshotBackupInfo:
     created_at: datetime | None
     is_export: bool
 
+    @property
+    def is_identified_backup(self) -> bool:
+        """Whether the archive is counted as a backup in the catalogue overview."""
+        return (
+            not self.is_export
+            and self.backup_type
+            in (BackupType.ASSOCIATED_DIRECTORIES, BackupType.SNAPSHOT_DIRECTORY)
+            and self.created_at is not None
+            and bool(self.snapshot_id)
+        )
+
 
 @dataclass(frozen=True)
 class SnapshotRestoreTarget:
@@ -456,15 +467,7 @@ class SnapshotCatalogueView:
         """
         if self.backups is None:
             return None
-        return sum(
-            1
-            for backup in self.backups
-            if not backup.is_export
-            and backup.backup_type
-            in (BackupType.ASSOCIATED_DIRECTORIES, BackupType.SNAPSHOT_DIRECTORY)
-            and backup.created_at is not None
-            and bool(backup.snapshot_id)
-        )
+        return sum(backup.is_identified_backup for backup in self.backups)
 
 
 class SnapshotDiffStatus(str, Enum):

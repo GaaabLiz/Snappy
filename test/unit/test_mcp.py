@@ -12,7 +12,13 @@ from mcp.client.streamable_http import streamable_http_client
 from snappy.core.mcp import CatalogueContext, CatalogueReader
 from snappy.core.mcp.audit import McpStore
 from snappy.core.mcp.server import McpHttpServer
-from snappy.core.snap import BackupType, SnapshotCatalogue, SnapshotManager, SnapshotSettings
+from snappy.core.snap import (
+    BackupType,
+    SnapshotBackupInfo,
+    SnapshotCatalogue,
+    SnapshotManager,
+    SnapshotSettings,
+)
 
 
 def _reader(tmp_path, *, include_second=False):
@@ -43,10 +49,43 @@ def _reader(tmp_path, *, include_second=False):
     if include_second:
         snapshots[1].os_created = "Windows"
         snapshots[1].tags = ["Lavoro"]
+    backups = ()
+    if include_second:
+        backups = (
+            SnapshotBackupInfo(
+                tmp_path / "latest.zip",
+                "latest.zip",
+                "demo",
+                BackupType.SNAPSHOT_DIRECTORY,
+                "",
+                datetime(2026, 12, 31),
+                False,
+            ),
+            SnapshotBackupInfo(
+                tmp_path / "export.zip",
+                "export.zip",
+                "demo",
+                BackupType.SNAPSHOT_DIRECTORY,
+                "",
+                datetime(2026, 12, 30),
+                True,
+            ),
+            SnapshotBackupInfo(
+                tmp_path / "older.zip",
+                "older.zip",
+                "demo-two",
+                BackupType.ASSOCIATED_DIRECTORIES,
+                "",
+                datetime(2026, 12, 1),
+                False,
+            ),
+        )
+        snapshots[1].tags = ["lavoro"]
     reader = CatalogueReader()
     reader.update(
-        CatalogueContext(
-            catalogue.path_catalogue, settings, None, tuple(snapshots), ("broken",), 0.1, 200
+        CatalogueContext.capture(
+            catalogue, snapshots, [tmp_path / "broken"],
+            regex_timeout=0.1, max_results=200, backups=backups,
         )
     )
     return reader
@@ -214,6 +253,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             assert set(exposed) == {
                                 "list_snapshots",
                                 "get_snapshot",
+                                "get_catalogue_summary",
                                 "list_snapshot_files",
                                 "search_snapshot_content",
                                 "search_snapshot_metadata",
@@ -333,6 +373,26 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 )
                             ).isError
 
+                            summary = await session.call_tool(
+                                "get_catalogue_summary", {"tag_limit": 1, "backup_limit": 1}
+                            )
+                            assert not summary.isError, summary.content
+                            assert summary.structuredContent == {
+                                "snapshot_count": 2,
+                                "unreadable_snapshot_ids": ["broken"],
+                                "top_tags": [{"tag": "Lavoro", "snapshot_count": 2}],
+                                "backup_count": 2,
+                                "recent_backups": [
+                                    {
+                                        "filename": "latest.zip",
+                                        "snapshot_id": "demo",
+                                        "backup_type": "snapshot_directory",
+                                        "created_at": "2026-12-31T00:00:00",
+                                    }
+                                ],
+                                "partial": True,
+                            }
+
                             filters = {"platform": "windows", "tags": ["lavoro"], "limit": 1}
                             page = await session.call_tool("search_snapshot_metadata", filters)
                             assert not page.isError, page.content
@@ -389,6 +449,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
         assert {tool for tool, _ in history} == {
             "list_snapshots",
             "get_snapshot",
+            "get_catalogue_summary",
             "list_snapshot_files",
             "search_snapshot_content",
             "search_snapshot_metadata",
@@ -396,6 +457,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
         }
         assert ("list_snapshots", "partial") in history
         assert ("list_snapshot_files", "completed") in history
+        assert ("get_catalogue_summary", "partial") in history
         assert ("get_snapshot", "completed") in history
         assert ("get_snapshot", "failed") in history
         assert ("search_snapshot_metadata", "partial") in history
@@ -455,7 +517,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 6
+    assert len(cards) == 7
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -549,7 +611,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 6
+        assert len(controller.view.findChildren(McpToolCard)) == 7
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)

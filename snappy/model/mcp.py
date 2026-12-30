@@ -48,6 +48,7 @@ class McpModel(QObject):
                 (path for path, _ in data.unreadable_snapshots),
                 regex_timeout=app_settings.get(AppSettings.search_regex_timeout),
                 max_results=app_settings.get(AppSettings.search_max_results),
+                backups=data.backups,
             )
         )
 
