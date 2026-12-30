@@ -92,7 +92,13 @@ class ClientPaths:
         )
         return paths
 
-    def write(self, paths: Mapping[str, Path], *, staging_root: Path | None = None) -> None:
+    def write(
+        self,
+        paths: Mapping[str, Path],
+        *,
+        staging_root: Path | None = None,
+        previous_paths: Mapping[str, Path] | None = None,
+    ) -> None:
         """Validate and atomically replace this client's mapping.
 
         Args:
@@ -125,7 +131,10 @@ class ClientPaths:
         directory.mkdir(exist_ok=True)
         SnapshotSerializer.write_text(
             directory / self.path.name,
-            json.dumps({key: str(path) for key, path in paths.items()}, ensure_ascii=False),
+            json.dumps(
+                {key: str(path) for key, path in {**(previous_paths or {}), **paths}.items()},
+                ensure_ascii=False,
+            ),
         )
 
 

@@ -51,6 +51,7 @@ def build_associations(
     directory_paths: Sequence[str | Path],
     folder_id_length: int,
     existing: Sequence[SnapDirAssociation] = (),
+    folder_ids: Sequence[str | None] | None = None,
 ) -> list[SnapDirAssociation]:
     """Build ordered associations from paths, reusing retained association metadata.
 
@@ -68,23 +69,35 @@ def build_associations(
     """
     if isinstance(directory_paths, str):
         raise TypeError("directory_paths must be a sequence of paths, not a single string.")
-    used_ids = {association.folder_id for association in existing}
-    associations: list[SnapDirAssociation] = []
-    for index, path in enumerate(directory_paths):
-        original_path = normalize_original_path(str(path) if isinstance(path, Path) else path)
-        if any(
-            same_filesystem_entry(original_path, association.original_path)
-            for association in associations
+    existing_by_id = {association.folder_id: association for association in existing}
+    used_ids = set(existing_by_id)
+    if folder_ids is not None:
+        retained_ids = [key for key in folder_ids if key is not None]
+        if (
+            len(folder_ids) != len(directory_paths)
+            or len(retained_ids) != len(set(retained_ids))
+            or set(retained_ids) - used_ids
         ):
-            raise ValueError(f"Duplicate snapshot directory: '{original_path}'.")
-        matches = [
-            association
-            for association in existing
-            if same_filesystem_entry(original_path, association.original_path)
-        ]
+            raise ValueError("Invalid snapshot folder selection.")
+    associations: list[SnapDirAssociation] = []
+    selected_paths: list[str] = []
+    for index, path in enumerate(directory_paths):
+        source_path = normalize_original_path(str(path) if isinstance(path, Path) else path)
+        if any(same_filesystem_entry(source_path, selected) for selected in selected_paths):
+            raise ValueError(f"Duplicate snapshot directory: '{source_path}'.")
+        selected_paths.append(source_path)
+        if folder_ids is not None:
+            selected_id = folder_ids[index]
+            matches = [existing_by_id[selected_id]] if selected_id is not None else []
+        else:
+            matches = [
+                association
+                for association in existing
+                if same_filesystem_entry(source_path, association.original_path)
+            ]
         if len(matches) > 1:
             raise ValueError(
-                f"Snapshot directory '{original_path}' matches multiple existing associations."
+                f"Snapshot directory '{source_path}' matches multiple existing associations."
             )
         if matches:
             association = matches[0]
@@ -92,7 +105,7 @@ def build_associations(
         else:
             folder_id = _new_folder_id(folder_id_length, used_ids)
             association = SnapDirAssociation(
-                index=index, original_path=original_path, folder_id=folder_id
+                index=index, original_path=source_path, folder_id=folder_id
             )
             used_ids.add(folder_id)
         associations.append(association)
@@ -135,6 +148,7 @@ def configure_snapshot(
     data_updates: Mapping[str, str] | None,
     data_remove: Sequence[str],
     expected_snapshot: Snapshot | None = None,
+    folder_ids: Sequence[str | None] | None = None,
 ) -> Snapshot:
     """Check the requested fields and apply them to a clone of the stored snapshot.
 
@@ -179,7 +193,7 @@ def configure_snapshot(
         updated.tags = tags.copy()
     if directory_paths is not None:
         updated.directories = build_associations(
-            directory_paths, folder_id_length, updated.directories
+            directory_paths, folder_id_length, updated.directories, folder_ids
         )
     if isinstance(data_remove, str):
         raise TypeError("data_remove must be a sequence of keys, not a single string.")

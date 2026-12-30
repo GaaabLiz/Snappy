@@ -1,3 +1,4 @@
+import platform
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -50,6 +51,8 @@ class EditingController:
         dialog_snapshot = snap
         if snap is not None and client_paths is not None:
             dialog_snapshot = snap.clone()
+            if self.catalogue.dash_model.snap_catalogue.settings.client_state_directory is not None:
+                dialog_snapshot.os_created = platform.system()
             for association in dialog_snapshot.directories:
                 if association.folder_id in client_paths:
                     association.original_path = str(client_paths[association.folder_id])
@@ -85,8 +88,21 @@ class EditingController:
                         if client_paths is not None
                         else self.catalogue.local_paths(snap)
                     )
-                    removed = [path for path in original_paths if path not in form["directories"]]
-                    added = [path for path in form["directories"] if path not in original_paths]
+                    folder_ids = form.get("folder_ids")
+                    if folder_ids is None:
+                        by_path = dict(zip(original_paths, (i.folder_id for i in snap.directories)))
+                        folder_ids = tuple(by_path.get(path) for path in form["directories"])
+                        form = {**form, "folder_ids": folder_ids}
+                    removed = [
+                        path
+                        for item, path in zip(snap.directories, original_paths, strict=True)
+                        if item.folder_id not in folder_ids
+                    ]
+                    added = [
+                        path
+                        for path, key in zip(form["directories"], folder_ids, strict=True)
+                        if key is None
+                    ]
                     if removed:
                         sections.append(ConfirmationSection(tr("Stored copies to remove"), removed))
                     if added:

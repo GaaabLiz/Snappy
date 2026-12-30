@@ -266,3 +266,48 @@ def test_foreign_legacy_install_reports_only_affected_snapshot(snapshot_workspac
     assert journal.path.is_file()
     with pytest.raises(TransactionRecoveryError):
         catalogue.get_by_id("blocked")
+
+
+def test_mapped_edit_keeps_other_profiles_and_preflight_failure_keeps_capture(
+    snapshot_workspace, monkeypatch
+):
+    from snappy.core.snap.storage.client_paths import ClientPaths
+
+    root = snapshot_workspace
+    source, mapped, added = (root / name for name in ("source", "mapped", "added"))
+    for folder in (source, mapped, added):
+        folder.mkdir()
+    (source / "file.txt").write_text("only copy")
+    (added / "file.txt").write_text("new")
+    share = root / "share"
+    a = SnapshotCatalogue(share, SnapshotSettings(client_state_directory=root / "profile-a"))
+    b = SnapshotCatalogue(share, SnapshotSettings(client_state_directory=root / "profile-b"))
+    original = a.create_snapshot(snap_id="example", name="Example", directory_paths=[source])
+    folder_id = original.directories[0].folder_id
+    b.set_client_paths(original.id, {folder_id: mapped})
+
+    def edit():
+        return b.update_snapshot_with_result(
+            original.id,
+            directory_paths=[added, mapped],
+            folder_ids=(None, folder_id),
+            expected_snapshot=original,
+        ).snapshot
+
+    def fail_write(*args, **kwargs):
+        raise OSError("map publication failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ClientPaths, "write", fail_write)
+        with pytest.raises(OSError, match="map publication failed"):
+            edit()
+    assert a.get_by_id(original.id).directories == original.directories
+    assert b.get_client_paths(original.id) == {folder_id: mapped}
+
+    updated = edit()
+    added_association, retained = updated.directories
+    assert retained.folder_id == folder_id
+    assert Path(retained.original_path) == source
+    assert (share / updated.id / retained.directory_name / "file.txt").read_text() == "only copy"
+    assert a.get_client_paths(updated.id) == {folder_id: source}
+    assert b.get_client_paths(updated.id) == {folder_id: mapped, added_association.folder_id: added}

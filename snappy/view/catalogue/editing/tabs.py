@@ -110,6 +110,7 @@ class DialogConfigTabs(QWidget):
                 "custom_data": self.tab_details.get_custom_data(),
                 "custom_data_remove": self.tab_details.get_removed_custom_keys(),
                 "directories": [d.__str__() for d in self.tab_directories.directories],
+                "folder_ids": self.tab_directories.folder_ids,
                 "directories_changed": self.tab_directories.directories_changed,
             }
         except Exception as e:

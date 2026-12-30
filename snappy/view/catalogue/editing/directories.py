@@ -68,13 +68,25 @@ class TabDirectories(QWidget):
         # Se sono in edit mode, popolo la lista
         if self.payload_data:
             for dir_assoc in self.payload_data.directories:
-                self.add_directory(Path(dir_assoc.original_path), execute_checks=False)
+                self.add_directory(
+                    Path(dir_assoc.original_path),
+                    execute_checks=False,
+                    folder_id=dir_assoc.folder_id,
+                )
         self._initial_directories = tuple(self.directories)
+        self._initial_folder_ids = self.folder_ids
+
+    @property
+    def folder_ids(self) -> tuple[str | None, ...]:
+        return tuple(
+            self.listWidget.item(row).data(Qt.ItemDataRole.UserRole)
+            for row in range(self.listWidget.count())
+        )
 
     @property
     def directories_changed(self) -> bool:
         """Check whether the ordered folder selection differs from the initial one."""
-        return len(self.directories) != len(self._initial_directories) or any(
+        return self.folder_ids != self._initial_folder_ids or any(
             not same_filesystem_entry(initial.absolute(), selected.absolute())
             for initial, selected in zip(self._initial_directories, self.directories, strict=True)
         )
@@ -161,7 +173,7 @@ class TabDirectories(QWidget):
         else:
             self.add_directory(Path(path))
 
-    def add_directory(self, directory: Path, execute_checks: bool = True):
+    def add_directory(self, directory: Path, execute_checks: bool = True, *, folder_id=None):
         """
         Adds a directory to the local list and updates the UI.
         Can optionally perform validation checks before adding.
@@ -198,6 +210,7 @@ class TabDirectories(QWidget):
                 return
         self.directories.append(directory)
         item = QListWidgetItem(directory.__str__())
+        item.setData(Qt.ItemDataRole.UserRole, folder_id)
         self.listWidget.addItem(item)
 
         if execute_checks:

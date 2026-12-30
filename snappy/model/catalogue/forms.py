@@ -18,6 +18,7 @@ class SnapshotFormData(TypedDict):
     custom_data_remove: NotRequired[tuple[str, ...]]
     directories: list[str]
     directories_changed: bool
+    folder_ids: NotRequired[tuple[str | None, ...]]
 
 
 def snapshot_input(form: SnapshotFormData, *, original_id: str | None = None) -> SnapshotInput:
@@ -30,6 +31,7 @@ def snapshot_input(form: SnapshotFormData, *, original_id: str | None = None) ->
         custom_data_remove=form.get("custom_data_remove", ()),
         directories=list(form["directories"]),
         directories_changed=form["directories_changed"],
+        folder_ids=form.get("folder_ids"),
     )
 
 

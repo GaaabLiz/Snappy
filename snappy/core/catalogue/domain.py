@@ -20,3 +20,4 @@ class SnapshotInput:
     directories: list[str]
     directories_changed: bool
     custom_data_remove: tuple[str, ...] = ()
+    folder_ids: tuple[str | None, ...] | None = None

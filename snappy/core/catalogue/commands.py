@@ -101,24 +101,28 @@ class CatalogueCommands:
         directories = form.directories if form.directories_changed else None
         if custom_removals := form.custom_data_remove:
             fields["data_remove"] = custom_removals
-        with self.exclude_script_recovery(directories or (), retained_tree_locks):
+        folder_ids = form.folder_ids
+        if (
+            directories is not None
+            and folder_ids is None
+            and (catalogue.settings.client_state_directory is not None)
+        ):
+            mapped = {path: key for key, path in catalogue.get_client_paths(original.id).items()}
+            folder_ids = tuple(mapped.get(Path(path)) for path in directories)
+        captures = directories or ()
+        if folder_ids is not None and directories is not None:
+            captures = [
+                path for path, key in zip(directories, folder_ids, strict=True) if key is None
+            ]
+        with self.exclude_script_recovery(captures, retained_tree_locks):
             result = catalogue.update_snapshot_with_result(
                 original.id,
                 **fields,
                 tags=tags,
                 directory_paths=directories,
+                **({"folder_ids": folder_ids} if folder_ids is not None else {}),
                 data_updates=custom or None,
                 expected_snapshot=original,
-            )
-        if directories is not None and catalogue.settings.client_state_directory is not None:
-            catalogue.set_client_paths(
-                original.id,
-                {
-                    association.folder_id: Path(directory)
-                    for association, directory in zip(
-                        result.snapshot.directories, directories, strict=True
-                    )
-                },
             )
         self._log_automatic_backup(original, result.backup_path, "edit")
         self.log_action(

@@ -751,6 +751,7 @@ class SnapshotCatalogue:
         data_remove: Sequence[str] = (),
         message_callback: MessageCallback | None = None,
         expected_snapshot: Snapshot | None = None,
+        folder_ids: Sequence[str | None] | None = None,
     ) -> SnapshotUpdateResult:
         """Apply a partial update and report the saved model and the automatic backup.
 
@@ -789,7 +790,25 @@ class SnapshotCatalogue:
                 data_updates=data_updates,
                 data_remove=data_remove,
                 expected_snapshot=expected_snapshot,
+                folder_ids=folder_ids,
             )
+            if (
+                directory_paths is not None
+                and folder_ids is not None
+                and (self.settings.client_state_directory is not None)
+            ):
+                old_paths = ClientPaths(self._storage(previous)).read()
+                new_paths = {
+                    association.folder_id: Path(path)
+                    for association, path in zip(snapshot.directories, directory_paths, strict=True)
+                }
+                if any(
+                    key is not None and old_paths.get(key) != Path(path)
+                    for key, path in zip(folder_ids, directory_paths, strict=True)
+                ):
+                    raise ValueError("The mapped folders changed. Reopen the editor and try again.")
+                # Both metadata versions can use this mapping. Unknown IDs are ignored by read().
+                ClientPaths(self._storage(snapshot)).write(new_paths, previous_paths=old_paths)
             backup = self._update_snapshot_by_objs(previous, snapshot, message_callback)
             return SnapshotUpdateResult(backup_path=backup, snapshot=snapshot)
 
