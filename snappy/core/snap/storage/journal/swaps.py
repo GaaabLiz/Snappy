@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import stat
+from collections.abc import Callable
 from pathlib import Path
 
 from pylizlib.core.os.filesystem.durability import rename_and_sync as _rename_and_sync
@@ -505,12 +506,17 @@ class ReplacementSwap:
         )
 
 
-def publish_replacements(journal: SnapshotTransactionJournal) -> None:
+def publish_replacements(
+    journal: SnapshotTransactionJournal,
+    *,
+    validate_target: Callable[[ReplacementEntry], None] | None = None,
+) -> None:
     """Persist every staged identity before any live replacement and publish in order.
 
     Args:
         journal (SnapshotTransactionJournal): Prepared journal listing the complete set of
             replacements.
+        validate_target: Recheck the caller’s destination scope before observing or moving it.
 
     Returns:
         None: After all staged entries are published.
@@ -518,12 +524,16 @@ def publish_replacements(journal: SnapshotTransactionJournal) -> None:
     report_phase(SnapshotOperationPhase.PUBLISHING)
     entries = journal.payload["payload"]["entries"]
     for entry in entries:
+        if validate_target is not None:
+            validate_target(entry)
         entry["publication"] = ReplacementSwap(entry).record()
     publication_states = {entry["folder_id"]: "staged" for entry in entries}
     journal.update_payload(entries=entries, publication_states=publication_states)
     for entry in entries:
         publication_states[entry["folder_id"]] = "publishing"
         journal.update_payload(publication_states=publication_states)
+        if validate_target is not None:
+            validate_target(entry)
         ReplacementSwap(entry).publish()
         publication_states[entry["folder_id"]] = "published"
         journal.update_payload(publication_states=publication_states)

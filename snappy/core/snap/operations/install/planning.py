@@ -21,6 +21,7 @@ from snappy.core.snap.integrity import SnapshotIntegrityError
 from snappy.core.snap.storage.client_paths import mapped_paths_for
 from snappy.core.snap.storage.context import SnapshotStorage
 from snappy.core.snap.storage.destinations import validate_destructive_destinations
+from snappy.core.snap.storage.install_registry import installed_root_identity
 from snappy.core.snap.storage.journal.models import ReplacementEntry
 from snappy.core.snap.storage.snapshot_identity import confirmed_content_revision
 from snappy.core.snap.storage.tree import assert_no_symlinks, is_link_or_junction
@@ -43,6 +44,7 @@ class InstallReplacement:
     backup_dir: Path
     folder_id: str
     had_original: bool
+    original_identity: tuple[int, int, int | None] | None = None
 
 
 def installation_plan_for(
@@ -157,6 +159,14 @@ def validate_install_destinations(
             )
 
 
+def observe_install_root(path: Path) -> tuple[int, int, int | None] | None:
+    """Observe a real destination, with None representing an absent path."""
+    try:
+        return installed_root_identity(path)
+    except FileNotFoundError:
+        return None
+
+
 def plan_install_replacements(
     snapshot: Snapshot, *, paths: dict[str, Path] | None = None
 ) -> list[InstallReplacement]:
@@ -195,14 +205,15 @@ def plan_install_replacements(
             raise FileExistsError(
                 f"Could not reserve installation staging names beside '{install_location}'."
             )
-        try:
-            install_location.lstat()
-            had_original = True
-        except FileNotFoundError:
-            had_original = False
+        identity = observe_install_root(install_location)
         replacements.append(
             InstallReplacement(
-                install_location, staging_dir, backup_dir, association.folder_id, had_original
+                install_location,
+                staging_dir,
+                backup_dir,
+                association.folder_id,
+                identity is not None,
+                identity,
             )
         )
     return replacements

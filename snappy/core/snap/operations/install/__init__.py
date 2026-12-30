@@ -23,6 +23,7 @@ from snappy.core.snap.operations.install.planning import (
     build_install_journal_payload,
     filter_unchanged_install_entries,
     installation_plan_for,
+    observe_install_root,
     plan_install_merge_entries,
     plan_install_replacements,
     stage_install_copies,
@@ -466,28 +467,50 @@ class SnapshotInstaller:
         )
 
         for replacement in replacements:
-            parent = (
-                replacement.install_loc.parent if clear_destination else replacement.install_loc
-            )
-            parent.mkdir(parents=True, exist_ok=clear_destination or replacement.had_original)
+            if observe_install_root(replacement.install_loc) != replacement.original_identity:
+                raise ValueError(f"Installation destination changed: {replacement.install_loc}")
+
         entries = journal.payload["payload"]["entries"]
         published_roots = {
-            entry["destination"]: Path(entry["stage"]) for entry in entries if clear_destination
+            Path(entry["destination"]): Path(entry["stage"])
+            for entry in entries
+            if clear_destination
         }
+        identities = {}
+        for replacement in replacements:
+            path = replacement.install_loc
+            if clear_destination:
+                path.parent.mkdir(parents=True, exist_ok=True)
+            elif not replacement.had_original:
+                path.mkdir(parents=True, exist_ok=False)
+            staged = published_roots.get(path)
+            if staged is not None:
+                identity = installed_root_identity(staged)
+            elif replacement.had_original:
+                identity = replacement.original_identity
+            else:
+                identity = installed_root_identity(path)
+            identities[path] = list(identity)
         journal.update_payload(
             installed_destinations=[
                 {
                     **entry,
-                    "root_identity": list(
-                        installed_root_identity(
-                            published_roots.get(entry["path"], Path(entry["path"]))
-                        )
-                    ),
+                    "root_identity": identities[Path(entry["path"])],
                 }
                 for entry in journal.payload["payload"]["installed_destinations"]
             ]
         )
-        publish_replacements(journal)
+        original_roots = {item.install_loc: item.original_identity for item in replacements}
+
+        def verify_target(entry: ReplacementEntry) -> None:
+            """Check the root of this replacement immediately before its swap."""
+            destination = Path(entry["destination"])
+            root = destination if clear_destination else destination.parent
+            expected = original_roots[root] if clear_destination else tuple(identities[root])
+            if observe_install_root(root) != expected:
+                raise ValueError(f"Installation destination changed: {root}")
+
+        publish_replacements(journal, validate_target=verify_target)
 
     def _verify_preinstall_backup(
         self, backup: Path | None, entries: list[ReplacementEntry], *, merge: bool
