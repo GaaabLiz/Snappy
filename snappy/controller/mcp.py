@@ -22,7 +22,7 @@ class McpController(QObject):
     def __init__(self, dashboard):
         super().__init__(dashboard)
         self.model = McpModel(self)
-        self.view = McpView(self.model.tools())
+        self.view = McpView()
         self.model.server_changed.connect(self.view.show_server)
         self._timer = QTimer(self, interval=1000)
         self._timer.timeout.connect(self._tick)

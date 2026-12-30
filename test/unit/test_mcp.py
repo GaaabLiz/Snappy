@@ -357,3 +357,86 @@ def test_search_limit_can_change_while_busy(monkeypatch):
     assert search() == {"matches": []}
     reader.set_search_limit(1)
     assert search() == {"matches": []}
+
+
+def test_offline_tool_schemas_match_protocol(tmp_path):
+    from snappy.core.mcp.protocol import create_protocol
+    from snappy.core.mcp.schemas import TOOL_SCHEMAS
+
+    protocol = create_protocol(CatalogueReader(), McpStore(tmp_path / "audit.db"), 8765)
+    tools = asyncio.run(protocol.list_tools())
+    assert list(TOOL_SCHEMAS) == [tool.name for tool in tools]
+    assert TOOL_SCHEMAS == {tool.name: tool.inputSchema for tool in tools}
+
+
+def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from textwrap import dedent
+
+    program = dedent("""
+        import sys
+        from snappy.main import QApplication
+        from PySide6.QtWidgets import QWidget
+        from snappy.controller.mcp import McpController
+        from snappy.view.mcp import McpToolCard
+
+        app = QApplication([])
+        parent = QWidget()
+        controller = McpController(parent)
+        controller.start()
+        controller.view.tabs.setCurrentItem("tools")
+        assert len(controller.view.findChildren(McpToolCard)) == 3
+        assert controller.model.server_info()[0] == "disabled"
+        assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
+    """)
+    env = dict(
+        os.environ, HOME=str(tmp_path), USERPROFILE=str(tmp_path), QT_QPA_PLATFORM="offscreen"
+    )
+    subprocess.run([sys.executable, "-c", program], env=env, check=True, timeout=30)
+
+
+def test_stop_during_startup_releases_listener_and_allows_restart(tmp_path, monkeypatch):
+    from threading import Event
+
+    from snappy.core.mcp import server as transport
+
+    entered, resume = Event(), Event()
+    create = transport.create_app
+
+    def slow_start(*args):
+        entered.set()
+        assert resume.wait(5)
+        return create(*args)
+
+    monkeypatch.setattr(transport, "create_app", slow_start)
+    server = McpHttpServer(CatalogueReader(), McpStore(tmp_path / "audit.db"))
+    with socket(AF_INET, SOCK_STREAM) as listener:
+        try:
+            listener.bind(("127.0.0.1", 0))
+        except PermissionError as error:
+            pytest.skip(f"The test environment forbids loopback sockets: {error}")
+        port = listener.getsockname()[1]
+    try:
+        server.start(port)
+        assert entered.wait(5)
+        server.stop()
+        resume.set()
+        deadline = monotonic() + 5
+        while server.active and monotonic() < deadline:
+            sleep(0.01)
+        assert not server.active and not server.ready
+        assert server._server is None
+        server.start(port)
+        deadline = monotonic() + 5
+        while not server.ready and server.active and monotonic() < deadline:
+            sleep(0.01)
+        assert server.ready
+    finally:
+        resume.set()
+        server.stop()
+        deadline = monotonic() + 5
+        while server.active and monotonic() < deadline:
+            sleep(0.01)
+        assert not server.active

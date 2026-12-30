@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from asyncio import run
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Signal
 
 from snappy.application.app import PATH_MCP, AppSettings, app_settings
-from snappy.core.mcp import CatalogueContext, CatalogueReader
+from snappy.core.mcp import HOST, CatalogueContext, CatalogueReader
 from snappy.core.mcp.audit import McpStore
-from snappy.core.mcp.protocol import HOST, create_protocol
 from snappy.core.mcp.server import McpHttpServer
 
 if TYPE_CHECKING:
@@ -41,9 +39,6 @@ class McpModel(QObject):
 
     def _update_search_limit(self):
         self._reader.set_search_limit(app_settings.get(AppSettings.mcp_search_workers))
-
-    def tools(self):
-        return run(create_protocol(self._reader, self._store, self.port).list_tools())
 
     def update_catalogue(self, catalogue, data: SnappyData):
         self._reader.update(

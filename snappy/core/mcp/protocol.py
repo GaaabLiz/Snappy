@@ -12,10 +12,10 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
+from snappy.core.mcp import HOST
 from snappy.core.mcp.audit import McpStore, record_request
 from snappy.core.mcp.catalogue import MAX_SEARCH_OFFSET, CatalogueReader
 
-HOST = "127.0.0.1"
 _client: ContextVar[str] = ContextVar("snappy_mcp_client")
 
 

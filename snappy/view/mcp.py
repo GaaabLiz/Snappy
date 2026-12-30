@@ -33,6 +33,7 @@ from qfluentwidgets import (
 
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
+from snappy.core.mcp.schemas import TOOL_SCHEMAS
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableWidget
 
@@ -80,9 +81,9 @@ PARAMETERS = {
 
 
 class McpToolCard(SimpleCardWidget):
-    def __init__(self, tool, parent):
+    def __init__(self, tool_name: str, parent):
         super().__init__(parent)
-        description, result, arguments = TOOLS[tool.name]
+        description, result, arguments = TOOLS[tool_name]
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(10)
@@ -91,7 +92,7 @@ class McpToolCard(SimpleCardWidget):
         icon.setFixedSize(20, 20)
         header.addWidget(icon)
         heading = QVBoxLayout()
-        heading.addWidget(StrongBodyLabel(tool.name, self))
+        heading.addWidget(StrongBodyLabel(tool_name, self))
         heading.addWidget(CaptionLabel("MCP · tools/call", self))
         header.addLayout(heading, 1)
         toggle = ToolButton(FluentIcon.CHEVRON_DOWN_MED, self)
@@ -108,7 +109,7 @@ class McpToolCard(SimpleCardWidget):
         detail_layout = QVBoxLayout(details)
         detail_layout.setContentsMargins(0, 8, 0, 0)
         detail_layout.addWidget(StrongBodyLabel(tr("Parameters"), details))
-        schema = tool.inputSchema
+        schema = TOOL_SCHEMAS[tool_name]
         required = schema.get("required", [])
         for name, spec in schema.get("properties", {}).items():
             parameter = SimpleCardWidget(details)
@@ -144,7 +145,7 @@ class McpToolCard(SimpleCardWidget):
                 "jsonrpc": "2.0",
                 "id": 1,
                 "method": "tools/call",
-                "params": {"name": tool.name, "arguments": arguments},
+                "params": {"name": tool_name, "arguments": arguments},
             },
             indent=2,
         )
@@ -165,7 +166,7 @@ class McpToolCard(SimpleCardWidget):
 
 
 class McpView(SnappyQFrame):
-    def __init__(self, tools):
+    def __init__(self):
         super().__init__(
             name=tr("MCP"),
             subtitle=tr("Monitor requests to the snapshot MCP server."),
@@ -209,7 +210,7 @@ class McpView(SnappyQFrame):
         cards = QVBoxLayout(tools_page)
         cards.setContentsMargins(0, 0, 12, 0)
         cards.setSpacing(10)
-        for tool in tools:
+        for tool in TOOL_SCHEMAS:
             cards.addWidget(McpToolCard(tool, tools_page))
         cards.addStretch()
         scroll.setWidget(tools_page)
