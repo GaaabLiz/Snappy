@@ -115,3 +115,27 @@ def test_stop_interrupts_simulated_lock_wait(qtbot):
     finally:
         lock.release()
         pool.pool.waitForDone(5000)
+
+
+def test_completed_runs_release_handlers_and_runners(qtbot):
+    import gc
+    import weakref
+
+    from pylizlib.qt.handler.operation_runner import OperationRunner
+
+    pool = ExecutionPool()
+    references = []
+    for index in range(10):
+        prepared = PreparedExecution(d.Execution(str(index), SCRIPT, "play", NOW), (), ())
+
+        def handler(action, task):
+            return None
+
+        references.extend((weakref.ref(prepared), weakref.ref(handler)))
+        pool.start(prepared, handler)
+    del prepared, handler
+    qtbot.waitUntil(lambda: not pool.active_ids(), timeout=5000)
+    qtbot.waitUntil(lambda: not pool.findChildren(OperationRunner), timeout=5000)
+    assert pool.pool.waitForDone(5000)
+    gc.collect()
+    assert all(ref() is None for ref in references)

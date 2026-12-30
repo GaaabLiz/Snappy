@@ -83,3 +83,16 @@ def test_automatic_terminal_opens_when_parent_is_minimized(qtbot):
     assert not terminal.isMinimized()
     session.finished.set()
     terminal.close()
+
+
+def test_finished_run_releases_hidden_terminal(qtbot):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    service = Service()
+    manager = TerminalManager(service, parent, keep_running=True)
+    session = TerminalSession()
+    service.terminal_requested.emit("run", "node", session)
+    manager.windows[("run", "node")].close()
+    session.finished.set()
+    service.finished.emit("run", None)
+    qtbot.waitUntil(lambda: not manager.windows)

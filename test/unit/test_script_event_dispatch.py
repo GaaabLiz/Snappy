@@ -136,7 +136,9 @@ def test_delivery_happens_after_source_access_is_released():
 
 
 def test_event_delivery_selects_in_worker_and_starts_on_gui(qtbot, tmp_path):
+    import gc
     import threading
+    import weakref
 
     from PySide6.QtCore import QObject
 
@@ -168,8 +170,11 @@ def test_event_delivery_selects_in_worker_and_starts_on_gui(qtbot, tmp_path):
 
     store.snapshot = snapshot
 
+    runs = []
+
     class Service(QObject):
         def start(self, prepared):
+            runs.append(weakref.ref(prepared))
             observed.append(("start", threading.get_ident()))
 
     service = Service()
@@ -181,7 +186,17 @@ def test_event_delivery_selects_in_worker_and_starts_on_gui(qtbot, tmp_path):
     assert observed[0][0] == "selection" and observed[0][1] != main_thread
     assert observed[1] == ("start", main_thread)
     assert accepted[0][1:] == ("job", "auto")
-    delivery.pool.waitForDone(5000)
+    contexts = []
+    for _ in range(30):
+        context = event(d.EventType.SNAPSHOT_CREATED)
+        contexts.append(weakref.ref(context))
+        delivery.publish(context)
+    del context
+    qtbot.waitUntil(lambda: delivery.pending_count() == 0, timeout=10000)
+    assert delivery.pool.waitForDone(5000)
+    assert len(runs) == 31
+    gc.collect()
+    assert all(ref() is None for ref in contexts + runs)
 
 
 def test_automatic_admission_waits_for_definition_lock_off_gui(qtbot, tmp_path):
