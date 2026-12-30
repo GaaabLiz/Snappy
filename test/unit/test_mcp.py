@@ -217,7 +217,6 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 "list_snapshot_files",
                                 "search_snapshot_content",
                                 "search_snapshot_metadata",
-                                "search_snapshots",
                                 "compare_snapshot",
                             }
                             assert all(tool.annotations.readOnlyHint for tool in exposed.values())
@@ -333,11 +332,6 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                     {"query": "match", "snapshot_ids": ["missing"]},
                                 )
                             ).isError
-                            legacy = await session.call_tool(
-                                "search_snapshots", {"query": "notes", "target": "name"}
-                            )
-                            assert not legacy.isError
-                            assert legacy.structuredContent["matches"][0]["snapshot_id"] == "demo"
 
                             filters = {"platform": "windows", "tags": ["lavoro"], "limit": 1}
                             page = await session.call_tool("search_snapshot_metadata", filters)
@@ -398,14 +392,12 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
             "list_snapshot_files",
             "search_snapshot_content",
             "search_snapshot_metadata",
-            "search_snapshots",
             "compare_snapshot",
         }
         assert ("list_snapshots", "partial") in history
         assert ("list_snapshot_files", "completed") in history
         assert ("get_snapshot", "completed") in history
         assert ("get_snapshot", "failed") in history
-        assert ("search_snapshots", "partial") in history
         assert ("search_snapshot_metadata", "partial") in history
         assert ("search_snapshot_metadata", "failed") in history
         assert ("search_snapshot_content", "completed") in history

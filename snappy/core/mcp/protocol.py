@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from snappy.core.mcp import HOST
 from snappy.core.mcp.audit import McpStore, record_request
 from snappy.core.mcp.catalogue import CatalogueReader
-from snappy.core.mcp.tools import LEGACY_TOOL_TYPES, TOOL_TYPES
+from snappy.core.mcp.tools import TOOL_TYPES
 from snappy.core.mcp.tools.base import ToolResult
 
 _client: ContextVar[str] = ContextVar("snappy_mcp_client")
@@ -44,7 +44,7 @@ def create_protocol(reader: CatalogueReader, store: McpStore, port: int):
     async def invoke(tool: str, action: Callable[..., ToolResult], *args) -> ToolResult:
         return await run_in_threadpool(invoke_sync, tool, action, *args)
 
-    for tool_type in (*TOOL_TYPES, *LEGACY_TOOL_TYPES):
+    for tool_type in TOOL_TYPES:
         tool = tool_type(reader, invoke)
         mcp.add_tool(
             tool.run,

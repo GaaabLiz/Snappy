@@ -38,8 +38,3 @@ class SearchSnapshotContentTool(McpTool):
         return await self.execute(
             self.reader.search, query, mode, target, snapshot_ids or [], offset, limit
         )
-
-
-class LegacySearchSnapshotsTool(SearchSnapshotContentTool):
-    name = "search_snapshots"
-    description = "Compatibility alias for search_snapshot_content. Prefer the new name."

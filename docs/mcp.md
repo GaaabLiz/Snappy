@@ -31,8 +31,6 @@ Use inclusive `YYYY-MM-DD` date bounds. For example, use `platform: "Windows"`,
 The modification filters refer to catalogue edits. The response includes the separate
 last synchronization date.
 
-Existing clients can still call `search_snapshots` as an alias for `search_snapshot_content`.
-
 Each file-listing entry includes a `relative_path` from the snapshot root and a `type`
 of `directory` or `file`. Paths include the stored association folder name. The catalogue
 lock protects each page read. Retry if the catalogue is busy, and start again at offset 0
