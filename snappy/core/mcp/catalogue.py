@@ -1,6 +1,6 @@
 """Read the active catalogue independently of the search screen."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, replace
@@ -10,6 +10,7 @@ from time import monotonic
 
 import regex
 
+from snappy.core.mcp.metadata import SnapshotMetadataFilters
 from snappy.core.snap import (
     RemoteCatalogueIdentity,
     Snapshot,
@@ -100,7 +101,16 @@ class CatalogueReader:
 
     def list_snapshots(self, offset: int, limit: int) -> dict:
         context = self._active()
-        snapshots = context.snapshots
+        return self._snapshot_page(context, context.snapshots, offset, limit)
+
+    def search_metadata(self, filters: SnapshotMetadataFilters, offset: int, limit: int) -> dict:
+        context = self._active()
+        return self._snapshot_page(context, filters.select(context.snapshots), offset, limit)
+
+    @staticmethod
+    def _snapshot_page(
+        context: CatalogueContext, snapshots: Sequence[Snapshot], offset: int, limit: int
+    ) -> dict:
         return {
             "snapshots": [_metadata(item) for item in snapshots[offset : offset + limit]],
             "total": len(snapshots),

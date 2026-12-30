@@ -1,5 +1,6 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from socket import AF_INET, SOCK_STREAM, socket
 from time import monotonic, sleep
 
@@ -36,6 +37,12 @@ def _reader(tmp_path, *, include_second=False):
                 data={"category": "production"},
             )
         )
+    snapshot.os_created = "Windows"
+    snapshot.tags = ["Lavoro", "Urgente"]
+    snapshot.date_modified = datetime(2026, 12, 31, 23, 59)
+    if include_second:
+        snapshots[1].os_created = "Windows"
+        snapshots[1].tags = ["Lavoro"]
     reader = CatalogueReader()
     reader.update(
         CatalogueContext(
@@ -208,6 +215,8 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 "list_snapshots",
                                 "get_snapshot",
                                 "list_snapshot_files",
+                                "search_snapshot_content",
+                                "search_snapshot_metadata",
                                 "search_snapshots",
                                 "compare_snapshot",
                             }
@@ -262,7 +271,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             ).isError
 
                             response = await session.call_tool(
-                                "search_snapshots",
+                                "search_snapshot_content",
                                 {"query": "match", "snapshot_ids": ["demo"], "limit": 1},
                             )
                             assert not response.isError, response.content
@@ -270,7 +279,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             assert first_match_page["matches"][0]["preview"] == "match one"
                             assert first_match_page["next_offset"] == 1
                             response = await session.call_tool(
-                                "search_snapshots",
+                                "search_snapshot_content",
                                 {
                                     "query": "match",
                                     "snapshot_ids": ["demo"],
@@ -283,7 +292,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             assert response.structuredContent["next_offset"] is None
 
                             response = await session.call_tool(
-                                "search_snapshots",
+                                "search_snapshot_content",
                                 {
                                     "query": "match (one|two)",
                                     "mode": "regex",
@@ -293,7 +302,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             assert not response.isError, response.content
                             assert len(response.structuredContent["matches"]) == 2
                             response = await session.call_tool(
-                                "search_snapshots",
+                                "search_snapshot_content",
                                 {
                                     "query": "records",
                                     "target": "name",
@@ -306,7 +315,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             ].endswith("records.txt")
 
                             response = await session.call_tool(
-                                "search_snapshots", {"query": "match", "limit": 2}
+                                "search_snapshot_content", {"query": "match", "limit": 2}
                             )
                             assert not response.isError, response.content
                             assert response.structuredContent["partial"] is True
@@ -315,15 +324,62 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             ]
                             assert (
                                 await session.call_tool(
-                                    "search_snapshots", {"query": "(", "mode": "regex"}
+                                    "search_snapshot_content", {"query": "(", "mode": "regex"}
                                 )
                             ).isError
                             assert (
                                 await session.call_tool(
-                                    "search_snapshots",
+                                    "search_snapshot_content",
                                     {"query": "match", "snapshot_ids": ["missing"]},
                                 )
                             ).isError
+                            legacy = await session.call_tool(
+                                "search_snapshots", {"query": "notes", "target": "name"}
+                            )
+                            assert not legacy.isError
+                            assert legacy.structuredContent["matches"][0]["snapshot_id"] == "demo"
+
+                            filters = {"platform": "windows", "tags": ["lavoro"], "limit": 1}
+                            page = await session.call_tool("search_snapshot_metadata", filters)
+                            assert not page.isError, page.content
+                            assert page.structuredContent["total"] == 2
+                            assert page.structuredContent["next_offset"] == 1
+                            assert page.structuredContent["partial"] is True
+                            page = await session.call_tool(
+                                "search_snapshot_metadata",
+                                {**filters, "offset": page.structuredContent["next_offset"]},
+                            )
+                            assert page.structuredContent["snapshots"][0]["id"] == "demo-two"
+                            assert page.structuredContent["next_offset"] is None
+
+                            page = await session.call_tool(
+                                "search_snapshot_metadata",
+                                {
+                                    **filters,
+                                    "query": "EXAMPLE",
+                                    "modified_from": "2026-12-01",
+                                    "modified_to": "2026-12-31",
+                                },
+                            )
+                            assert not page.isError, page.content
+                            assert [item["id"] for item in page.structuredContent["snapshots"]] == [
+                                "demo"
+                            ]
+                            for extra_filter in (
+                                {"tags": ["lav"]},
+                                {"tags": ["lavoro", "missing"]},
+                                {"platform": "Linux"},
+                            ):
+                                page = await session.call_tool(
+                                    "search_snapshot_metadata", {**filters, **extra_filter}
+                                )
+                                assert page.structuredContent["total"] == 0
+                            page = await session.call_tool(
+                                "search_snapshot_metadata",
+                                {"modified_from": "2026-12-31", "modified_to": "2026-12-01"},
+                            )
+                            assert page.isError
+                            assert "date range" in page.content[0].text
                             response = await session.call_tool(
                                 "compare_snapshot",
                                 {"before_backup": "before.zip", "after_backup": "after.zip"},
@@ -340,6 +396,8 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
             "list_snapshots",
             "get_snapshot",
             "list_snapshot_files",
+            "search_snapshot_content",
+            "search_snapshot_metadata",
             "search_snapshots",
             "compare_snapshot",
         }
@@ -347,9 +405,12 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
         assert ("list_snapshot_files", "completed") in history
         assert ("get_snapshot", "completed") in history
         assert ("get_snapshot", "failed") in history
-        assert ("search_snapshots", "completed") in history
         assert ("search_snapshots", "partial") in history
-        assert ("search_snapshots", "failed") in history
+        assert ("search_snapshot_metadata", "partial") in history
+        assert ("search_snapshot_metadata", "failed") in history
+        assert ("search_snapshot_content", "completed") in history
+        assert ("search_snapshot_content", "partial") in history
+        assert ("search_snapshot_content", "failed") in history
         assert token.encode() not in store.path.read_bytes()
         assert b"match one" not in store.path.read_bytes()
     finally:
@@ -402,7 +463,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 5
+    assert len(cards) == 6
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -496,7 +557,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 5
+        assert len(controller.view.findChildren(McpToolCard)) == 6
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)

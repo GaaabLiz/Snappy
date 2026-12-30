@@ -6,10 +6,11 @@ from snappy.core.mcp.catalogue import MAX_SEARCH_OFFSET
 from snappy.core.mcp.tools.base import McpTool, PageLimit, ToolResult
 
 
-class SearchSnapshotsTool(McpTool):
-    name = "search_snapshots"
+class SearchSnapshotContentTool(McpTool):
+    name = "search_snapshot_content"
     description = (
-        "Search stored snapshot contents or names. Omit IDs to search the active catalogue."
+        "Search stored file contents or names within snapshots. "
+        "Omit IDs to search the active catalogue."
     )
     response_description = (
         "Returns matches with paths, line numbers and previews, plus pagination and scan issues."
@@ -37,3 +38,8 @@ class SearchSnapshotsTool(McpTool):
         return await self.execute(
             self.reader.search, query, mode, target, snapshot_ids or [], offset, limit
         )
+
+
+class LegacySearchSnapshotsTool(SearchSnapshotContentTool):
+    name = "search_snapshots"
+    description = "Compatibility alias for search_snapshot_content. Prefer the new name."

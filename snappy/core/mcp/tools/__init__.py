@@ -5,12 +5,19 @@ from snappy.core.mcp.tools.compare_snapshot import CompareSnapshotTool
 from snappy.core.mcp.tools.get_snapshot import GetSnapshotTool
 from snappy.core.mcp.tools.list_snapshot_files import ListSnapshotFilesTool
 from snappy.core.mcp.tools.list_snapshots import ListSnapshotsTool
-from snappy.core.mcp.tools.search_snapshots import SearchSnapshotsTool
+from snappy.core.mcp.tools.search_snapshot_content import (
+    LegacySearchSnapshotsTool,
+    SearchSnapshotContentTool,
+)
+from snappy.core.mcp.tools.search_snapshot_metadata import SearchSnapshotMetadataTool
 
 TOOL_TYPES: tuple[type[McpTool], ...] = (
     ListSnapshotsTool,
     GetSnapshotTool,
     ListSnapshotFilesTool,
-    SearchSnapshotsTool,
+    SearchSnapshotContentTool,
+    SearchSnapshotMetadataTool,
     CompareSnapshotTool,
 )
+
+LEGACY_TOOL_TYPES: tuple[type[McpTool], ...] = (LegacySearchSnapshotsTool,)

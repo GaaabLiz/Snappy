@@ -14,7 +14,8 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | `list_snapshots` | Read the catalogue shown in Snappy, using `limit` and `offset` to page through it. |
 | `get_snapshot` | Read the details of a snapshot by ID, including its associated folders and custom fields. |
 | `list_snapshot_files` | List a snapshot’s stored folders and files by `snapshot_id`, using `limit` and `offset` to page through them. |
-| `search_snapshots` | Search stored file contents or names. Use `mode` for text or regex, `target` for content or name, and `snapshot_ids` to narrow the scope. |
+| `search_snapshot_content` | Search stored file contents or names. Use `mode` for text or regex, `target` for content or name, and `snapshot_ids` to narrow the scope. |
+| `search_snapshot_metadata` | Find snapshots by ID or descriptive text, originating platform, tags, author, and creation or edit date. |
 | `compare_snapshot` | Compare files in two Snappy ZIP backups, identified by `before_backup` and `after_backup` in the configured backup folder. |
 
 The snapshot list and metadata come from the last successful dashboard refresh. Press **F5**
@@ -22,6 +23,15 @@ to pick up changes made by another Snappy instance. Search reads the stored cont
 pylizlib, then returns matches with their snapshot ID, relative path, line and preview where available.
 A response marked `partial` includes the scan limits or snapshots that could not be read. Use
 `next_offset` when present. The MCP page shows up to 500 recent tool requests from the last 90 days.
+
+Metadata search uses the last successful dashboard refresh and combines the supplied filters.
+Text matching ignores case, and each requested tag must match a complete stored tag.
+Use inclusive `YYYY-MM-DD` date bounds. For example, use `platform: "Windows"`,
+`tags: ["lavoro"]` and `modified_from` set to the first day of the desired range.
+The modification filters refer to catalogue edits. The response includes the separate
+last synchronization date.
+
+Existing clients can still call `search_snapshots` as an alias for `search_snapshot_content`.
 
 Each file-listing entry includes a `relative_path` from the snapshot root and a `type`
 of `directory` or `file`. Paths include the stored association folder name. The catalogue
