@@ -103,7 +103,12 @@ class DashboardController:
         )
         self.settings.model.custom_fields_saved.connect(self.catalogue.view.reload_data)
         self.mcp = McpController(self.view, install=self._install_mcp_snapshot)
-        self.mcp.bind_operation_feedback(self.model)
+        self.mcp.bind_operation_feedback(
+            self.model,
+            can_refresh=lambda: not (
+                self.catalogue.installation.active or self._script_install_active
+            ),
+        )
         self.settings.view.mcp_controller = self.mcp
         self._operation_views = (
             self.home.view,

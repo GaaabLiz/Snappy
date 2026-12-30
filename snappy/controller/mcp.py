@@ -34,11 +34,14 @@ class McpController(QObject):
         AppSettings.mcp_port.valueChanged.connect(self._restart)
         application = QApplication.instance()
         if application is not None:
-            application.aboutToQuit.connect(self.model.stop)
+            application.aboutToQuit.connect(self.model.close)
             if self._installation is not None:
                 application.aboutToQuit.connect(self._installation.close)
 
-    def bind_operation_feedback(self, dashboard: DashboardModel) -> None:
+    def bind_operation_feedback(
+        self, dashboard: DashboardModel, *, can_refresh=lambda: True
+    ) -> None:
+        self.model.bind_refresh(dashboard, can_refresh)
         dashboard.signal_on_update_started.connect(self.model.start_operation)
         dashboard.signal_on_operation_update.connect(self.model.update_operation)
         dashboard.signal_on_update_complete.connect(self.model.finish_operation)

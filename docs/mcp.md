@@ -12,6 +12,7 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | Tool | Purpose |
 | --- | --- |
 | `list_snapshots` | Read the catalogue shown in Snappy, using `limit` and `offset` to page through it. |
+| `refresh_catalogue` | Run the standard dashboard refresh and wait for updated catalogue metadata before searching. A busy dashboard rejects the request. |
 | `get_active_operations` | Read current dashboard catalogue work, including synchronization, phase and progress when available. An empty list means no dashboard catalogue operation is running. |
 | `get_mcp_activity` | Summarize tool usage from the newest 500 audit records within 90 days. Set `limit` to control how many recent requests are shown. |
 | `list_tags` | List tags by snapshot count, with `limit`, `offset` and `next_offset` for pagination. Counts use the last dashboard refresh. |

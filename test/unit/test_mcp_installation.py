@@ -126,3 +126,29 @@ def test_install_snapshot_tool_uses_catalogue_confirmation_worker_and_refresh(
             assert store.requests()[0][2:4] == ("install_snapshot", "cancelled")
         else:
             assert store.requests()[0][2:4] == ("install_snapshot", "failed")
+
+
+def test_refresh_catalogue_publishes_new_metadata_before_returning(qtbot, tmp_path):
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue")
+    dashboard = DashboardModel(catalogue)
+    window = QWidget()
+    qtbot.addWidget(window)
+    controller = McpController(window)
+    qtbot.addWidget(controller.view)
+    controller.bind_operation_feedback(dashboard)
+    dashboard.signal_on_updated_data_available.connect(
+        lambda data: controller.update_catalogue(catalogue, data)
+    )
+    controller.update_catalogue(catalogue, SnappyData())
+    catalogue.create_snapshot(snap_id="new", name="New snapshot", directory_paths=[])
+    reader = controller.model._reader
+    assert reader.list_snapshots(0, 10)["total"] == 0
+
+    with ThreadPoolExecutor() as worker:
+        result = worker.submit(reader.refresh_catalogue)
+        try:
+            qtbot.waitUntil(result.done, timeout=10000)
+            assert result.result()["status"] == "refreshed"
+            assert reader.list_snapshots(0, 10)["snapshots"][0]["id"] == "new"
+        finally:
+            controller.model.close()

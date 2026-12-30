@@ -98,7 +98,10 @@ def _backup_metadata(backup: SnapshotBackupInfo) -> dict:
 
 
 class CatalogueReader:
-    def __init__(self, install: InstallRequest | None = None):
+    def __init__(
+        self, install: InstallRequest | None = None, *, refresh: Callable[[], dict] | None = None
+    ):
+        self._refresh = refresh
         self._install = install
         self._context: CatalogueContext | None = None
         self._lock = Lock()
@@ -144,6 +147,11 @@ class CatalogueReader:
             if self._context is None:
                 raise ValueError("The catalogue is not ready. Refresh Snappy and try again.")
             return self._context
+
+    def refresh_catalogue(self) -> dict:
+        if self._refresh is None:
+            raise ValueError("Catalogue refresh requires the Snappy dashboard.")
+        return self._refresh()
 
     def install_snapshot(self, snapshot_id: str) -> dict:
         if self._install is None:

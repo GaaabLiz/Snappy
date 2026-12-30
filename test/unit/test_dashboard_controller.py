@@ -186,7 +186,7 @@ def _import_dashboard_module(monkeypatch):
             self.started = False
             self.catalogue_data = None
 
-        def bind_operation_feedback(self, model):
+        def bind_operation_feedback(self, model, *, can_refresh):
             self.dashboard_model = model
 
         def start(self):

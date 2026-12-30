@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from concurrent.futures import Future
+from threading import Lock
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtCore import QObject, Qt, Signal, Slot
 
 from snappy.application.app import PATH_MCP, AppSettings, app_settings
 from snappy.core.mcp import HOST, CatalogueContext, CatalogueReader
@@ -13,7 +15,7 @@ from snappy.core.mcp.catalogue import InstallRequest
 from snappy.core.mcp.server import McpHttpServer
 
 if TYPE_CHECKING:
-    from snappy.model.dashboard import SnappyData
+    from snappy.model.dashboard import DashboardModel, SnappyData
 from snappy.core.history import ActionCategory, ActionType
 from snappy.model.history import log_action
 
@@ -22,17 +24,88 @@ class McpModel(QObject):
     """Bind the active profile to the MCP server and track restarts."""
 
     server_changed = Signal(str, str)
+    _refresh_requested = Signal(object)
 
     def __init__(self, parent: QObject | None = None, *, install: InstallRequest | None = None):
         super().__init__(parent)
         self._last_info: tuple[str, str] | None = None
-        self._reader = CatalogueReader(install)
+        self._reader = CatalogueReader(install, refresh=self._request_refresh)
+        self._dashboard: DashboardModel | None = None
+        self._can_refresh = lambda: True
+        self._refresh_lock = Lock()
+        self._refresh_pending: Future[dict] | None = None
+        self._closing = False
+        self._refresh_requested.connect(self._start_refresh, Qt.ConnectionType.QueuedConnection)
         self._update_search_limit()
         AppSettings.mcp_search_workers.valueChanged.connect(self._update_search_limit)
         self._store = McpStore(PATH_MCP / "requests.sqlite3")
         self._server = McpHttpServer(self._reader, self._store)
         self._port: int | None = None
         self._start_pending = True
+
+    def bind_refresh(self, dashboard: DashboardModel, can_refresh) -> None:
+        self._dashboard = dashboard
+        self._can_refresh = can_refresh
+
+    def _request_refresh(self) -> dict:
+        future: Future[dict] = Future()
+        with self._refresh_lock:
+            if self._closing:
+                raise ValueError("Snappy is closing.")
+            if self._refresh_pending is not None:
+                raise ValueError("Another MCP refresh is already in progress.")
+            self._refresh_pending = future
+        try:
+            self._refresh_requested.emit(future)
+            return future.result()
+        finally:
+            with self._refresh_lock:
+                self._refresh_pending = None
+
+    @Slot(object)
+    def _start_refresh(self, future: Future[dict]) -> None:
+        if future.done():
+            return
+        dashboard = self._dashboard
+        if dashboard is None:
+            future.set_exception(ValueError("Catalogue refresh requires the Snappy dashboard."))
+            return
+        if dashboard.operation_active or not self._can_refresh():
+            future.set_exception(ValueError("Another catalogue operation is running."))
+            return
+
+        previous = dashboard.get_cached_data()
+
+        def complete() -> None:
+            if future.done():
+                return
+            current = dashboard.get_cached_data()
+            if current is None or current is previous:
+                future.set_exception(ValueError("Catalogue refresh did not publish updated data."))
+                return
+            future.set_result(
+                {
+                    "status": "refreshed",
+                    "snapshot_count": len(current.snapshots),
+                    "unreadable_snapshot_count": len(current.unreadable_snapshots),
+                    "partial": bool(current.unreadable_snapshots) or current.backups is None,
+                }
+            )
+
+        dashboard.signal_on_update_complete.connect(
+            complete, Qt.ConnectionType.SingleShotConnection
+        )
+        if not dashboard.update() and not future.done():
+            dashboard.signal_on_update_complete.disconnect(complete)
+            future.set_exception(ValueError("Catalogue refresh could not start."))
+
+    @Slot()
+    def close(self) -> None:
+        with self._refresh_lock:
+            self._closing = True
+            if self._refresh_pending is not None and not self._refresh_pending.done():
+                self._refresh_pending.set_exception(ValueError("Snappy closed during refresh."))
+        self.stop()
 
     @property
     def port(self) -> int:
