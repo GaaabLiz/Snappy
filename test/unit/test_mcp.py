@@ -299,6 +299,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 "get_snapshot",
                                 "get_catalogue_summary",
                                 "get_catalogue_health",
+                                "get_mcp_activity",
                                 "list_snapshot_files",
                                 "list_snapshot_backups",
                                 "search_snapshot_content",
@@ -518,6 +519,14 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                             )
                             assert response.isError
                             assert "requires the Snappy dashboard" in response.content[0].text
+                            activity = await session.call_tool("get_mcp_activity", {"limit": 1})
+                            assert not activity.isError, activity.content
+                            report = activity.structuredContent
+                            assert report["recent_requests"][0]["tool"] == "install_snapshot"
+                            assert report["recent_requests"][0]["status"] == "failed"
+                            assert "client" not in report["recent_requests"][0]
+                            assert report["requests_by_tool"]["list_snapshots"] == 2
+                            assert "get_mcp_activity" not in report["requests_by_tool"]
                 store.revoke("test-client")
                 assert (await client.post(url, headers=headers)).status_code == 401
 
@@ -534,6 +543,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
             "search_snapshot_metadata",
             "compare_snapshot",
             "install_snapshot",
+            "get_mcp_activity",
         }
         assert ("install_snapshot", "failed") in history
         assert ("list_snapshots", "partial") in history
@@ -599,7 +609,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 11
+    assert len(cards) == 12
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -693,7 +703,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 11
+        assert len(controller.view.findChildren(McpToolCard)) == 12
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)

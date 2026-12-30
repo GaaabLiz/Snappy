@@ -5,12 +5,15 @@ import secrets
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
 from loguru import logger
+
+_current_request: ContextVar[str] = ContextVar("mcp_audit_request", default="")
 
 
 class McpStore:
@@ -84,14 +87,18 @@ class McpStore:
         with self._connection() as db:
             db.execute("DELETE FROM requests")
 
-    def requests(self) -> list[tuple]:
+    def requests(self, *, exclude_id: str = "") -> list[tuple]:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat()
         with self._connection() as db:
             return db.execute(
                 "SELECT date, client, tool, status, elapsed_ms FROM requests "
-                "WHERE date >= ? ORDER BY rowid DESC LIMIT 500",
-                (cutoff,),
+                "WHERE date >= ? AND id != ? ORDER BY rowid DESC LIMIT 500",
+                (cutoff, exclude_id),
             ).fetchall()
+
+    def activity_rows(self) -> list[tuple]:
+        """Read the visible audit window, excluding the request performing the query."""
+        return self.requests(exclude_id=_current_request.get())
 
 
 def record_request(
@@ -100,6 +107,7 @@ def record_request(
     """Track duration and outcome without storing arguments or results."""
     started = monotonic()
     identifier = store.start(client, tool)
+    token = _current_request.set(identifier)
     status = "failed"
     try:
         result = action(*args)
@@ -109,6 +117,7 @@ def record_request(
             status = "partial" if result.get("partial") else "completed"
         return result
     finally:
+        _current_request.reset(token)
         try:
             store.finish(identifier, status, round((monotonic() - started) * 1000))
         except (OSError, sqlite3.Error) as error:

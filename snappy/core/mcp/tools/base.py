@@ -7,6 +7,7 @@ from typing import Annotated, Any, ClassVar, Protocol
 
 from pydantic import Field, create_model
 
+from snappy.core.mcp.audit import McpStore
 from snappy.core.mcp.catalogue import CatalogueReader
 
 ToolResult = dict[str, Any]
@@ -28,8 +29,9 @@ class McpTool(ABC):
     example: ClassVar[dict[str, Any]]
     read_only: ClassVar[bool] = True
 
-    def __init__(self, reader: CatalogueReader, invoke: ToolInvoker):
+    def __init__(self, reader: CatalogueReader, invoke: ToolInvoker, *, store: McpStore):
         self.reader = reader
+        self.store = store
         self._invoke = invoke
 
     @abstractmethod

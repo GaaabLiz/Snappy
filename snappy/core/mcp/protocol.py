@@ -45,7 +45,7 @@ def create_protocol(reader: CatalogueReader, store: McpStore, port: int):
         return await run_in_threadpool(invoke_sync, tool, action, *args)
 
     for tool_type in TOOL_TYPES:
-        tool = tool_type(reader, invoke)
+        tool = tool_type(reader, invoke, store=store)
         mcp.add_tool(
             tool.run,
             name=tool.name,
