@@ -49,6 +49,7 @@ class CatalogueController:
         self.dash_model = dash_model
         self.scripts: ScriptService | None = None
         self.retained_tree_locks: Path | None = None
+        self.script_history = None
         self.model = CatalogueModel()
         self.view = SnapshotCatalogueWidget(self.model)
         self.search_page_opener = search_page_opener

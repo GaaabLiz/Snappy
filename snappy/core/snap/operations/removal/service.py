@@ -18,6 +18,7 @@ from snappy.core.snap.storage.client_state import client_identity, local_transac
 from snappy.core.snap.storage.context import SnapshotStorage
 from snappy.core.snap.storage.destinations import validate_destructive_destinations
 from snappy.core.snap.storage.journal.removal import removal_displacement
+from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
 from snappy.core.snap.storage.transactions import (
     SnapshotTransactionJournal,
     recover_storage_transactions,
@@ -140,6 +141,12 @@ class SnapshotRemovalService:
         backup_path = storage.settings.backup_path
         if backup_path is None:
             raise ValueError("Set a backup folder before deleting associated folders.")
+        retained = RetainedOriginalRegistry.for_catalogue(storage.path_catalogue, storage.settings)
+        roots = tuple(path for _, path in targets)
+        if retained.paths_below(roots) or any(retained.nested_record_ids(root) for root in roots):
+            raise ValueError(
+                "Move or restore the previous versions inside these folders before removing them."
+            )
         entries = [
             {
                 "folder_id": association.folder_id,

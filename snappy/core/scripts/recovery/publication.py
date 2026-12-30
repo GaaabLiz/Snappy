@@ -109,6 +109,16 @@ class ExecutionPublications:
                 entries.append((recovery, device, inode))
         return tuple(entries)
 
+    def has_retained_sources(self, root: Path) -> bool:
+        """Check registered text recovery copies before moving a live root."""
+        for recovery, device, inode in self.retained_source_entries(root):
+            try:
+                if _identity(recovery) == [device, inode]:
+                    return True
+            except FileNotFoundError:
+                continue
+        return False
+
     def prune_resolved_records(self, connection: Connection, run_id: str) -> None:
         """Keep identities of live retained originals after their run is pruned."""
         rows = connection.execute(

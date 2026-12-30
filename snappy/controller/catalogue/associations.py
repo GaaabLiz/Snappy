@@ -87,6 +87,7 @@ class AssociationsController:
                     snap,
                     expected_catalogue_path=catalogue_path,
                     expected_paths=confirmed_paths,
+                    script_history=self.catalogue.script_history,
                 ),
                 error_msg_title=tr("Deletion error"),
             )

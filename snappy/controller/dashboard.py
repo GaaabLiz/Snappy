@@ -78,6 +78,7 @@ class DashboardController:
         self.script_controller.model.service.install_snapshot = self._install_script_snapshot
         self.scripts = self.script_controller.workspace
         self.catalogue.scripts = self.script_controller.model.bridge
+        self.catalogue.script_history = self.script_controller.model.history
         self.catalogue.retained_tree_locks = self.script_controller.model.history.locks
         self.backup.scripts = self.script_controller.model.bridge
         self.home.view.set_script_counts(0, 0)

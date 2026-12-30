@@ -484,6 +484,18 @@ def _nested_registered_versions(
     return tuple(sorted(nested))
 
 
+def assert_no_nested_script_versions(locks: Path, roots, operation, *, publications=None):
+    """Run a removal while script tree publication cannot change its recovery registry."""
+    with repository_lock(locks / "tree-publication.lock"):
+        records = _read_registry(locks)
+        for root in roots:
+            if _nested_registered_versions(records, None, root):
+                raise ValueError(f"Folder contains a registered script recovery copy: {root}")
+            if publications is not None and publications.has_retained_sources(root):
+                raise ValueError(f"Folder contains a registered script text original: {root}")
+        return operation()
+
+
 def delete_catalogue_retained_original(
     catalogue: SnapshotCatalogue, record_id: str, *, locks: Path
 ) -> None:
