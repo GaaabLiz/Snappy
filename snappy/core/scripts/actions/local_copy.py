@@ -251,15 +251,19 @@ def _copy_entry(source, target, task, recovery_entries):
     if stat.S_ISREG(mode):
         _copy_regular_file(source, target, lambda: _check_stop(task))
     elif stat.S_ISDIR(mode):
-        target.mkdir()
+        target.mkdir(mode=0o700)
+        directories = [(source, target)]
         for path, metadata in _tree_entries(source, task, recovery_entries=recovery_entries):
             _check_stop(task)
             assert_no_link_components(path)
             output = target / path.relative_to(source)
             if stat.S_ISDIR(metadata.st_mode):
-                output.mkdir()
+                output.mkdir(mode=0o700)
+                directories.append((path, output))
             else:
                 _copy_regular_file(path, output, lambda: _check_stop(task))
+        for original, output in reversed(directories):
+            shutil.copystat(original, output, follow_symlinks=False)
     else:
         raise ValueError("The source must be a regular file or folder")
 

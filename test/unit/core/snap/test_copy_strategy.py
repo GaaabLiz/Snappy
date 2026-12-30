@@ -480,3 +480,22 @@ def test_staged_copy_preserves_a_destination_created_during_copy(tmp_path, monke
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX mode bits")
+@pytest.mark.parametrize("mask", [0o022, 0o077])
+def test_sequential_copy_preserves_root_and_nested_modes(tmp_path, mask):
+    source = tmp_path / "source"
+    nested = source / "nested"
+    nested.mkdir(parents=True)
+    source.chmod(0o700)
+    nested.chmod(0o750)
+    (nested / "data").write_text("content")
+    destination = tmp_path / "destination"
+    previous = os.umask(mask)
+    try:
+        SequentialFileCopyStrategy().copy_directory(source, destination)
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE(destination.stat().st_mode) == 0o700
+    assert stat.S_IMODE((destination / "nested").stat().st_mode) == 0o750

@@ -217,7 +217,7 @@ class SequentialFileCopyStrategy(DirectoryCopyStrategy):
 
         # The destination belongs to this call and is removed if any copy phase fails.
         try:
-            destination.mkdir()
+            destination.mkdir(mode=0o700)
             with os.scandir(source) as entries:
                 for entry in entries:
                     source_item = Path(entry.path)
@@ -260,6 +260,7 @@ class SequentialFileCopyStrategy(DirectoryCopyStrategy):
                 validate_integrity_manifest(observed)
                 if expected_manifest is not None:
                     assert_manifest_matches(dict(expected_manifest), observed)
+            shutil.copystat(source, destination, follow_symlinks=False)
             session.finish()
             if capture_integrity and manifest is not None:
                 assert observed is not None
