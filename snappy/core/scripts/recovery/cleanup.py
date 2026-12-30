@@ -22,6 +22,12 @@ from snappy.core.scripts.recovery.tree_cleanup import (
 from snappy.core.scripts.recovery.tree_cleanup import (
     is_reparse_point as _is_reparse_point,
 )
+from snappy.core.scripts.recovery.tree_publication import (
+    _pending_tree_publications,
+    tree_publication_affects_path,
+)
+from snappy.core.scripts.recovery.tree_versions import _nested_registered_versions, _read_registry
+from snappy.core.scripts.storage.locking import repository_lock
 
 
 @dataclass(frozen=True)
@@ -148,20 +154,29 @@ def clean_expired_directories(
                 ):
                     skipped.append((entry.id, "active"))
                     continue
-                if windows:
-                    if not os.path.samestat(candidate_info, candidate.lstat()):
-                        raise ValueError("Managed directory changed")
-                    remove_directory_tree(candidate, windows=True)
-                else:
-                    descriptor = os.open(
-                        root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
-                    )
-                    try:
-                        if not os.path.samestat(root.stat(), os.fstat(descriptor)):
-                            raise ValueError("Execution root changed")
-                        shutil.rmtree(entry.id, dir_fd=descriptor)
-                    finally:
-                        os.close(descriptor)
+                with repository_lock(history.locks / "tree-publication.lock", timeout=0):
+                    if any(
+                        tree_publication_affects_path(publication, candidate)
+                        for publication in _pending_tree_publications(history.locks)
+                    ) or _nested_registered_versions(
+                        _read_registry(history.locks), None, candidate
+                    ):
+                        skipped.append((entry.id, "recovery_required"))
+                        continue
+                    if windows:
+                        if not os.path.samestat(candidate_info, candidate.lstat()):
+                            raise ValueError("Managed directory changed")
+                        remove_directory_tree(candidate, windows=True)
+                    else:
+                        descriptor = os.open(
+                            root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+                        )
+                        try:
+                            if not os.path.samestat(root.stat(), os.fstat(descriptor)):
+                                raise ValueError("Execution root changed")
+                            shutil.rmtree(entry.id, dir_fd=descriptor)
+                        finally:
+                            os.close(descriptor)
                 with history._connect() as connection:
                     connection.execute(
                         "UPDATE script_runs SET managed_directory = 0 "

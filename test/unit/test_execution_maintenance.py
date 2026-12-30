@@ -146,3 +146,64 @@ def test_maintenance_keeps_expired_directory_with_file_recovery(qtbot, tmp_path)
     qtbot.waitUntil(lambda: bool(reports), timeout=5000)
     assert (execution.id, "recovery_required") in reports[0].skipped
     assert change.recovery_path.read_text() == "old"
+
+
+@pytest.mark.parametrize("kind", ["copy", "zip"])
+def test_expiration_preserves_registered_previous_version(tmp_path, kind):
+    from zipfile import ZipFile
+
+    from snappy.core.scripts.actions.archives import run_zip_extraction
+    from snappy.core.scripts.actions.local_copy import restore_retained_tree_version
+    from snappy.core.scripts.recovery.maintenance import run_maintenance
+    from snappy.core.scripts.recovery.tree_versions import (
+        retained_tree_versions,
+    )
+
+    now = datetime.now(UTC) - timedelta(days=40)
+    script = d.Script("job", "Job", "Ada", now, now, (d.ManualTrigger("play", "Play"),))
+    execution = d.Execution(uuid4().hex, script, "play", now)
+    root = tmp_path / "execution"
+    root.mkdir()
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    directory = select_working_directory(PreparedExecution(execution, (), ()), root)
+    execution = replace(execution, working_directory=str(directory.path))
+    lease = history.begin(execution, managed_directory=True)
+    live = directory.path / "app"
+    live.mkdir()
+    (live / "config").write_text("only old copy")
+    task = SimpleNamespace(is_cancelled=False)
+    if kind == "copy":
+        incoming = tmp_path / "incoming"
+        (incoming / "app").mkdir(parents=True)
+        (incoming / "app" / "config").write_text("new")
+        run_local_replacement(
+            d.ReplaceLocalEntry(
+                "copy",
+                "Copy",
+                source_directory=str(incoming),
+                relative_path="app",
+                destination=str(live),
+            ),
+            task,
+            protected=(),
+            locks=history.locks,
+        )
+    else:
+        with ZipFile(directory.path / "archive.zip", "w") as archive:
+            archive.writestr("app/config", "new")
+        run_zip_extraction(
+            d.ExtractZip("zip", "Extract", archive="archive.zip", replace_contents=True),
+            directory.path,
+            task,
+            protected=(),
+            locks=history.locks,
+        )
+    lease.finish(replace(execution, status=d.ExecutionStatus.SUCCEEDED, finished_at=now))
+
+    restarted = ExecutionHistory(history.path)
+    _, cleanup, _ = run_maintenance(restarted, root, recovery_safe=lambda *_: True)
+    assert cleanup.skipped == ((execution.id, "recovery_required"),)
+    (previous,) = retained_tree_versions(restarted.locks)
+    assert previous.status == "valid"
+    restore_retained_tree_version(previous.id, task, protected=(), locks=restarted.locks)
+    assert (live / "config").read_text() == "only old copy"

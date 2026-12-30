@@ -60,6 +60,7 @@ def run_maintenance(
             )
             and run_id not in unresolved
             and not publications.has_unresolved(run_id)
+            and not publications.has_retained_sources(path)
             and recovery_safe(run_id, path)
         )
 
