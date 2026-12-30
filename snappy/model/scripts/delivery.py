@@ -1,5 +1,6 @@
 """Move successful catalogue events to the script execution service safely."""
 
+from collections import deque
 from threading import Lock
 
 from PySide6.QtCore import QObject, Qt, QThreadPool, Signal
@@ -78,9 +79,16 @@ class EventDelivery(QObject):
         self._pending_lock = Lock()
         self._pending = 0
         self._paused = False
-        self._queued = []
+        self._queued = deque()
+        self._default_workers = self.pool.maxThreadCount()
+        self._in_flight = 0
         self._disabled_reason = None
         self._requested.connect(self._select, Qt.ConnectionType.QueuedConnection)
+
+    def set_workers(self, count: int):
+        """Apply the limit to future work without cancelling active admissions."""
+        self.pool.setMaxThreadCount(count or self._default_workers)
+        self._drain()
 
     def publish(self, context):
         """Queue one validated event without accessing the catalogue or UI."""
@@ -105,14 +113,12 @@ class EventDelivery(QObject):
         """Re-enable delivery and schedule events still waiting for startup."""
         self._disabled_reason = None
         self._paused = False
-        queued, self._queued = self._queued, []
-        for context in queued:
-            self._select(context)
+        self._drain()
 
     def disable(self, reason):
         """Reject queued and future events after an unrecoverable startup error."""
         self._disabled_reason = reason
-        queued, self._queued = self._queued, []
+        queued, self._queued = self._queued, deque()
         for _ in queued:
             self.failed.emit("", "", reason)
             self._finish_request()
@@ -122,14 +128,25 @@ class EventDelivery(QObject):
             self.failed.emit("", "", self._disabled_reason)
             self._finish_request()
             return
-        if self._paused:
-            self._queued.append(context)
-            return
-        try:
-            self.pool.start(_Selection(self.store, context, self._selection).run)
-        except Exception as error:
-            self.failed.emit("", "", str(error))
-            self._finish_request()
+        self._queued.append(context)
+        self._drain()
+
+    def _drain(self):
+        # Keep excess events as contexts until a selection AND admission slot is free.
+        while self._queued and not self._paused and self._in_flight < self.pool.maxThreadCount():
+            context = self._queued.popleft()
+            self._in_flight += 1
+            try:
+                self.pool.start(_Selection(self.store, context, self._selection).run)
+            except Exception as error:
+                self._in_flight -= 1
+                self.failed.emit("", "", str(error))
+                self._finish_request()
+
+    def _complete_event(self):
+        self._in_flight -= 1
+        self._finish_request()
+        self._drain()
 
     def pending_count(self):
         """Count events queued for selection or waiting to start their runs."""
@@ -145,19 +162,19 @@ class EventDelivery(QObject):
     def _selected(self, batch, error):
         if error is not None:
             self.failed.emit("", "", str(error))
-            self._finish_request()
+            self._complete_event()
             return
         try:
             self._publish_selected(batch)
         except Exception as failure:
             self.failed.emit("", "", str(failure))
-            self._finish_request()
+            self._complete_event()
 
     def _publish_selected(self, batch):
         for failure in batch.failures:
             self.failed.emit(failure.script_id, failure.trigger_id, failure.reason)
         if not batch.runs:
-            self._finish_request()
+            self._complete_event()
             return
 
         try:
@@ -166,7 +183,7 @@ class EventDelivery(QObject):
             for prepared in batch.runs:
                 run = prepared.execution
                 self.failed.emit(run.script.id, run.trigger_id, str(error))
-            self._finish_request()
+            self._complete_event()
 
     def _start_admitted(self, prepared):
         run = prepared.execution
@@ -183,4 +200,4 @@ class EventDelivery(QObject):
     def _admission_finished(self, failures):
         for script_id, trigger_id, error in failures:
             self.failed.emit(script_id, trigger_id, str(error))
-        self._finish_request()
+        self._complete_event()

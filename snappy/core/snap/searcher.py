@@ -106,6 +106,7 @@ class SnapshotSearchReport:
     cancelled: bool = False
     result_limit_exceeded: bool = False
     file_limit_exceeded: bool = False
+    offset_remaining: int = 0
 
 
 @dataclass

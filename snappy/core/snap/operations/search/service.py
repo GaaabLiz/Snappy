@@ -168,6 +168,7 @@ class SnapshotSearchService:
             status.cancelled,
             page.full,
             status.file_limit_exceeded,
+            offset_remaining=page.offset_remaining,
         )
         logger.info(
             "Finished detailed snapshot search snapshot=%s results=%s "

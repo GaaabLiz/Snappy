@@ -182,6 +182,16 @@ class AppSettings(QConfig):
     mcp_enabled = QtFwQConfigItem(True, SETTING_GROUP_MCP, "enabled", False, BoolValidator())
     mcp_port = RangeConfigItem(SETTING_GROUP_MCP, "port", 8765, RangeValidator(1024, 65535))
 
+    mcp_search_workers = OptionsConfigItem(
+        SETTING_GROUP_MCP, "search_workers", 1, OptionsValidator([1, 2, 3, 4])
+    )
+    script_execution_workers = OptionsConfigItem(
+        SETTING_GROUP_SCRIPTS, "execution_workers", 4, OptionsValidator([1, 2, 3, 4, 6, 8])
+    )
+    script_event_workers = OptionsConfigItem(
+        SETTING_GROUP_SCRIPTS, "event_workers", 0, OptionsValidator([0, 1, 2, 3, 4, 6, 8])
+    )
+
     script_font_size = OptionsConfigItem(
         "scripts", "font_size", 15, OptionsValidator([10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24])
     )

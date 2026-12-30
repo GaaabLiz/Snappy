@@ -197,12 +197,15 @@ class ExecutionHistory:
         assert_no_link_components(path)
         return path
 
-    def _remember_summary_script(self, run_id: str, script: d.Script | None) -> None:
+    def _remember_summary_script(self, run_id: str, script: d.Script | None, size: int) -> None:
         """Keep a small cache for list-row appearance without rereading each payload."""
+        # Cache at most one standard page. Large definitions stay on disk between views.
+        if size > 32 * 1024:
+            return
         with self._summary_cache_lock:
             self._summary_cache[run_id] = script
             self._summary_cache.move_to_end(run_id)
-            while len(self._summary_cache) > 100:
+            while len(self._summary_cache) > 50:
                 self._summary_cache.popitem(last=False)
 
     def begin(
@@ -224,6 +227,7 @@ class ExecutionHistory:
                 else None
             )
             results = json.dumps([asdict(item) for item in execution.results], ensure_ascii=False)
+            encoded_script = serialize_resource(execution.script)
             trigger_name = next(
                 (node.name for node in execution.script.nodes if node.id == execution.trigger_id),
                 execution.trigger_id,
@@ -236,7 +240,7 @@ class ExecutionHistory:
                     "VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)",
                     (
                         execution.id,
-                        serialize_resource(execution.script),
+                        encoded_script,
                         execution.script.id,
                         execution.script.name,
                         trigger_name,
@@ -253,7 +257,7 @@ class ExecutionHistory:
         except BaseException:
             lock.__exit__(None, None, None)
             raise
-        self._remember_summary_script(execution.id, execution.script)
+        self._remember_summary_script(execution.id, execution.script, len(encoded_script))
         return HistoryLease(self, execution.id, lock)
 
     def entries(
@@ -317,15 +321,20 @@ class ExecutionHistory:
             for run_id in scripts:
                 self._summary_cache.move_to_end(run_id)
         uncached = [row[0] for row in rows if row[0] not in scripts]
-        encoded_by_id = {}
         if uncached:
             placeholders = ", ".join("?" for _ in uncached)
             with self._connect() as connection:
-                encoded_by_id = dict(
-                    connection.execute(
-                        f"SELECT id, script FROM script_runs WHERE id IN ({placeholders})", uncached
-                    ).fetchall()
-                )
+                for key, encoded in connection.execute(
+                    f"SELECT id, script FROM script_runs WHERE id IN ({placeholders})", uncached
+                ):
+                    try:
+                        decoded = deserialize_resource(encoded)
+                        if not isinstance(decoded, d.Script):
+                            raise ValueError("History definition is not a script")
+                    except (KeyError, TypeError, ValueError):
+                        decoded = None
+                    scripts[key] = decoded
+                    self._remember_summary_script(key, decoded, len(encoded or b""))
         summaries = []
         backfills = []
         for (
@@ -341,15 +350,6 @@ class ExecutionHistory:
             trigger_name,
         ) in rows:
             script = scripts.get(run_id)
-            if run_id not in scripts:
-                try:
-                    script = deserialize_resource(encoded_by_id[run_id])
-                    if not isinstance(script, d.Script):
-                        raise ValueError("History definition is not a script")
-                except (KeyError, TypeError, ValueError):
-                    script = None
-                scripts[run_id] = script
-                self._remember_summary_script(run_id, script)
             if script_id is None or script_name is None or trigger_name is None:
                 try:
                     if script is None:

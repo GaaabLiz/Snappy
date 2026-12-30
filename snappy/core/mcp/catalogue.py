@@ -77,7 +77,14 @@ class CatalogueReader:
     def __init__(self):
         self._context: CatalogueContext | None = None
         self._lock = Lock()
-        self._search_lock = Lock()
+        self._search_limit = 1
+        self._active_searches = 0
+
+    def set_search_limit(self, limit: int):
+        if limit < 1:
+            raise ValueError("At least one search is required.")
+        with self._lock:
+            self._search_limit = limit
 
     def update(self, context: CatalogueContext | None):
         with self._lock:
@@ -130,12 +137,15 @@ class CatalogueReader:
                 regex.compile(query)
             except regex.error:
                 raise ValueError("Invalid regular expression.") from None
-        if not self._search_lock.acquire(blocking=False):
-            raise ValueError("Another MCP search is running.")
+        with self._lock:
+            if self._active_searches >= self._search_limit:
+                raise ValueError("Another MCP search is running.")
+            self._active_searches += 1
         try:
             return self._search(query, mode, target, ids, offset, limit)
         finally:
-            self._search_lock.release()
+            with self._lock:
+                self._active_searches -= 1
 
     def _search(
         self, query: str, mode: str, target: str, ids: list[str], offset: int, limit: int
@@ -180,15 +190,16 @@ class CatalogueReader:
                     raise FileNotFoundError
                 page = catalogue.search_snapshot(
                     snapshot.id,
-                    replace(params, max_results=remaining_skip + limit + 1 - len(results)),
+                    replace(
+                        params, result_offset=remaining_skip, max_results=limit + 1 - len(results)
+                    ),
                     on_progress=lambda *_: monotonic() < deadline,
                 )
             except (OSError, ValueError, TimeoutError, RuntimeError) as error:
                 problems.append({"snapshot_id": snapshot.id, "reason": type(error).__name__})
                 continue
-            matches = page.results[remaining_skip:]
-            remaining_skip = max(0, remaining_skip - len(page.results))
-            for match in matches:
+            remaining_skip = page.offset_remaining
+            for match in page.results:
                 if not match.file_path.is_relative_to(root):
                     continue
                 results.append(

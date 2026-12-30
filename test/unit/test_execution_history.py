@@ -389,3 +389,17 @@ def test_dismissed_history_waits_for_its_managed_directory_to_be_cleaned(tmp_pat
         now=NOW + timedelta(days=31),
     )
     assert removed == (execution.id,)
+
+
+def test_large_script_stays_out_of_summary_cache(tmp_path):
+    from snappy.core.scripts.recovery.publication import ExecutionPublications
+
+    history = ExecutionHistory(tmp_path / "history.sqlite")
+    ExecutionPublications(history)
+    execution = replace(run(), script=replace(SCRIPT, notes="x" * 32768))
+    lease = history.begin(execution)
+    lease.finish(replace(execution, status=d.ExecutionStatus.SUCCEEDED))
+    assert execution.id not in history._summary_cache
+    rows, _ = history.entries_page(include_recovery=True)
+    assert rows[0].script == execution.script
+    assert execution.id not in history._summary_cache

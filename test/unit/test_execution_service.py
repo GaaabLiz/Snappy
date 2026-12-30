@@ -14,7 +14,29 @@ from snappy.core.snap import SnapshotCatalogue
 from snappy.model.scripts.execution import ExecutionService
 
 
-def test_service_runs_shell_and_records_output(qtbot, tmp_path):
+@pytest.mark.parametrize("burst", [False, True])
+def test_service_runs_shell_and_records_output(qtbot, tmp_path, monkeypatch, burst):
+    from snappy.core.scripts.execution import dispatch
+    from snappy.core.scripts.execution.contracts import CommandResult
+    from snappy.core.scripts.history.store import HistoryLease
+
+    writes = []
+    if burst:
+        update = HistoryLease.update_action
+
+        def record(lease, result):
+            writes.append(result.output)
+            update(lease, result)
+
+        def stream(handler, action, task):
+            for _ in range(1000):
+                handler.output(action.id, "hello")
+            return CommandResult(0)
+
+        monkeypatch.setattr(HistoryLease, "update_action", record)
+        monkeypatch.setattr(dispatch, "monotonic", lambda: 10.0)
+        monkeypatch.setattr(dispatch.ShellActionHandler, "__call__", stream)
+
     executable = shutil.which("sh")
     if not executable:
         pytest.skip("POSIX shell is unavailable")
@@ -45,7 +67,10 @@ def test_service_runs_shell_and_records_output(qtbot, tmp_path):
     service.start(prepared)
     qtbot.waitUntil(lambda: bool(results), timeout=5000)
     assert results[0].status == d.ExecutionStatus.SUCCEEDED
-    assert results[0].results[0].output == "hello"
+    expected = "hello" * (1000 if burst else 1)
+    assert results[0].results[0].output == expected
+    if burst:
+        assert writes == ["", "hello", expected]
     assert history.entries()[0].status == "succeeded"
     assert "hello" in history.entries()[0].results
 

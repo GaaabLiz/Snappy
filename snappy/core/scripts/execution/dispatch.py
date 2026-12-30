@@ -1,6 +1,8 @@
 """Route prepared actions and record their results."""
 
 from dataclasses import replace
+from io import StringIO
+from time import monotonic
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.actions.archives import ZipExtractionResult, run_zip_extraction
@@ -87,6 +89,8 @@ class ActionDispatcher:
             for part in binding.parts
             if isinstance(part, d.OutputReference) and part.output == "output"
         }
+        self._previews: dict[str, StringIO] = {}
+        self._next_write: dict[str, float] = {}
         self.outputs = {node.id: "" for node in self.actions}
         self.details = {node.id: "" for node in self.actions}
         self.truncated = {node.id: False for node in self.actions}
@@ -97,11 +101,21 @@ class ActionDispatcher:
         )
 
     def emit_output(self, node_id, text):
-        remaining = max(0, 65536 - len(self.outputs[node_id]))
-        self.outputs[node_id] += text[:remaining]
-        self.truncated[node_id] |= len(text) > remaining
         self.observer.output(self.run_id, node_id, text)
-        node = next(item for item in self.actions if item.id == node_id)
+        if node_id not in self._previews:
+            self._previews[node_id] = StringIO()
+        preview = self._previews[node_id]
+        remaining = 65536 - preview.tell()
+        self.truncated[node_id] |= len(text) > remaining
+        if not remaining or not text:
+            return
+        preview.write(text[:remaining])
+        now = monotonic()
+        if now < self._next_write.get(node_id, 0) and preview.tell() < 65536:
+            return
+        self._next_write[node_id] = now + 0.5
+        self.outputs[node_id] = preview.getvalue()
+        node = self.actions[self.indices[node_id]]
         self.lease.update_action(
             d.ActionResult(node.id, node.name, d.ActionStatus.RUNNING, output=self.outputs[node.id])
         )
@@ -229,6 +243,13 @@ class ActionDispatcher:
                     if linked_text is not None:
                         self.values[output_reference] = linked_text
                 raise
+            finally:
+                # The terminal action update must include the last partial interval.
+                preview = self._previews.pop(action.id, None)
+                if preview is not None:
+                    self.outputs[action.id] = preview.getvalue()
+                self._next_write.pop(action.id, None)
+                self.handler.stream_output = None
         self.values[code_reference] = value.exit_code
         if linked_text is not None:
             self.values[output_reference] = linked_text

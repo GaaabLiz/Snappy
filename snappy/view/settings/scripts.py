@@ -114,6 +114,24 @@ class ScriptsSettingsTab(SettingsTabBase):
             setting_working_directory.valueChanged.connect(tab._show_script_working_directory)
             self.add_card(setting_working_directory, self.card_script_working_directory)
 
+            execution = AppSettings.script_execution_workers
+            self.card_execution_workers = ComboSettingCard(
+                execution,
+                FluentIcon.COMMAND_PROMPT,
+                tr("Script execution workers"),
+                tr("Fewer workers reduce peak memory but may delay queued commands."),
+            )
+            self.add_card(None, self.card_execution_workers)
+            events = AppSettings.script_event_workers
+            self.card_event_workers = ComboSettingCard(
+                events,
+                FluentIcon.COMMAND_PROMPT,
+                tr("Automatic event workers"),
+                tr("Limit parallel preparation of automatic scripts."),
+                label=lambda value: str(value) if value else tr("Automatic"),
+            )
+            self.add_card(None, self.card_event_workers)
+
             setting_notify_success = AppSettings.script_notify_automatic_success
             self.card_script_notify_success = SwitchSettingCard(
                 FluentIcon.INFO,

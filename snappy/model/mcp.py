@@ -28,6 +28,8 @@ class McpModel(QObject):
         super().__init__(parent)
         self._last_info: tuple[str, str] | None = None
         self._reader = CatalogueReader()
+        self._update_search_limit()
+        AppSettings.mcp_search_workers.valueChanged.connect(self._update_search_limit)
         self._store = McpStore(PATH_MCP / "requests.sqlite3")
         self._server = McpHttpServer(self._reader, self._store)
         self._port: int | None = None
@@ -36,6 +38,9 @@ class McpModel(QObject):
     @property
     def port(self) -> int:
         return app_settings.get(AppSettings.mcp_port)
+
+    def _update_search_limit(self):
+        self._reader.set_search_limit(app_settings.get(AppSettings.mcp_search_workers))
 
     def tools(self):
         return run(create_protocol(self._reader, self._store, self.port).list_tools())

@@ -5,6 +5,7 @@ from qfluentwidgets import FluentIcon, MessageBox, PushSettingCard, SwitchSettin
 from snappy.application.app import AppSettings, app_settings
 from snappy.application.i18n import tr
 from snappy.view.common.dialogs import ask_integer, ask_text, choose_item
+from snappy.view.common.setting import ComboSettingCard
 from snappy.view.settings.base import SettingsSectionBase, SettingsTabBase
 
 
@@ -53,6 +54,13 @@ class MCPSettingsTab(SettingsTabBase):
             update_endpoint()
             self.card_mcp_port.clicked.connect(change_port)
             self.add_card(None, self.card_mcp_port)
+            self.card_search_workers = ComboSettingCard(
+                AppSettings.mcp_search_workers,
+                FluentIcon.SEARCH,
+                tr("Concurrent MCP searches"),
+                tr("Extra searches are rejected while all slots are busy."),
+            )
+            self.add_card(None, self.card_search_workers)
 
     class ClientSection(SettingsSectionBase):
         title_key = "Client"

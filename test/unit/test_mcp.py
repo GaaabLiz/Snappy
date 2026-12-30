@@ -321,3 +321,39 @@ def test_mcp_model_emits_server_info_once_when_disabled(monkeypatch):
 
     assert len(changes) == 1
     assert changes[0][0] == "disabled"
+
+
+def test_page_skips_matches_across_snapshots_without_expanding_limit(tmp_path, monkeypatch):
+    reader = _reader(tmp_path, include_second=True)
+    calls = []
+    search = SnapshotCatalogue.search_snapshot
+
+    def track(self, snapshot_id, params, **kwargs):
+        calls.append((params.result_offset, params.max_results))
+        return search(self, snapshot_id, params, **kwargs)
+
+    monkeypatch.setattr(SnapshotCatalogue, "search_snapshot", track)
+    page = reader.search("match", "text", "content", [], 2, 1)
+    assert [item["preview"] for item in page["matches"]] == ["match production"]
+    assert calls == [(2, 2), (0, 2)]
+    assert reader.search("match", "text", "content", [], 10000, 1)["matches"] == []
+    assert calls[-2:] == [(10000, 2), (9998, 2)]
+
+
+def test_search_limit_can_change_while_busy(monkeypatch):
+    reader = CatalogueReader()
+
+    def search():
+        return reader.search("match", "text", "content", [], 0, 1)
+
+    def nested(*args):
+        with pytest.raises(ValueError, match="Another MCP search"):
+            search()
+        reader.set_search_limit(2)
+        monkeypatch.setattr(reader, "_search", lambda *_: {"matches": []})
+        return search()
+
+    monkeypatch.setattr(reader, "_search", nested)
+    assert search() == {"matches": []}
+    reader.set_search_limit(1)
+    assert search() == {"matches": []}

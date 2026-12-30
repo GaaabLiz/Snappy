@@ -5,6 +5,10 @@ Use Streamable HTTP at `http://127.0.0.1:8765/mcp` with the header
 `Authorization: Bearer <token>`. Use the port shown in Settings if you changed it.
 Keep Snappy open with the catalogue you want to query.
 
+**Concurrent MCP searches** allows 1 to 4 searches at a time (default 1). Additional
+searches fail immediately when all slots are busy. Lowering the limit leaves ongoing
+searches running. Metadata and snapshot listing requests do not use search slots.
+
 | Tool | Purpose |
 | --- | --- |
 | `list_snapshots` | Read the catalogue shown in Snappy, using `limit` and `offset` to page through it. |

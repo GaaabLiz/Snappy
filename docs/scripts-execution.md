@@ -7,6 +7,24 @@ archivio locale, storico, servizio di esecuzione, consegna degli eventi e
 manutenzione. Gli eventi del catalogo vengono raccolti sotto lock e passano al
 nuovo workspace, senza avviare il dispatcher precedente.
 
+## Concorrenza e memoria
+
+In **Impostazioni → Scripts** puoi modificare i limiti senza riavviare Snappy.
+
+- **Thread di esecuzione degli script** regola i thread condivisi fra comandi e attività
+  di preparazione e chiusura (4 di default). Le esecuzioni in attesa di input possono
+  restare aperte senza occupare un thread.
+- **Eventi automatici in parallelo** limita gli eventi in preparazione fino alla
+  registrazione delle esecuzioni. Automatico usa il limite predefinito di Qt. Gli eventi
+  in eccesso attendono in memoria in ordine di arrivo. Un evento può avviare più script.
+
+Ridurre i limiti non interrompe le operazioni in corso. Per contenere i picchi di memoria
+prova 2 thread di esecuzione e 1 evento alla volta.
+
+La cronologia salva il primo frammento di output, poi aggiorna l'anteprima dopo almeno
+500 ms al successivo frammento, al raggiungimento del limite e alla fine del comando.
+I log completi restano indipendenti dall'anteprima.
+
 ## Componenti
 
 - `snappy.controller.scripts.controller.ScriptController` assembla workspace e servizi nel Dashboard. All'avvio mantiene la pagina Scripts e la consegna automatica

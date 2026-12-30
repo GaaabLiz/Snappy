@@ -1150,6 +1150,18 @@ _translations: dict[str, dict[str, str]] = {
         "it": "Salva questo token nel client MCP. Snappy lo mostra una volta sola."
     },
     "Copy token": {"it": "Copia token"},
+    "Script execution workers": {"it": "Thread di esecuzione degli script"},
+    "Fewer workers reduce peak memory but may delay queued commands.": {
+        "it": "Meno thread riducono i picchi di memoria ma possono rallentare i comandi in coda."
+    },
+    "Automatic event workers": {"it": "Eventi automatici in parallelo"},
+    "Limit parallel preparation of automatic scripts.": {
+        "it": "Limita la preparazione simultanea degli script automatici."
+    },
+    "Concurrent MCP searches": {"it": "Ricerche MCP simultanee"},
+    "Extra searches are rejected while all slots are busy.": {
+        "it": "Quando il limite è raggiunto, le ulteriori richieste di ricerca vengono rifiutate."
+    },
     "Enable MCP server": {"it": "Abilita server MCP"},
     "Allow authenticated clients to read the active catalogue.": {
         "it": "Consenti ai client autenticati di leggere il catalogo attivo."

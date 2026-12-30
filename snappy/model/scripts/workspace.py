@@ -33,6 +33,7 @@ class ScriptModel(QObject):
         self.service = ExecutionService(
             self.history,
             self.store.execution_dir,
+            max_threads=app_settings.get(AppSettings.script_execution_workers),
             protected=self._protected_paths(),
             resolve_catalogue=self.resolve_catalogue,
             current_catalogue=catalogue,
@@ -40,6 +41,11 @@ class ScriptModel(QObject):
         )
         self.delivery = EventDelivery(self.store, self.service, parent=self)
         self.delivery.pause()
+        self.delivery.set_workers(app_settings.get(AppSettings.script_event_workers))
+        AppSettings.script_event_workers.valueChanged.connect(self.delivery.set_workers)
+        AppSettings.script_execution_workers.valueChanged.connect(
+            self.service.pool.pool.setMaxThreadCount
+        )
         self.bridge = CatalogueEventBridge(self.delivery, parent=self)
         self.maintenance = ExecutionMaintenance(self.history, self.store.execution_dir, parent=self)
         self.maintenance.completed.connect(self._maintenance_complete)
