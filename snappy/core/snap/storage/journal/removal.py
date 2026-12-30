@@ -102,7 +102,7 @@ def recover_association_removal(
         registry = InstalledCopyRegistry.for_catalogue(storage.path_catalogue, storage.settings)
         registered_paths = registry.get(storage.snapshot.id)
         if registered_paths is None or (
-            journal.payload["state"] not in {"commit_decided", "committed"}
+            journal.payload["state"] not in {"commit_decided", "committed", "rollback_decided"}
             and not {path for _, path in targets} <= {record.path for record in registered_paths}
         ):
             raise TransactionRecoveryError(
@@ -142,8 +142,9 @@ def recover_association_removal(
     if journal.payload["state"] in {"commit_decided", "committed"}:
         if journal.payload["state"] == "commit_decided":
             journal.set_state("committed")
-        if registry is not None:
-            registry.set(storage.snapshot.id, [])
+        InstalledCopyRegistry.for_catalogue(
+            storage.path_catalogue, storage.settings
+        ).invalidate_paths(set(destinations))
         if retain:
             RetainedOriginalRegistry.for_catalogue(
                 storage.path_catalogue, storage.settings
@@ -178,5 +179,8 @@ def recover_association_removal(
         ).register_transaction(
             storage.snapshot.id, journal.workspace.name, "remove_associations", conflicts
         )
+        InstalledCopyRegistry.for_catalogue(
+            storage.path_catalogue, storage.settings
+        ).invalidate_paths({Path(item["destination"]) for item in conflicts})
         logger.warning("Kept conflicting removal originals in the recovery registry: %s", conflicts)
     journal.cleanup()

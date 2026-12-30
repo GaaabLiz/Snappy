@@ -48,7 +48,11 @@ def complete_local_install(
         None: Local installation records are written and matching shared metadata is updated.
     """
     records = [
-        InstalledCopy(item["folder_id"], Path(item["path"]))
+        InstalledCopy(
+            item["folder_id"],
+            Path(item["path"]),
+            root_identity=tuple(item["root_identity"]) if "root_identity" in item else None,
+        )
         for item in data["installed_destinations"]
     ]
     InstalledCopyRegistry.for_catalogue(storage.path_catalogue, storage.settings).register(

@@ -652,6 +652,7 @@ class SnapshotCatalogue:
                     and record.path == path
                     and record.state == "installed"
                     and record.installation_id
+                    and record.matches_root()
                 ),
                 None,
             )

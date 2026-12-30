@@ -739,7 +739,13 @@ def recover_replacements(
                 and "installed_destinations" in data
             ):
                 records = [
-                    InstalledCopy(item["folder_id"], Path(item["path"]))
+                    InstalledCopy(
+                        item["folder_id"],
+                        Path(item["path"]),
+                        root_identity=tuple(item["root_identity"])
+                        if "root_identity" in item
+                        else None,
+                    )
                     for item in data["installed_destinations"]
                 ]
                 InstalledCopyRegistry.for_catalogue(

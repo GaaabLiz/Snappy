@@ -1,9 +1,14 @@
 """Persist the live destinations installed by snapshots in the local catalogue."""
 
+
+from __future__ import annotations
+
 import json
+import stat
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from pylizlib.core.os.filesystem.birthtime import birthtime_ns
 from pylizlib.core.os.paths.identity import same_filesystem_entry
 
 from snappy.core.snap.domain import SnapshotSettings
@@ -33,6 +38,24 @@ class InstalledCopy:
     path: Path
     state: str = "installed"
     installation_id: str = ""
+    root_identity: tuple[int, int, int | None] | None = None
+
+    def matches_root(self) -> bool:
+        """Check that the current root is the original published directory."""
+        try:
+            return self.root_identity is not None and self.root_identity == installed_root_identity(
+                self.path
+            )
+        except (OSError, ValueError):
+            return False
+
+
+def installed_root_identity(path: Path) -> tuple[int, int, int | None]:
+    """Record the device, inode and available birth time of a real directory."""
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        raise ValueError(f"Installation destination is no longer a directory: {path}")
+    return info.st_dev, info.st_ino, birthtime_ns(path, info)
 
 
 class InstalledCopyRegistry:
@@ -108,6 +131,7 @@ class InstalledCopyRegistry:
                 Path(record["path"]),
                 record.get("state", "installed"),
                 record.get("installation_id", ""),
+                tuple(record["root_identity"]) if "root_identity" in record else None,
             )
             for record in raw_records
         ]
@@ -174,21 +198,31 @@ class InstalledCopyRegistry:
         )
         self._write(data)
 
+    def invalidate_paths(self, paths: set[Path]) -> None:
+        """Remove installation generations for exactly the displaced live paths."""
+        data = self._read()
+        for owner, records in data["snapshots"].items():
+            data["snapshots"][owner] = [
+                record for record in records if Path(record["path"]) not in paths
+            ]
+        self._write(data)
+
     @staticmethod
-    def _encode(records: list[InstalledCopy]) -> list[dict[str, str]]:
+    def _encode(records: list[InstalledCopy]) -> list[dict[str, object]]:
         """Encode native paths and removal states in the existing JSON format.
 
         Args:
             records (list[InstalledCopy]): Destinations to persist.
 
         Returns:
-            list[dict[str, str]]: JSON-compatible destination records.
+            list[dict[str, object]]: JSON-compatible destination records.
         """
         return [
             {
                 "folder_id": record.folder_id,
                 "path": record.path.as_posix(),
                 "state": record.state,
+                **({"root_identity": record.root_identity} if record.root_identity else {}),
                 **({"installation_id": record.installation_id} if record.installation_id else {}),
             }
             for record in records
@@ -263,6 +297,14 @@ class InstalledCopyRegistry:
                         f"Installed-copy registry '{self.path}' "
                         "contains an invalid installation ID."
                     )
+                root = record.get("root_identity")
+                if "root_identity" in record and (
+                    not isinstance(root, list)
+                    or len(root) != 3
+                    or any(type(value) is not int for value in root[:2])
+                    or (root[2] is not None and type(root[2]) is not int)
+                ):
+                    raise ValueError("Invalid installed directory identity.")
                 path = Path(raw_path)
                 state = record.get("state", "installed")
                 if not isinstance(state, str) or state not in {"installed", "removing"}:

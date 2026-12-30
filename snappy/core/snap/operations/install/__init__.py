@@ -34,7 +34,11 @@ from snappy.core.snap.storage.client_state import client_identity, local_transac
 from snappy.core.snap.storage.context import SnapshotStorage
 from snappy.core.snap.storage.coordination import coordinated
 from snappy.core.snap.storage.destinations import validate_destructive_destinations
-from snappy.core.snap.storage.install_registry import InstalledCopy, InstalledCopyRegistry
+from snappy.core.snap.storage.install_registry import (
+    InstalledCopy,
+    InstalledCopyRegistry,
+    installed_root_identity,
+)
 from snappy.core.snap.storage.journal.install_completion import (
     complete_local_install,
     installation_revision,
@@ -356,6 +360,11 @@ class SnapshotInstaller:
             self._apply_windows_permissions(
                 replacements, enable_everyone_full_control, win32security, con
             )
+            for entry in journal.payload["payload"]["installed_destinations"]:
+                if tuple(entry["root_identity"]) != installed_root_identity(Path(entry["path"])):
+                    raise ValueError(
+                        f"Installation destination changed during publication: {entry['path']}"
+                    )
             journal.set_state("commit_decided")
         except Exception as error:
             logger.exception(
@@ -460,7 +469,24 @@ class SnapshotInstaller:
             parent = (
                 replacement.install_loc.parent if clear_destination else replacement.install_loc
             )
-            parent.mkdir(parents=True, exist_ok=True)
+            parent.mkdir(parents=True, exist_ok=clear_destination or replacement.had_original)
+        entries = journal.payload["payload"]["entries"]
+        published_roots = {
+            entry["destination"]: Path(entry["stage"]) for entry in entries if clear_destination
+        }
+        journal.update_payload(
+            installed_destinations=[
+                {
+                    **entry,
+                    "root_identity": list(
+                        installed_root_identity(
+                            published_roots.get(entry["path"], Path(entry["path"]))
+                        )
+                    ),
+                }
+                for entry in journal.payload["payload"]["installed_destinations"]
+            ]
+        )
         publish_replacements(journal)
 
     def _verify_preinstall_backup(
@@ -564,7 +590,13 @@ class SnapshotInstaller:
         self.storage.snapshot.date_last_used = last_used
         try:
             registry_records = [
-                InstalledCopy(record["folder_id"], Path(record["path"]))
+                InstalledCopy(
+                    record["folder_id"],
+                    Path(record["path"]),
+                    root_identity=tuple(record["root_identity"])
+                    if "root_identity" in record
+                    else None,
+                )
                 for record in journal.payload["payload"].get("installed_destinations", [])
             ]
             InstalledCopyRegistry.for_catalogue(

@@ -192,6 +192,8 @@ class InstalledCopyRemover:
                 raise NotADirectoryError(
                     f"Registered install destination '{path}' is not a real directory."
                 )
+            if record.root_identity is not None and not record.matches_root():
+                continue
             targets.append(record)
         return targets
 
