@@ -34,6 +34,8 @@ from qfluentwidgets import (
 from snappy.application.i18n import tr
 from snappy.application.palette import AppColor
 from snappy.core.mcp.schemas import TOOL_SCHEMAS
+from snappy.core.mcp.tools import TOOL_TYPES
+from snappy.core.mcp.tools.base import McpTool
 from snappy.view.common.frame import SnappyQFrame
 from snappy.view.common.table import SnappyTableWidget
 
@@ -51,44 +53,9 @@ REQUEST_STATES = {
     "partial": ("!", "Partial", AppColor.SCRIPT_AMBER),
 }
 
-TOOLS = {
-    "list_snapshots": (
-        "List snapshots in the active catalogue.",
-        "Returns snapshot metadata, total count, unreadable IDs and the next offset.",
-        {"limit": 50},
-    ),
-    "get_snapshot": (
-        "Read details for a snapshot by ID.",
-        "Returns metadata, custom fields and associated folders.",
-        {"snapshot_id": "replace-with-snapshot-id"},
-    ),
-    "list_snapshot_files": (
-        "List stored folders and files for a snapshot by ID.",
-        "Returns relative paths, types, the total count and the next offset.",
-        {"snapshot_id": "replace-with-snapshot-id", "limit": 50},
-    ),
-    "search_snapshots": (
-        "Search file contents or names in stored snapshots.",
-        "Returns matches with paths, line numbers and previews, plus pagination and scan issues.",
-        {"query": "example", "target": "content"},
-    ),
-}
-
-PARAMETERS = {
-    "offset": "Number of results to skip.",
-    "limit": "Maximum number of results to return.",
-    "snapshot_id": "ID of the snapshot to read.",
-    "query": "Text or regular expression to match.",
-    "mode": "Interpret the query as plain text or a regular expression.",
-    "target": "Search file contents or names.",
-    "snapshot_ids": "Optional snapshot IDs. Omit to search the active catalogue.",
-}
-
-
 class McpToolCard(SimpleCardWidget):
-    def __init__(self, tool_name: str, parent):
+    def __init__(self, tool: type[McpTool], parent):
         super().__init__(parent)
-        description, result, arguments = TOOLS[tool_name]
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(10)
@@ -97,7 +64,7 @@ class McpToolCard(SimpleCardWidget):
         icon.setFixedSize(20, 20)
         header.addWidget(icon)
         heading = QVBoxLayout()
-        heading.addWidget(StrongBodyLabel(tool_name, self))
+        heading.addWidget(StrongBodyLabel(tool.name, self))
         heading.addWidget(CaptionLabel("MCP · tools/call", self))
         header.addLayout(heading, 1)
         toggle = ToolButton(FluentIcon.CHEVRON_DOWN_MED, self)
@@ -106,7 +73,7 @@ class McpToolCard(SimpleCardWidget):
         toggle.setCheckable(True)
         header.addWidget(toggle)
         layout.addLayout(header)
-        summary = BodyLabel(tr(description), self)
+        summary = BodyLabel(tr(tool.description), self)
         summary.setWordWrap(True)
         layout.addWidget(summary)
 
@@ -114,7 +81,7 @@ class McpToolCard(SimpleCardWidget):
         detail_layout = QVBoxLayout(details)
         detail_layout.setContentsMargins(0, 8, 0, 0)
         detail_layout.addWidget(StrongBodyLabel(tr("Parameters"), details))
-        schema = TOOL_SCHEMAS[tool_name]
+        schema = TOOL_SCHEMAS[tool.name]
         required = schema.get("required", [])
         for name, spec in schema.get("properties", {}).items():
             parameter = SimpleCardWidget(details)
@@ -131,12 +98,12 @@ class McpToolCard(SimpleCardWidget):
                 CaptionLabel(tr("Required" if name in required else "Optional"), parameter)
             )
             fields.addLayout(field)
-            explanation = CaptionLabel(tr(PARAMETERS[name]), parameter)
+            explanation = CaptionLabel(tr(spec.get("description", "")), parameter)
             explanation.setWordWrap(True)
             fields.addWidget(explanation)
             detail_layout.addWidget(parameter)
         detail_layout.addWidget(StrongBodyLabel(tr("Response"), details))
-        response = BodyLabel(tr(result), details)
+        response = BodyLabel(tr(tool.response_description), details)
         response.setWordWrap(True)
         detail_layout.addWidget(response)
         detail_layout.addWidget(StrongBodyLabel("JSON Schema", details))
@@ -150,7 +117,7 @@ class McpToolCard(SimpleCardWidget):
                 "jsonrpc": "2.0",
                 "id": 1,
                 "method": "tools/call",
-                "params": {"name": tool_name, "arguments": arguments},
+                "params": {"name": tool.name, "arguments": tool.example},
             },
             indent=2,
         )
@@ -215,7 +182,7 @@ class McpView(SnappyQFrame):
         cards = QVBoxLayout(tools_page)
         cards.setContentsMargins(0, 0, 12, 0)
         cards.setSpacing(10)
-        for tool in TOOL_SCHEMAS:
+        for tool in TOOL_TYPES:
             cards.addWidget(McpToolCard(tool, tools_page))
         cards.addStretch()
         scroll.setWidget(tools_page)

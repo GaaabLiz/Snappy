@@ -1,6 +1,7 @@
 """Read the active catalogue independently of the search screen."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -136,28 +137,38 @@ class CatalogueReader:
             ],
         }
 
-    def list_snapshot_files(self, snapshot_id: str, offset: int, limit: int) -> dict:
-        context = self._active()
-        self._snapshot(context, snapshot_id)
+    @contextmanager
+    def _catalogue_read(self, context: CatalogueContext) -> Iterator[SnapshotCatalogue]:
+        """Bind a filesystem query to the active catalogue and report contention."""
         if not context.path.is_dir():
             raise ValueError("The active catalogue is unavailable.")
         catalogue = SnapshotCatalogue(
             context.path, context.settings, remote_identity=context.remote_identity
         )
         try:
-            entries, total = catalogue.list_snapshot_files(snapshot_id, offset, limit)
+            yield catalogue
         except SnapshotBusyError:
             raise ValueError("The catalogue is busy. Try again shortly.") from None
         if self._active() is not context:
-            raise ValueError("The catalogue changed during the listing. Try again.")
+            raise ValueError("The catalogue changed during the request. Try again.")
+
+    def list_snapshot_files(self, snapshot_id: str, offset: int, limit: int) -> dict:
+        context = self._active()
+        self._snapshot(context, snapshot_id)
+        with self._catalogue_read(context) as catalogue:
+            entries, total = catalogue.list_snapshot_files(snapshot_id, offset, limit)
         return {
             "snapshot_id": snapshot_id,
-            "entries": [
-                {"relative_path": path, "type": kind} for path, kind in entries
-            ],
+            "entries": [{"relative_path": path, "type": kind} for path, kind in entries],
             "total": total,
             "next_offset": offset + limit if offset + limit < total else None,
         }
+
+    def compare_snapshot(
+        self, before: str, after: str, include_diff: bool, offset: int, limit: int
+    ) -> dict:
+        with self._catalogue_read(self._active()) as catalogue:
+            return catalogue.compare_backups(before, after, include_diff, offset, limit)
 
     def search(
         self, query: str, mode: str, target: str, ids: list[str], offset: int, limit: int

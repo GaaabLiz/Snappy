@@ -33,15 +33,19 @@ class BackupArchiveInspector:
         """Read a Snappy backup without inferring identity from its filename."""
         try:
             with zipfile.ZipFile(backup_zip_path, "r") as archive:
-                names = archive.namelist()
-                reject_previous_archive(names)
-                if BACKUP_MANIFEST_NAME not in names:
-                    raise ValueError("Unsupported backup: missing Snappy backup manifest.")
-                result = self._read_modern_manifest(archive, backup_zip_path, names)
-                logger.debug("Read backup metadata archive=%s format=modern", backup_zip_path)
-                return result
+                return self.read_open(archive, backup_zip_path)
         except zipfile.BadZipFile as error:
             raise ValueError(f"Invalid backup ZIP: {backup_zip_path}") from error
+
+    def read_open(self, archive: zipfile.ZipFile, backup_zip_path: Path) -> _ArchiveMetadata:
+        """Read metadata from the same open archive used by the caller."""
+        names = archive.namelist()
+        reject_previous_archive(names)
+        if BACKUP_MANIFEST_NAME not in names:
+            raise ValueError("Unsupported backup: missing Snappy backup manifest.")
+        result = self._read_modern_manifest(archive, backup_zip_path, names)
+        logger.debug("Read backup metadata archive=%s format=modern", backup_zip_path)
+        return result
 
     def _read_modern_manifest(
         self, archive: zipfile.ZipFile, backup_zip_path: Path, names: list[str]

@@ -6,9 +6,12 @@ La fase 9 registra in `core.mcp.protocol` gli strumenti FastMCP di sola lettura 
 
 `controller.mcp` gestisce timer, avvio e arresto del server e collega lo stato del modello all’interfaccia Qt.
 
-La dashboard mostra gli schemi locali in `schemas.py` anche con MCP disattivato.
-Quando cambiano gli strumenti, aggiornare gli schemi con gli `inputSchema` restituiti
-da `create_protocol(...).list_tools()`. Il test di parità verifica anche l'ordine.
+Ogni tool è una classe in `core.mcp.tools`. La classe dichiara gli argomenti, la
+descrizione e l'esempio usato dalla dashboard. Il registro comune alimenta FastMCP e
+gli schemi offline. Il test di parità verifica anche l'ordine.
+
+Il protocollo applica audit e gestione degli errori prima di eseguire le operazioni
+in un worker. Le letture dei file e il confronto dei backup passano dal lock del catalogo.
 
 Il thread HTTP importa Uvicorn e FastMCP al primo avvio. Il bind resta sincrono per
 segnalare subito una porta occupata. All'arresto vengono rilasciati il listener e

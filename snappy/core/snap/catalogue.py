@@ -148,6 +148,18 @@ class SnapshotCatalogue:
         with self._access(write=False):
             return self._backups().list_backups(backup_dir)
 
+    def compare_backups(
+        self, before: str, after: str, include_diff: bool, offset: int, limit: int
+    ) -> dict:
+        """Read two configured backups while holding the existing catalogue lease."""
+        from snappy.core.snap.operations.backup.comparison import BackupComparison
+
+        with self._access(write=False):
+            report_phase(SnapshotOperationPhase.READING)
+            return BackupComparison(self.settings).compare(
+                before, after, include_diff, offset, limit
+            )
+
     def get_backup_count(self) -> int:
         """Count ZIP archives recognized by the backup listing without inspecting archive members.
 

@@ -15,6 +15,7 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | `get_snapshot` | Read the details of a snapshot by ID, including its associated folders and custom fields. |
 | `list_snapshot_files` | List a snapshot’s stored folders and files by `snapshot_id`, using `limit` and `offset` to page through them. |
 | `search_snapshots` | Search stored file contents or names. Use `mode` for text or regex, `target` for content or name, and `snapshot_ids` to narrow the scope. |
+| `compare_snapshot` | Compare files in two Snappy ZIP backups, identified by `before_backup` and `after_backup` in the configured backup folder. |
 
 The snapshot list and metadata come from the last successful dashboard refresh. Press **F5**
 to pick up changes made by another Snappy instance. Search reads the stored contents through
@@ -26,6 +27,12 @@ Each file-listing entry includes a `relative_path` from the snapshot root and a 
 of `directory` or `file`. Paths include the stored association folder name. The catalogue
 lock protects each page read. Retry if the catalogue is busy, and start again at offset 0
 if the snapshot changes between pages.
+
+Backup comparison matches files by association ID and relative path within that folder.
+It returns counts and a page of added, removed and modified files, ordered by association ID
+and path. Set `include_diff` to get unified text diffs for modified files on the page.
+Binary and oversized versions carry a diff status. Text previews can be truncated.
+Use unchanged archives for subsequent pages and retry if the catalogue is busy.
 
 For a client on another computer, use an HTTPS reverse proxy on the same host as Snappy.
 Route only `/mcp` to the loopback address, restrict access to the intended LAN or VPN,

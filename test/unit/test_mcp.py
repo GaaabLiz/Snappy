@@ -11,7 +11,7 @@ from mcp.client.streamable_http import streamable_http_client
 from snappy.core.mcp import CatalogueContext, CatalogueReader
 from snappy.core.mcp.audit import McpStore
 from snappy.core.mcp.server import McpHttpServer
-from snappy.core.snap import SnapshotCatalogue, SnapshotSettings
+from snappy.core.snap import BackupType, SnapshotCatalogue, SnapshotManager, SnapshotSettings
 
 
 def _reader(tmp_path, *, include_second=False):
@@ -118,6 +118,57 @@ def test_snapshot_file_listing_is_paginated_and_uses_the_catalogue_gate(tmp_path
         reader.list_snapshot_files("demo", 0, 2)
 
 
+def test_compare_snapshot_reads_backups_with_catalogue_lock(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "notes.txt").write_text("before\n", encoding="utf-8")
+    (source / "removed.txt").touch()
+    (source / "binary.dat").write_bytes(b"\x00\xff")
+    settings = SnapshotSettings(backup_path=tmp_path / "backups")
+    catalogue = SnapshotCatalogue(tmp_path / "catalogue", settings)
+    snapshot = catalogue.create_snapshot(snap_id="demo", name="Example", directory_paths=[source])
+    catalogue.export_snapshot(snapshot.id, settings.backup_path)
+    before = next(settings.backup_path.iterdir()).name
+    (source / "notes.txt").write_text("after!\n", encoding="utf-8")
+    (source / "removed.txt").unlink()
+    (source / "added.txt").touch()
+    (source / "binary.dat").write_bytes(b"\x00\xfe")
+    manager = SnapshotManager(snapshot, catalogue.path_catalogue, settings)
+    after = manager.create_backup(
+        settings.backup_path, "after", BackupType.ASSOCIATED_DIRECTORIES
+    ).name
+
+    reader = CatalogueReader()
+    reader.update(
+        CatalogueContext.capture(catalogue, [snapshot], [], regex_timeout=0.1, max_results=200)
+    )
+    first = reader.compare_snapshot(before, after, False, 0, 2)
+    assert first["counts"] == {"added": 1, "removed": 1, "modified": 2}
+    assert first["next_offset"] == 2
+    assert [(entry["relative_path"], entry["type"]) for entry in first["changes"]] == [
+        ("added.txt", "added"),
+        ("binary.dat", "modified"),
+    ]
+    assert "diff" not in first["changes"][1]
+    second = reader.compare_snapshot(before, after, True, 2, 2)
+    assert second["next_offset"] is None
+    changed, removed = second["changes"]
+    assert changed["relative_path"] == "notes.txt"
+    assert changed["diff_status"] == "text"
+    assert "-before\n+after!\n" in changed["diff"]
+    assert removed["type"] == "removed"
+    binary = reader.compare_snapshot(before, after, True, 1, 1)["changes"][0]
+    assert binary["diff_status"] == "binary"
+    assert reader.compare_snapshot(before, before, False, 0, 2)["changes"] == []
+    with pytest.raises(ValueError):
+        reader.compare_snapshot("../outside.zip", after, False, 0, 2)
+
+    with ThreadPoolExecutor() as worker, catalogue._access(write=True):
+        blocked = worker.submit(reader.compare_snapshot, before, after, False, 0, 2)
+        with pytest.raises(ValueError, match="catalogue is busy"):
+            blocked.result(timeout=5)
+
+
 def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
     reader = _reader(tmp_path, include_second=True)
     store = McpStore(tmp_path / "audit.db")
@@ -158,6 +209,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 "get_snapshot",
                                 "list_snapshot_files",
                                 "search_snapshots",
+                                "compare_snapshot",
                             }
                             assert all(tool.annotations.readOnlyHint for tool in exposed.values())
                             assert all(
@@ -272,6 +324,12 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                     {"query": "match", "snapshot_ids": ["missing"]},
                                 )
                             ).isError
+                            response = await session.call_tool(
+                                "compare_snapshot",
+                                {"before_backup": "before.zip", "after_backup": "after.zip"},
+                            )
+                            assert response.isError
+                            assert "Configure a backup directory" in response.content[0].text
                 store.revoke("test-client")
                 assert (await client.post(url, headers=headers)).status_code == 401
 
@@ -283,6 +341,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
             "get_snapshot",
             "list_snapshot_files",
             "search_snapshots",
+            "compare_snapshot",
         }
         assert ("list_snapshots", "partial") in history
         assert ("list_snapshot_files", "completed") in history
@@ -343,7 +402,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 4
+    assert len(cards) == 5
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -437,7 +496,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 4
+        assert len(controller.view.findChildren(McpToolCard)) == 5
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)
