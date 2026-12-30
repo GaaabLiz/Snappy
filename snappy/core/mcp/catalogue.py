@@ -322,6 +322,46 @@ class CatalogueReader:
             "next_offset": offset + limit if offset + limit < total else None,
         }
 
+    def compare_snapshot_to_source(self, snapshot_id: str, offset: int, limit: int) -> dict:
+        context = self._active()
+        with self._catalogue_read(context) as catalogue:
+            report = catalogue.compare_snapshot_with_local(snapshot_id, include_text_previews=False)
+
+        counts = dict.fromkeys(("added", "removed", "modified"), 0)
+        changes = []
+        issues = []
+        total = 0
+        for folder in report.associations:
+            if folder.error is not None:
+                issues.append({"folder_id": folder.folder_id, "error": folder.error})
+                continue
+            for kind, files in (
+                ("added", folder.added),
+                ("removed", folder.removed),
+                ("modified", folder.modified),
+            ):
+                counts[kind] += len(files)
+                start = max(0, offset - total)
+                stop = max(0, offset + limit - total)
+                changes.extend(
+                    {
+                        "folder_id": folder.folder_id,
+                        "relative_path": file.relative_path,
+                        "type": kind,
+                    }
+                    for file in files[start:stop]
+                )
+                total += len(files)
+
+        return {
+            "snapshot_id": report.snapshot_id,
+            "counts": counts,
+            "changes": changes,
+            "issues": issues,
+            "partial": bool(issues),
+            "next_offset": offset + limit if offset + limit < total else None,
+        }
+
     def compare_snapshot(
         self, before: str, after: str, include_diff: bool, offset: int, limit: int
     ) -> dict:
