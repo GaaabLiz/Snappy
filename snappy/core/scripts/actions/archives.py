@@ -15,6 +15,7 @@ from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.actions.files import FileActionCancelled
+from snappy.core.scripts.recovery.publication import reconcile_published_recovery
 from snappy.core.scripts.recovery.tree_publication import (
     capture_destination,
     publish_tree,
@@ -28,6 +29,7 @@ class ZipExtractionResult:
 
     directory: Path
     recovery_path: Path | None = None
+    recovery_warning: str | None = None
 
 
 def _check_path(path):
@@ -41,7 +43,7 @@ def _check_stop(task):
         raise FileActionCancelled("ZIP extraction cancelled before publication")
 
 
-def run_zip_extraction(action, working_directory, task, *, protected, locks):
+def run_zip_extraction(action, working_directory, task, *, protected, locks, publications=None):
     """Publish a validated archive, keeping unrelated top-level entries intact."""
     archive = working_directory / action.archive
     destination = (
@@ -95,6 +97,9 @@ def run_zip_extraction(action, working_directory, task, *, protected, locks):
             _check_path(destination)
             if {entry.name for entry in extracted.iterdir()} != {name for name, _ in entries}:
                 raise ValueError("ZIP entries changed during extraction")
+            if publications is not None:
+                for name, _ in entries:
+                    publications.retained_source_entries(destination / name)
             publishing = True
             retained = publish_tree(
                 stage, "zip", entries, locks, lambda: _check_stop(task), move=rename_and_sync
@@ -108,4 +113,6 @@ def run_zip_extraction(action, working_directory, task, *, protected, locks):
         finally:
             if not publishing:
                 shutil.rmtree(stage, ignore_errors=True)
-    return ZipExtractionResult(destination, recovery_path)
+    return ZipExtractionResult(
+        destination, recovery_path, reconcile_published_recovery(publications, recovery_path)
+    )

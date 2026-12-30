@@ -316,10 +316,10 @@ class RecoveryController:
 
                     self.submit(
                         restore,
-                        lambda _: show_message(
+                        lambda result: show_message(
                             self.view,
                             tr("Recovery copies"),
-                            tr("Previous version restored."),
+                            result.recovery_warning or tr("Previous version restored."),
                         ),
                     )
                 elif choice == delete_label and confirm(

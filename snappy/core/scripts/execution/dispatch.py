@@ -155,10 +155,14 @@ class ActionDispatcher:
             self.details[action.id] = f"Extracted to: {value.directory}"
             if value.recovery_path:
                 self.details[action.id] += f"; previous versions: {value.recovery_path}"
+            if value.recovery_warning:
+                self.details[action.id] += f"; {value.recovery_warning}"
         elif isinstance(value, LocalReplacementResult):
             self.details[action.id] = f"Copied to: {value.path}"
             if value.recovery_path:
                 self.details[action.id] += f"; previous version: {value.recovery_path}"
+            if value.recovery_warning:
+                self.details[action.id] += f"; {value.recovery_warning}"
         elif isinstance(value, LocalBackupResult) and value.archive is None:
             self.details[action.id] = (
                 f"Backup skipped because the folder does not exist: {value.source}"
@@ -237,11 +241,8 @@ class ActionDispatcher:
             task,
             protected=self.protected(),
             locks=self.history.locks,
+            publications=ExecutionPublications(self.history),
         )
-        if value.recovery_path is not None:
-            ExecutionPublications(self.history).retained_source_entries(
-                value.recovery_path, reconcile=True
-            )
         return value
 
     def _local_copy(self, action, task):

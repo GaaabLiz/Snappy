@@ -11,6 +11,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from sqlite3 import Connection
+from sqlite3 import Error as SQLiteError
 from typing import Protocol
 
 from pylizlib.core.os.filesystem.birthtime import birthtime_ns
@@ -267,6 +268,20 @@ class ExecutionPublications:
                     )
                 )
         return tuple(records)
+
+
+def reconcile_published_recovery(publications, path: Path | None) -> str | None:
+    """Report a separate recovery warning after the destination has committed."""
+    if publications is None or path is None:
+        return None
+    try:
+        publications.retained_source_entries(path, reconcile=True)
+    except (OSError, ValueError, SQLiteError) as error:
+        return (
+            f"Publication completed. Recovery history could not be reconciled for {path}. "
+            f"Recovery maintenance can retry. {error}"
+        )
+    return None
 
 
 def _identity(path: Path) -> list[int]:

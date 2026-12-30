@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from sqlite3 import Error as SQLiteError
 
 from pylizlib.core.os.filesystem.locking import FileLockBusyError
 
@@ -56,7 +57,7 @@ def run_maintenance(
             for version in retained_tree_versions(history.locks):
                 if version.status == "valid" and version.recovery_path is not None:
                     publications.retained_source_entries(version.recovery_path, reconcile=True)
-        except (OSError, ValueError, FileLockBusyError):
+        except (OSError, ValueError, FileLockBusyError, SQLiteError):
             tree_recovery_globally_unsafe = True
 
     def safe_to_cleanup(run_id, path):

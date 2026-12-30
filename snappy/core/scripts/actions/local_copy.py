@@ -18,6 +18,7 @@ from pylizlib.core.os.paths.safety import assert_no_link_components, is_critical
 
 from snappy.core.scripts import domain as d
 from snappy.core.scripts.actions.files import FileActionCancelled
+from snappy.core.scripts.recovery.publication import reconcile_published_recovery
 from snappy.core.scripts.recovery.tree_publication import (
     _descriptor_matches,
     capture_destination,
@@ -36,6 +37,7 @@ from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
 class LocalReplacementResult:
     path: Path
     recovery_path: Path | None = None
+    recovery_warning: str | None = None
 
 
 @dataclass(frozen=True)
@@ -325,6 +327,8 @@ def run_local_replacement(
             _require_source_unchanged(source, source_inventory, task, recovery_entries)
             _check_stop(task)
             _require_safe_destination(target, protected)
+            if publications is not None:
+                publications.retained_source_entries(target)
             publishing = True
             retained = publish_tree(
                 stage,
@@ -336,12 +340,12 @@ def run_local_replacement(
             )
             if retained is not None and previous.exists():
                 recovery_path = previous
-                if publications is not None:
-                    publications.retained_source_entries(previous, reconcile=True)
         finally:
             if not publishing:
                 shutil.rmtree(stage, ignore_errors=True)
-    return LocalReplacementResult(target, recovery_path)
+    return LocalReplacementResult(
+        target, recovery_path, reconcile_published_recovery(publications, recovery_path)
+    )
 
 
 def restore_retained_tree_version(version_id, task, *, protected, locks, publications=None):
