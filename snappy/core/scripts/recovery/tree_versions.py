@@ -497,7 +497,7 @@ def assert_no_nested_script_versions(locks: Path, roots, operation, *, publicati
 
 
 def delete_catalogue_retained_original(
-    catalogue: SnapshotCatalogue, record_id: str, *, locks: Path
+    catalogue: SnapshotCatalogue, record_id: str, *, locks: Path, publications=None
 ) -> None:
     """Keep independently registered script versions safe during catalogue deletion."""
     verify_root = (
@@ -508,6 +508,8 @@ def delete_catalogue_retained_original(
             records = _read_registry(locks)
 
             def validate_removal(path: Path) -> None:
+                if publications is not None and publications.has_retained_sources(path):
+                    raise ValueError("The retained original contains registered text originals.")
                 nested = _nested_registered_versions(records, None, path)
                 if nested:
                     raise ValueError(
@@ -518,7 +520,7 @@ def delete_catalogue_retained_original(
             catalogue.delete_retained_original(record_id, validate_removal=validate_removal)
 
 
-def delete_retained_tree_version(locks: Path, version_id: str) -> None:
+def delete_retained_tree_version(locks: Path, version_id: str, *, publications=None) -> None:
     """Delete one explicitly selected, identity-verified previous entry."""
     locks = Path(locks)
     with repository_lock(locks / "tree-publication.lock"):
@@ -531,6 +533,8 @@ def delete_retained_tree_version(locks: Path, version_id: str) -> None:
             raise KeyError(version_id)
         stage, _, recovery, _ = _validate_record(record, allow_missing=True)
         if recovery.exists():
+            if publications is not None and publications.has_retained_sources(recovery):
+                raise ValueError("The retained tree contains registered text originals.")
             nested = _nested_registered_versions(records, version_id, recovery)
             library_registry = RetainedOriginalRegistry(locks)
             library_nested = library_registry.nested_record_ids(recovery)

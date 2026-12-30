@@ -6,14 +6,17 @@ is never replayed: inspection reports only what the recorded identities prove.
 """
 
 import json
+import stat
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from sqlite3 import Connection
 from typing import Protocol
 
+from pylizlib.core.os.filesystem.birthtime import birthtime_ns
 from pylizlib.core.os.filesystem.locking import FileLock, FileLockBusyError
 from pylizlib.core.os.filesystem.text_replacement import PublicationIntent
+from pylizlib.core.os.filesystem.tree import iter_tree_entry_stats_strict
 from pylizlib.core.os.paths.safety import assert_no_link_components
 
 
@@ -69,6 +72,7 @@ class ExecutionPublications:
             "path": str(intent.path),
             "recovery": str(intent.recovery_path),
             "staged_path": str(intent.staged_path),
+            "birthtime_ns": birthtime_ns(intent.path, intent.original),
             "original": [intent.original.st_dev, intent.original.st_ino],
             "staged": [intent.staged.st_dev, intent.staged.st_ino],
             "parent": [intent.parent.st_dev, intent.parent.st_ino],
@@ -94,30 +98,69 @@ class ExecutionPublications:
                 (state, run_id, node_id),
             )
 
-    def retained_source_entries(self, root: Path) -> tuple[tuple[Path, int, int], ...]:
+    def retained_source_entries(
+        self, root: Path, *, reconcile: bool = False
+    ) -> tuple[tuple[Path, int, int], ...]:
         """Return text originals with their recorded filesystem identities."""
         with self.history._connect() as connection:
-            rows = connection.execute("SELECT intent FROM script_publications").fetchall()
-        entries = []
-        for (encoded,) in rows:
+            rows = connection.execute(
+                "SELECT intent, state FROM script_publications WHERE state != 'not_published'"
+            ).fetchall()
+        identities = {}
+        for encoded, state in rows:
             intent = json.loads(encoded)
-            if "recovery" not in intent or "original" not in intent:
+            if "recovery" in intent and "original" in intent:
+                recovery = Path(intent["recovery"])
+                key = (*intent["original"], recovery.parent.name, recovery.name)
+                identities.setdefault(key, []).append((encoded, state, intent))
+        if not identities or not root.is_dir():
+            return ()
+        entries = []
+        recovery_names = {key[2:] for key in identities}
+        observed = {}
+        for path, info in iter_tree_entry_stats_strict(root):
+            if not stat.S_ISREG(info.st_mode):
                 continue
-            recovery = Path(intent["recovery"])
-            if recovery != root and recovery.is_relative_to(root):
-                device, inode = intent["original"]
-                entries.append((recovery, device, inode))
+            key = (info.st_dev, info.st_ino, path.parent.name, path.name)
+            if key in identities:
+                birthtime = birthtime_ns(path, info)
+                if any(
+                    intent.get("birthtime_ns") in (None, birthtime)
+                    for _, _, intent in identities[key]
+                ):
+                    entries.append((path, info.st_dev, info.st_ino))
+                    observed.setdefault(key, []).append((path, birthtime))
+                    continue
+            if key[2:] in recovery_names:
+                raise ValueError(
+                    f"Cannot verify the identity of a registered text original: {path}"
+                )
+        if not reconcile:
+            return tuple(entries)
+        updates = []
+        for key, paths in observed.items():
+            if len(paths) != 1:
+                continue
+            path, birthtime = paths[0]
+            for encoded, state, intent in identities[key]:
+                if (
+                    state in {"published", "resolved"}
+                    and intent.get("birthtime_ns") in (None, birthtime)
+                    and intent["recovery"] != str(path)
+                    and not Path(intent["recovery"]).exists()
+                ):
+                    updates.append((json.dumps({**intent, "recovery": str(path)}), encoded, state))
+        if updates:
+            with self.history._connect() as connection:
+                connection.executemany(
+                    "UPDATE script_publications SET intent = ? WHERE intent = ? AND state = ?",
+                    updates,
+                )
         return tuple(entries)
 
     def has_retained_sources(self, root: Path) -> bool:
-        """Check registered text recovery copies before moving a live root."""
-        for recovery, device, inode in self.retained_source_entries(root):
-            try:
-                if _identity(recovery) == [device, inode]:
-                    return True
-            except FileNotFoundError:
-                continue
-        return False
+        """Check registered text recovery copies, including those moved with a parent."""
+        return bool(self.retained_source_entries(root))
 
     def prune_resolved_records(self, connection: Connection, run_id: str) -> None:
         """Keep identities of live retained originals after their run is pruned."""
@@ -128,13 +171,9 @@ class ExecutionPublications:
         ).fetchall()
         for node_id, encoded in rows:
             intent = json.loads(encoded)
-            try:
-                if "recovery" in intent and _identity(Path(intent["recovery"])) == intent.get(
-                    "original"
-                ):
-                    continue
-            except FileNotFoundError:
-                pass
+            if "recovery" in intent and "original" in intent:
+                # The original may have moved outside the run directory.
+                continue
             connection.execute(
                 "DELETE FROM script_publications WHERE run_id = ? AND node_id = ?",
                 (run_id, node_id),

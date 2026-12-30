@@ -331,7 +331,11 @@ class RecoveryController:
                     ),
                 ):
                     self.submit(
-                        lambda: delete_retained_tree_version(self.history.locks, version.id),
+                        lambda: delete_retained_tree_version(
+                            self.history.locks,
+                            version.id,
+                            publications=ExecutionPublications(self.history),
+                        ),
                         lambda _: show_message(
                             self.view,
                             tr("Recovery copies"),

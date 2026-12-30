@@ -916,6 +916,7 @@ def test_retained_originals_open_and_delete_refreshes_the_dialog(monkeypatch, tm
     controller.view = object()
     controller.dash_model = Dashboard()
     controller.retained_tree_locks = tmp_path / "locks"
+    controller.script_history = None
     delete_original = Mock()
     monkeypatch.setattr(
         catalogue_module.recovery, "delete_catalogue_retained_original", delete_original

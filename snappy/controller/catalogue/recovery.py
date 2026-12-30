@@ -3,6 +3,7 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from snappy.application.i18n import tr
+from snappy.core.scripts.recovery.publication import ExecutionPublications
 from snappy.core.scripts.recovery.tree_versions import (
     delete_catalogue_retained_original,
 )
@@ -71,7 +72,13 @@ class RecoveryController:
             if locks is None:
                 catalogue.delete_retained_original(record.record_id)
             else:
-                delete_catalogue_retained_original(catalogue, record.record_id, locks=locks)
+                history = self.catalogue.script_history
+                delete_catalogue_retained_original(
+                    catalogue,
+                    record.record_id,
+                    locks=locks,
+                    **({"publications": ExecutionPublications(history)} if history else {}),
+                )
             return catalogue.inspect_retained_originals()
 
         self.catalogue.dash_model.run_heavy_operation(
