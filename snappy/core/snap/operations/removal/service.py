@@ -136,9 +136,13 @@ class SnapshotRemovalService:
             logger.info("No associated directories to remove snapshot=%s", storage.snapshot.id)
             return None
 
-        return self.archive_and_displace(targets, message_callback=message_callback, confirmed=expected_paths)
+        return self.archive_and_displace(
+            targets, message_callback=message_callback, confirmed=expected_paths
+        )
 
-    def archive_and_displace(self, targets, *, message_callback=None, registered=False, confirmed=None):
+    def archive_and_displace(
+        self, targets, *, message_callback=None, registered=False, confirmed=None
+    ):
         """Keep displaced originals available after verifying the removal archive."""
         storage = self.storage
         backup_path = storage.settings.backup_path
@@ -152,13 +156,16 @@ class SnapshotRemovalService:
             )
         confirmed_ids = (
             {path: list(identity[:2]) for path, identity, _ in confirmed.entries}
-            if isinstance(confirmed, RemovalPaths) else {}
+            if isinstance(confirmed, RemovalPaths)
+            else {}
         )
         entries = [
             {
                 "folder_id": association.folder_id,
                 "destination": str(path),
-                "identity": confirmed_ids[path] if path in confirmed_ids else _directory_identity(path),
+                "identity": confirmed_ids[path]
+                if path in confirmed_ids
+                else _directory_identity(path),
             }
             for association, path in targets
         ]
@@ -208,18 +215,36 @@ class SnapshotRemovalService:
 
             report_phase(SnapshotOperationPhase.VERIFYING)
             verify_displaced_sources(archive, displaced, subject="Associated folder")
-        except Exception:
+            if any(path.exists(follow_symlinks=False) for _, path in targets):
+                raise ValueError(f"A folder was recreated during removal. Backup: {archive}")
+        except Exception as error:
             logger.exception(
                 "Association removal failed snapshot=%s journal=%s; rolling back",
                 storage.snapshot.id,
                 journal.path,
             )
+            conflicts = []
+            for index, (_, path) in enumerate(targets):
+                holding = removal_displacement(journal, path, index)
+                if path.exists(follow_symlinks=False) and holding.exists():
+                    conflicts.append(holding)
             journal.decide_rollback(storage)
+            if conflicts:
+                copies = ", ".join(str(holding) for holding in conflicts)
+                raise ValueError(
+                    f"Both versions were kept. Open Retained original copies to access "
+                    f"the displaced originals at {copies}. {error}"
+                ) from error
             raise
 
         report_phase(SnapshotOperationPhase.FINALIZING)
         journal.set_state("commit_decided")
         journal.recover(storage)
+        if any(path.exists(follow_symlinks=False) for _, path in targets):
+            raise ValueError(
+                "Both versions were kept. Open Retained original copies to access "
+                f"the displaced originals. Backup: {archive}"
+            )
         logger.info(
             "Removed confirmed snapshot associations snapshot=%s archive=%s paths=%s",
             storage.snapshot.id,

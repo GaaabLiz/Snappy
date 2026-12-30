@@ -164,11 +164,19 @@ def recover_association_removal(
         journal.finalize(cleanup_paths, "Associated folder removal")
         return
 
+    conflicts = []
     for path, holding_path in reversed(displaced):
-        if path.exists(follow_symlinks=False):
-            raise TransactionRecoveryError(
-                f"Cannot restore '{path}' because it already exists. "
-                f"Its original contents are at '{holding_path}'."
+        try:
+            rename_and_sync(holding_path, path, exclusive=True)
+        except FileExistsError:
+            conflicts.append(
+                {"destination": str(path), "backup": str(holding_path), "had_original": True}
             )
-        rename_and_sync(holding_path, path, exclusive=True)
+    if conflicts:
+        RetainedOriginalRegistry.for_catalogue(
+            storage.path_catalogue, storage.settings
+        ).register_transaction(
+            storage.snapshot.id, journal.workspace.name, "remove_associations", conflicts
+        )
+        logger.warning("Kept conflicting removal originals in the recovery registry: %s", conflicts)
     journal.cleanup()
