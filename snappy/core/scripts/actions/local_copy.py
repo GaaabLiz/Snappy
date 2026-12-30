@@ -268,7 +268,14 @@ def _copy_entry(source, target, task, recovery_entries):
 
 
 def run_local_replacement(
-    action, task, *, protected, locks, allow_kind_change=False, restore_recovery=False
+    action,
+    task,
+    *,
+    protected,
+    locks,
+    allow_kind_change=False,
+    restore_recovery=False,
+    publications=None,
 ):
     """Replace one selected entry in full, staging beside its final destination."""
     base = _absolute_path(action.source_directory)
@@ -288,6 +295,8 @@ def run_local_replacement(
         assert_no_link_components(source)
         source_entries = retained_tree_exclusion_entries(locks)
         if source.is_dir():
+            if publications is not None:
+                source_entries += publications.retained_source_entries(source, reconcile=True)
             registry = RetainedOriginalRegistry(locks)
             if restore_recovery:
                 source_entries += registry.nested_source_entries(source, previous_root=target)
@@ -394,7 +403,9 @@ def run_local_backup(
             verified_retained_originals = ()
         else:
             if publications is not None:
-                retained_original_entries += publications.retained_source_entries(source)
+                retained_original_entries += publications.retained_source_entries(
+                    source, reconcile=True
+                )
             verified_retained_originals = _verified_retained_original_entries(
                 source, (*retained_tree_exclusion_entries(locks), *retained_original_entries)
             )

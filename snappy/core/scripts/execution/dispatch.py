@@ -249,7 +249,12 @@ class ActionDispatcher:
             ),
         }
         if isinstance(action, d.ReplaceLocalEntry):
-            value = run_local_replacement(action, task, **operation_arguments)
+            value = run_local_replacement(
+                action,
+                task,
+                publications=ExecutionPublications(self.history),
+                **operation_arguments,
+            )
         else:
             retained_original_entries = ()
             catalogue = self.catalogue
