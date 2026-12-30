@@ -117,6 +117,11 @@ class ExecutionPublications:
             return ()
         entries = []
         recovery_names = {key[2:] for key in identities}
+        physical_identities = {}
+        for key, records in identities.items():
+            physical_identities.setdefault(key[:2], set()).update(
+                intent.get("birthtime_ns") for _, _, intent in records
+            )
         observed = {}
         for path, info in iter_tree_entry_stats_strict(root):
             if not stat.S_ISREG(info.st_mode):
@@ -131,7 +136,11 @@ class ExecutionPublications:
                     entries.append((path, info.st_dev, info.st_ino))
                     observed.setdefault(key, []).append((path, birthtime))
                     continue
-            if key[2:] in recovery_names:
+            known_birthtimes = physical_identities.get(key[:2], ())
+            if key[2:] in recovery_names or (
+                known_birthtimes
+                and (None in known_birthtimes or birthtime_ns(path, info) in known_birthtimes)
+            ):
                 raise ValueError(
                     f"Cannot verify the identity of a registered text original: {path}"
                 )
@@ -160,7 +169,11 @@ class ExecutionPublications:
 
     def has_retained_sources(self, root: Path) -> bool:
         """Check registered text recovery copies, including those moved with a parent."""
-        return bool(self.retained_source_entries(root))
+        try:
+            return bool(self.retained_source_entries(root))
+        except (OSError, ValueError):
+            # An ambiguous original must survive until it can be inspected.
+            return True
 
     def prune_resolved_records(self, connection: Connection, run_id: str) -> None:
         """Keep identities of live retained originals after their run is pruned."""
