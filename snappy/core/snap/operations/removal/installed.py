@@ -179,6 +179,9 @@ class InstalledCopyRemover:
                 "A previous removal was interrupted; review the local backup before retrying."
             )
 
+        if records and all(record.root_identity is None for record in records):
+            return None
+
         targets = []
         for record in records:
             if record.state != "installed":
@@ -192,7 +195,7 @@ class InstalledCopyRemover:
                 raise NotADirectoryError(
                     f"Registered install destination '{path}' is not a real directory."
                 )
-            if record.root_identity is not None and not record.matches_root():
+            if not record.matches_root():
                 continue
             targets.append(record)
         return targets

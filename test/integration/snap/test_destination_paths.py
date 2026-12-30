@@ -14,7 +14,11 @@ from snappy.core.snap import (
     SnapshotManager,
     SnapshotSettings,
 )
-from snappy.core.snap.storage.install_registry import InstalledCopy, InstalledCopyRegistry
+from snappy.core.snap.storage.install_registry import (
+    InstalledCopy,
+    InstalledCopyRegistry,
+    installed_root_identity,
+)
 
 
 @pytest.mark.parametrize("operation", ["install-replace", "install-merge", "restore-ad", "remove"])
@@ -48,7 +52,7 @@ def test_link_followed_by_parent_component_never_selects_another_target(
     if operation == "remove":
         InstalledCopyRegistry(catalogue.path_catalogue).set(
             snapshot.id,
-            [InstalledCopy("folder", Path(snapshot.directories[0].original_path))],
+            [InstalledCopy("folder", original, root_identity=installed_root_identity(original))],
         )
     manager = SnapshotManager(snapshot, catalogue.path_catalogue, settings)
     archive = manager.create_backup(root / "exports", "source", BackupType.ASSOCIATED_DIRECTORIES)

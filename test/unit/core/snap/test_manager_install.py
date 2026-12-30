@@ -16,7 +16,11 @@ from snappy.core.snap.domain import (
 from snappy.core.snap.integrity import SnapshotIntegrityError
 from snappy.core.snap.manager import SnapshotManager
 from snappy.core.snap.serializer import SnapshotSerializer
-from snappy.core.snap.storage.install_registry import InstalledCopy, InstalledCopyRegistry
+from snappy.core.snap.storage.install_registry import (
+    InstalledCopy,
+    InstalledCopyRegistry,
+    installed_root_identity,
+)
 from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
 from test.support.snapshot import (
     CATALOGUE_PATH,
@@ -229,7 +233,12 @@ class TestSnapshotManagerInstall(SnapshotManagerTestHelper):
         )
         mgr = SnapshotManager(snap, CATALOGUE_PATH, SnapshotSettings())
         InstalledCopyRegistry(CATALOGUE_PATH).set(
-            snap.id, [InstalledCopy("remcrit", critical_root)]
+            snap.id,
+            [
+                InstalledCopy(
+                    "remcrit", critical_root, root_identity=installed_root_identity(critical_root)
+                )
+            ],
         )
         with self.assertRaises(ValueError) as ctx:
             mgr.remove_installed_copies()
@@ -255,8 +264,14 @@ class TestSnapshotManagerInstall(SnapshotManagerTestHelper):
         InstalledCopyRegistry(CATALOGUE_PATH).set(
             snap.id,
             [
-                InstalledCopy("safe-removal", safe_path),
-                InstalledCopy("critical-removal", critical_root),
+                InstalledCopy(
+                    "safe-removal", safe_path, root_identity=installed_root_identity(safe_path)
+                ),
+                InstalledCopy(
+                    "critical-removal",
+                    critical_root,
+                    root_identity=installed_root_identity(critical_root),
+                ),
             ],
         )
 
