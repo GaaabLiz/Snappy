@@ -22,6 +22,7 @@ searches running. Metadata and snapshot listing requests do not use search slots
 | `search_snapshot_content` | Search stored file contents or names. Use `mode` for text or regex, `target` for content or name, and `snapshot_ids` to narrow the scope. |
 | `search_snapshot_metadata` | Find snapshots by ID or descriptive text, originating platform, tags, author, and creation or edit date. |
 | `compare_snapshot` | Compare files in two Snappy ZIP backups, identified by `before_backup` and `after_backup` in the configured backup folder. |
+| `find_missing_sources` | Check local source folders now. Optionally select a snapshot by ID. Returns missing, inaccessible, unmapped or incompatible sources with pagination. |
 | `verify_snapshot_integrity` | Read the stored files and verify them against available integrity manifests by snapshot ID. A readable snapshot with missing manifests is marked partial. |
 | `install_snapshot` | Install a snapshot by `snapshot_id` after confirming the installation in the Snappy window. |
 

@@ -282,6 +282,19 @@ class CatalogueReader:
         if self._active() is not context:
             raise ValueError("The catalogue changed during the request. Try again.")
 
+    def find_missing_sources(self, snapshot_id: str | None, offset: int, limit: int) -> dict:
+        context = self._active()
+        with self._catalogue_read(context) as catalogue:
+            issues, checked, unreadable = catalogue.inspect_source_folders(snapshot_id)
+        return {
+            "issues": issues[offset : offset + limit],
+            "checked_association_count": checked,
+            "total": len(issues),
+            "next_offset": offset + limit if offset + limit < len(issues) else None,
+            "partial": bool(unreadable),
+            "unreadable_snapshot_ids": unreadable,
+        }
+
     def verify_snapshot_integrity(self, snapshot_id: str) -> dict:
         context = self._active()
         self._snapshot(context, snapshot_id)

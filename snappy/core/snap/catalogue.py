@@ -511,6 +511,22 @@ class SnapshotCatalogue:
                 strict=strict, require_complete=require_complete
             )
 
+    def inspect_source_folders(self, snap_id: str | None) -> tuple[list[dict], int, list[str]]:
+        """Check local sources and their profile mappings under the catalogue lock."""
+        from snappy.core.snap.operations.source_availability import inspect_source_folders
+
+        with self._access(write=False):
+            unreadable: list[tuple[Path, str]] = []
+            snapshots = (
+                [self._require_snapshot(snap_id)]
+                if snap_id is not None
+                else self._reader().load_catalogue_snapshots(unreadable_snapshots=unreadable)
+            )
+            issues, checked = inspect_source_folders(
+                snapshots, self.get_client_paths if self.settings.client_state_directory else None
+            )
+            return issues, checked, sorted({path.name for path, _ in unreadable})
+
     def inspect_snapshot_metadata(self) -> tuple[int, tuple[str, ...]]:
         """Read published metadata under the catalogue lock without scanning backups."""
         with self._access(write=False):

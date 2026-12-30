@@ -259,6 +259,19 @@ def test_snapshot_integrity_checks_the_stored_bytes(tmp_path):
         reader.verify_snapshot_integrity("demo")
 
 
+def test_find_missing_sources_checks_live_local_folders(tmp_path):
+    reader = _reader(tmp_path)
+    assert reader.find_missing_sources("demo", 0, 10)["issues"] == []
+    source = tmp_path / "source"
+    source.rename(tmp_path / "moved")
+    result = reader.find_missing_sources(None, 0, 10)
+    assert result["checked_association_count"] == 1
+    assert result["issues"][0]["snapshot_id"] == "demo"
+    assert result["issues"][0]["status"] == "missing"
+    source.touch()
+    assert reader.find_missing_sources("demo", 0, 10)["issues"][0]["status"] == "not_directory"
+
+
 def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
     reader = _reader(tmp_path, include_second=True)
     store = McpStore(tmp_path / "audit.db")
@@ -308,6 +321,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 "compare_snapshot",
                                 "install_snapshot",
                                 "verify_snapshot_integrity",
+                                "find_missing_sources",
                             }
                             for name, tool in exposed.items():
                                 is_install = name == "install_snapshot"
@@ -625,7 +639,7 @@ def test_mcp_settings_group_and_history_view(qtbot):
     assert QApplication.clipboard().text() == "http://127.0.0.1:8765/mcp"
     view.tabs.setCurrentItem("tools")
     cards = view.pages.currentWidget().findChildren(McpToolCard)
-    assert len(cards) == 13
+    assert len(cards) == 14
     toggle = cards[0].findChild(ToolButton)
     schema = cards[0].findChild(TextEdit)
     assert schema.parentWidget().isHidden()
@@ -719,7 +733,7 @@ def test_disabled_dashboard_does_not_import_mcp_sdk(tmp_path):
         controller = McpController(parent)
         controller.start()
         controller.view.tabs.setCurrentItem("tools")
-        assert len(controller.view.findChildren(McpToolCard)) == 13
+        assert len(controller.view.findChildren(McpToolCard)) == 14
         assert controller.model.server_info()[0] == "disabled"
         assert not {"mcp", "uvicorn", "snappy.core.mcp.protocol"}.intersection(sys.modules)
     """)
