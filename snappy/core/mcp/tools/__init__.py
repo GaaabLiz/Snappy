@@ -7,6 +7,7 @@ from snappy.core.mcp.tools.find_empty_or_unavailable_snapshots import (
     FindEmptyOrUnavailableSnapshotsTool,
 )
 from snappy.core.mcp.tools.find_missing_sources import FindMissingSourcesTool
+from snappy.core.mcp.tools.get_active_operations import GetActiveOperationsTool
 from snappy.core.mcp.tools.get_catalogue_health import GetCatalogueHealthTool
 from snappy.core.mcp.tools.get_catalogue_summary import GetCatalogueSummaryTool
 from snappy.core.mcp.tools.get_mcp_activity import GetMcpActivityTool
@@ -26,6 +27,7 @@ TOOL_TYPES: tuple[type[McpTool], ...] = (
     GetCatalogueSummaryTool,
     GetCatalogueHealthTool,
     GetMcpActivityTool,
+    GetActiveOperationsTool,
     GetSnapshotTool,
     ListSnapshotFilesTool,
     ListSnapshotBackupsTool,

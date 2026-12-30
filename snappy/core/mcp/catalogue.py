@@ -19,6 +19,7 @@ from snappy.core.snap import (
     SnapshotBackupInfo,
     SnapshotCatalogue,
     SnapshotIntegrityError,
+    SnapshotOperationUpdate,
     SnapshotSearchParams,
     SnapshotSettings,
 )
@@ -103,6 +104,30 @@ class CatalogueReader:
         self._lock = Lock()
         self._search_limit = 1
         self._active_searches = 0
+        self._operation: dict | None = None
+
+    def start_operation(self, description: str) -> None:
+        with self._lock:
+            self._operation = {
+                "description": description,
+                "started_at": datetime.now(timezone.utc).isoformat(),
+                "phase": None,
+                "progress": None,
+            }
+
+    def update_operation(self, update: SnapshotOperationUpdate) -> None:
+        with self._lock:
+            if self._operation is not None:
+                self._operation.update(phase=update.phase.value, progress=update.progress)
+
+    def finish_operation(self) -> None:
+        with self._lock:
+            self._operation = None
+
+    def get_active_operations(self) -> dict:
+        with self._lock:
+            operations = [dict(self._operation)] if self._operation is not None else []
+        return {"operations": operations}
 
     def set_search_limit(self, limit: int):
         if limit < 1:

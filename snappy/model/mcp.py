@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Signal, Slot
 
 from snappy.application.app import PATH_MCP, AppSettings, app_settings
 from snappy.core.mcp import HOST, CatalogueContext, CatalogueReader
@@ -40,6 +40,18 @@ class McpModel(QObject):
 
     def _update_search_limit(self):
         self._reader.set_search_limit(app_settings.get(AppSettings.mcp_search_workers))
+
+    @Slot(str)
+    def start_operation(self, description: str) -> None:
+        self._reader.start_operation(description)
+
+    @Slot(object)
+    def update_operation(self, update) -> None:
+        self._reader.update_operation(update)
+
+    @Slot()
+    def finish_operation(self) -> None:
+        self._reader.finish_operation()
 
     def update_catalogue(self, catalogue, data: SnappyData):
         self._reader.update(

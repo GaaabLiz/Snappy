@@ -14,7 +14,7 @@ from snappy.application.i18n import tr
 from snappy.controller.mcp_installation import InstallHandler, McpInstallation
 
 if TYPE_CHECKING:
-    from snappy.model.dashboard import SnappyData
+    from snappy.model.dashboard import DashboardModel, SnappyData
 from snappy.model.mcp import McpModel
 from snappy.view.mcp import McpView
 
@@ -37,6 +37,11 @@ class McpController(QObject):
             application.aboutToQuit.connect(self.model.stop)
             if self._installation is not None:
                 application.aboutToQuit.connect(self._installation.close)
+
+    def bind_operation_feedback(self, dashboard: DashboardModel) -> None:
+        dashboard.signal_on_update_started.connect(self.model.start_operation)
+        dashboard.signal_on_operation_update.connect(self.model.update_operation)
+        dashboard.signal_on_update_complete.connect(self.model.finish_operation)
 
     def start(self):
         self._timer.start()

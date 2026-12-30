@@ -39,6 +39,7 @@ def test_install_snapshot_tool_uses_catalogue_confirmation_worker_and_refresh(
     window = QWidget()
     qtbot.addWidget(window)
     dashboard.mcp = McpController(window, install=dashboard._install_mcp_snapshot)
+    dashboard.mcp.bind_operation_feedback(model)
     qtbot.addWidget(dashboard.catalogue.view)
     qtbot.addWidget(dashboard.mcp.view)
     dashboard._operation_views = (dashboard.catalogue.view, dashboard.mcp.view)
@@ -62,6 +63,10 @@ def test_install_snapshot_tool_uses_catalogue_confirmation_worker_and_refresh(
 
     monkeypatch.setattr(dashboard.mcp.view, "set_state", track_state)
     reader = dashboard.mcp.model._reader
+    active_operations = []
+    model.signal_on_operation_update.connect(
+        lambda _: active_operations.extend(reader.get_active_operations()["operations"])
+    )
     store = McpStore(tmp_path / "audit.db")
     protocol = create_protocol(reader, store, 8765)
 
@@ -98,8 +103,13 @@ def test_install_snapshot_tool_uses_catalogue_confirmation_worker_and_refresh(
     assert states[-1] == UiWidgetMode.DISPLAYING
     assert not dashboard.catalogue.installation.active
     assert not model.operation_active
+    assert reader.get_active_operations() == {"operations": []}
     if decision == "install":
         assert result == {"snapshot_id": "demo", "status": "installed"}
+        assert any(
+            item["phase"] == "copying" and item["progress"] is not None
+            for item in active_operations
+        )
         assert content.read_text(encoding="utf-8") == "captured"
         assert len(list(backup_path.glob("*.zip"))) == 1
         assert reader.get_snapshot("demo")["last_installed_at"] is not None
