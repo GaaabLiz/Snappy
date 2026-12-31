@@ -94,6 +94,10 @@ __pycache__/
 build/
 develop-eggs/
 dist/
+snappy/manuals/titles.en.json
+snappy/manuals/titles.it.json
+snappy/manuals/search.en.sqlite
+snappy/manuals/search.it.sqlite
 downloads/
 eggs/
 .eggs/

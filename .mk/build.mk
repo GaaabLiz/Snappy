@@ -88,7 +88,7 @@ build: clean
 
 ## build-uv             – Build sdist and wheel with uv (no clean or generate step)
 .PHONY: build-uv
-build-uv:
+build-uv: build-manual-index
 	@echo "[build-uv] Building sdist and wheel into dist/"
 	uv build
 	@$(MAKE) --no-print-directory ci-list-build-artifacts
@@ -103,7 +103,7 @@ build-uv:
 #    <id>_ICNS   macOS icon    (.icns)
 ## build-exe-onefile    – Build single-file executables with PyInstaller for each app in APPS_LIST
 .PHONY: build-exe build-exe-onefile
-build-exe build-exe-onefile:
+build-exe build-exe-onefile: build-manual-index
 	@set -eu; \
 	if [ -z "$(strip $(APPS_LIST))" ]; then \
 		echo "[$@] APPS_LIST is empty. Skipping PyInstaller builds."; \
@@ -112,6 +112,7 @@ build-exe build-exe-onefile:
 		echo "[$@] Building PyInstaller apps: $(APPS_LIST)"; \
 		$(foreach app,$(APPS_LIST),\
 			uv run pyinstaller --noconfirm $(if $(filter 1,$(PYINSTALLER_WINDOWED)),--windowed,) \
+				--additional-hooks-dir="$(PYINSTALLER_HOOKS_DIR)" \
 				$(if $(filter build-exe-onefile,$@),--onefile) \
 				$(if $(filter macos,$(OS_NAME)),--icon="$($(app)_ICNS)",$(if $(filter windows,$(OS_NAME)),--icon="$($(app)_ICO)")) \
 			$(if $(and $(filter macos,$(OS_NAME)),$($(app)_MACOS_BUNDLE_IDENTIFIER)),--osx-bundle-identifier="$($(app)_MACOS_BUNDLE_IDENTIFIER)") \
@@ -201,3 +202,8 @@ ci-list-build-artifacts:
 .PHONY: ci-smoke-build
 ci-smoke-build:
 	uv run python .mk/scripts.py smoke-install-artifacts dist "$(PYTHON_MAIN_PACKAGE)"
+
+## ci-smoke-manual-artifacts – Verify manual hashes and offline search in built wheel/sdist archives
+.PHONY: ci-smoke-manual-artifacts
+ci-smoke-manual-artifacts:
+	uv run --no-sync python .mk/scripts.py smoke-manual-artifacts dist

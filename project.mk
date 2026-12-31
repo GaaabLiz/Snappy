@@ -87,7 +87,7 @@ CI_TEST_OS_MATRIX ?= ["ubuntu-latest", "macos-latest", "windows-latest"]
 CI_UV_VERSION ?= 0.13.6
 
 # Select the quality targets to run in CI. Add `type-check` if the project uses ty.
-CI_QUALITY_TARGETS ?= lint format-check type-check
+CI_QUALITY_TARGETS ?= lint format-check type-check validate-manuals
 
 # Override this for unittest, nox, tox, or a project-specific test runner.
 CI_TEST_COMMAND ?= uv run pytest $(TESTS_PATH)
@@ -126,6 +126,7 @@ MACOS_ARCH ?= $(shell uname -m)
 
 # Set to 1 only for GUI apps; CLI applications should keep a visible console.
 PYINSTALLER_WINDOWED ?= 1
+PYINSTALLER_HOOKS_DIR ?= .mk/pyinstaller/hooks
 
 # ── Template – copy and fill in one block per entry in APPS_LIST ──────────────
 #

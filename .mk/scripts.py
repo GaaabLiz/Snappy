@@ -10,17 +10,26 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import tomllib
 import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
 
 import ci_config
 import release_artifacts
 import winget
 from inno import generate_inno_iss
+from manual_validation import (
+    build_manual_checksum_manifest,
+    build_manual_search_indexes,
+    build_manual_title_indexes,
+    validate_manuals,
+)
 from project_metadata import generate_project_module, read_project_table
+from pyinstaller_validation import verify_pyinstaller_manuals
 
 PNG_SIZES = [16, 32, 48, 64, 128, 256, 512, 1024]
 JPG_SIZES = [64, 128, 256, 512, 1024]
@@ -289,7 +298,12 @@ def smoke_install_artifacts(dist_dir: Path, import_name: str) -> int:
     for artifact in artifacts:
         print(f"[ci-smoke-build] Installing {artifact.name} in an isolated environment")
         environment = os.environ.copy()
-        for key in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT", "UV_RUN_RECURSION_DEPTH"):
+        for key in (
+            "VIRTUAL_ENV",
+            "UV_PROJECT_ENVIRONMENT",
+            "UV_RUN_RECURSION_DEPTH",
+            "PYTHONPATH",
+        ):
             environment.pop(key, None)
 
         with tempfile.TemporaryDirectory(prefix="python-package-smoke-") as temp_dir:
@@ -304,7 +318,9 @@ def smoke_install_artifacts(dist_dir: Path, import_name: str) -> int:
                 "python",
                 "-c",
                 f"import importlib; importlib.import_module({import_name!r}); "
-                "from snappy.core.snap import SnapshotCatalogue, SnapshotManager",
+                "from snappy.core.snap import SnapshotCatalogue, SnapshotManager; "
+                "from snappy.model.manual_artifact import verify_manual_distribution; "
+                "print('manual artifact:', verify_manual_distribution(require_installed=True))",
             ]
             result = subprocess.run(command, cwd=temp_dir, env=environment, check=False)
             if result.returncode != 0:
@@ -315,6 +331,78 @@ def smoke_install_artifacts(dist_dir: Path, import_name: str) -> int:
     return 0
 
 
+def smoke_manual_artifacts(dist_dir: Path) -> int:
+    """Extract packages and verify manuals without dependencies or network access."""
+    artifacts = sorted([*dist_dir.glob("*.whl"), *dist_dir.glob("*.tar.gz")])
+    if not artifacts:
+        print(f"No wheel or sdist found in {dist_dir}.", file=sys.stderr)
+        return 1
+
+    for artifact in artifacts:
+        with tempfile.TemporaryDirectory(prefix="manual-artifact-smoke-") as temp_name:
+            temp_root = Path(temp_name)
+            if artifact.suffix == ".whl":
+                try:
+                    with zipfile.ZipFile(artifact) as archive:
+                        for member in archive.namelist():
+                            member_path = Path(member)
+                            if member_path.is_absolute() or ".." in member_path.parts:
+                                raise ValueError(f"Unsafe wheel member: {member}")
+                        archive.extractall(temp_root)
+                except (OSError, zipfile.BadZipFile, ValueError) as error:
+                    print(f"Could not extract {artifact.name}: {error}", file=sys.stderr)
+                    return 1
+                import_root = temp_root
+            else:
+                try:
+                    with tarfile.open(artifact, "r:gz") as archive:
+                        for member in archive.getmembers():
+                            member_path = Path(member.name)
+                            if member_path.is_absolute() or ".." in member_path.parts:
+                                raise ValueError(f"Unsafe source archive member: {member.name}")
+                        archive.extractall(temp_root, filter="data")
+                except (OSError, tarfile.TarError, ValueError) as error:
+                    print(f"Could not extract {artifact.name}: {error}", file=sys.stderr)
+                    return 1
+                candidates = sorted(temp_root.glob("*/snappy/manuals/SHA256SUMS"))
+                if len(candidates) != 1:
+                    print(f"Expected one packaged manual in {artifact.name}.", file=sys.stderr)
+                    return 1
+                import_root = candidates[0].parents[2]
+
+            smoke_cwd = temp_root / "smoke-cwd"
+            smoke_cwd.mkdir()
+            environment = os.environ.copy()
+            for key in (
+                "VIRTUAL_ENV",
+                "UV_PROJECT_ENVIRONMENT",
+                "UV_RUN_RECURSION_DEPTH",
+                "PYTHONPATH",
+            ):
+                environment.pop(key, None)
+            environment["PYTHONPATH"] = str(import_root)
+            environment["PYTHONDONTWRITEBYTECODE"] = "1"
+            code = (
+                "from pathlib import Path; import snappy.model.manual_artifact as a; "
+                f"assert Path(a.__file__).resolve().is_relative_to("
+                f"Path({str(import_root)!r}).resolve()); "
+                "from snappy.model.manual_artifact import verify_manual_distribution; "
+                "print(verify_manual_distribution(require_installed=True))"
+            )
+            result = subprocess.run(
+                [sys.executable, "-c", code],
+                cwd=smoke_cwd,
+                env=environment,
+                check=False,
+            )
+            if result.returncode != 0:
+                print(f"Manual artifact smoke failed for {artifact.name}.", file=sys.stderr)
+                return result.returncode
+            print(f"[ci-smoke-manual-artifacts] Verified {artifact.name} offline.")
+
+    return 0
+
+
 def make_settings() -> dict[str, str]:
     prefix = "TEMPLATE_SETTING_"
     return {
@@ -322,6 +410,12 @@ def make_settings() -> dict[str, str]:
         for key, value in os.environ.items()
         if key.startswith(prefix)
     }
+
+
+def run_pyinstaller_manuals(args: argparse.Namespace) -> int:
+    result = verify_pyinstaller_manuals(args.artifact, kind=args.kind)
+    print(json.dumps(result, sort_keys=True))
+    return 0
 
 
 def run_release_artifacts(expected_paths: list[Path], stage: bool) -> int:
@@ -361,6 +455,51 @@ def build_parser() -> argparse.ArgumentParser:
     version_parser = subparsers.add_parser("project-version", help="Print the project version.")
     version_parser.add_argument("pyproject_toml", type=Path)
     version_parser.set_defaults(handler=lambda args: print_project_version(args.pyproject_toml))
+
+    manuals_parser = subparsers.add_parser(
+        "validate-manuals",
+        help="Validate translated Snappy manual structure, links, and Fluent icons.",
+    )
+    manuals_parser.add_argument("root", nargs="?", type=Path, default=Path.cwd())
+
+    def run_manual_validation(args) -> int:
+        summary, errors = validate_manuals(args.root)
+        for error in errors:
+            print(f"ERROR: {error}", file=sys.stderr)
+        if errors:
+            return 1
+        print(
+            "Manual validation passed: "
+            f"{summary['categories']} categories, "
+            f"{summary['it_articles']} Italian articles, "
+            f"{summary['en_articles']} English articles, "
+            f"{summary['images']} images, "
+            f"{summary['markdown_bytes']} Markdown bytes."
+        )
+        return 0
+
+    manuals_parser.set_defaults(handler=run_manual_validation)
+
+    manual_index_parser = subparsers.add_parser(
+        "build-manual-index",
+        help="Generate localized title maps and offline search indexes from Markdown.",
+    )
+    manual_index_parser.add_argument("root", nargs="?", type=Path, default=Path.cwd())
+
+    def run_manual_index(args) -> int:
+        _summary, errors = validate_manuals(args.root)
+        if errors:
+            for error in errors:
+                print(f"ERROR: {error}", file=sys.stderr)
+            return 1
+        for output in build_manual_title_indexes(args.root):
+            print(f"Generated {output}")
+        for output in build_manual_search_indexes(args.root):
+            print(f"Generated {output}")
+        print(f"Generated {build_manual_checksum_manifest(args.root)}")
+        return 0
+
+    manual_index_parser.set_defaults(handler=run_manual_index)
 
     gen_inno_iss_parser = subparsers.add_parser(
         "gen-inno-iss",
@@ -498,6 +637,21 @@ def build_parser() -> argparse.ArgumentParser:
     smoke_parser.set_defaults(
         handler=lambda args: smoke_install_artifacts(args.dist_dir, args.import_name)
     )
+
+    manual_smoke_parser = subparsers.add_parser(
+        "smoke-manual-artifacts",
+        help="Extract built wheel and sdist files and verify manual hashes and offline search.",
+    )
+    manual_smoke_parser.add_argument("dist_dir", type=Path)
+    manual_smoke_parser.set_defaults(handler=lambda args: smoke_manual_artifacts(args.dist_dir))
+
+    pyinstaller_smoke_parser = subparsers.add_parser(
+        "verify-pyinstaller-manuals",
+        help="Compare manual resources and hashes in a PyInstaller artifact to the source.",
+    )
+    pyinstaller_smoke_parser.add_argument("--kind", choices=("onedir", "onefile"), required=True)
+    pyinstaller_smoke_parser.add_argument("--artifact", type=Path, required=True)
+    pyinstaller_smoke_parser.set_defaults(handler=run_pyinstaller_manuals)
 
     return parser
 

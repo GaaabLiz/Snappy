@@ -10,6 +10,16 @@
 #  Set up the local environment and run checks, tests, and API docs.
 # ==============================================================================
 
+## validate-manuals    – Validate bilingual manual content, links, IDs, and Fluent icons
+.PHONY: validate-manuals
+validate-manuals:
+	uv run --no-sync python .mk/scripts.py validate-manuals .
+
+## build-manual-index  – Generate localized title maps, search indexes, and manual checksums
+.PHONY: build-manual-index
+build-manual-index: validate-manuals
+	uv run --no-sync python .mk/scripts.py build-manual-index .
+
 ## install              – Sync all dependency groups and extras via uv
 .PHONY: install
 install:

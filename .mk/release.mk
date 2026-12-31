@@ -225,10 +225,8 @@ ci-build-release-assets:
 		$(MAKE) --no-print-directory gen-project-module; \
 	fi; \
 	if [ "$(OS_NAME)" = "windows" ] && [ "$(ENABLE_WINDOWS_INSTALLER)" = "1" ]; then \
-		echo "[ci-build-release-assets] Building Windows installer because ENABLE_WINDOWS_INSTALLER=1"; \
-		$(MAKE) --no-print-directory install-inno; \
+		echo "[ci-build-release-assets] Building Windows onefile app before its manual-resource check"; \
 		$(MAKE) --no-print-directory build-exe-onefile; \
-		$(MAKE) --no-print-directory installer; \
 	elif [ "$(OS_NAME)" = "macos" ] && [ "$(PYINSTALLER_WINDOWED)" = "1" ] && [ -n "$(strip $(APPS_LIST))" ]; then \
 		echo "[ci-build-release-assets] Building macOS app bundles in one-folder mode for distribution"; \
 		$(MAKE) --no-print-directory build-exe; \
@@ -237,6 +235,17 @@ ci-build-release-assets:
 		$(MAKE) --no-print-directory build-exe-onefile; \
 	else \
 		echo "[ci-build-release-assets] No platform assets configured; package distributions are built once by CI."; \
+	fi; \
+	if [ -n "$(strip $(APPS_LIST))" ]; then \
+		echo "[ci-build-release-assets] Verifying packaged manual hashes in every PyInstaller app"; \
+		$(foreach app,$(APPS_LIST),uv run --no-sync python .mk/scripts.py verify-pyinstaller-manuals \
+			--kind $(if $(and $(filter macos,$(OS_NAME)),$(filter 1,$(PYINSTALLER_WINDOWED))),onedir,onefile) \
+			--artifact "$(if $(and $(filter macos,$(OS_NAME)),$(filter 1,$(PYINSTALLER_WINDOWED))),$(call app_bundle_path,$(app)),$(call app_executable_path,$(app),$(OS_NAME)))"; ) \
+	fi; \
+	if [ "$(OS_NAME)" = "windows" ] && [ "$(ENABLE_WINDOWS_INSTALLER)" = "1" ]; then \
+		echo "[ci-build-release-assets] Manual resources verified; building Windows installer"; \
+		$(MAKE) --no-print-directory install-inno; \
+		$(MAKE) --no-print-directory installer; \
 	fi; \
 	if [ -n "$(call builds_macos_bundle,$(OS_NAME))" ] && [ -n "$(strip $(APPS_LIST))" ]; then \
 		echo "[ci-build-release-assets] Archiving windowed macOS app bundles and creating DMG installers"; \

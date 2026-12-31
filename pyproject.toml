@@ -27,6 +27,20 @@ build-backend = "setuptools.build_meta"
 where = ["."]
 include = ["snappy*"]
 
+[tool.setuptools.package-data]
+"snappy.manuals" = [
+    "index.json",
+    "README.md",
+    "titles.it.json",
+    "titles.en.json",
+    "search.it.sqlite",
+    "search.en.sqlite",
+    "SHA256SUMS",
+    "it/**/*.md",
+    "en/**/*.md",
+    "assets/images/*",
+]
+
 
 [project.optional-dependencies]
 qtfw = [
