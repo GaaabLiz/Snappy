@@ -1,0 +1,3 @@
+# The root ignore rules exclude generic directories named scripts.
+!*/scripts/
+!*/scripts/*.md

@@ -31,19 +31,15 @@
 # ==============================================================================
 
 
-# ==============================================================================
 # Project extension points
-# GENERATE_TARGETS: ordered Make targets run by `make generate`; defaults to metadata.
-# PRE_BUILD_TARGETS / POST_BUILD_TARGETS: hooks around generation and package build.
-# PRE_TEST_TARGETS / POST_TEST_TARGETS: hooks around CI_TEST_COMMAND.
-# EXTRA_CLEAN_GENERATED_TARGETS: project targets run by `make clean-generated`.
-# Define target recipes in optional project.custom.mk. Targets run sequentially.
-GENERATE_TARGETS ?= gen-project-module
-PRE_BUILD_TARGETS ?=
-POST_BUILD_TARGETS ?=
-PRE_TEST_TARGETS ?=
-POST_TEST_TARGETS ?=
-EXTRA_CLEAN_GENERATED_TARGETS ?=
+# GENERATE_TARGETS lists ordered targets run by `make generate`.
+# PRE_BUILD_TARGETS / POST_BUILD_TARGETS run around generation and package build.
+# PRE_TEST_TARGETS / POST_TEST_TARGETS run around CI_TEST_COMMAND.
+# EXTRA_CLEAN_GENERATED_TARGETS run during `make clean-generated`.
+# Target implementations specific to Snappy live in project.custom.mk.
+GENERATE_TARGETS := gen-project-module gen-qt-res-py gen-manuals-module
+PRE_TEST_TARGETS := check-manuals-generated
+EXTRA_CLEAN_GENERATED_TARGETS := clean-manuals
 
 # ==============================================================================
 #  1. PROJECT IDENTITY AND METADATA

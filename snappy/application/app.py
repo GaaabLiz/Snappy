@@ -481,6 +481,12 @@ class AppSettings(QConfig):
             ]
         ),
     )
+    help_last_topic = QtFwQConfigItem(
+        True, SETTING_GROUP_APP, "help_last_topic", "", NetworkFolderValidator()
+    )
+    help_last_scroll = RangeConfigItem(
+        SETTING_GROUP_APP, "help_last_scroll", 0, RangeValidator(0, 1_000_000_000)
+    )
     start_with_system = QtFwQConfigItem(
         True,
         SETTING_GROUP_APP,

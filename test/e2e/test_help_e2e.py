@@ -1,52 +1,36 @@
 from PySide6.QtCore import Qt
 
 
-def test_help_e2e(qtbot, monkeypatch):
-    """
-    Test E2E for the Help page.
-    Navigates to the Help view and clicks a card.
-    """
-    from snappy.controller.dashboard import DashboardController
+def test_help_e2e(running_dashboard, qtbot):
+    """Navigate to Help, search the shipped corpus, and open a real article."""
+    dashboard = running_dashboard
+    assert dashboard.help.model.index is None
 
-    dashboard = DashboardController()
-    qtbot.addWidget(dashboard.view)
-    dashboard.start()
-
-    # Wait for initial load
-    with qtbot.waitSignal(dashboard.model.signal_on_update_complete, timeout=5000):
-        pass
-
-    # Navigate to Help
     dashboard.view.switchTo(dashboard.help.view)
     qtbot.waitUntil(
         lambda: dashboard.view.stackedWidget.currentWidget() == dashboard.help.view, timeout=2000
     )
 
     help_view = dashboard.help.view
+    qtbot.waitUntil(lambda: dashboard.help.model.current is not None, timeout=2000)
+    language = dashboard.help.model.language
+    help_view.search.setText("installa snapshot" if language == "it" else "install snapshot")
+    qtbot.waitUntil(
+        lambda: (
+            help_view._search_mode
+            and "snapshots.install" in help_view._search_matches
+            and "snapshots.install" in help_view._article_items
+        ),
+        timeout=3000,
+    )
 
-    # Mock HelpDetailDialog
-    import snappy.view.help
-
-    class FakeHelpDialog:
-        def __init__(self, t, s, d, parent=None):
-            pass
-
-        def exec(self):
-            return True
-
-        def exec_(self):
-            return True
-
-    monkeypatch.setattr(snappy.view.help, "HelpDetailDialog", FakeHelpDialog)
-
-    # Click a card
-    # We find the first card in the view
-    card = help_view.findChildren(snappy.view.help.HelpGuideCard)[0]
-
-    # We'll click it
-    qtbot.mouseClick(card, Qt.LeftButton)
-
-    # Since we mocked MessageBox, it won't block
-    qtbot.wait(200)
-
-    dashboard.model.runner.thread_pool.waitForDone()
+    expected_id = "snapshots.install"
+    result = help_view._article_items[expected_id]
+    qtbot.mouseClick(
+        help_view.tree.viewport(),
+        Qt.MouseButton.LeftButton,
+        pos=help_view.tree.visualItemRect(result).center(),
+    )
+    qtbot.waitUntil(lambda: dashboard.help.model.current.topic_id == expected_id, timeout=2000)
+    assert "snapshot" in help_view.reader.toPlainText().casefold()
+    assert help_view.reader.extraSelections()

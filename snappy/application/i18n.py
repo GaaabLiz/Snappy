@@ -8,6 +8,21 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Offline user manual for Snappy.": {"it": "Manuale utente di Snappy, consultabile offline."},
+    "Search the manual": {"it": "Cerca nel manuale"},
+    "Choose a topic from the manual": {"it": "Scegli un argomento del manuale"},
+    "Forward": {"it": "Avanti"},
+    "Previous article": {"it": "Articolo precedente"},
+    "Next article": {"it": "Articolo successivo"},
+    "No results found.": {"it": "Nessun risultato trovato."},
+    "This manual topic is not available.": {
+        "it": "Questo argomento del manuale non è disponibile."
+    },
+    "The manual could not be searched.": {"it": "Non è stato possibile cercare nel manuale."},
+    "Note": {"it": "Nota"},
+    "Tip": {"it": "Suggerimento"},
+    "Important": {"it": "Importante"},
+    "Caution": {"it": "Cautela"},
     "Replace file or folder": {"it": "Sostituisci file o cartella"},
     "Copies one file or folder to a destination, replacing it in full.": {
         "it": (
@@ -1695,44 +1710,6 @@ _translations: dict[str, dict[str, str]] = {
     "Action history is unavailable. New actions may not be recorded.": {
         "it": "Cronologia non disponibile. I nuovi eventi potrebbero non essere registrati."
     },
-    (
-        "The Action History screen keeps a chronological record of important operations in "
-        "Snappy.\n\n"
-        "It includes snapshot creation, edits, installation, deletion and export, along "
-        "with backup creation, restore, deletion and cleanup.\n\n"
-        "It also records catalogue imports, integrity checks, saved search management, "
-        "script runs and MCP access changes.\n\n"
-        "Understanding the Log:\n"
-        "• Timestamp: The exact date and time the action occurred.\n"
-        "• Screen: Identifies which module of Snappy triggered the event (e.g., Catalogue, "
-        "Backups or Settings).\n"
-        "• Action: Describes what happened, such as a snapshot installation or backup restore.\n"
-        "• Details: Context-specific information, such as the snapshot name or backup file.\n\n"
-        "This screen is invaluable for retracing your steps. If you return to a project "
-        "after a long break and wonder, 'Which snapshot did I install last?', the Action "
-        "History provides the definitive answer."
-    ): {
-        "it": (
-            "La Cronologia azioni registra in ordine cronologico le operazioni importanti "
-            "eseguite in Snappy.\n\n"
-            "Include la creazione, la modifica, l'installazione, l'eliminazione e "
-            "l'esportazione degli snapshot, oltre alla creazione, al ripristino, "
-            "all'eliminazione e alla pulizia dei backup.\n\n"
-            "Registra anche le importazioni del catalogo, i controlli d'integrità, la gestione "
-            "delle ricerche salvate, le esecuzioni degli script e le modifiche agli accessi "
-            "MCP.\n\n"
-            "Informazioni sulle voci:\n"
-            "• Data/Ora: Il momento esatto in cui è avvenuta l'operazione.\n"
-            "• Schermata: Il modulo di Snappy che ha avviato l'operazione (ad es. "
-            "Catalogo, Backup o Impostazioni).\n"
-            "• Azione: Descrive l'operazione, ad esempio l'installazione di uno snapshot o "
-            "il ripristino di un backup.\n"
-            "• Dettagli: Informazioni contestuali, come il nome dello snapshot o il file "
-            "di backup.\n\n"
-            "La cronologia aiuta a ricostruire le operazioni eseguite. Se vuoi sapere "
-            "quale snapshot hai installato per ultimo, puoi consultare le voci più recenti."
-        )
-    },
     "Dashboard": {"it": "Dashboard"},
     "Settings": {"it": "Impostazioni"},
     "History": {"it": "Cronologia"},
@@ -2275,99 +2252,6 @@ _translations: dict[str, dict[str, str]] = {
     "Script activity": {"it": "Attività degli script"},
     "Enabled automations": {"it": "Automazioni attive"},
     "Open scripts": {"it": "Apri Script"},
-    "Overview": {"it": "Panoramica"},
-    "What Snappy is for": {"it": "A cosa serve Snappy"},
-    (
-        "Snappy manages snapshot-based configurations of folders/files. It helps you save, "
-        "restore, duplicate and compare project states quickly."
-    ): {
-        "it": (
-            "Snappy gestisce configurazioni basate su snapshot di cartelle/file. Ti aiuta a "
-            "salvare, ripristinare, duplicare e confrontare rapidamente gli stati dei progetti."
-        )
-    },
-    "Home screen": {"it": "Schermata Home"},
-    "System and snapshot indicators": {"it": "Indicatori di sistema e snapshot"},
-    (
-        "Home shows a quick summary: number of snapshots, total size, number of files/folders "
-        "and the heaviest file across saved data."
-    ): {
-        "it": (
-            "Home mostra un riepilogo rapido: numero di snapshot, dimensione totale, numero di "
-            "file/cartelle e file più pesante tra i dati salvati."
-        )
-    },
-    "Catalogue screen": {"it": "Schermata Catalogo"},
-    "Manage snapshot configurations": {"it": "Gestione configurazioni snapshot"},
-    (
-        "Use Catalogue to import, edit, install, duplicate, sort, export and delete snapshots. "
-        "Context menus expose advanced actions per snapshot."
-    ): {
-        "it": (
-            "Usa Catalogo per importare, modificare, installare, duplicare, ordinare, "
-            "esportare ed eliminare snapshot. I menu contestuali espongono azioni avanzate per "
-            "ogni snapshot."
-        )
-    },
-    "Search screen": {"it": "Schermata Cerca"},
-    "Search inside snapshots": {"it": "Ricerca dentro gli snapshot"},
-    (
-        "Use Search to scan snapshot content or file names. You can choose target, query type "
-        "(text/regex), file extensions and inspect detailed results."
-    ): {
-        "it": (
-            "Usa Cerca per analizzare il contenuto degli snapshot o i nomi file. Puoi "
-            "scegliere target, tipo query (testo/regex), estensioni file e ispezionare "
-            "risultati dettagliati."
-        )
-    },
-    "Settings screen": {"it": "Schermata Impostazioni"},
-    "Customize the application": {"it": "Personalizza l'applicazione"},
-    (
-        "Settings lets you configure catalogue path, tags, custom fields, favorites, backups, "
-        "theme and language. Theme/language changes require restart."
-    ): {
-        "it": (
-            "Impostazioni permette di configurare percorso catalogo, tag, campi "
-            "personalizzati, preferiti, backup, tema e lingua. Le modifiche di tema/lingua "
-            "richiedono il riavvio."
-        )
-    },
-    "Backup and safety": {"it": "Backup e sicurezza"},
-    "Protect local data": {"it": "Proteggi i dati locali"},
-    (
-        "Enable pre-install/edit/delete backups to preserve current local folders before "
-        "applying changes. You can clean backup storage from Settings."
-    ): {
-        "it": (
-            "Abilita backup pre-installazione/modifica/eliminazione per preservare le cartelle "
-            "locali correnti prima di applicare modifiche. Puoi pulire lo storage backup da "
-            "Impostazioni."
-        )
-    },
-    "Refresh and shortcuts": {"it": "Aggiornamento e scorciatoie"},
-    "Keep data updated": {"it": "Mantieni i dati aggiornati"},
-    (
-        "Press F5 to refresh the dashboard data from all screens. During refresh, the page "
-        "shows progress until the new snapshot data is loaded."
-    ): {
-        "it": (
-            "Premi F5 per aggiornare i dati dashboard da tutte le schermate. Durante "
-            "l'aggiornamento, la pagina mostra il progresso fino al caricamento dei nuovi dati "
-            "snapshot."
-        )
-    },
-    "Recommended workflow": {"it": "Flusso di lavoro consigliato"},
-    "Suggested daily usage": {"it": "Utilizzo giornaliero suggerito"},
-    (
-        "1) Configure catalogue/favorites in Settings. 2) Create or import snapshots in "
-        "Catalogue. 3) Use Search for inspection. 4) Install/export when needed."
-    ): {
-        "it": (
-            "1) Configura catalogo/preferiti in Impostazioni. 2) Crea o importa snapshot in "
-            "Catalogo. 3) Usa Cerca per l'ispezione. 4) Installa/esporta quando necessario."
-        )
-    },
     "Overview details": {
         "it": (
             "Snappy è uno strumento per salvare e gestire stati di lavoro tramite snapshot. "
@@ -3742,9 +3626,6 @@ _translations: dict[str, dict[str, str]] = {
         )
     },
     "Use default catalogue": {"it": "Usa catalogo di default"},
-    "A complete guide to every screen and workflow in Snappy.": {
-        "it": "Una guida completa a ogni schermata e funzionalità di Snappy."
-    },
     "Overview of your application statistics and quick data.": {
         "it": "Panoramica delle statistiche dell'applicazione e dati rapidi."
     },
@@ -3919,298 +3800,6 @@ _translations: dict[str, dict[str, str]] = {
     "Regex": {"it": "Regex"},
     "Associated Directories": {"it": "Cartelle associate"},
     "Snapshot Directory": {"it": "Cartella snapshot"},
-    "Track application events": {"it": "Traccia gli eventi dell'applicazione"},
-    (
-        "The History screen keeps a chronological record of important operations "
-        "in Snappy, including snapshot and backup changes, exports, searches, "
-        "script runs, and MCP access changes."
-    ): {
-        "it": (
-            "La schermata Cronologia registra in ordine cronologico le operazioni importanti "
-            "di Snappy, tra cui modifiche a snapshot e backup, esportazioni, ricerche, "
-            "esecuzioni di script e modifiche agli accessi MCP."
-        )
-    },
-    (
-        "Snappy is a robust, locally hosted snapshot and configuration manager tailored for "
-        "developers, system administrators, and power users.\n\nAt its core, Snappy allows you "
-        "to capture the exact state of specific folders and files on your system. These "
-        'captures—called "Snapshots"—are securely stored in your Catalogue. Once a snapshot is '
-        "saved, you can freely experiment with your local files. If something goes wrong, or "
-        'if you simply need to switch context to another project state, you can "Install" the '
-        "snapshot to instantly restore your files exactly as they were.\n\nKey benefits "
-        "include:\n• Rapid Context Switching: Move between different environments or branches "
-        "of work without worrying about losing uncommitted local changes.\n• State "
-        "Experimentation: Try out new setups, install unstable packages, or alter "
-        "configurations with the peace of mind that a clean state is just a click away.\n• "
-        "Centralized Organization: Use Tags and Custom Fields to categorize your setups. Never "
-        "lose track of how a specific project was configured.\n• Built-in Safety: Snappy "
-        "employs an automated backup system that protects your local data before it gets "
-        "overwritten by a snapshot installation.\n\nWelcome to a safer, more organized workflow."
-    ): {
-        "it": (
-            "Snappy è un gestore di snapshot e configurazioni robusto e ospitato localmente, "
-            "pensato per sviluppatori, amministratori di sistema e utenti esperti.\n\nAlla base, "
-            "Snappy ti consente di acquisire lo stato esatto di cartelle e file specifici sul "
-            'tuo sistema. Queste acquisizioni — chiamate "Snapshot" — vengono salvate in modo '
-            "sicuro nel tuo Catalogo. Una volta salvato uno snapshot, puoi sperimentare "
-            "liberamente con i tuoi file locali. Se qualcosa va storto o se desideri "
-            'semplicemente passare a un altro stato di progetto, puoi "Installare" lo snapshot '
-            "per ripristinare istantaneamente i tuoi file esattamente come erano.\n\nI "
-            "principali vantaggi includono:\n• Cambio di Contesto Rapido: Passa da un ambiente "
-            "o ramo di lavoro all'altro senza preoccuparti di perdere modifiche locali non "
-            "salvate.\n• Sperimentazione di Stati: Prova nuove configurazioni, installa "
-            "pacchetti instabili o modifica impostazioni con la sicurezza che uno stato pulito "
-            "è a portata di click.\n• Organizzazione Centralizzata: Usa Tag e Campi "
-            "Personalizzati per categorizzare i tuoi setup. Non perdere mai traccia di come "
-            "era configurato un progetto.\n• Sicurezza Integrata: Snappy impiega un sistema di "
-            "backup automatico che protegge i tuoi dati locali prima che vengano sovrascritti "
-            "dall'installazione di uno snapshot.\n\nBenvenuto in un flusso di lavoro più sicuro "
-            "e organizzato."
-        )
-    },
-    (
-        "The Home screen acts as your high-level command center, providing a unified dashboard "
-        "of your entire Snappy environment.\n\nThis screen is designed to give you an immediate "
-        "understanding of your system's footprint. The metrics displayed are calculated in "
-        "real-time by scanning your active Catalogue:\n\n• Total Snapshots: The absolute number "
-        "of saved configurations currently managed by Snappy.\n• Total Storage Space: The "
-        "physical disk space consumed by all your snapshots combined. This is crucial for "
-        "managing your storage and deciding when to prune old data.\n• File & Folder Counts: A "
-        "deep dive into the total number of individual files and directories archived across "
-        "your entire catalogue.\n• Heaviest File: Identifies the single largest file stored in "
-        "your snapshots, helping you track down large binaries, databases, or media files that "
-        "might be bloating your backups.\n\nUse the Home screen to regularly audit your usage "
-        "and ensure your snapshot catalogue remains healthy and performant."
-    ): {
-        "it": (
-            "La schermata Home funge da centro di comando principale, fornendo una dashboard "
-            "unificata dell'intero ambiente Snappy.\n\nQuesta schermata è progettata per darti "
-            "una comprensione immediata dell'ingombro del sistema. Le metriche visualizzate "
-            "vengono calcolate in tempo reale analizzando il Catalogo attivo:\n\n• Snapshot "
-            "Totali: Il numero complessivo di configurazioni salvate attualmente gestite da "
-            "Snappy.\n• Spazio di Archiviazione Totale: Lo spazio su disco fisico occupato da "
-            "tutti i tuoi snapshot combinati. È fondamentale per gestire lo spazio e decidere "
-            "quando eliminare i dati obsoleti.\n• Conteggio File e Cartelle: Un'analisi "
-            "approfondita del numero totale di singoli file e directory archiviati nell'intero "
-            "catalogo.\n• File più Pesante: Identifica il singolo file più grande salvato nei "
-            "tuoi snapshot, aiutandoti a individuare binari pesanti, database o file "
-            "multimediali che potrebbero appesantire i tuoi backup.\n\nUsa la schermata Home per "
-            "monitorare regolarmente l'utilizzo e garantire che il catalogo snapshot rimanga "
-            "efficiente e performante."
-        )
-    },
-    (
-        "The Catalogue is the beating heart of Snappy. It is where you browse, organize, and "
-        "interact with all your saved snapshots.\n\nThe interface provides a powerful grid view "
-        "of your configurations, sortable by Name, Author, Creation Date, Modification Date, "
-        "and Size. You can use the search bar to filter snapshots instantly.\n\nRight-clicking "
-        "any snapshot reveals a comprehensive context menu:\n• Install: Restores the snapshot's "
-        "files back to their original local directories. You can configure Snappy to clear the "
-        "target folders before installing to ensure a pristine state.\n• Update with local: "
-        "Quickly updates the saved snapshot by pulling the latest changes from the associated "
-        "local directories, without opening the full edit window.\n• Edit: Modify the "
-        "snapshot's metadata (Name, Tags, Author, Description) or alter its contents.\n• "
-        "Duplicate: Clones the snapshot entirely. Perfect for creating a base configuration "
-        "and branching off different variations.\n• Search content: Opens the Search screen "
-        "pre-filtered to scan only within this specific snapshot.\n• Open: Quickly open either "
-        "the archived Snapshot folder or the original Associated local folders in your OS file "
-        "explorer.\n• Export: Package the snapshot or its associated folders into a standalone "
-        "`.zip` archive for sharing, archiving, or transferring to another machine.\n• Delete: "
-        "Remove the snapshot entirely to free up space, or choose to delete only the installed "
-        "local folders."
-    ): {
-        "it": (
-            "Il Catalogo è il cuore pulsante di Snappy. È il luogo in cui puoi esplorare, "
-            "organizzare e interagire con tutti i tuoi snapshot salvati.\n\nL'interfaccia offre "
-            "una potente vista a tabella delle tue configurazioni, ordinabile per Nome, "
-            "Autore, Data di creazione, Data di modifica e Dimensione. Puoi utilizzare la "
-            "barra di ricerca per filtrare gli snapshot all'istante.\n\nFacendo clic con il "
-            "tasto destro su uno snapshot viene visualizzato un menu contestuale completo:\n• "
-            "Installa: Ripristina i file dello snapshot nelle loro cartelle locali originali. "
-            "Puoi configurare Snappy per svuotare le cartelle di destinazione prima "
-            "dell'installazione per garantire uno stato impeccabile.\n• Aggiorna con locali: "
-            "Aggiorna rapidamente lo snapshot salvato recuperando le ultime modifiche dalle "
-            "cartelle locali associate, senza dover aprire la finestra di modifica completa.\n• "
-            "Modifica: Modifica i metadati dello snapshot (Nome, Tag, Autore, Descrizione) o "
-            "varia i suoi contenuti.\n• Duplica: Clona completamente lo snapshot. Perfetto per "
-            "creare una configurazione di base e diramare diverse varianti.\n• Cerca contenuto: "
-            "Apre la schermata Cerca pre-filtrata per eseguire la scansione solo all'interno "
-            "di questo snapshot specifico.\n• Apri: Apri rapidamente la cartella archiviata "
-            "dello Snapshot o le Cartelle locali associate originali nel gestore file del tuo "
-            "sistema operativo.\n• Esporta: Raggruppa lo snapshot o le sue cartelle associate "
-            "in un archivio `.zip` autonomo per condividerlo, archiviarlo o trasferirlo su "
-            "un'altra macchina.\n• Cancella: Rimuovi completamente lo snapshot per liberare "
-            "spazio, oppure scegli di eliminare solo le cartelle locali installate."
-        )
-    },
-    (
-        "The Search screen is a powerful, integrated search engine that lets you peer inside "
-        "your snapshots without having to install or extract them first.\n\nWhether you forgot "
-        "which snapshot contains a specific code snippet, or you're looking for a lost "
-        "configuration file, the Search tool can find it.\n\nSearch Capabilities:\n• Scope: By "
-        "default, it searches across your entire Catalogue. You can also right-click a "
-        "snapshot in the Catalogue to restrict the search to just that item.\n• Target Content "
-        "vs. Target Names: Choose whether the search engine should look inside the actual text "
-        "content of the files, or if it should only match against file and folder names.\n• "
-        "Plain Text & Regex: Perform standard literal searches, or toggle Regular Expressions "
-        "(Regex) for advanced pattern matching.\n• Extension Filters: Drastically speed up your "
-        "searches and reduce noise by limiting the scan to specific file types (e.g., `.py`, "
-        "`.json`, `.txt`).\n\nThe results pane provides rich context, showing the file path, "
-        "matching line numbers and text previews. You can double-click a result to inspect it "
-        "further."
-    ): {
-        "it": (
-            "La schermata Cerca è un potente motore di ricerca integrato che ti consente di "
-            "esaminare l'interno dei tuoi snapshot senza doverli prima installare o "
-            "estrarre.\n\nSia che tu abbia dimenticato quale snapshot contenga uno specifico "
-            "frammento di codice, sia che tu stia cercando un file di configurazione smarrito, "
-            "lo strumento Cerca può trovarlo.\n\nFunzionalità di ricerca:\n• Ambito: Per "
-            "impostazione predefinita, cerca nell'intero Catalogo. Puoi anche fare clic con il "
-            "tasto destro su uno snapshot nel Catalogo per limitare la ricerca solo a "
-            "quell'elemento.\n• Contenuto file vs Nome file: Scegli se il motore di ricerca "
-            "deve cercare all'interno del contenuto testuale effettivo dei file, oppure "
-            "trovare corrispondenze solo con i nomi di file e cartelle.\n• Testo semplice e "
-            "Regex: Esegui ricerche letterali standard o attiva le Espressioni Regolari "
-            "(Regex) per una ricerca avanzata basata su pattern.\n• Filtri estensione: "
-            "Velocizza drasticamente le tue ricerche e riduci il rumore limitando la scansione "
-            "a specifici tipi di file (ad es. `.py`, `.json`, `.txt`).\n\nIl pannello dei "
-            "risultati fornisce un contesto ricco, mostrando il percorso del file, i numeri di "
-            "riga e le anteprime del testo corrispondente. Puoi fare doppio clic su un "
-            "risultato per esaminarlo ulteriormente."
-        )
-    },
-    (
-        "The Settings screen allows you to deeply customize Snappy to fit your specific needs "
-        "and technical environment.\n\nKey Configuration Areas:\n• Catalogue Path: The absolute "
-        "path on your system where all snapshots are physically stored. You can change this to "
-        "a secondary drive or a synced cloud folder.\n• Organization: Define your globally "
-        "available 'Tags' and 'Custom Fields' to standardize how you categorize snapshots.\n• "
-        "Favorites: Register directories and files you use often for quick access throughout "
-        "the app.\n• Safety & Backups: Toggle the automatic backup triggers (Before Install, "
-        "Before Edit, Before Delete). You can also define the directory where these temporary "
-        "safety backups are kept.\n• Installation Rules: Toggle 'Clear attached folders "
-        "before installation'. When enabled, Snappy will completely wipe the target directory "
-        "before copying the snapshot files, preventing stale files from lingering.\n• "
-        "Appearance & Locale: Choose Auto, Light or Dark, and change the application language. "
-        "(Note: Theme and language changes require an application restart)."
-    ): {
-        "it": (
-            "La schermata Impostazioni ti consente di personalizzare a fondo Snappy per "
-            "adattarlo alle tue esigenze specifiche e al tuo ambiente tecnico.\n\nAree di "
-            "configurazione principali:\n• Percorso Catalogo: Il percorso assoluto sul tuo "
-            "sistema in cui vengono salvati fisicamente tutti gli snapshot. Puoi impostare un "
-            "disco secondario o una cartella cloud sincronizzata.\n• Organizzazione: Definisci "
-            "i tuoi 'Tag' e 'Campi personalizzati' disponibili a livello globale per "
-            "standardizzare il modo in cui categorizzi gli snapshot.\n• Preferiti: Registra le "
-            "cartelle e i file usati più spesso per accedervi rapidamente dall'applicazione.\n• "
-            "Sicurezza e Backup: Attiva i trigger di backup automatici (Prima "
-            "dell'installazione, Prima della modifica, Prima dell'eliminazione). Puoi anche "
-            "definire la directory in cui conservare questi backup di sicurezza temporanei.\n• "
-            "Regole di installazione: Attiva 'Cancella cartelle allegate prima "
-            "dell'installazione'. Quando abilitata, Snappy svuoterà completamente la directory "
-            "di destinazione prima di copiare i file dello snapshot, evitando residui di file "
-            "obsoleti.\n• Aspetto e Lingua: Scegli Automatico, Chiaro o Scuro e cambia la "
-            "lingua dell'applicazione. (Nota: le modifiche a tema e lingua richiedono il "
-            "riavvio dell'applicazione)."
-        )
-    },
-    (
-        "Snappy is designed to manipulate your local files, and with that power comes a strict "
-        "commitment to data safety. The Backup system is your automated safety net.\n\nHow it "
-        "Works:\nWhen you perform a destructive action, Snappy intercepts the command and "
-        "automatically creates a temporary backup of the affected local files before "
-        "proceeding.\n\nTrigger Events (Configurable in Settings):\n• Pre-Install: Before a "
-        "snapshot overwrites your local files, the current local state is archived.\n• Pre-Edit "
-        "/ Pre-Update: Before modifying an existing snapshot, its previous state is backed "
-        "up.\n• Pre-Delete: Before permanently erasing a snapshot from the catalogue, a final "
-        "backup is made.\n\nManaging Backups:\nThese backups consume disk space. From the Backup "
-        "screen, you can review all currently held safety backups. Once you are confident that "
-        "your recent operations were successful and you no longer need to revert, you can "
-        "safely clear the backup storage to reclaim disk space."
-    ): {
-        "it": (
-            "Snappy è progettato per gestire i tuoi file locali, e con tale facoltà assume un "
-            "impegno rigoroso per la sicurezza dei dati. Il sistema di Backup è la tua rete di "
-            "salvataggio automatizzata.\n\nCome funziona:\nQuando esegui un'azione distruttiva, "
-            "Snappy intercetta il comando e crea automaticamente un backup temporaneo dei file "
-            "locali interessati prima di procedere.\n\nEventi di trigger (configurabili nelle "
-            "Impostazioni):\n• Pre-installazione: Prima che uno snapshot sovrascriva i file "
-            "locali, lo stato locale corrente viene archiviato.\n• Pre-modifica / "
-            "Pre-aggiornamento: Prima di modificare uno snapshot esistente, viene eseguito il "
-            "backup del suo stato precedente.\n• Pre-eliminazione: Prima di cancellare "
-            "definitivamente uno snapshot dal catalogo, viene effettuato un backup "
-            "finale.\n\nGestione dei backup:\nQuesti backup occupano spazio su disco. Dalla "
-            "schermata Backups puoi verificare tutti i backup di sicurezza attualmente "
-            "conservati. Una volta accertato che le operazioni recenti sono andate a buon fine "
-            "e non è necessario ripristinare, puoi cancellare i backup in tutta sicurezza per "
-            "recuperare spazio su disco."
-        )
-    },
-    (
-        "Snappy monitors its internal state, but sometimes changes happen externally. If you "
-        "manually edit files inside the Catalogue directory using your OS explorer, or if you "
-        "sync the folder via cloud storage, Snappy needs to rescan the data.\n\nThe Global "
-        "Refresh (F5):\nAt any point, from any screen, you can press the 'F5' key on your "
-        "keyboard.\n\nWhat happens during a refresh:\n1. The entire application interface will "
-        "temporarily lock and display 'Updating...' indicators.\n2. Snappy will rescan your "
-        "Catalogue path, recalculating file sizes, validating snapshot metadata, and "
-        "discovering any new or deleted folders.\n3. Once the scan is complete, all dashboards, "
-        "tables, and search indexes are repopulated with the fresh data.\n\nIt is highly "
-        "recommended to perform a refresh if you believe external programs have modified your "
-        "snapshot files."
-    ): {
-        "it": (
-            "Snappy monitora il proprio stato interno, ma a volte le modifiche avvengono "
-            "all'esterno. Se modifichi manualmente i file all'interno della directory del "
-            "Catalogo tramite il gestore file del sistema operativo o sincronizzi la cartella "
-            "via cloud, Snappy deve scansionare nuovamente i dati.\n\nL'aggiornamento globale "
-            "(F5):\nIn qualsiasi momento, da qualunque schermata, puoi premere il tasto 'F5' "
-            "sulla tastiera.\n\nCosa accade durante un aggiornamento:\n1. L'intera interfaccia "
-            "dell'applicazione si bloccherà temporaneamente mostrando gli indicatori "
-            "'Aggiornamento in corso...'.\n2. Snappy riesaminerà il percorso del Catalogo, "
-            "ricalcolando le dimensioni dei file, convalidando i metadati degli snapshot e "
-            "rilevando nuove cartelle o cartelle eliminate.\n3. Al termine della scansione, "
-            "tutte le dashboard, le tabelle e gli indici di ricerca verranno aggiornati con i "
-            "dati più recenti.\n\nÈ fortemente consigliato eseguire un aggiornamento se ritieni "
-            "che programmi esterni abbiano modificato i file dei tuoi snapshot."
-        )
-    },
-    (
-        "To maximize the value of Snappy, we recommend adopting the following structured "
-        "workflow:\n\n1. Setup & Environment\nStart in the Settings screen. Define a robust "
-        "Catalogue path (preferably on a fast drive). Set up your standard 'Tags' (e.g., "
-        "'Production', 'Testing', 'Broken') so you don't have to type them manually every "
-        "time.\n\n2. Capture Base States\nOnce your local project is working perfectly, open the "
-        "Catalogue and choose 'Create snapshot'. Give it a descriptive name and tag it as "
-        "'Base' or 'Stable'. This is your anchor.\n\n3. Branching and Experimentation\nWhen you "
-        "need to test a risky change, 'Duplicate' your base snapshot in the Catalogue. Install "
-        "the duplicate. You can now break things locally. If it fails, simply re-install the "
-        "'Stable' snapshot to instantly revert. If it succeeds, use 'Update with local' to "
-        "save the new successful state.\n\n4. Auditing and Maintenance\nPeriodically check the "
-        "Home screen to monitor your storage usage. Visit the Backup screen to clear out old "
-        "safety backups, and delete obsolete snapshots from the Catalogue to keep your "
-        "environment lean and fast."
-    ): {
-        "it": (
-            "Per ottenere il massimo valore da Snappy, ti consigliamo di adottare il seguente "
-            "flusso di lavoro strutturato:\n\n1. Setup e Ambiente\nInizia nella schermata "
-            "Impostazioni. Definisci un percorso solido per il Catalogo (preferibilmente su "
-            "un'unità veloce). Configura i tuoi 'Tag' standard (ad es. 'Produzione', "
-            "'Testing', 'Bozza') in modo da non doverli digitare ogni volta.\n\n2. Cattura degli "
-            "Stati Base\nUna volta che il tuo progetto locale funziona alla perfezione, apri il "
-            "Catalogo e seleziona 'Crea configurazione'. Assegna un nome descrittivo e il tag "
-            "'Base' o 'Stabile'. Questo sarà il tuo punto fermo.\n\n3. Diramazioni e "
-            "Sperimentazione\nQuando devi testare una modifica rischiosa, 'Duplica' il tuo "
-            "snapshot di base nel Catalogo. Installa il duplicato. Ora puoi apportare "
-            "modifiche locali liberamente. Se fallisce, reinstalla semplicemente lo snapshot "
-            "'Stabile' per tornare indietro istantaneamente. Se ha successo, usa 'Aggiorna con "
-            "locali' per salvare il nuovo stato.\n\n4. Revisione e Manutenzione\nControlla "
-            "periodicamente la schermata Home per monitorare l'utilizzo dello spazio. Visita "
-            "la schermata Backup per ripulire i vecchi backup di sicurezza ed elimina gli "
-            "snapshot obsoleti dal Catalogo per mantenere il tuo ambiente leggero e reattivo."
-        )
-    },
     "Choose a snapshot.": {"it": "Scegli uno snapshot."},
     "Insert": {"it": "Inserisci"},
     "Local folder · {path}": {"it": "Cartella locale · {path}"},
