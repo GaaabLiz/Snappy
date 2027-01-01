@@ -85,3 +85,6 @@ help:
 	@printf "\n"
 
 include .mk/dev.mk .mk/build.mk .mk/ci.mk .mk/release.mk .mk/publish.mk
+
+# Optional project-specific command implementations.
+-include project.custom.mk

@@ -55,8 +55,10 @@ type-check:
 ## test                 – Run the full test suite with pytest
 .PHONY: test
 test:
+	@set -e; $(foreach target,$(PRE_TEST_TARGETS),$(MAKE) --no-print-directory $(target);)
 	@echo "[test] Running configured command: $(CI_TEST_COMMAND)"
 	$(CI_TEST_COMMAND)
+	@set -e; $(foreach target,$(POST_TEST_TARGETS),$(MAKE) --no-print-directory $(target);)
 
 coverage_command = uv run pytest $(TESTS_PATH) --cov=$(PYTHON_MAIN_PACKAGE)
 

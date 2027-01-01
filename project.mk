@@ -32,6 +32,20 @@
 
 
 # ==============================================================================
+# Project extension points
+# GENERATE_TARGETS: ordered Make targets run by `make generate`; defaults to metadata.
+# PRE_BUILD_TARGETS / POST_BUILD_TARGETS: hooks around generation and package build.
+# PRE_TEST_TARGETS / POST_TEST_TARGETS: hooks around CI_TEST_COMMAND.
+# EXTRA_CLEAN_GENERATED_TARGETS: project targets run by `make clean-generated`.
+# Define target recipes in optional project.custom.mk. Targets run sequentially.
+GENERATE_TARGETS ?= gen-project-module
+PRE_BUILD_TARGETS ?=
+POST_BUILD_TARGETS ?=
+PRE_TEST_TARGETS ?=
+POST_TEST_TARGETS ?=
+EXTRA_CLEAN_GENERATED_TARGETS ?=
+
+# ==============================================================================
 #  1. PROJECT IDENTITY AND METADATA
 #
 #  Importable package and paths used to generate package metadata.

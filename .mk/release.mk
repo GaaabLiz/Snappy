@@ -222,7 +222,7 @@ ci-build-release-assets:
 	echo "[ci-build-release-assets] APPS_LIST=$(if $(strip $(APPS_LIST)),$(APPS_LIST),<empty>)"; \
 	echo "[ci-build-release-assets] ENABLE_WINDOWS_INSTALLER=$(ENABLE_WINDOWS_INSTALLER)"; \
 	if [ -n "$(strip $(APPS_LIST))" ]; then \
-		$(MAKE) --no-print-directory gen-project-module; \
+		$(MAKE) --no-print-directory generate; \
 	fi; \
 	if [ "$(OS_NAME)" = "windows" ] && [ "$(ENABLE_WINDOWS_INSTALLER)" = "1" ]; then \
 		echo "[ci-build-release-assets] Building Windows installer because ENABLE_WINDOWS_INSTALLER=1"; \

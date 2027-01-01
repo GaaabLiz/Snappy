@@ -79,11 +79,18 @@ gen-inno-iss:
 		"$(INNO_SOLID_COMPRESSION)" \
 		"$$(uv version --short)"
 
-## build                – Full build: clean → gen-project-module → uv build
+## generate             – Generate configured project files and resources
+.PHONY: generate
+generate:
+	@set -e; $(foreach target,$(GENERATE_TARGETS),$(MAKE) --no-print-directory $(target);)
+
+## build                – Full build: clean → configured generation → uv build
 .PHONY: build
 build: clean
-	$(MAKE) --no-print-directory gen-project-module
+	@set -e; $(foreach target,$(PRE_BUILD_TARGETS),$(MAKE) --no-print-directory $(target);)
+	$(MAKE) --no-print-directory generate
 	$(MAKE) --no-print-directory build-uv
+	@set -e; $(foreach target,$(POST_BUILD_TARGETS),$(MAKE) --no-print-directory $(target);)
 	@echo "[build] Build completed for package $(PYTHON_MAIN_PACKAGE)"
 
 ## build-uv             – Build sdist and wheel with uv (no clean or generate step)
@@ -176,6 +183,7 @@ clean-cache:
 clean-generated:
 	@echo "Cleaning generated files..."
 	- rm -f $(FILE_PROJECT_PY_GENERATED)
+	@set -e; $(foreach target,$(EXTRA_CLEAN_GENERATED_TARGETS),$(MAKE) --no-print-directory $(target);)
 
 ## ci-list-build-artifacts – Print the generated files used by CI and release jobs
 .PHONY: ci-list-build-artifacts
