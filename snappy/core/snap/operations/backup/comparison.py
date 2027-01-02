@@ -31,6 +31,7 @@ _SCAN_SECONDS = 30
 @dataclass(frozen=True)
 class BackupContents:
     """Hold an open archive and its files indexed by association and path."""
+
     archive: ZipFile
     snapshot_id: str | None
     files: dict[tuple[str, str], ZipInfo]
@@ -145,6 +146,7 @@ class BackupComparison:
     @staticmethod
     def _check_identity(path: Path, fd: int, observed: os.stat_result) -> None:
         """Reject a backup that changed since it was opened."""
+
         def identity(info: os.stat_result) -> tuple[int, ...]:
             """Extract the file identity and change indicators."""
             return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns

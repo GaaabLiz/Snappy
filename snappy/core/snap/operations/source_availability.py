@@ -14,6 +14,7 @@ def inspect_source_folders(
     get_client_paths: Callable[[str], dict[str, Path]] | None,
 ) -> tuple[list[dict], int]:
     """Return source-folder issues and the number of folders checked."""
+
     @cache
     def probe(path: Path) -> str | None:
         """Return the availability status of a directory, caching repeated probes."""
