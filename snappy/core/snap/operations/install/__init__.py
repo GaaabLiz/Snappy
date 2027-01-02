@@ -60,6 +60,8 @@ from snappy.core.snap.storage.transactions import (
 
 
 class _InstallRootObservation(TypedDict):
+    """Identity and optional mode recorded before publishing an installation."""
+
     root_identity: list[int | None]
     root_mode: NotRequired[int]
 

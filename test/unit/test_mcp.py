@@ -169,7 +169,7 @@ def test_snapshot_file_listing_is_paginated_and_uses_the_catalogue_gate(tmp_path
 def test_compare_snapshot_reads_backups_with_catalogue_lock(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
-    (source / "notes.txt").write_text("before\n", encoding="utf-8")
+    (source / "notes.txt").write_text("before\n", encoding="utf-8", newline="\n")
     (source / "removed.txt").touch()
     (source / "binary.dat").write_bytes(b"\x00\xff")
     settings = SnapshotSettings(backup_path=tmp_path / "backups")
@@ -177,7 +177,7 @@ def test_compare_snapshot_reads_backups_with_catalogue_lock(tmp_path):
     snapshot = catalogue.create_snapshot(snap_id="demo", name="Example", directory_paths=[source])
     catalogue.export_snapshot(snapshot.id, settings.backup_path)
     before = next(settings.backup_path.iterdir()).name
-    (source / "notes.txt").write_text("after!\n", encoding="utf-8")
+    (source / "notes.txt").write_text("after!\n", encoding="utf-8", newline="\n")
     (source / "removed.txt").unlink()
     (source / "added.txt").touch()
     (source / "binary.dat").write_bytes(b"\x00\xfe")

@@ -24,6 +24,8 @@ from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
 
 
 class _RemovalConflict(TypedDict):
+    """Displaced directory retained when removal recovery finds a conflict."""
+
     destination: str
     backup: str
     had_original: bool
