@@ -8,6 +8,9 @@ from snappy.application import app
 _current_language = "en"
 
 _translations: dict[str, dict[str, str]] = {
+    "Another snapshot installation is already in progress.": {
+        "it": "È già in corso l’installazione di un altro snapshot."
+    },
     "Offline user manual for Snappy.": {"it": "Manuale utente di Snappy, consultabile offline."},
     "Search the manual": {"it": "Cerca nel manuale"},
     "Choose a topic from the manual": {"it": "Scegli un argomento del manuale"},
