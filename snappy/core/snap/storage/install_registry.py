@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import stat
+from collections.abc import Set
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -197,7 +198,7 @@ class InstalledCopyRegistry:
         )
         self._write(data)
 
-    def invalidate_paths(self, paths: set[Path]) -> None:
+    def invalidate_paths(self, paths: Set[Path]) -> None:
         """Remove installation generations for exactly the displaced live paths."""
         data = self._read()
         for owner, records in data["snapshots"].items():

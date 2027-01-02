@@ -88,7 +88,8 @@ class EditingController:
                     if folder_ids is None:
                         by_path = dict(zip(original_paths, (i.folder_id for i in snap.directories)))
                         folder_ids = tuple(by_path.get(path) for path in form["directories"])
-                        form = {**form, "folder_ids": folder_ids}
+                        form = form.copy()
+                        form["folder_ids"] = folder_ids
                     removed = [
                         path
                         for item, path in zip(snap.directories, original_paths, strict=True)

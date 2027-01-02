@@ -5,10 +5,29 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from typing import TypedDict, cast
 from urllib.parse import unquote, urlsplit
 
 _WORD = re.compile(r"[^\W_]+", re.UNICODE)
 _HEADING = re.compile(r"^#\s+(.+?)\s*#*\s*$", re.MULTILINE)
+
+
+class _IndexArticle(TypedDict):
+    id: str
+    path: str
+
+
+class _IndexSection(TypedDict):
+    id: str
+    title: dict[str, str]
+    icon: str
+    articles: list[_IndexArticle]
+
+
+class _GeneratedIndex(TypedDict):
+    version: int
+    sections: list[_IndexSection]
+    titles: dict[str, dict[str, str]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,9 +84,10 @@ class ManualRepository:
             return cached
         from snappy.application.resources.manuals_index import INDEX
 
+        index = cast(_GeneratedIndex, INDEX)
         sections: list[ManualSection] = []
         articles: list[ManualArticle] = []
-        for section_data in INDEX["sections"]:
+        for section_data in index["sections"]:
             section_id = section_data["id"]
             section_title = section_data["title"][language]
             section_articles: list[ManualArticle] = []
@@ -76,7 +96,7 @@ class ManualRepository:
                 article = ManualArticle(
                     topic_id,
                     entry["path"],
-                    INDEX["titles"][topic_id][language],
+                    index["titles"][topic_id][language],
                     section_id,
                     section_title,
                     len(articles),

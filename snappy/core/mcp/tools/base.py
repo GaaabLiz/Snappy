@@ -18,7 +18,7 @@ PageLimit = Annotated[int, Field(ge=1, le=200, description="Maximum results to r
 
 class ToolInvoker(Protocol):
     def __call__(
-        self, name: str, action: Callable[..., ToolResult], *args: Any
+        self, name: str, action: Callable[..., ToolResult], /, *args: Any
     ) -> Awaitable[ToolResult]: ...
 
 
@@ -45,7 +45,7 @@ class McpTool(ABC):
     def input_schema(cls) -> dict[str, Any]:
         """Describe the same typed arguments used by FastMCP without loading its SDK."""
         parameters = signature(cls.run, eval_str=True).parameters
-        fields = {
+        fields: dict[str, Any] = {
             name: (
                 parameter.annotation,
                 ... if parameter.default is Parameter.empty else parameter.default,

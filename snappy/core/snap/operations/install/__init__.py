@@ -5,6 +5,7 @@ import stat
 from collections.abc import Callable, Collection
 from datetime import datetime
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 from pylizlib.core.log.pylizLogger import logger
 from pylizlib.core.os.filesystem.tree import require_no_excluded_source_directories
@@ -56,6 +57,11 @@ from snappy.core.snap.storage.transactions import (
     prepare_snapshot_metadata,
     recover_storage_transactions,
 )
+
+
+class _InstallRootObservation(TypedDict):
+    root_identity: list[int | None]
+    root_mode: NotRequired[int]
 
 
 class SnapshotInstallMetadataError(RuntimeError):
@@ -506,7 +512,7 @@ class SnapshotInstaller:
             for entry in entries
             if clear_destination
         }
-        observations = {}
+        observations: dict[Path, _InstallRootObservation] = {}
         for replacement in replacements:
             path = replacement.install_loc
             if clear_destination:
@@ -524,7 +530,9 @@ class SnapshotInstaller:
                 identity = replacement.original_identity
             else:
                 identity = installed_root_identity(path)
-            observation = {"root_identity": list(identity)}
+            if identity is None:
+                raise ValueError(f"Installation destination changed: {path}")
+            observation: _InstallRootObservation = {"root_identity": list(identity)}
             if os.name == "posix" and not clear_destination and not replacement.had_original:
                 observation["root_mode"] = (
                     stat.S_IMODE(replacement.staging_dir.stat().st_mode) & 0o777

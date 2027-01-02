@@ -2,6 +2,7 @@
 
 import stat
 from pathlib import Path
+from typing import TypedDict
 
 from pylizlib.core.log.pylizLogger import logger
 from pylizlib.core.os.filesystem.durability import rename_and_sync
@@ -20,6 +21,12 @@ from snappy.core.snap.storage.journal.record import (
 )
 from snappy.core.snap.storage.layout import REMOVAL_RECOVERY_PREFIX, REMOVING_PREFIX
 from snappy.core.snap.storage.retained_originals import RetainedOriginalRegistry
+
+
+class _RemovalConflict(TypedDict):
+    destination: str
+    backup: str
+    had_original: bool
 
 
 def removal_displacement(
@@ -165,7 +172,7 @@ def recover_association_removal(
         journal.finalize(cleanup_paths, "Associated folder removal")
         return
 
-    conflicts = []
+    conflicts: list[_RemovalConflict] = []
     for path, holding_path in reversed(displaced):
         try:
             rename_and_sync(holding_path, path, exclusive=True)
