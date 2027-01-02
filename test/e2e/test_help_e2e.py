@@ -26,6 +26,16 @@ def test_help_e2e(running_dashboard, qtbot):
 
     expected_id = "snapshots.install"
     result = help_view._article_items[expected_id]
+    help_view.tree.scrollToItem(result)
+    qtbot.waitUntil(
+        lambda: (
+            help_view.tree.visualItemRect(result).isValid()
+            and help_view.tree.viewport()
+            .rect()
+            .contains(help_view.tree.visualItemRect(result).center())
+        ),
+        timeout=2000,
+    )
     qtbot.mouseClick(
         help_view.tree.viewport(),
         Qt.MouseButton.LeftButton,
