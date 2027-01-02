@@ -2,6 +2,7 @@
 
 import os
 import stat
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -148,11 +149,24 @@ class BackupComparison:
         """Reject a backup that changed since it was opened."""
 
         def identity(info: os.stat_result) -> tuple[int, ...]:
-            """Extract the file identity and change indicators."""
-            return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+            """Extract the fields reported consistently by path and descriptor stat."""
+            return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
+        current = os.fstat(fd)
+        published = path.lstat()
         expected = identity(observed)
-        if identity(os.fstat(fd)) != expected or identity(path.lstat()) != expected:
+        # Windows lstat can report birth time as ctime, while fstat reports change time.
+        same_timestamp = (
+            published.st_birthtime_ns == observed.st_birthtime_ns
+            if sys.platform == "win32"
+            else published.st_ctime_ns == observed.st_ctime_ns
+        )
+        if (
+            identity(current) != expected
+            or current.st_ctime_ns != observed.st_ctime_ns
+            or identity(published) != expected
+            or not same_timestamp
+        ):
             raise OSError("Backup changed during comparison.")
 
     @classmethod
