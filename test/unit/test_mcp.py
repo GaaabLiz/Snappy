@@ -84,8 +84,12 @@ def _reader(tmp_path, *, include_second=False):
     reader = CatalogueReader()
     reader.update(
         CatalogueContext.capture(
-            catalogue, snapshots, [tmp_path / "broken"],
-            regex_timeout=0.1, max_results=200, backups=backups,
+            catalogue,
+            snapshots,
+            [tmp_path / "broken"],
+            regex_timeout=0.1,
+            max_results=200,
+            backups=backups,
         )
     )
     return reader
@@ -147,9 +151,7 @@ def test_snapshot_file_listing_is_paginated_and_uses_the_catalogue_gate(tmp_path
         "next_offset": 2,
     }
     second = reader.list_snapshot_files("demo", first["next_offset"], 2)
-    assert second["entries"] == [
-        {"relative_path": f"{stored_name}/notes.txt", "type": "file"}
-    ]
+    assert second["entries"] == [{"relative_path": f"{stored_name}/notes.txt", "type": "file"}]
     assert second["next_offset"] is None
     assert reader.list_snapshot_files("demo", 3, 2)["entries"] == []
 
@@ -309,7 +311,7 @@ def test_detect_empty_and_unavailable_stored_snapshots(tmp_path):
     assert page["snapshots"] == [{"snapshot_id": "demo", "status": "empty"}]
     assert page["counts"] == {"empty": 1, "unavailable": 1}
     page = reader.find_empty_or_unavailable_snapshots(page["next_offset"], 1)
-    item, = page["snapshots"]
+    (item,) = page["snapshots"]
     assert item["snapshot_id"] == "demo-two"
     assert item["status"] == "unavailable"
     assert item["reason"] == "missing_content"
@@ -399,10 +401,7 @@ def test_authenticated_mcp_round_trip_records_only_tool_metadata(tmp_path):
                                 {"snapshot_id": "demo", "limit": 1},
                             )
                             assert not response.isError, response.content
-                            assert (
-                                response.structuredContent["entries"][0]["type"]
-                                == "directory"
-                            )
+                            assert response.structuredContent["entries"][0]["type"] == "directory"
                             assert response.structuredContent["next_offset"] == 1
 
                             response = await session.call_tool(

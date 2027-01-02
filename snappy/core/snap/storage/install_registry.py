@@ -1,6 +1,5 @@
 """Persist the live destinations installed by snapshots in the local catalogue."""
 
-
 from __future__ import annotations
 
 import json

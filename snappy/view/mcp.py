@@ -54,6 +54,7 @@ REQUEST_STATES = {
     "cancelled": ("–", "Cancelled", AppColor.MUTED_LABEL),
 }
 
+
 class McpToolCard(SimpleCardWidget):
     def __init__(self, tool: type[McpTool], parent):
         super().__init__(parent)

@@ -242,9 +242,7 @@ class CatalogueReader:
 
     def list_snapshot_backups(self, snapshot_id: str, offset: int, limit: int) -> dict:
         context = self._active()
-        matches = [
-            backup for backup in context.backups or () if backup.snapshot_id == snapshot_id
-        ]
+        matches = [backup for backup in context.backups or () if backup.snapshot_id == snapshot_id]
         return {
             "snapshot_id": snapshot_id,
             "backups": [
@@ -275,12 +273,8 @@ class CatalogueReader:
     @staticmethod
     def _snapshot(context: CatalogueContext, snapshot_id: str) -> Snapshot:
         if snapshot_id in context.unreadable_ids:
-            raise ValueError(
-                "The snapshot exists but its metadata could not be loaded."
-            )
-        snapshot = next(
-            (item for item in context.snapshots if item.id == snapshot_id), None
-        )
+            raise ValueError("The snapshot exists but its metadata could not be loaded.")
+        snapshot = next((item for item in context.snapshots if item.id == snapshot_id), None)
         if snapshot is None:
             raise ValueError("Snapshot ID not found in the active catalogue.")
         return snapshot

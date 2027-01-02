@@ -4,3 +4,7 @@ line-length = 100
 [lint]
 select = ["E", "F", "I"]
 
+
+[format]
+# Generated from Markdown and Qt resources. Preserve generator output verbatim.
+exclude = ["snappy/application/resources/manuals_*.py", "snappy/application/resources/resources_rc.py"]
