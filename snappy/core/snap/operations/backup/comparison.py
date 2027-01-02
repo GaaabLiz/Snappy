@@ -30,6 +30,7 @@ _SCAN_SECONDS = 30
 
 @dataclass(frozen=True)
 class BackupContents:
+    """Hold an open archive and its files indexed by association and path."""
     archive: ZipFile
     snapshot_id: str | None
     files: dict[tuple[str, str], ZipInfo]
@@ -39,11 +40,13 @@ class BackupComparison:
     """Compare file data by stable association ID and path below the association."""
 
     def __init__(self, settings: SnapshotSettings):
+        """Store the configuration used to locate and validate backups."""
         self._settings = settings
 
     def compare(
         self, before: str, after: str, include_diff: bool, offset: int, limit: int
     ) -> dict[str, Any]:
+        """Compare two backups and return a page of changes and total counts."""
         directory = self._settings.backup_path
         if directory is None:
             raise ValueError("Configure a backup directory in Snappy first.")
@@ -100,11 +103,13 @@ class BackupComparison:
 
     @staticmethod
     def _check_deadline(deadline: float) -> None:
+        """Raise when the comparison has exceeded its time limit."""
         if monotonic() >= deadline:
             raise TimeoutError
 
     @contextmanager
     def _open(self, path: Path) -> Iterator[BackupContents]:
+        """Validate and open a backup while checking its identity."""
         assert_no_link_components(path)
         # Observe both the open archive and its published directory entry.
         flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
@@ -139,7 +144,9 @@ class BackupComparison:
 
     @staticmethod
     def _check_identity(path: Path, fd: int, observed: os.stat_result) -> None:
+        """Reject a backup that changed since it was opened."""
         def identity(info: os.stat_result) -> tuple[int, ...]:
+            """Extract the file identity and change indicators."""
             return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
         expected = identity(observed)
@@ -150,6 +157,7 @@ class BackupComparison:
     def _different(
         cls, old: ZipFile, new: ZipFile, previous: ZipInfo, current: ZipInfo, deadline: float
     ) -> bool:
+        """Compare archive members, checking the deadline while reading."""
         if (previous.file_size, previous.CRC) != (current.file_size, current.CRC):
             return True
         with old.open(previous) as old_file, new.open(current) as new_file:
@@ -163,6 +171,7 @@ class BackupComparison:
 
     @staticmethod
     def _diff(old: ZipFile, new: ZipFile, previous: ZipInfo, current: ZipInfo) -> dict[str, Any]:
+        """Return a bounded text diff or a status explaining its absence."""
         if max(previous.file_size, current.file_size) > _MAX_DIFF_INPUT_BYTES:
             return {"diff_status": "too_large"}
         before = decode_text_or_none(old.read(previous))

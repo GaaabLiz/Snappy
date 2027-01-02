@@ -13,8 +13,10 @@ def inspect_source_folders(
     snapshots: Iterable[Snapshot],
     get_client_paths: Callable[[str], dict[str, Path]] | None,
 ) -> tuple[list[dict], int]:
+    """Return source-folder issues and the number of folders checked."""
     @cache
     def probe(path: Path) -> str | None:
+        """Return the availability status of a directory, caching repeated probes."""
         try:
             with scandir(path) as entries:
                 next(entries, None)

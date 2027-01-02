@@ -10,6 +10,7 @@ from snappy.core.snap.storage.tree import iter_files_strict
 
 
 def stored_content_issue(storage: SnapshotStorage) -> dict | None:
+    """Return an issue if stored content is empty or cannot be read."""
     snapshot_id = storage.snapshot.id
     folder_id = None
     has_files = False
